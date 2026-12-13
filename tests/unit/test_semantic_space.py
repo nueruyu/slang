@@ -1,0 +1,58 @@
+import pytest
+
+from slang.semantics import Axis, SemanticSpace, SemanticVector
+
+
+def test_abstraction_follows_multiple_axes_and_recurses() -> None:
+    space = SemanticSpace([
+        Axis("root", "root", SemanticVector({})),
+        Axis("physical", "physical", SemanticVector({"root": 1.0})),
+        Axis("spatial", "spatial", SemanticVector({"root": 0.5})),
+        Axis("object", "object", SemanticVector({"physical": 1.0, "spatial": 0.5})),
+        Axis("location", "location", SemanticVector({"spatial": 1.0})),
+    ])
+
+    levels = space.abstraction_levels(SemanticVector({"object": 0.8, "location": 0.0}))
+
+    assert len(levels) == 3
+    assert levels[1].coordinates == {"physical": 0.8, "spatial": 0.4}
+    assert levels[2].coordinates == {"root": 0.8}
+
+
+def test_unknown_coordinate_is_not_zero() -> None:
+    space = SemanticSpace([
+        Axis("parent", "parent", SemanticVector({})),
+        Axis("child", "child", SemanticVector({"parent": 1.0})),
+    ])
+
+    assert space.abstract(SemanticVector({})).coordinates == {}
+    assert space.abstract(SemanticVector({"child": 0.0})).coordinates == {"parent": 0.0}
+    target = SemanticVector({"child": 0.0})
+    assert SemanticVector({}).squared_errors(target) == {"child": 1.0}
+    assert SemanticVector({"child": 0.0}).squared_errors(target) == {"child": 0.0}
+
+
+def test_vector_is_a_snapshot() -> None:
+    coordinates = {"axis": 0.5}
+    vector = SemanticVector(coordinates)
+    coordinates["axis"] = 1.0
+    assert vector.coordinates["axis"] == 0.5
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.1, float("nan"), float("inf")])
+def test_invalid_coordinates_are_rejected(value: float) -> None:
+    with pytest.raises(ValueError, match="Invalid semantic coordinate"):
+        SemanticVector({"axis": value})
+
+
+def test_unknown_axis_is_rejected() -> None:
+    with pytest.raises(ValueError, match="Unknown semantic axes"):
+        SemanticSpace([Axis("child", "child", SemanticVector({"missing": 1.0}))])
+
+
+def test_cycle_is_rejected() -> None:
+    with pytest.raises(ValueError, match="Cyclic semantic abstraction"):
+        SemanticSpace([
+            Axis("a", "a", SemanticVector({"b": 1.0})),
+            Axis("b", "b", SemanticVector({"a": 1.0})),
+        ])

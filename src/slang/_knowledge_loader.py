@@ -1,0 +1,87 @@
+import json
+from pathlib import Path
+from typing import Literal, NotRequired, TypedDict, cast
+
+from ._knowledge import Knowledge
+from .inference import CompositionRule, CompositionSlot, ScoringPolicy
+from .language import LexicalSense, Lexicon
+from .memory import EvaluationRule
+from .semantics import Axis, Concept, SemanticSpace, SemanticVector
+
+
+class _AxisData(TypedDict):
+    description: str
+    vector: dict[str, float]
+
+
+class _SenseData(TypedDict):
+    concept: str
+    prior: float
+
+
+class _SlotData(TypedDict):
+    target: dict[str, float]
+    role: NotRequired[str]
+    canonical_concept: NotRequired[str]
+
+
+class _CompositionData(TypedDict):
+    id: str
+    predicate: str
+    slots: list[_SlotData]
+
+
+class _EvaluationData(TypedDict):
+    operation: Literal["assign", "query"]
+    relation: str
+    subject_role: str
+    value_role: str
+
+
+class _KnowledgeData(TypedDict):
+    axes: dict[str, _AxisData]
+    concepts: dict[str, dict[str, float]]
+    lexicon: dict[str, list[_SenseData]]
+    compositions: list[_CompositionData]
+    evaluations: dict[str, _EvaluationData]
+    scoring: NotRequired[dict[str, float]]
+    unknown_predicate: str
+
+
+def load_knowledge(path: str | Path) -> Knowledge:
+    data = cast(_KnowledgeData, json.loads(Path(path).read_text(encoding="utf-8")))
+    return Knowledge(
+        space=SemanticSpace([
+            Axis(key, axis["description"], SemanticVector(axis["vector"]))
+            for key, axis in data["axes"].items()
+        ]),
+        concepts={
+            key: Concept(key, SemanticVector(vector))
+            for key, vector in data["concepts"].items()
+        },
+        lexicon=Lexicon({
+            word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
+            for word, senses in data["lexicon"].items()
+        }),
+        compositions=tuple(
+            CompositionRule(
+                rule["id"],
+                rule["predicate"],
+                tuple(
+                    CompositionSlot(
+                        SemanticVector(slot["target"]),
+                        slot.get("role"),
+                        slot.get("canonical_concept"),
+                    )
+                    for slot in rule["slots"]
+                ),
+            )
+            for rule in data["compositions"]
+        ),
+        evaluations={
+            predicate: EvaluationRule(predicate, **rule)
+            for predicate, rule in data["evaluations"].items()
+        },
+        scoring=ScoringPolicy(**data.get("scoring", {})),
+        unknown_predicate=data["unknown_predicate"],
+    )

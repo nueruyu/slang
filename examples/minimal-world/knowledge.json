@@ -1,0 +1,395 @@
+{
+  "axes": {
+    "world": {
+      "description": "World-related meaning",
+      "vector": {}
+    },
+    "communication": {
+      "description": "Communicative meaning",
+      "vector": {}
+    },
+    "grammar": {
+      "description": "Grammatical meaning",
+      "vector": {}
+    },
+    "entity": {
+      "description": "Entity-related meaning",
+      "vector": {
+        "world": 1
+      }
+    },
+    "spatial": {
+      "description": "Spatial meaning",
+      "vector": {
+        "world": 1
+      }
+    },
+    "change": {
+      "description": "Change-related meaning",
+      "vector": {
+        "world": 1
+      }
+    },
+    "relation": {
+      "description": "Relational meaning",
+      "vector": {
+        "world": 0.5,
+        "communication": 0.5
+      }
+    },
+    "speech_act": {
+      "description": "Communicative act",
+      "vector": {
+        "communication": 1
+      }
+    },
+    "nominal": {
+      "description": "Nominal usage",
+      "vector": {
+        "grammar": 1
+      }
+    },
+    "verbal": {
+      "description": "Verbal usage",
+      "vector": {
+        "grammar": 1
+      }
+    },
+    "relational": {
+      "description": "Relational word usage",
+      "vector": {
+        "grammar": 1,
+        "relation": 1
+      }
+    },
+    "interrogative": {
+      "description": "Interrogative usage",
+      "vector": {
+        "grammar": 1,
+        "speech_act": 1
+      }
+    },
+    "physical_object": {
+      "description": "Physical object",
+      "vector": {
+        "entity": 1
+      }
+    },
+    "location": {
+      "description": "Location",
+      "vector": {
+        "entity": 1,
+        "spatial": 1
+      }
+    },
+    "spatial_change": {
+      "description": "Change of location",
+      "vector": {
+        "spatial": 1,
+        "change": 1
+      }
+    },
+    "origin": {
+      "description": "Origin of change",
+      "vector": {
+        "spatial": 1,
+        "relation": 1
+      }
+    },
+    "destination": {
+      "description": "Destination of change",
+      "vector": {
+        "spatial": 1,
+        "relation": 1
+      }
+    },
+    "current_location": {
+      "description": "Current location relation",
+      "vector": {
+        "spatial": 1,
+        "relation": 1
+      }
+    },
+    "location_query": {
+      "description": "Request for a location",
+      "vector": {
+        "spatial": 1,
+        "speech_act": 1
+      }
+    },
+    "unknown_response": {
+      "description": "Response indicating lack of knowledge",
+      "vector": {
+        "speech_act": 1
+      }
+    }
+  },
+  "concepts": {
+    "ball": {
+      "nominal": 1,
+      "physical_object": 1,
+      "location": 0
+    },
+    "a": {
+      "nominal": 1,
+      "physical_object": 0,
+      "location": 1
+    },
+    "b": {
+      "nominal": 1,
+      "physical_object": 0,
+      "location": 1
+    },
+    "move": {
+      "verbal": 1,
+      "spatial_change": 1
+    },
+    "from": {
+      "relational": 1,
+      "origin": 1,
+      "destination": 0
+    },
+    "to": {
+      "relational": 1,
+      "origin": 0,
+      "destination": 1
+    },
+    "at": {
+      "relational": 1,
+      "current_location": 1
+    },
+    "where": {
+      "interrogative": 1,
+      "location_query": 1
+    },
+    "unknown": {
+      "unknown_response": 1
+    }
+  },
+  "lexicon": {
+    "ball": [
+      {
+        "concept": "ball",
+        "prior": 1
+      }
+    ],
+    "a": [
+      {
+        "concept": "a",
+        "prior": 1
+      }
+    ],
+    "b": [
+      {
+        "concept": "b",
+        "prior": 1
+      }
+    ],
+    "move": [
+      {
+        "concept": "move",
+        "prior": 1
+      }
+    ],
+    "from": [
+      {
+        "concept": "from",
+        "prior": 1
+      }
+    ],
+    "to": [
+      {
+        "concept": "to",
+        "prior": 1
+      }
+    ],
+    "at": [
+      {
+        "concept": "at",
+        "prior": 1
+      }
+    ],
+    "where": [
+      {
+        "concept": "where",
+        "prior": 1
+      }
+    ],
+    "unknown": [
+      {
+        "concept": "unknown",
+        "prior": 1
+      }
+    ]
+  },
+  "compositions": [
+    {
+      "id": "movement_with_origin",
+      "predicate": "move",
+      "slots": [
+        {
+          "target": {
+            "nominal": 1,
+            "physical_object": 1
+          },
+          "role": "entity"
+        },
+        {
+          "target": {
+            "verbal": 1,
+            "spatial_change": 1
+          },
+          "canonical_concept": "move"
+        },
+        {
+          "target": {
+            "relational": 1,
+            "origin": 1
+          },
+          "canonical_concept": "from"
+        },
+        {
+          "target": {
+            "nominal": 1,
+            "location": 1
+          },
+          "role": "origin"
+        },
+        {
+          "target": {
+            "relational": 1,
+            "destination": 1
+          },
+          "canonical_concept": "to"
+        },
+        {
+          "target": {
+            "nominal": 1,
+            "location": 1
+          },
+          "role": "location"
+        }
+      ]
+    },
+    {
+      "id": "movement_to_destination",
+      "predicate": "move",
+      "slots": [
+        {
+          "target": {
+            "nominal": 1,
+            "physical_object": 1
+          },
+          "role": "entity"
+        },
+        {
+          "target": {
+            "verbal": 1,
+            "spatial_change": 1
+          },
+          "canonical_concept": "move"
+        },
+        {
+          "target": {
+            "relational": 1,
+            "destination": 1
+          },
+          "canonical_concept": "to"
+        },
+        {
+          "target": {
+            "nominal": 1,
+            "location": 1
+          },
+          "role": "location"
+        }
+      ]
+    },
+    {
+      "id": "location_statement",
+      "predicate": "at",
+      "slots": [
+        {
+          "target": {
+            "nominal": 1,
+            "physical_object": 1
+          },
+          "role": "entity"
+        },
+        {
+          "target": {
+            "relational": 1,
+            "current_location": 1
+          },
+          "canonical_concept": "at"
+        },
+        {
+          "target": {
+            "nominal": 1,
+            "location": 1
+          },
+          "role": "location"
+        }
+      ]
+    },
+    {
+      "id": "location_question",
+      "predicate": "where",
+      "slots": [
+        {
+          "target": {
+            "nominal": 1,
+            "physical_object": 1
+          },
+          "role": "entity"
+        },
+        {
+          "target": {
+            "interrogative": 1,
+            "location_query": 1
+          },
+          "canonical_concept": "where"
+        }
+      ]
+    },
+    {
+      "id": "unknown_response",
+      "predicate": "unknown",
+      "slots": [
+        {
+          "target": {
+            "unknown_response": 1
+          },
+          "canonical_concept": "unknown"
+        }
+      ]
+    }
+  ],
+  "evaluations": {
+    "move": {
+      "operation": "assign",
+      "relation": "at",
+      "subject_role": "entity",
+      "value_role": "location"
+    },
+    "at": {
+      "operation": "assign",
+      "relation": "at",
+      "subject_role": "entity",
+      "value_role": "location"
+    },
+    "where": {
+      "operation": "query",
+      "relation": "at",
+      "subject_role": "entity",
+      "value_role": "location"
+    }
+  },
+  "scoring": {
+    "semantic_weight": 4,
+    "coarse_weight": 0.25,
+    "max_slot_error": 0.4,
+    "ambiguity_margin": 1e-9
+  },
+  "unknown_predicate": "unknown"
+}
