@@ -1,0 +1,108 @@
+# Initial implementation architecture
+
+This implementation is an exhaustive reference, not the optimized LOD engine.
+
+## Boundaries
+
+- `slang.semantics`: axes, coordinates, concepts, structured expressions, and
+  numeric abstraction. It does not depend on language, inference or memory.
+- `slang.language`: tokenization and lexical senses; independent of the world.
+- `slang.inference`: data-defined composition slots, candidate enumeration,
+  scoring, and canonical realization using those same slots.
+- `slang.memory`: generic single-valued relation assignment and lookup, with
+  observation history and a trace of the operation.
+- `Knowledge` and `load_knowledge`: assemble and validate editable JSON model
+  data. `Engine` coordinates interpretation, evaluation and generation.
+- `slang.cli`: terminal interface and presentation of actual inference traces.
+
+Packages expose public types through their facades; private implementation
+modules begin with an underscore. There are no external service ports yet.
+
+## Concept identities and coordinates
+
+A concept has an explicit identifier and a vector. A surface word maps to
+one or more concept identifiers with lexical priors. A concept and a word are
+not interchangeable: multiple words may denote the same concept.
+
+An axis has an identifier, a description and a vector describing its associations
+with other axes. Both concepts and axes are represented using the same sparse
+`SemanticVector` value type. Missing coordinates differ from known zeros.
+All current coordinates are finite numbers in [0, 1]. Individual axes need not
+represent probability.
+
+Positive axis associations form a directed acyclic graph. There is no separate
+category class and no single global depth assigned to a concept or axis. A
+specific vector can be abstracted along all its positive associations at once.
+
+## Abstraction
+
+One hop maps a vector to its parent axes using max-product projection:
+
+```text
+coarse[j] = max_i (association[i, j] * fine[i])
+```
+
+Only known source coordinates and positive associations participate. An absent
+parent with no known contributing source is omitted; an explicit zero can
+produce an explicit zero. Roots have no further parent. Repeated projection
+stops when no further coordinates remain. NumPy performs the numeric
+projection and squared-error operations.
+
+Max-product is a provisional choice, not a learned or universal semantic law.
+It avoids summing overlapping evidence and retains bounded values. It loses
+information and does not imply logical inclusion. Different axes may ultimately
+require different aggregation semantics.
+
+## Exhaustive interpretation
+
+Given known word boundaries, enumerate the Cartesian product of lexical senses
+and all composition rules of the appropriate length. Rules are model data.
+Slots specify target coordinates and either bind a semantic argument or specify
+a canonical concept for generation. These are deliberately limited, ordered
+composition schemas; they are not a general grammar.
+
+A slot's fine error is the mean squared error across its requested coordinates,
+with an explicit unit error for missing information. Its coarse error is the
+mean of the errors at successive abstractions of the target and the candidate.
+If no coarser level exists, use the fine error. Combine the two with a configurable
+weight, then sum the resulting slot errors and apply the semantic weight.
+Add the log lexical priors and subtract the penalty.
+
+A candidate is eligible only if each slot's fine error is within the configured
+bound. Distinct compatible meanings tied within the ambiguity margin produce
+no selected interpretation. These are heuristic scores; they are not calibrated
+posterior probabilities. Coarse and fine features are correlated and their
+weights should be evaluated empirically.
+
+The reference search evaluates all eligible-length combinations without pruning.
+Projection currently scores each candidate rather than reducing the search
+space. A subsequent experiment can cache abstract evaluations and prune against
+the same final scoring objective.
+
+## Evaluation and generation
+
+The initial memory stores a single current value per (relation, subject) and
+keeps assigned observations separately. Evaluation rules map a predicate to
+assignment or query using named argument roles. The engine knows neither the
+example vocabulary nor the effects of movement. Those are defined in JSON.
+
+Generation selects the first composition rule whose predicate and set of bound
+roles match the expression, and selects canonical surface forms from the
+lexicon. This provides a simple round-trip baseline rather than probabilistic
+generation.
+
+## Limitations
+
+- Word boundaries, ordered slot schemas, axis associations and rules are supplied.
+  Learning, typo correction, omission handling, background-memory scoring,
+  recursive sentence composition and probabilistic world beliefs are not yet
+  implemented.
+- Origins are retained in the interpreted movement expression but not checked
+  against current memory in this experiment. Partial movements without a
+  destination are unsupported and cannot mutate memory.
+- The initial model has single-valued current facts; it does not model
+  simultaneous events, time intervals, or alternative worlds.
+- The search is exhaustive and the scores are heuristic. The current
+  implementation deliberately does not claim an efficiency advantage.
+- Configuration is parsed as typed JSON with constructor and reference checks,
+  not a general-purpose schema validation framework.

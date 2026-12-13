@@ -1,0 +1,24 @@
+# Agent instructions
+
+- Read [research direction](docs/research-direction.md) and
+  [architecture](docs/architecture.md) before changing the model.
+- Keep concepts focused on one responsibility. Reuse existing concepts before
+  introducing new ones; avoid speculative interfaces and generic wrappers.
+- Name types and operations by their actual responsibility. Private classes and
+  helpers use a leading underscore. Give public types their actual domain names,
+  not underscore-prefixed names just because their implementation is internal.
+- Prefix Python implementation modules with `_` when their public symbols are
+  re-exported by a package facade. Import across packages through their
+  `__init__.py` entry points. Directly imported modules, such as `cli.py`,
+  have no leading underscore. Declare public exports with `__all__`.
+- Preserve explicit, editable semantic axes, relations, rules and score
+  contributions. Never hard-code example vocabulary or world rules in the engine.
+- Keep numeric operations in semantics, language mappings in language,
+  candidate search in inference, memory operations in memory, and wiring in the
+  engine. Use ordinary functions for stateless computations.
+- Distinguish missing coordinates from zero. Do not label uncalibrated scores as
+  probabilities or conflate semantic similarity with logical equivalence.
+- Use unit tests for individual operations and integration tests for behavior
+  spanning boundaries. Keep test values understandable in place.
+- Write repository content, commits and PRs in English. Run
+  `uv run pytest` and `uv run ruff check .` before delivery.
