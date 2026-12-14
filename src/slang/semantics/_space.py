@@ -42,6 +42,22 @@ class SemanticSpace:
         projected = np.max(weights * values, axis=1)
         return SemanticVector(dict(zip(parents, projected.tolist(), strict=True)))
 
+    def project(self, vector: SemanticVector, depth: int) -> SemanticVector:
+        """Project repeatedly, retaining terminal axes at every resolution."""
+        if depth < 0:
+            raise ValueError("Projection depth must be nonnegative")
+        self.validate(vector)
+        for _ in range(depth):
+            coordinates = dict(self.abstract(vector).coordinates)
+            for axis, value in vector.coordinates.items():
+                if not any(self.axes[axis].vector.coordinates.values()):
+                    coordinates[axis] = max(coordinates.get(axis, 0.0), value)
+            projected = SemanticVector(coordinates)
+            if projected == vector:
+                break
+            vector = projected
+        return vector
+
     def abstraction_levels(
         self, vector: SemanticVector
     ) -> tuple[SemanticVector, ...]:

@@ -1,6 +1,7 @@
 # Initial implementation architecture
 
-This implementation is an exhaustive reference, not the optimized LOD engine.
+Exhaustive inference is the reference implementation. An optional semantic LOD
+strategy evaluates groups of lexical senses before expanding their members.
 
 ## Boundaries
 
@@ -8,7 +9,7 @@ This implementation is an exhaustive reference, not the optimized LOD engine.
   numeric abstraction. It does not depend on language, inference or memory.
 - `slang.language`: tokenization and lexical senses; independent of the world.
 - `slang.inference`: data-defined composition slots, candidate enumeration,
-  scoring, and canonical realization using those same slots.
+  scoring, semantic group refinement, and canonical realization using those slots.
 - `slang.memory`: generic single-valued relation assignment and lookup, with
   observation history and a trace of the operation.
 - `Knowledge` and `load_knowledge`: assemble and validate editable JSON model
@@ -46,14 +47,15 @@ Only known source coordinates and positive associations participate. An absent
 parent with no known contributing source is omitted; an explicit zero can
 produce an explicit zero. Roots have no further parent. Repeated projection
 stops when no further coordinates remain. NumPy performs the numeric
-projection and squared-error operations.
+projection and squared-error operations. For LOD search, repeated projection
+retains terminal axes rather than discarding them at deeper resolutions.
 
 Max-product is a provisional choice, not a learned or universal semantic law.
 It avoids summing overlapping evidence and retains bounded values. It loses
 information and does not imply logical inclusion. Different axes may ultimately
 require different aggregation semantics.
 
-## Exhaustive interpretation
+## Interpretation and scoring
 
 Given known word boundaries, enumerate the Cartesian product of lexical senses
 and all composition rules of the appropriate length. Rules are model data.
@@ -66,7 +68,9 @@ with an explicit unit error for missing information. Its coarse error is the
 mean of the errors at successive abstractions of the target and the candidate.
 If no coarser level exists, use the fine error. Combine the two with a configurable
 weight, then sum the resulting slot errors and apply the semantic weight.
-Add the log lexical priors and subtract the penalty.
+Add the log lexical priors and subtract the penalty. Optional data-defined
+relations also penalize squared coordinate differences between two bound roles.
+Unlike independent slot scores, these terms depend on their combination.
 
 A candidate is eligible only if each slot's fine error is within the configured
 bound. Distinct compatible meanings tied within the ambiguity margin produce
@@ -75,9 +79,11 @@ posterior probabilities. Coarse and fine features are correlated and their
 weights should be evaluated empirically.
 
 The reference search evaluates all eligible-length combinations without pruning.
-Projection currently scores each candidate rather than reducing the search
-space. A subsequent experiment can cache abstract evaluations and prune against
-the same final scoring objective.
+The optional LOD search first projects candidate senses, groups nearby projected
+vectors, evaluates combinations of group representatives, and retains a bounded
+frontier. Each retained region is regrouped at the next finer depth. At the final
+resolution both strategies use the same detailed scoring and selection.
+See [semantic LOD search](lod-search.md) for the algorithm and limitations.
 
 ## Evaluation and generation
 
@@ -102,7 +108,8 @@ generation.
   destination are unsupported and cannot mutate memory.
 - The initial model has single-valued current facts; it does not model
   simultaneous events, time intervals, or alternative worlds.
-- The search is exhaustive and the scores are heuristic. The current
-  implementation deliberately does not claim an efficiency advantage.
+- Scores are heuristic. LOD search is approximate and may discard the fine-scale
+  winner or a competing interpretation. Its efficiency is an empirical question;
+  it does not guarantee a smaller search for every input.
 - Configuration is parsed as typed JSON with constructor and reference checks,
   not a general-purpose schema validation framework.

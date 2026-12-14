@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from math import isfinite
 from types import MappingProxyType
@@ -24,3 +24,14 @@ class SemanticVector:
         expected = np.array([target.coordinates[axis] for axis in axes])
         errors = np.where(np.isnan(actual), 1.0, np.square(actual - expected))
         return dict(zip(axes, errors.tolist(), strict=True))
+
+    def squared_differences(
+        self, other: "SemanticVector", axes: Iterable[str]
+    ) -> dict[str, float]:
+        """Compare two vectors on explicit axes; missing values incur unit error."""
+        return {
+            axis: (self.coordinates[axis] - other.coordinates[axis]) ** 2
+            if axis in self.coordinates and axis in other.coordinates
+            else 1.0
+            for axis in axes
+        }

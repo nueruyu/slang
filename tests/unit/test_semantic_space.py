@@ -56,3 +56,18 @@ def test_cycle_is_rejected() -> None:
             Axis("a", "a", SemanticVector({"b": 1.0})),
             Axis("b", "b", SemanticVector({"a": 1.0})),
         ])
+
+
+def test_project_preserves_terminal_axes_at_mixed_depths() -> None:
+    space = SemanticSpace([
+        Axis("root", "root", SemanticVector({})),
+        Axis("other", "other", SemanticVector({})),
+        Axis("parent", "parent", SemanticVector({"root": 0.5})),
+        Axis("child", "child", SemanticVector({"parent": 1.0, "other": 0.5})),
+    ])
+    vector = SemanticVector({"child": 0.8, "other": 0.2})
+
+    assert space.project(vector, 0) == vector
+    assert space.project(vector, 1).coordinates == {"parent": 0.8, "other": 0.4}
+    assert space.project(vector, 2).coordinates == {"root": 0.4, "other": 0.4}
+    assert space.project(vector, 8) == space.project(vector, 2)

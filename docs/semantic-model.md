@@ -67,6 +67,8 @@ This is an illustration of semantic refinement, not a prescribed global three-le
 
 The coarse sentence representation is composed from abstract meanings of word candidates. It is not an embedding of the raw sentence that must be computed before finding its words.
 
+The first executable LOD experiment uses projected vectors, quantized groups and a bounded frontier of group combinations. Grouping is a search operation, not the creation of permanent concept identities. See [semantic LOD search](lod-search.md).
+
 ## Composition
 
 Composition must preserve the roles and relationships that determine meaning. Simple vector addition or averaging would lose the distinction between:
