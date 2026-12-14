@@ -1,0 +1,75 @@
+[
+  {
+    "id": "unseen-destination-a",
+    "turns": [
+      {
+        "text": "ball move to a",
+        "output": null
+      },
+      {
+        "text": "ball where?",
+        "output": "a"
+      }
+    ]
+  },
+  {
+    "id": "origin-and-destination",
+    "turns": [
+      {
+        "text": "ball move from a to b",
+        "output": null
+      },
+      {
+        "text": "ball where?",
+        "output": "b"
+      }
+    ]
+  },
+  {
+    "id": "interleaved-entities",
+    "turns": [
+      {
+        "text": "ball move to a",
+        "output": null
+      },
+      {
+        "text": "box move to b",
+        "output": null
+      },
+      {
+        "text": "ball where?",
+        "output": "a"
+      }
+    ]
+  },
+  {
+    "id": "later-observation",
+    "turns": [
+      {
+        "text": "ball move to a",
+        "output": null
+      },
+      {
+        "text": "ball move to b",
+        "output": null
+      },
+      {
+        "text": "ball where?",
+        "output": "b"
+      }
+    ]
+  },
+  {
+    "id": "unrelated-observation",
+    "turns": [
+      {
+        "text": "box move to a",
+        "output": null
+      },
+      {
+        "text": "ball where?",
+        "output": "unknown"
+      }
+    ]
+  }
+]

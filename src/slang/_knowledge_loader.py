@@ -4,13 +4,14 @@ from typing import NotRequired, TypedDict, cast
 
 from ._knowledge import Knowledge
 from .language import LexicalSense, Lexicon
-from .memory import DialogueSymbols, Observation, ObservationTurn
+from .memory import DialogueSymbols
 from .semantics import (
     Axis,
     CompositionProjection,
     Concept,
     SemanticSpace,
     SemanticVector,
+    TemporalPattern,
 )
 
 
@@ -30,14 +31,15 @@ class _SymbolData(TypedDict):
     end: str
 
 
-class _TurnData(TypedDict):
-    input: list[str]
-    output: list[str]
-
-
-class _ObservationData(TypedDict):
+class _PatternData(TypedDict):
     id: str
-    turns: list[_TurnData]
+    depth: int
+    before: dict[str, float]
+    after: dict[str, float]
+    min_distance: int
+    max_distance: int
+    weight: float
+    shared_axes: NotRequired[list[str]]
 
 
 class _ProjectionData(TypedDict):
@@ -51,7 +53,7 @@ class _KnowledgeData(TypedDict):
     lexicon: dict[str, list[_SenseData]]
     symbols: _SymbolData
     unknown_response: str
-    background: list[_ObservationData]
+    temporal_patterns: list[_PatternData]
     composition_projection: NotRequired[_ProjectionData]
 
 
@@ -94,7 +96,7 @@ def _read_object_sections(directory: Path) -> dict[str, object]:
     return result
 
 
-def _read_observations(directory: Path) -> list[object]:
+def _read_patterns(directory: Path) -> list[object]:
     result: list[object] = []
     for path in sorted(directory.rglob("*.json")):
         entries = _read_json(path)
@@ -114,7 +116,7 @@ def _read_directory(directory: Path) -> dict[str, object]:
         "axes": _read_object_sections(directory / "axes"),
         "concepts": _read_object_sections(directory / "concepts"),
         "lexicon": _read_object_sections(directory / "lexicon"),
-        "background": _read_observations(directory / "background"),
+        "temporal_patterns": _read_patterns(directory / "temporal"),
         "composition_projection": _read_object(projection) if projection.exists() else {},
     }
 
@@ -124,7 +126,7 @@ def load_knowledge(path: str | Path) -> Knowledge:
     raw = _read_directory(path) if path.is_dir() else _read_object(path)
     if set(raw) - {
         "axes", "concepts", "lexicon", "symbols", "unknown_response",
-        "background", "composition_projection",
+        "temporal_patterns", "composition_projection",
     }:
         raise ValueError("Unsupported knowledge fields")
     data = cast(_KnowledgeData, raw)
@@ -143,15 +145,13 @@ def load_knowledge(path: str | Path) -> Knowledge:
         }),
         symbols=DialogueSymbols(**data["symbols"]),
         unknown_response=data["unknown_response"],
-        background=tuple(
-            Observation(
-                item["id"],
-                tuple(
-                    ObservationTurn(tuple(turn["input"]), tuple(turn["output"]))
-                    for turn in item["turns"]
-                ),
+        temporal_patterns=tuple(
+            TemporalPattern(
+                item["id"], item["depth"], SemanticVector(item["before"]),
+                SemanticVector(item["after"]), item["min_distance"],
+                item["max_distance"], item["weight"], tuple(item.get("shared_axes", ())),
             )
-            for item in data["background"]
+            for item in data["temporal_patterns"]
         ),
         composition_projection=CompositionProjection(
             left={

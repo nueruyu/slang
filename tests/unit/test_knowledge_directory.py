@@ -19,7 +19,7 @@ def _split_minimal_world(directory: Path) -> Path:
         first, *rest = entries.items()
         _write(directory / name / "first.json", dict([first]))
         _write(directory / name / "nested/rest.json", dict(rest))
-    _write(directory / "background/entries.json", knowledge.pop("background"))
+    _write(directory / "temporal/entries.json", knowledge.pop("temporal_patterns"))
     if "composition_projection" in knowledge:
         _write(directory / "composition_projection.json", knowledge.pop("composition_projection"))
     _write(directory / "knowledge.json", knowledge)
@@ -36,7 +36,7 @@ def test_directory_preserves_single_file_knowledge(tmp_path: Path) -> None:
     assert actual.lexicon.entries == reference.lexicon.entries
     assert actual.symbols == reference.symbols
     assert actual.unknown_response == reference.unknown_response
-    assert actual.background == reference.background
+    assert actual.temporal_patterns == reference.temporal_patterns
     assert actual.composition_projection == reference.composition_projection
 
 

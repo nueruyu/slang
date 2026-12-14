@@ -4,123 +4,117 @@ import pytest
 
 from slang.inference import InferencePolicy, Predictor
 from slang.language import LexicalSense
-from slang.memory import DialogueSymbols, Observation, ObservationTurn, certain
+from slang.memory import DialogueSymbols, certain
 from slang.semantics import (
     Axis,
     CompositionProjection,
     Concept,
     SemanticSpace,
     SemanticVector,
+    TemporalPattern,
 )
 
 _SYMBOLS = DialogueSymbols("@input", "@output", "@end")
 
 
-def _predictor(*observations: Observation, policy: InferencePolicy = InferencePolicy()) -> Predictor:
+def _predictor(
+    *patterns: TemporalPattern, policy: InferencePolicy = InferencePolicy(),
+) -> Predictor:
     axes = [
         Axis("root", "General", SemanticVector({})),
-        Axis("kind", "Kind", SemanticVector({"root": 1.0})),
-        *(
-            Axis(name, name, SemanticVector({"kind": 1.0}))
-            for name in ("cold", "hot", "cue", "extra", "ice", "fire")
-        ),
+        Axis("signal", "Signal", SemanticVector({"root": 1.0})),
+        Axis("answer", "Answer", SemanticVector({"root": 1.0})),
+        Axis("other", "Other", SemanticVector({"root": 1.0})),
+        Axis("red", "Red", SemanticVector({"answer": 1.0})),
+        Axis("blue", "Blue", SemanticVector({"answer": 1.0})),
+        Axis("cue", "Cue", SemanticVector({"signal": 1.0})),
         *(Axis(name, name, SemanticVector({})) for name in _SYMBOLS.ids),
     ]
     concepts = {
         name: Concept(name, SemanticVector({name: 1.0}))
-        for name in ("cold", "hot", "cue", "extra", "ice", "fire", *_SYMBOLS.ids)
+        for name in ("red", "blue", "cue", "other", *_SYMBOLS.ids)
     }
     return Predictor(
-        SemanticSpace(axes), concepts, observations, _SYMBOLS,
+        SemanticSpace(axes), concepts, patterns,
+        ("red", "blue", "cue", "other", "@end"), _SYMBOLS,
         CompositionProjection(), policy,
     )
 
 
-def _observation(name: str, inputs: tuple[str, ...], output: str) -> Observation:
-    return Observation(name, (ObservationTurn(inputs, (output,)),))
+def _pattern(
+    before: str, after: str, *, depth: int = 1, weight: float = 0.9,
+) -> TemporalPattern:
+    return TemporalPattern(
+        f"{before}-{after}", depth,
+        SemanticVector({before: 1.0}), SemanticVector({after: 1.0}),
+        1, 2, weight,
+    )
 
 
-def _context(*concepts: str):
-    return tuple(certain(concept) for concept in concepts)
+def test_unobserved_lexical_concepts_are_candidates() -> None:
+    predictor = _predictor(_pattern("signal", "answer"))
+    result = predictor.predict((certain("cue"),))
+
+    assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
+    assert result.selected is None
+    assert all(candidate.pattern_score == pytest.approx(0.9) for candidate in result.candidates)
+    assert all(candidate.context_support == 0.0 for candidate in result.candidates)
 
 
-def test_coarse_group_keeps_different_fine_continuations() -> None:
+def test_future_observation_supports_preceding_missing_position() -> None:
+    predictor = _predictor(_pattern("signal", "answer"))
+    result = predictor.predict(((), certain("red")), position=0)
+
+    assert result.selected is not None
+    assert result.selected.concept_id == "cue"
+    assert result.selected.evidence == "signal-answer"
+    # The same ordered data does not imply the reverse order.
+    reversed_result = predictor.predict((certain("red"),))
+    assert reversed_result.selected is None
+
+
+def test_clustering_can_merge_nonadjacent_elements() -> None:
     predictor = _predictor(
-        _observation("cold", ("cold", "cue"), "ice"),
-        _observation("hot", ("hot", "cue"), "fire"),
+        _pattern("signal", "answer"),
+        policy=replace(InferencePolicy(), semantic_levels=1, window_size=3),
+    )
+    result = predictor.predict((
+        certain("cue"), certain("other"), certain("cue"), (), certain("red"),
+    ), position=3)
+
+    assert result.levels
+    assert (0, 2) in result.levels[0].temporal_clusters
+    assert all(len(cluster) == 1 for cluster in result.levels[-1].temporal_clusters)
+    assert 3 not in {i for cluster in result.levels[0].temporal_clusters for i in cluster}
+
+
+def test_coarse_groups_retain_distinct_fine_candidates() -> None:
+    predictor = _predictor(
+        _pattern("signal", "answer"),
         policy=replace(InferencePolicy(), beam_width=1),
     )
+    result = predictor.predict((certain("cue"),))
 
-    result = predictor.predict(_context("@input", "hot", "cue", "@output"))
-
-    assert result.selected is not None
-    assert result.selected.concept_id == "fire"
-    assert result.selected.score == pytest.approx(1.0)
-    assert [level.depth for level in result.levels] == [2, 1, 0]
-    assert len(result.levels[0].temporal_spans) == 1
-    assert len(result.levels[-1].temporal_spans) == 4
-    assert any(
-        "cold:0:0" in group.evidence and "hot:0:0" in group.evidence
-        for group in result.levels[0].retained
-    )
-    assert any(group.fine_similarity == pytest.approx(1.0) for group in result.levels[0].retained)
+    assert result.retrieved == 2
+    assert any(set(group.members) == {"red", "blue"} for group in result.levels[0].retained)
+    assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
+    assert result.levels[0].retained[0].fine_score == pytest.approx(0.9)
 
 
-def test_variable_length_context_is_not_rejected() -> None:
-    predictor = _predictor(_observation("cold", ("cold", "cue"), "ice"))
-
-    result = predictor.predict(_context("@input", "extra", "cold", "cue", "@output"))
-
-    assert result.selected is not None
-    assert result.selected.concept_id == "ice"
-    assert 0.55 < result.selected.score < 1.0
-
-
-def test_ambiguous_lexical_candidates_are_not_resolved_by_a_rule() -> None:
+def test_retrieval_limit_and_prior_are_respected() -> None:
     predictor = _predictor(
-        _observation("cold", ("cold", "cue"), "ice"),
-        _observation("hot", ("hot", "cue"), "fire"),
+        _pattern("signal", "answer"),
+        policy=replace(InferencePolicy(), retrieval_limit=1),
     )
-    context = (
-        certain("@input"),
-        (LexicalSense("cold", 0.5), LexicalSense("hot", 0.5)),
-        certain("cue"),
-        certain("@output"),
-    )
-    result = predictor.predict(context)
+    result = predictor.predict(((LexicalSense("cue", 0.5), LexicalSense("other", 0.5)),))
 
-    assert result.selected is None
-    candidates = {item.concept_id: item.score for item in result.candidates}
-    assert candidates["ice"] == pytest.approx(candidates["fire"])
-    assert result.levels[-1].possibility_counts[1] == 2
-
-
-def test_previous_turns_supply_context_without_fact_operations() -> None:
-    predictor = _predictor(
-        Observation("cold", (
-            ObservationTurn(("cold",), ()),
-            ObservationTurn(("cue",), ("ice",)),
-        )),
-        Observation("hot", (
-            ObservationTurn(("hot",), ()),
-            ObservationTurn(("cue",), ("fire",)),
-        )),
-    )
-    result = predictor.predict(_context(
-        "@input", "hot", "@output", "@end", "@input", "cue", "@output"
-    ))
-
+    assert result.retrieved == 1
     assert result.selected is not None
-    assert result.selected.concept_id == "fire"
-    assert result.selected.evidence == "hot:1:0"
+    assert result.selected.pattern_score == pytest.approx(0.45)
 
 
-def test_retrieval_is_bounded() -> None:
-    predictor = _predictor(
-        *(_observation(str(i), ("cold", "cue"), "ice") for i in range(12)),
-        policy=replace(InferencePolicy(), retrieval_limit=3),
-    )
-    result = predictor.predict(_context("@input", "cold", "cue", "@output"))
-
-    assert result.retrieved == 3
-    assert all(level.evaluated_groups <= 3 for level in result.levels)
+def test_pattern_distance_is_a_data_parameter() -> None:
+    with pytest.raises(ValueError, match="Invalid temporal distance"):
+        replace(_pattern("signal", "answer"), min_distance=3)
+    predictor = _predictor(_pattern("signal", "answer"))
+    assert predictor.predict((certain("cue"), (), ()), position=3).selected is None

@@ -65,7 +65,7 @@ def _evaluate(
             counts[f"{category}_turns"] += 1
             counts[f"{category}_correct"] += correct
             counts["predictions"] += len(result.predictions)
-            counts["retrieved_evidence"] += sum(p.retrieved for p in result.predictions)
+            counts["retrieved_candidates"] += sum(p.retrieved for p in result.predictions)
             counts["evaluated_groups"] += sum(
                 level.evaluated_groups for prediction in result.predictions
                 for level in prediction.levels
@@ -103,13 +103,16 @@ def main() -> None:
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--retrieval-limit", type=int, default=InferencePolicy.retrieval_limit)
+    parser.add_argument("--window-size", type=int, default=InferencePolicy.window_size)
     args = parser.parse_args()
 
     knowledge = load_knowledge(args.dataset)
+    directory = args.dataset if args.dataset.is_dir() else args.dataset.parent
     policy = InferencePolicy(
         semantic_levels=args.levels,
         beam_width=args.beam_width,
         retrieval_limit=args.retrieval_limit,
+        window_size=args.window_size,
     )
     report = {
         "dataset": str(args.dataset),
@@ -117,8 +120,8 @@ def main() -> None:
         "vocabulary": len(knowledge.lexicon.entries),
         "concepts": len(knowledge.concepts),
         "axes": len(knowledge.space.axes),
-        "background_observations": len(knowledge.background),
-        "results": _evaluate(knowledge, _load_cases(args.dataset, args.split), policy),
+        "temporal_patterns": len(knowledge.temporal_patterns),
+        "results": _evaluate(knowledge, _load_cases(directory, args.split), policy),
     }
     print(json.dumps(report, indent=2))
 

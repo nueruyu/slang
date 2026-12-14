@@ -1,52 +1,53 @@
 # Architecture
 
-The engine predicts a sequence of output concepts from the current context and
-editable background observations. No sentence-length filter, ordered composition
-schema, predicate/role binding, fact assignment/query operation, or canonical
-sentence generator remains. The old exhaustive and semantic-only LOD strategies
-were removed rather than maintained as parallel inference implementations.
+The three spaces describe the information available to inference, not just
+optimizations. The engine estimates a concept at an unobserved time position
+from explicit semantic properties, temporal associations, and alternative
+possibilities. Generation repeatedly estimates the next unobserved position.
+
+There is no sentence-length filter, fixed composition schema, predicate/role
+binding, fact assignment/query operation, or lookup of concrete stored answers.
 
 ## Boundaries
 
-- `slang.semantics`: sparse named axes and concept vectors, projection,
-  local NumPy coordinate systems, ordered composition projections and distances.
-- `slang.language`: tokenization, lexical sense candidates, priors and surface
-  realization of individual concepts.
-- `slang.memory`: ordered input/output context and observed dialogue data.
-  Dialogue boundary concepts mark input, output and completion; they are
-  protocol signals, not categories of world facts.
-- `slang.inference`: sparse continuation index, temporal hierarchy, possibility
-  grouping, variable-length context alignment and coarse-to-fine ranking.
-- `Knowledge` and `load_knowledge`: load and validate the model and observed
-  sequences. The directory layout is independent of the semantic graph.
-- `Engine`: append input candidates, predict one concept at a time, realize
-  selected concepts, record actual output and terminate or abstain.
-- `slang.cli`: interaction and inspection of actual candidate scores.
+- `slang.semantics`: sparse named axes, concept vectors, projections, local
+  NumPy operations and `TemporalPattern`, an editable association between
+  semantic properties at two ordered positions.
+- `slang.language`: lexical senses, priors, tokenization and surface realization.
+- `slang.memory`: ordered input/output positions and dialogue control symbols.
+- `slang.inference`: sparse pattern endpoint index, windowed temporal clustering,
+  possibility groups, contextual support, pair compatibility, refinement.
+- `Knowledge` and `load_knowledge`: load and validate the data.
+- `Engine`: append input candidates, request predictions, realize output
+  concepts, and record emitted output.
+- `slang.cli`: inspect actual candidate scores and refinement traces.
 
 ## Computation
 
-A concept and an axis both have a sparse, explicitly named semantic vector.
-Missing values and known zeros differ. Axis associations form a DAG; projection
-retains terminal axes. There is no mandatory subject, object, role or world
-identity representation. Different concept labels can share a vector, in which
-case semantic similarity alone cannot distinguish them.
+Each observed position has a set of possible vectors. At each temporal LOD,
+project these vectors, compare nearby elements and merge compatible groups.
+A fixed number of neighboring active elements defines the window; merged
+elements may refer to noncontiguous original positions. Exact memberships
+and child links survive abstraction. The window can cover a larger original
+time extent as the active element count falls.
 
-The predictor projects each concept at the configured semantic resolutions and
-indexes background output transitions through sparse axis postings. Each
-transition associates an observed prefix with its next concept. Prefixes may
-include several turns. At runtime it retrieves a bounded subset, constructs
-local coordinates, and ranks the references using the three LODs. Unambiguous
-reference summaries are computed on demand and cached sparsely; input
-possibilities are reconstructed at finer resolutions. Context alignment is
-independent of the length and lexical categories of a sentence. Detailed
-scores are linked back to retained coarse groups for inspection.
+Temporal knowledge defines graded before/after associations between semantic
+axes, with distance ranges and optional shared properties. It is not a
+collection of concrete continuations. Query an inverted index of eligible
+concepts, including concepts that have never occurred as output.
 
-The resulting score of a possible next concept is the best fine similarity of
-a retained reference that supports it. It is not a calibrated probability.
-The same predictor is called again after appending the selected concept.
-No valid candidate, ambiguity, unknown input or the generation limit can cause
-an explicit abstention. The engine does not write predicted content into the
-background index.
+The predictor evaluates retained possibility groups from coarse to fine.
+A pair association supplies base support for a candidate at the hole.
+Recurring semantic neighborhoods supply contextual support. The same
+position-relative computation can use observed positions on either side.
+Coarse support guides the refinement of context regions and output groups;
+fine support is recomputed from original observations and returned in the
+trace, rather than accumulating correlated scores across LODs.
 
-See [multiscale inference](multiscale-inference.md) for the numerical model,
-and [evaluation](evaluation.md) for the data and diagnostics.
+This is an initial model. Relative-order agreement and the affinity and
+combination formulas are provisional. It is not a proof that these three
+spaces suffice to represent every aspect of language or the world. No
+learning, exact joint posterior, or general deduction mechanism is provided.
+
+See [multiscale inference](multiscale-inference.md) for the actual equations
+and limitations.

@@ -1,0 +1,76 @@
+[
+  {
+    "id": "inquiry-entity",
+    "depth": 1,
+    "before": {
+      "speech_act": 1,
+      "grammar": 1
+    },
+    "after": {
+      "entity": 1
+    },
+    "min_distance": 2,
+    "max_distance": 5,
+    "weight": 0.46,
+    "shared_axes": [
+      "spatial",
+      "entity",
+      "change",
+      "attribute"
+    ]
+  },
+  {
+    "id": "inquiry-elaboration",
+    "depth": 1,
+    "before": {
+      "speech_act": 1,
+      "grammar": 1
+    },
+    "after": {
+      "speech_act": 1,
+      "grammar": 1
+    },
+    "min_distance": 2,
+    "max_distance": 5,
+    "weight": 0.18,
+    "shared_axes": [
+      "spatial",
+      "entity",
+      "change",
+      "attribute"
+    ]
+  },
+  {
+    "id": "inquiry-uncertainty",
+    "depth": 1,
+    "before": {
+      "speech_act": 1,
+      "grammar": 1
+    },
+    "after": {
+      "uncertainty": 1
+    },
+    "min_distance": 2,
+    "max_distance": 5,
+    "weight": 0.49
+  },
+  {
+    "id": "inquiry-property",
+    "depth": 1,
+    "before": {
+      "speech_act": 1,
+      "grammar": 1
+    },
+    "after": {
+      "attribute": 1
+    },
+    "min_distance": 2,
+    "max_distance": 5,
+    "weight": 0.46,
+    "shared_axes": [
+      "attribute",
+      "spatial",
+      "entity"
+    ]
+  }
+]

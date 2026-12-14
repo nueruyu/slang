@@ -1,11 +1,10 @@
 # slang
 
-Experimental CPU-oriented language inference with explicit semantic axes, temporal
-context, and possibility resolution. Knowledge and score contributions are editable
-and inspectable. The engine predicts successive concepts from observed continuations;
-it does not select a predefined sentence schema or execute world-specific rules.
-
-## Run
+Experimental CPU-oriented language inference with explicit semantic, temporal
+and possibility spaces. Knowledge is editable and score contributions are
+inspectable. The engine estimates concepts at unobserved time positions using
+abstract temporal associations and multiscale context. It does not select a
+sentence schema, execute world-specific rules, or retrieve stored answers.
 
 Requires Python 3.11+ and uv.
 
@@ -13,15 +12,18 @@ Requires Python 3.11+ and uv.
 uv sync
 uv run slang examples/minimal-world/knowledge.json --trace
 uv run slang datasets/spatial-world --trace
+uv run python -m evals.run examples/minimal-world/knowledge.json
 uv run python -m evals.run datasets/spatial-world
 uv run ruff check .
 uv run pytest
 ```
 
-The minimal example demonstrates continuation retrieval from a few observed
-dialogues. The larger fixture supplies separate knowledge and evaluation cases.
-Results are not guaranteed to be correct: output prediction and generalization
-are research questions. See [research direction](docs/research-direction.md),
+The minimal example contains no concrete dialogue/answer pairs. Its separate
+evaluation fixture tests location-related continuations from a few abstract
+temporal associations. The spatial-world fixture retains the earlier gold
+outputs for diagnostic comparison. These are research experiments, not
+evidence of general language understanding.
+
+See [research direction](docs/research-direction.md),
 [semantic model](docs/semantic-model.md), [architecture](docs/architecture.md),
-[multiscale inference](docs/multiscale-inference.md) and
-[evaluation](docs/evaluation.md).
+[multiscale inference](docs/multiscale-inference.md) and [evaluation](docs/evaluation.md).

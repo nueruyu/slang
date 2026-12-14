@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from .language import Lexicon
-from .memory import DialogueSymbols, Observation
-from .semantics import CompositionProjection, Concept, SemanticSpace
+from .memory import DialogueSymbols
+from .semantics import CompositionProjection, Concept, SemanticSpace, TemporalPattern
 
 
 @dataclass(frozen=True)
@@ -14,7 +14,7 @@ class Knowledge:
     lexicon: Lexicon
     symbols: DialogueSymbols
     unknown_response: str
-    background: tuple[Observation, ...]
+    temporal_patterns: tuple[TemporalPattern, ...]
     composition_projection: CompositionProjection = CompositionProjection()
 
     def __post_init__(self) -> None:
@@ -35,10 +35,8 @@ class Knowledge:
             raise ValueError("Boundary symbols must be defined, nonlexical concepts")
         if self.unknown_response not in lexical:
             raise ValueError("Unknown response requires a lexical realization")
-        if len({entry.id for entry in self.background}) != len(self.background):
-            raise ValueError("Duplicate background observation IDs")
-        for observation in self.background:
-            for turn in observation.turns:
-                if set((*turn.input, *turn.output)) - lexical:
-                    raise ValueError(f"Unknown lexical concept in {observation.id}")
+        if len({pattern.id for pattern in self.temporal_patterns}) != len(self.temporal_patterns):
+            raise ValueError("Duplicate temporal pattern IDs")
+        for pattern in self.temporal_patterns:
+            pattern.validate(self.space)
         self.composition_projection.validate(self.space)
