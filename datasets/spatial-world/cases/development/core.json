@@ -1,0 +1,628 @@
+[
+  {
+    "id": "empty-location",
+    "tags": [
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "ball where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "ball_sphere"
+          }
+        },
+        "output": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "destination-update",
+    "tags": [
+      "memory",
+      "movement"
+    ],
+    "turns": [
+      {
+        "text": "ball move to a",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "ball_sphere",
+            "location": "a"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "ball where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "ball_sphere"
+          }
+        },
+        "output": "sphere at a"
+      },
+      {
+        "text": "ball move from a to b",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "ball_sphere",
+            "location": "b",
+            "origin": "a"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "ball where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "ball_sphere"
+          }
+        },
+        "output": "sphere at b"
+      }
+    ]
+  },
+  {
+    "id": "interleaved-entities",
+    "tags": [
+      "memory",
+      "movement"
+    ],
+    "turns": [
+      {
+        "text": "alice went to kitchen",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "alice",
+            "location": "kitchen"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "bob goes to garden",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "bob",
+            "location": "garden"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "where is alice?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "alice"
+          }
+        },
+        "output": "alice at kitchen"
+      },
+      {
+        "text": "where is bob?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "bob"
+          }
+        },
+        "output": "bob at garden"
+      },
+      {
+        "text": "alice moved to bedroom",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "alice",
+            "location": "bedroom"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "where is alice?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "alice"
+          }
+        },
+        "output": "alice at bedroom"
+      },
+      {
+        "text": "bob where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "bob"
+          }
+        },
+        "output": "bob at garden"
+      }
+    ]
+  },
+  {
+    "id": "explicit-statement",
+    "tags": [
+      "memory",
+      "paraphrase"
+    ],
+    "turns": [
+      {
+        "text": "cup at kitchen",
+        "expression": {
+          "predicate": "at",
+          "arguments": {
+            "entity": "cup",
+            "location": "kitchen"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "cup where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "cup"
+          }
+        },
+        "output": "cup at kitchen"
+      }
+    ]
+  },
+  {
+    "id": "copula-location",
+    "tags": [
+      "paraphrase",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "dog is at garden",
+        "expression": {
+          "predicate": "at",
+          "arguments": {
+            "entity": "dog",
+            "location": "garden"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "dog where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "dog"
+          }
+        },
+        "output": "dog at garden"
+      }
+    ]
+  },
+  {
+    "id": "definite-movement",
+    "tags": [
+      "paraphrase",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "the ball moved to the kitchen",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "ball_sphere",
+            "location": "kitchen"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "where is the ball?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "ball_sphere"
+          }
+        },
+        "output": "sphere at kitchen"
+      }
+    ]
+  },
+  {
+    "id": "entity-aliases",
+    "tags": [
+      "synonym",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "crate goes to garage",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "box_object",
+            "location": "garage"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "box where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "box_object"
+          }
+        },
+        "output": "crate at garage"
+      },
+      {
+        "text": "kid moved to school",
+        "expression": {
+          "predicate": "move",
+          "arguments": {
+            "entity": "child",
+            "location": "school"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "where is child?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "child"
+          }
+        },
+        "output": "child at school"
+      }
+    ]
+  },
+  {
+    "id": "color-memory",
+    "tags": [
+      "attribute",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "ball is red",
+        "expression": {
+          "predicate": "color_predicate",
+          "arguments": {
+            "entity": "ball_sphere",
+            "value": "red"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "ball what-color?",
+        "expression": {
+          "predicate": "color_where",
+          "arguments": {
+            "entity": "ball_sphere"
+          }
+        },
+        "output": "sphere is red"
+      },
+      {
+        "text": "ball color blue",
+        "expression": {
+          "predicate": "color_predicate",
+          "arguments": {
+            "entity": "ball_sphere",
+            "value": "blue"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "what-color is ball?",
+        "expression": {
+          "predicate": "color_where",
+          "arguments": {
+            "entity": "ball_sphere"
+          }
+        },
+        "output": "sphere is blue"
+      }
+    ]
+  },
+  {
+    "id": "orange-senses",
+    "tags": [
+      "polysemy",
+      "attribute"
+    ],
+    "turns": [
+      {
+        "text": "orange at kitchen",
+        "expression": {
+          "predicate": "at",
+          "arguments": {
+            "entity": "orange_fruit",
+            "location": "kitchen"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "orange is orange",
+        "expression": {
+          "predicate": "color_predicate",
+          "arguments": {
+            "entity": "orange_fruit",
+            "value": "orange_color"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "orange where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "orange_fruit"
+          }
+        },
+        "output": "orange at kitchen"
+      },
+      {
+        "text": "orange what-color?",
+        "expression": {
+          "predicate": "color_where",
+          "arguments": {
+            "entity": "orange_fruit"
+          }
+        },
+        "output": "orange is orange"
+      }
+    ]
+  },
+  {
+    "id": "separate-relations",
+    "tags": [
+      "memory",
+      "attribute"
+    ],
+    "turns": [
+      {
+        "text": "book at office",
+        "expression": {
+          "predicate": "at",
+          "arguments": {
+            "entity": "book_object",
+            "location": "office"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "book is green",
+        "expression": {
+          "predicate": "color_predicate",
+          "arguments": {
+            "entity": "book_object",
+            "value": "green"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "book where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "book_object"
+          }
+        },
+        "output": "volume at office"
+      },
+      {
+        "text": "book what-color?",
+        "expression": {
+          "predicate": "color_where",
+          "arguments": {
+            "entity": "book_object"
+          }
+        },
+        "output": "volume is green"
+      }
+    ]
+  },
+  {
+    "id": "typical-vs-current",
+    "tags": [
+      "memory",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "fish belongs in pond",
+        "expression": {
+          "predicate": "belong",
+          "arguments": {
+            "entity": "fish",
+            "location": "pond"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "fish at river",
+        "expression": {
+          "predicate": "at",
+          "arguments": {
+            "entity": "fish",
+            "location": "river"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "fish home?",
+        "expression": {
+          "predicate": "home_where",
+          "arguments": {
+            "entity": "fish"
+          }
+        },
+        "output": "fish belong in pond"
+      },
+      {
+        "text": "fish where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "fish"
+          }
+        },
+        "output": "fish at river"
+      }
+    ]
+  },
+  {
+    "id": "bat-context",
+    "tags": [
+      "polysemy",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "bat belongs in cave",
+        "expression": {
+          "predicate": "belong",
+          "arguments": {
+            "entity": "bat_animal",
+            "location": "cave"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "bat belongs in stadium",
+        "expression": {
+          "predicate": "belong",
+          "arguments": {
+            "entity": "bat_equipment",
+            "location": "stadium"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "baseball-bat home?",
+        "expression": {
+          "predicate": "home_where",
+          "arguments": {
+            "entity": "bat_equipment"
+          }
+        },
+        "output": "baseball-bat belong in stadium"
+      }
+    ]
+  },
+  {
+    "id": "plant-senses",
+    "tags": [
+      "polysemy",
+      "movement"
+    ],
+    "turns": [
+      {
+        "text": "plant at garden",
+        "expression": {
+          "predicate": "at",
+          "arguments": {
+            "entity": "plant_organism",
+            "location": "garden"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "hammer at plant",
+        "expression": {
+          "predicate": "at",
+          "arguments": {
+            "entity": "hammer",
+            "location": "factory"
+          }
+        },
+        "output": null
+      },
+      {
+        "text": "where is plant?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "plant_organism"
+          }
+        },
+        "output": "plant at garden"
+      },
+      {
+        "text": "hammer where?",
+        "expression": {
+          "predicate": "where",
+          "arguments": {
+            "entity": "hammer"
+          }
+        },
+        "output": "hammer at factory"
+      }
+    ]
+  },
+  {
+    "id": "unknown-property",
+    "tags": [
+      "memory",
+      "attribute"
+    ],
+    "turns": [
+      {
+        "text": "guitar what-color?",
+        "expression": {
+          "predicate": "color_where",
+          "arguments": {
+            "entity": "guitar"
+          }
+        },
+        "output": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "unknown-token",
+    "tags": [
+      "rejection"
+    ],
+    "turns": [
+      {
+        "text": "zzq move to garden",
+        "expression": null,
+        "output": "unknown"
+      },
+      {
+        "text": "ball move to kitchn",
+        "expression": null,
+        "output": "unknown"
+      }
+    ]
+  }
+]
