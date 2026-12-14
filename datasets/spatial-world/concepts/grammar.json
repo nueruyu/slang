@@ -11,7 +11,8 @@
   },
   "at": {
     "relational": 1,
-    "current_location": 1
+    "current_location": 1,
+    "detail_at": 1
   },
   "where": {
     "interrogative": 1,
@@ -26,7 +27,8 @@
   },
   "in": {
     "relational": 1,
-    "current_location": 1
+    "current_location": 1,
+    "detail_in": 1
   },
   "home_where": {
     "interrogative": 1,

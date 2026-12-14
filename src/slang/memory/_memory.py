@@ -1,42 +1,33 @@
-from collections.abc import Mapping
-from types import MappingProxyType
+from collections.abc import Sequence
 
-from slang.semantics import (
-    BackgroundEntry,
-    BackgroundIndex,
-    SemanticExpression,
-    SemanticVector,
-)
+from slang.language import LexicalSense
+
+from ._observation import DialogueSymbols
+
+Context = tuple[tuple[LexicalSense, ...], ...]
+
+
+def certain(concept_id: str) -> tuple[LexicalSense, ...]:
+    return (LexicalSense(concept_id, 1.0),)
 
 
 class Memory:
-    """Current single-valued relations and the observations that established them."""
+    """Ordered observations, not a store of inferred or asserted facts."""
 
     def __init__(self) -> None:
-        self._facts: dict[tuple[str, str], str] = {}
-        self._observations: list[SemanticExpression] = []
-        self.background = BackgroundIndex()
+        self._positions: list[tuple[LexicalSense, ...]] = []
 
-    @property
-    def facts(self) -> Mapping[tuple[str, str], str]:
-        return MappingProxyType(dict(self._facts))
+    def context(self, limit: int) -> Context:
+        if limit < 1:
+            raise ValueError("Context limit must be positive")
+        return tuple(self._positions[-limit:])
 
-    @property
-    def observations(self) -> tuple[SemanticExpression, ...]:
-        return tuple(self._observations)
+    def append_input(
+        self, choices: Sequence[tuple[LexicalSense, ...]], symbols: DialogueSymbols
+    ) -> None:
+        self._positions.extend((certain(symbols.input), *choices, certain(symbols.output)))
 
-    def lookup(self, relation: str, subject: str) -> str | None:
-        return self._facts.get((relation, subject))
-
-    def assign(
-        self, relation: str, subject: str, value: str, observation: SemanticExpression,
-        *, vector: SemanticVector | None = None, span_length: int | None = None,
-    ) -> str | None:
-        previous = self.lookup(relation, subject)
-        if vector is not None and vector.coordinates:
-            self.background.add(
-                BackgroundEntry(f"observation:{len(self._observations)}", vector, span_length)
-            )
-        self._facts[(relation, subject)] = value
-        self._observations.append(observation)
-        return previous
+    def append_output(
+        self, concepts: Sequence[str], symbols: DialogueSymbols
+    ) -> None:
+        self._positions.extend(certain(concept) for concept in (*concepts, symbols.end))

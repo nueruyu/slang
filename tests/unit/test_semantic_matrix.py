@@ -1,15 +1,11 @@
 import numpy as np
-import pytest
 
 from slang.semantics import (
     Axis,
-    BackgroundEntry,
-    BackgroundIndex,
     CompositionProjection,
     LocalSemanticSpace,
     SemanticSpace,
     SemanticVector,
-    fixed_axis_errors,
     matching_errors,
     project_vectors,
     symmetric_errors,
@@ -70,18 +66,4 @@ def test_matching_and_relation_errors_preserve_unknowns() -> None:
 
     np.testing.assert_allclose(matching_errors(rows, target)[:, 0], (0.0, 1.0, 1.0))
     np.testing.assert_allclose(symmetric_errors(rows, rows[:1])[:, 0], (0.0, 0.5, 0.5))
-    np.testing.assert_allclose(fixed_axis_errors(rows, rows[:1])[:, 0], (0.0, 0.5, 0.5))
     assert local.quantized_key(rows[0], 4) != local.quantized_key(rows[1], 4)
-
-
-def test_background_lookup_is_bounded_and_indexed() -> None:
-    index = BackgroundIndex((
-        BackgroundEntry("old", SemanticVector({"x": 1.0})),
-        BackgroundEntry("other", SemanticVector({"unrelated": 1.0})),
-        BackgroundEntry("recent", SemanticVector({"x": 0.0, "y": 1.0})),
-    ))
-
-    assert tuple(entry.id for entry in index.related(("x", "y"), 1)) == ("recent",)
-    assert index.related(("missing",), 3) == ()
-    with pytest.raises(ValueError, match="Duplicate background entry"):
-        index.add(BackgroundEntry("recent", SemanticVector({"x": 1.0})))

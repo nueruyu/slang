@@ -1,39 +1,47 @@
 from pathlib import Path
 
-import pytest
-
 from slang import Engine, load_knowledge
-from slang.inference import MultiscaleSearchPolicy
+from slang.inference import InferencePolicy
 
-_DATASET = Path(__file__).resolve().parents[2] / "datasets/spatial-world"
-
-
-@pytest.mark.parametrize("multiscale", [None, MultiscaleSearchPolicy()])
-def test_spatial_world_observations_and_queries(
-    multiscale: MultiscaleSearchPolicy | None,
-) -> None:
-    engine = Engine(load_knowledge(_DATASET), multiscale=multiscale)
-
-    assert engine.interact("where is ball?").output == "unknown"
-    result = engine.interact("the ball moved to the kitchen")
-    assert result.inference.selected is not None
-    assert result.inference.selected.expression.arguments["entity"] == "ball_sphere"
-    assert engine.interact("where is ball?").output == "sphere at kitchen"
-    engine.interact("ball is orange")
-    assert engine.interact("ball what-color?").output == "sphere is orange"
+_ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.parametrize("multiscale", [None, MultiscaleSearchPolicy()])
-def test_typical_location_disambiguates_same_category_senses(
-    multiscale: MultiscaleSearchPolicy | None,
-) -> None:
-    engine = Engine(load_knowledge(_DATASET), multiscale=multiscale)
+def test_minimal_observation_generates_a_continuation() -> None:
+    engine = Engine(load_knowledge(_ROOT / "examples/minimal-world/knowledge.json"))
 
-    animal = engine.interact("bat belongs in cave")
-    equipment = engine.interact("bat belongs in stadium")
-    assert animal.inference.selected is not None
-    assert equipment.inference.selected is not None
-    assert animal.inference.selected.expression.arguments["entity"] == "bat_animal"
-    assert equipment.inference.selected.expression.arguments["entity"] == "bat_equipment"
-    assert engine.memory.lookup("belong", "bat_animal") == "cave"
-    assert engine.memory.lookup("belong", "bat_equipment") == "stadium"
+    result = engine.interact("ball where?")
+
+    assert result.output == "unknown"
+    assert result.termination == "end"
+    assert tuple(item.selected.concept_id for item in result.predictions if item.selected) == (
+        "unknown", "@end"
+    )
+
+
+def test_memory_is_used_as_ordered_context() -> None:
+    engine = Engine(load_knowledge(_ROOT / "examples/minimal-world/knowledge.json"))
+    movement = engine.interact("ball move to a")
+    assert movement.output is None
+    answer = engine.interact("ball where?")
+    assert answer.output == "ball at a"
+    assert answer.termination == "end"
+
+
+def test_unrecognized_input_keeps_its_position() -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    result = engine.interact("unrecognized ball")
+
+    assert result.output == "unknown"
+    assert result.termination == "unknown_input"
+    assert result.unrecognized_words == ("unrecognized",)
+    assert () in engine.memory.context(32)
+
+
+def test_structured_dataset_generates_without_composition_schemas() -> None:
+    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
+    engine = Engine(knowledge, policy=InferencePolicy(retrieval_limit=32))
+    result = engine.interact("notebook at office")
+    assert result.predictions
+    assert result.predictions[0].levels
+    assert result.termination in {"end", "abstained", "limit"}
+    assert not hasattr(knowledge, "compositions")

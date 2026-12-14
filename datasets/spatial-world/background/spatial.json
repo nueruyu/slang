@@ -1,50 +1,424 @@
 [
   {
-    "id": "spatial-movement",
-    "span_length": 4,
-    "vector": {
-      "movable": 1,
-      "spatial_change": 1,
-      "destination": 1,
-      "location": 1
-    }
+    "id": "notebook-office",
+    "turns": [
+      {
+        "input": [
+          "notebook",
+          "at",
+          "office"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "notebook",
+          "where"
+        ],
+        "output": [
+          "notebook",
+          "at",
+          "office"
+        ]
+      }
+    ]
   },
   {
-    "id": "spatial-origin-movement",
-    "span_length": 6,
-    "vector": {
-      "movable": 1,
-      "spatial_change": 1,
-      "origin": 1,
-      "destination": 1,
-      "location": 1
-    }
+    "id": "child-school",
+    "turns": [
+      {
+        "input": [
+          "child",
+          "move",
+          "to",
+          "school"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "child",
+          "where"
+        ],
+        "output": [
+          "child",
+          "at",
+          "school"
+        ]
+      }
+    ]
   },
   {
-    "id": "location-observation",
-    "span_length": 3,
-    "vector": {
-      "movable": 1,
-      "current_location": 1,
-      "location": 1
-    }
+    "id": "cup-bedroom",
+    "turns": [
+      {
+        "input": [
+          "cup",
+          "is",
+          "at",
+          "bedroom"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "where",
+          "is",
+          "cup"
+        ],
+        "output": [
+          "cup",
+          "at",
+          "bedroom"
+        ]
+      }
+    ]
   },
   {
-    "id": "location-question",
-    "span_length": 2,
-    "vector": {
-      "movable": 1,
-      "location_query": 1
-    }
+    "id": "guitar-studio",
+    "turns": [
+      {
+        "input": [
+          "the",
+          "guitar",
+          "move",
+          "to",
+          "the",
+          "studio"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "where",
+          "is",
+          "guitar"
+        ],
+        "output": [
+          "guitar",
+          "at",
+          "studio"
+        ]
+      }
+    ]
   },
   {
-    "id": "typical-location",
-    "span_length": 4,
-    "vector": {
-      "movable": 1,
-      "home_relation": 1,
-      "current_location": 1,
-      "location": 1
-    }
+    "id": "dog-room",
+    "turns": [
+      {
+        "input": [
+          "dog",
+          "move",
+          "to",
+          "room"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "dog",
+          "where"
+        ],
+        "output": [
+          "dog",
+          "at",
+          "room"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fish-harbor",
+    "turns": [
+      {
+        "input": [
+          "fish",
+          "at",
+          "harbor"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "where",
+          "is",
+          "fish"
+        ],
+        "output": [
+          "fish",
+          "at",
+          "harbor"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "book-library",
+    "turns": [
+      {
+        "input": [
+          "book_object",
+          "move",
+          "from",
+          "room",
+          "to",
+          "library"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "book_object",
+          "where"
+        ],
+        "output": [
+          "book_object",
+          "at",
+          "library"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "box-office",
+    "turns": [
+      {
+        "input": [
+          "box_object",
+          "move",
+          "to",
+          "office"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "box_object",
+          "where"
+        ],
+        "output": [
+          "box_object",
+          "at",
+          "office"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "two-movements",
+    "turns": [
+      {
+        "input": [
+          "alice",
+          "move",
+          "to",
+          "garden"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "alice",
+          "move",
+          "from",
+          "garden",
+          "to",
+          "kitchen"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "where",
+          "is",
+          "alice"
+        ],
+        "output": [
+          "alice",
+          "at",
+          "kitchen"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "two-entities",
+    "turns": [
+      {
+        "input": [
+          "bob",
+          "at",
+          "school"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "teacher",
+          "at",
+          "office"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "bob",
+          "where"
+        ],
+        "output": [
+          "bob",
+          "at",
+          "school"
+        ]
+      },
+      {
+        "input": [
+          "teacher",
+          "where"
+        ],
+        "output": [
+          "teacher",
+          "at",
+          "office"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frog-unobserved",
+    "turns": [
+      {
+        "input": [
+          "frog",
+          "where"
+        ],
+        "output": [
+          "unknown"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "key-unobserved",
+    "turns": [
+      {
+        "input": [
+          "where",
+          "is",
+          "key_lock"
+        ],
+        "output": [
+          "unknown"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typical-cave",
+    "turns": [
+      {
+        "input": [
+          "bat_animal",
+          "belong",
+          "in",
+          "cave"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "bat_animal",
+          "home_where"
+        ],
+        "output": [
+          "bat_animal",
+          "belong",
+          "in",
+          "cave"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typical-sports",
+    "turns": [
+      {
+        "input": [
+          "ball_sphere",
+          "belong",
+          "in",
+          "stadium"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "ball_sphere",
+          "home_where"
+        ],
+        "output": [
+          "ball_sphere",
+          "belong",
+          "in",
+          "stadium"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "typical-woodland",
+    "turns": [
+      {
+        "input": [
+          "bear",
+          "belong",
+          "in",
+          "forest"
+        ],
+        "output": []
+      }
+    ]
+  },
+  {
+    "id": "typical-industry",
+    "turns": [
+      {
+        "input": [
+          "crane_machine",
+          "belong",
+          "in",
+          "workshop"
+        ],
+        "output": []
+      }
+    ]
+  },
+  {
+    "id": "typical-office",
+    "turns": [
+      {
+        "input": [
+          "mouse_device",
+          "belong",
+          "in",
+          "office"
+        ],
+        "output": []
+      }
+    ]
+  },
+  {
+    "id": "typical-aquatic",
+    "turns": [
+      {
+        "input": [
+          "bass_fish",
+          "belong",
+          "in",
+          "river"
+        ],
+        "output": []
+      }
+    ]
   }
 ]

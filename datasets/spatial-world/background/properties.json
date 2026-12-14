@@ -1,19 +1,185 @@
 [
   {
-    "id": "color-observation",
-    "span_length": 3,
-    "vector": {
-      "movable": 1,
-      "copula": 1,
-      "color_value": 1
-    }
+    "id": "bottle-color",
+    "turns": [
+      {
+        "input": [
+          "bottle",
+          "is",
+          "blue"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "bottle",
+          "color_where"
+        ],
+        "output": [
+          "bottle",
+          "is",
+          "blue"
+        ]
+      }
+    ]
   },
   {
-    "id": "color-question",
-    "span_length": 2,
-    "vector": {
-      "movable": 1,
-      "color_query": 1
-    }
+    "id": "lamp-color",
+    "turns": [
+      {
+        "input": [
+          "lamp",
+          "color_predicate",
+          "yellow"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "color_where",
+          "is",
+          "lamp"
+        ],
+        "output": [
+          "lamp",
+          "is",
+          "yellow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rock-color",
+    "turns": [
+      {
+        "input": [
+          "rock",
+          "is",
+          "black"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "rock",
+          "color_where"
+        ],
+        "output": [
+          "rock",
+          "is",
+          "black"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "apple-color",
+    "turns": [
+      {
+        "input": [
+          "apple",
+          "is",
+          "green"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "color_where",
+          "is",
+          "apple"
+        ],
+        "output": [
+          "apple",
+          "is",
+          "green"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cup-color",
+    "turns": [
+      {
+        "input": [
+          "cup",
+          "is",
+          "white"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "cup",
+          "color_where"
+        ],
+        "output": [
+          "cup",
+          "is",
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "color-change",
+    "turns": [
+      {
+        "input": [
+          "phone",
+          "is",
+          "red"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "phone",
+          "is",
+          "blue"
+        ],
+        "output": []
+      },
+      {
+        "input": [
+          "phone",
+          "color_where"
+        ],
+        "output": [
+          "phone",
+          "is",
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unknown-color",
+    "turns": [
+      {
+        "input": [
+          "hammer",
+          "color_where"
+        ],
+        "output": [
+          "unknown"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unknown-color-second",
+    "turns": [
+      {
+        "input": [
+          "color_where",
+          "is",
+          "dog"
+        ],
+        "output": [
+          "unknown"
+        ]
+      }
+    ]
   }
 ]
