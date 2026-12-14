@@ -1,7 +1,12 @@
 from pathlib import Path
 
 from evals.evaluation import load_cases
-from evals.spatial_cases import extend_vocabulary, generate_cases, held_out_cases, scale_cases
+from evals.spatial_cases import (
+    extend_vocabulary,
+    generate_cases,
+    held_out_cases,
+    scale_cases,
+)
 from slang import load_knowledge
 from slang.language import tokenize
 
