@@ -1,0 +1,80 @@
+{
+  "child": [
+    {
+      "concept": "child",
+      "prior": 1
+    }
+  ],
+  "teacher": [
+    {
+      "concept": "teacher",
+      "prior": 1
+    }
+  ],
+  "alice": [
+    {
+      "concept": "alice",
+      "prior": 1
+    }
+  ],
+  "bob": [
+    {
+      "concept": "bob",
+      "prior": 1
+    }
+  ],
+  "dog": [
+    {
+      "concept": "dog",
+      "prior": 1
+    }
+  ],
+  "cat": [
+    {
+      "concept": "cat",
+      "prior": 1
+    }
+  ],
+  "horse": [
+    {
+      "concept": "horse",
+      "prior": 1
+    }
+  ],
+  "bird": [
+    {
+      "concept": "bird",
+      "prior": 1
+    }
+  ],
+  "fish": [
+    {
+      "concept": "fish",
+      "prior": 1
+    }
+  ],
+  "bear": [
+    {
+      "concept": "bear",
+      "prior": 1
+    }
+  ],
+  "frog": [
+    {
+      "concept": "frog",
+      "prior": 1
+    }
+  ],
+  "rabbit": [
+    {
+      "concept": "rabbit",
+      "prior": 1
+    }
+  ],
+  "kid": [
+    {
+      "concept": "child",
+      "prior": 1
+    }
+  ]
+}

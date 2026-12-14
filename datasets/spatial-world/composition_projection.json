@@ -1,0 +1,22 @@
+{
+  "left": {
+    "physical_object": {
+      "physical_object": 1,
+      "left_object": 1
+    },
+    "animal": {
+      "animal": 1,
+      "subject_animal": 1
+    },
+    "artifact": {
+      "artifact": 1,
+      "subject_artifact": 1
+    }
+  },
+  "right": {
+    "location": {
+      "location": 1,
+      "right_location": 1
+    }
+  }
+}

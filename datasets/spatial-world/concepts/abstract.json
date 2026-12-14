@@ -1,0 +1,36 @@
+{
+  "ball_event": {
+    "nominal": 1,
+    "event": 1,
+    "movable": 0,
+    "location": 0
+  },
+  "key_importance": {
+    "adjectival": 1,
+    "attribute": 1
+  },
+  "glass_material": {
+    "nominal": 1,
+    "material": 1,
+    "movable": 0,
+    "location": 0
+  },
+  "bank_institution": {
+    "nominal": 1,
+    "institution": 1,
+    "movable": 0,
+    "location": 0
+  },
+  "gold_metal": {
+    "nominal": 1,
+    "material": 1,
+    "movable": 0,
+    "location": 0
+  },
+  "light_radiation": {
+    "nominal": 1,
+    "brightness": 1,
+    "movable": 0,
+    "location": 0
+  }
+}

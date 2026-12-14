@@ -47,6 +47,18 @@ uv run python examples/lod_benchmark.py --words 32 --beam-width 4
 See [multiscale inference](docs/multiscale-inference.md) for the model, traces,
 complexity assumptions and limitations. The exhaustive strategy is still the default.
 
+## Structured evaluation dataset
+
+```sh
+uv run slang datasets/spatial-world --search multiscale --trace
+uv run python -m evals.run datasets/spatial-world
+```
+
+The spatial-world fixture separates axes, concepts, lexical senses,
+composition rules, background knowledge and labeled evaluation cases.
+See [structured knowledge and evaluation](docs/evaluation.md) for the
+directory format and interpretation of the metrics.
+
 ```sh
 uv run ruff check .
 uv run pytest

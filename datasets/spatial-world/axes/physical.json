@@ -1,0 +1,69 @@
+{
+  "physical_object": {
+    "description": "Physical object",
+    "vector": {
+      "entity": 1
+    }
+  },
+  "left_object": {
+    "description": "Physical object contributed by the left constituent",
+    "vector": {
+      "entity": 1
+    }
+  },
+  "movable": {
+    "description": "Entity capable of changing location",
+    "vector": {
+      "entity": 1,
+      "spatial": 1
+    }
+  },
+  "living": {
+    "description": "Living entity",
+    "vector": {
+      "physical_object": 1
+    }
+  },
+  "animal": {
+    "description": "Nonhuman animal",
+    "vector": {
+      "living": 1
+    }
+  },
+  "person": {
+    "description": "Human person",
+    "vector": {
+      "living": 1
+    }
+  },
+  "artifact": {
+    "description": "Manufactured object",
+    "vector": {
+      "physical_object": 1
+    }
+  },
+  "plant_life": {
+    "description": "Living plant",
+    "vector": {
+      "living": 1
+    }
+  },
+  "food": {
+    "description": "Edible physical entity",
+    "vector": {
+      "physical_object": 1
+    }
+  },
+  "event": {
+    "description": "Occurrence or event",
+    "vector": {
+      "world": 1
+    }
+  },
+  "institution": {
+    "description": "Social institution",
+    "vector": {
+      "world": 1
+    }
+  }
+}

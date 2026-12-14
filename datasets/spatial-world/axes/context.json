@@ -1,0 +1,68 @@
+{
+  "typical_context": {
+    "description": "Typical setting",
+    "vector": {
+      "relation": 1
+    }
+  },
+  "context_aquatic": {
+    "description": "Association with a aquatic setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "context_woodland": {
+    "description": "Association with a woodland setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "context_sports": {
+    "description": "Association with a sports setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "context_industrial": {
+    "description": "Association with a industrial setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "context_music": {
+    "description": "Association with a music setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "context_office": {
+    "description": "Association with a office setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "context_household": {
+    "description": "Association with a household setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "context_garden": {
+    "description": "Association with a garden setting",
+    "vector": {
+      "typical_context": 1
+    }
+  },
+  "subject_animal": {
+    "description": "Animal sense from left constituent",
+    "vector": {
+      "living": 1
+    }
+  },
+  "subject_artifact": {
+    "description": "Artifact sense from left constituent",
+    "vector": {
+      "physical_object": 1
+    }
+  }
+}

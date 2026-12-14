@@ -1,0 +1,19 @@
+[
+  {
+    "id": "color-observation",
+    "span_length": 3,
+    "vector": {
+      "movable": 1,
+      "copula": 1,
+      "color_value": 1
+    }
+  },
+  {
+    "id": "color-question",
+    "span_length": 2,
+    "vector": {
+      "movable": 1,
+      "color_query": 1
+    }
+  }
+]

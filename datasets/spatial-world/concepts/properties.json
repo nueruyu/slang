@@ -1,0 +1,63 @@
+{
+  "red": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "blue": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "green": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "yellow": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "black": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "white": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "orange_color": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "rose_color": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "gold_color": {
+    "adjectival": 1,
+    "color_value": 1,
+    "nominal": 0
+  },
+  "light_weight": {
+    "adjectival": 1,
+    "weight": 0
+  },
+  "light_brightness": {
+    "adjectival": 1,
+    "brightness": 1
+  },
+  "hard_solid": {
+    "adjectival": 1,
+    "material": 1
+  },
+  "hard_difficult": {
+    "adjectival": 1,
+    "attribute": 1
+  }
+}

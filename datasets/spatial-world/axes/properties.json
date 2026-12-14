@@ -1,0 +1,46 @@
+{
+  "attribute": {
+    "description": "Entity property",
+    "vector": {
+      "world": 1
+    }
+  },
+  "color_value": {
+    "description": "color_value property",
+    "vector": {
+      "attribute": 1
+    }
+  },
+  "weight": {
+    "description": "weight property",
+    "vector": {
+      "attribute": 1
+    }
+  },
+  "brightness": {
+    "description": "brightness property",
+    "vector": {
+      "attribute": 1
+    }
+  },
+  "material": {
+    "description": "material property",
+    "vector": {
+      "attribute": 1
+    }
+  },
+  "color_relation": {
+    "description": "Color predication",
+    "vector": {
+      "attribute": 1,
+      "relation": 1
+    }
+  },
+  "color_query": {
+    "description": "Request for color",
+    "vector": {
+      "attribute": 1,
+      "speech_act": 1
+    }
+  }
+}
