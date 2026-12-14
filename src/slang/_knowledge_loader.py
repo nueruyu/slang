@@ -81,8 +81,82 @@ class _KnowledgeData(TypedDict):
     background: NotRequired[list[_BackgroundData]]
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _read_json(path: Path) -> object:
+    try:
+        return json.loads(
+            path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object
+        )
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from error
+
+
+def _read_object(path: Path) -> dict[str, object]:
+    data = _read_json(path)
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected a JSON object in {path}")
+    return data
+
+
+def _read_object_sections(directory: Path) -> dict[str, object]:
+    result: dict[str, object] = {}
+    paths = sorted(directory.rglob("*.json"))
+    if not paths:
+        raise ValueError(f"No knowledge fragments in {directory}")
+    for path in paths:
+        entries = _read_object(path)
+        duplicates = result.keys() & entries.keys()
+        if duplicates:
+            raise ValueError(f"Duplicate IDs in {path}: {sorted(duplicates)}")
+        result.update(entries)
+    return result
+
+
+def _read_list_sections(directory: Path, *, required: bool) -> list[object]:
+    result: list[object] = []
+    paths = sorted(directory.rglob("*.json"))
+    if required and not paths:
+        raise ValueError(f"No knowledge fragments in {directory}")
+    for path in paths:
+        entries = _read_json(path)
+        if not isinstance(entries, list):
+            raise ValueError(f"Expected a JSON array in {path}")
+        result.extend(entries)
+    return result
+
+
+def _read_directory(directory: Path) -> dict[str, object]:
+    manifest = _read_object(directory / "knowledge.json")
+    if set(manifest) != {"unknown_predicate"}:
+        raise ValueError("Directory knowledge.json must define only unknown_predicate")
+    return {
+        **manifest,
+        "axes": _read_object_sections(directory / "axes"),
+        "concepts": _read_object_sections(directory / "concepts"),
+        "lexicon": _read_object_sections(directory / "lexicon"),
+        "compositions": _read_list_sections(directory / "compositions", required=True),
+        "evaluations": _read_object(directory / "evaluations.json"),
+        "background": _read_list_sections(directory / "background", required=False),
+        **{
+            name: _read_object(directory / f"{name}.json")
+            for name in ("scoring", "composition_projection")
+            if (directory / f"{name}.json").exists()
+        },
+    }
+
+
 def load_knowledge(path: str | Path) -> Knowledge:
-    data = cast(_KnowledgeData, json.loads(Path(path).read_text(encoding="utf-8")))
+    path = Path(path)
+    raw = _read_directory(path) if path.is_dir() else _read_object(path)
+    data = cast(_KnowledgeData, raw)
     return Knowledge(
         space=SemanticSpace([
             Axis(key, axis["description"], SemanticVector(axis["vector"]))
