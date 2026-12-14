@@ -2,8 +2,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import product
 
-import numpy as np
-
 from slang.memory import Context
 from slang.semantics import (
     CompositionProjection,
