@@ -5,7 +5,13 @@ from typing import NotRequired, TypedDict, cast
 from ._knowledge import Knowledge
 from .language import LexicalSense, Lexicon
 from .memory import DialogueSymbols, Observation, ObservationTurn
-from .semantics import Axis, CompositionProjection, Concept, SemanticSpace, SemanticVector
+from .semantics import (
+    Axis,
+    CompositionProjection,
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+)
 
 
 class _AxisData(TypedDict):

@@ -7,14 +7,18 @@ from slang.semantics import (
     Concept,
     LocalSemanticSpace,
     SemanticSpace,
-    SemanticVector,
 )
 
 from ._alignment import context_similarity
 from ._context import _ContextEncoder, _ReferenceLevel
 from ._index import _ContinuationIndex, _Evidence
 from ._policy import InferencePolicy
-from ._result import ContinuationCandidate, PossibilityTrace, Prediction, ResolutionTrace
+from ._result import (
+    ContinuationCandidate,
+    PossibilityTrace,
+    Prediction,
+    ResolutionTrace,
+)
 from ._temporal import _TemporalSpan
 
 
