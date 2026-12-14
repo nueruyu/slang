@@ -12,6 +12,7 @@ from slang import Engine, Knowledge, TurnResult
 from slang.inference import InferencePolicy
 from slang.memory import Memory
 
+
 class Turn(TypedDict):
     text: str
     output: str | None
