@@ -71,6 +71,7 @@ class _PatternIndex:
                     if value > 0:
                         postings[depth, axis].add(concept)
         self._endpoints: dict[tuple[str, bool], tuple[str, ...]] = {}
+        self._eligible: dict[tuple[str, bool], frozenset[str]] = {}
         for pattern in self._patterns:
             for is_before, endpoint in ((True, pattern.before), (False, pattern.after)):
                 lists = [
@@ -79,6 +80,7 @@ class _PatternIndex:
                 ]
                 eligible = set.intersection(*lists)
                 self._endpoints[pattern.id, is_before] = tuple(sorted(eligible))
+                self._eligible[pattern.id, is_before] = frozenset(eligible)
 
     def retrieve(self, context: Context, position: int, limit: int) -> tuple[str, ...]:
         observed = {sense.concept_id for choices in context for sense in choices}
@@ -103,7 +105,7 @@ class _PatternIndex:
                 # Prefer observed concepts for bounded retrieval only, not scoring.
                 # Other eligible concepts can still be proposed without ever occurring
                 # in an observation or output sequence.
-                retained = tuple(key for key in ids if key in observed) + ids[:limit]
+                retained = tuple(sorted(observed & self._eligible[pattern.id, not before])) + ids[:limit]
                 for key in retained:
                     scores[key] = max(scores.get(key, 0.0), strength * pattern.weight)
         return tuple(sorted(

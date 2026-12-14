@@ -17,7 +17,17 @@ def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
     engine = Engine(knowledge)
     for turn in case["turns"]:
         result = engine.interact(turn["text"])
-        assert result.output == turn["output"], (turn["text"], result)
+        assert result.output == turn["output"], (
+            turn["text"],
+            result.termination,
+            [
+                [
+                    (candidate.concept_id, candidate.score, candidate.pattern_score, candidate.context_support)
+                    for candidate in prediction.candidates[:3]
+                ]
+                for prediction in result.predictions
+            ],
+        )
         assert result.predictions
 
 

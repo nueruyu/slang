@@ -100,11 +100,9 @@ class Predictor:
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.
-        scores = np.where(
-            direct > 0,
-            direct + (1 - direct) * self._policy.grounding_weight * grounding,
-            0.0,
-        )
+        # Grounding modulates the association's own strength; a weak
+        # temporal tendency must not become strong merely through repetition.
+        scores = direct + (1 - direct) * direct * self._policy.grounding_weight * grounding
         ranked = sorted(
             (
                 _RankedGroup(group, float(score), float(base), float(ground), pattern)

@@ -75,7 +75,7 @@ def test_future_observation_supports_preceding_missing_position() -> None:
 
 def test_clustering_can_merge_nonadjacent_elements() -> None:
     predictor = _predictor(
-        _pattern("signal", "answer"),
+        _pattern("signal", "answer", weight=0.5),
         policy=replace(InferencePolicy(), semantic_levels=1, window_size=3),
     )
     result = predictor.predict((

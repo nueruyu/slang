@@ -109,12 +109,12 @@ Apply a higher similarity threshold at fine resolution to distinguish
 specific semantic properties.
 
 ```text
-score = p + (1 - p) * grounding_weight * g   if p > 0
-score = 0                                  otherwise
+score = p + (1 - p) * p * grounding_weight * g
 ```
 
 All quantities are bounded in [0, 1]. A nonzero abstract association is
-required; contextual recurrence refines it. In particular, the engine does
+required; contextual recurrence modulates its strength rather than replacing
+the association with unrelated evidence. In particular, the engine does
 not copy a specific location by concept ID or maintain a current-location
 table. Distinguishing concepts depends on their semantic coordinates.
 Neighborhood recurrence can still associate unrelated observations or miss
