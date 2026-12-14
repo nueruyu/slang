@@ -122,6 +122,18 @@
       "vector": {
         "speech_act": 1
       }
+    },
+    "left_object": {
+      "description": "Physical object contributed by the left constituent",
+      "vector": {
+        "entity": 1
+      }
+    },
+    "right_location": {
+      "description": "Location contributed by the right constituent",
+      "vector": {
+        "spatial": 1
+      }
     }
   },
   "concepts": {
@@ -391,5 +403,38 @@
     "max_slot_error": 0.4,
     "ambiguity_margin": 1e-9
   },
-  "unknown_predicate": "unknown"
+  "unknown_predicate": "unknown",
+  "composition_projection": {
+    "left": {
+      "physical_object": {
+        "physical_object": 1,
+        "left_object": 1
+      }
+    },
+    "right": {
+      "location": {
+        "location": 1,
+        "right_location": 1
+      }
+    }
+  },
+  "background": [
+    {
+      "id": "movement_pattern",
+      "span_length": 4,
+      "vector": {
+        "physical_object": 1,
+        "spatial_change": 1,
+        "location": 1
+      }
+    },
+    {
+      "id": "location_question_pattern",
+      "span_length": 2,
+      "vector": {
+        "physical_object": 1,
+        "location_query": 1
+      }
+    }
+  ]
 }

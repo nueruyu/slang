@@ -1,7 +1,12 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
-from slang.semantics import SemanticExpression
+from slang.semantics import (
+    BackgroundEntry,
+    BackgroundIndex,
+    SemanticExpression,
+    SemanticVector,
+)
 
 
 class Memory:
@@ -10,6 +15,7 @@ class Memory:
     def __init__(self) -> None:
         self._facts: dict[tuple[str, str], str] = {}
         self._observations: list[SemanticExpression] = []
+        self.background = BackgroundIndex()
 
     @property
     def facts(self) -> Mapping[tuple[str, str], str]:
@@ -23,9 +29,14 @@ class Memory:
         return self._facts.get((relation, subject))
 
     def assign(
-        self, relation: str, subject: str, value: str, observation: SemanticExpression
+        self, relation: str, subject: str, value: str, observation: SemanticExpression,
+        *, vector: SemanticVector | None = None, span_length: int | None = None,
     ) -> str | None:
         previous = self.lookup(relation, subject)
+        if vector is not None and vector.coordinates:
+            self.background.add(
+                BackgroundEntry(f"observation:{len(self._observations)}", vector, span_length)
+            )
         self._facts[(relation, subject)] = value
         self._observations.append(observation)
         return previous

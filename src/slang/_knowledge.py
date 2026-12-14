@@ -5,7 +5,13 @@ from types import MappingProxyType
 from .inference import CompositionRule, ScoringPolicy
 from .language import Lexicon
 from .memory import EvaluationRule
-from .semantics import Concept, SemanticSpace, SemanticVector
+from .semantics import (
+    BackgroundEntry,
+    CompositionProjection,
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+)
 
 
 @dataclass(frozen=True)
@@ -17,6 +23,8 @@ class Knowledge:
     evaluations: Mapping[str, EvaluationRule]
     scoring: ScoringPolicy
     unknown_predicate: str
+    composition_projection: CompositionProjection = CompositionProjection()
+    background: tuple[BackgroundEntry, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "concepts", MappingProxyType(dict(self.concepts)))
@@ -46,6 +54,11 @@ class Knowledge:
                     raise ValueError(f"Unknown realization concept in {rule.id}")
             for relation in rule.relations:
                 self.space.validate(SemanticVector(dict.fromkeys(relation.axes, 1.0)))
+        self.composition_projection.validate(self.space)
+        if len({entry.id for entry in self.background}) != len(self.background):
+            raise ValueError("Duplicate background entry IDs")
+        for entry in self.background:
+            self.space.validate(entry.vector)
         self._validate_evaluations()
 
     def _validate_evaluations(self) -> None:

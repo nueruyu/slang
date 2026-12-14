@@ -69,6 +69,19 @@ The coarse sentence representation is composed from abstract meanings of word ca
 
 The first executable LOD experiment uses projected vectors, quantized groups and a bounded frontier of group combinations. Grouping is a search operation, not the creation of permanent concept identities. See [semantic LOD search](lod-search.md).
 
+## Three resolutions
+
+Semantic resolution controls which named axes and distinctions are retained.
+Temporal resolution controls the contiguous extent of a representation in the
+input or observation sequence; it does not mean the semantic attribute of time.
+Possibility resolution controls the granularity of candidate groups, without
+conflating different senses or discarding their identities on grouping.
+The three operations are related but independently meaningful: projection,
+ordered composition, and clustering. A dynamic temporal hierarchy can emerge
+from similarities of adjacent projected representations, rather than a fixed
+sentence partition. See [multiscale inference](multiscale-inference.md) for the
+current executable approximation.
+
 ## Composition
 
 Composition must preserve the roles and relationships that determine meaning. Simple vector addition or averaging would lose the distinction between:

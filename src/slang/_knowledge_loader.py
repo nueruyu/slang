@@ -11,7 +11,14 @@ from .inference import (
 )
 from .language import LexicalSense, Lexicon
 from .memory import EvaluationRule
-from .semantics import Axis, Concept, SemanticSpace, SemanticVector
+from .semantics import (
+    Axis,
+    BackgroundEntry,
+    CompositionProjection,
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+)
 
 
 class _AxisData(TypedDict):
@@ -51,6 +58,17 @@ class _EvaluationData(TypedDict):
     value_role: str
 
 
+class _ProjectionData(TypedDict):
+    left: NotRequired[dict[str, dict[str, float]]]
+    right: NotRequired[dict[str, dict[str, float]]]
+
+
+class _BackgroundData(TypedDict):
+    id: str
+    vector: dict[str, float]
+    span_length: NotRequired[int]
+
+
 class _KnowledgeData(TypedDict):
     axes: dict[str, _AxisData]
     concepts: dict[str, dict[str, float]]
@@ -59,6 +77,8 @@ class _KnowledgeData(TypedDict):
     evaluations: dict[str, _EvaluationData]
     scoring: NotRequired[dict[str, float]]
     unknown_predicate: str
+    composition_projection: NotRequired[_ProjectionData]
+    background: NotRequired[list[_BackgroundData]]
 
 
 def load_knowledge(path: str | Path) -> Knowledge:
@@ -106,4 +126,18 @@ def load_knowledge(path: str | Path) -> Knowledge:
         },
         scoring=ScoringPolicy(**data.get("scoring", {})),
         unknown_predicate=data["unknown_predicate"],
+        composition_projection=CompositionProjection(
+            left={
+                axis: SemanticVector(vector)
+                for axis, vector in data.get("composition_projection", {}).get("left", {}).items()
+            },
+            right={
+                axis: SemanticVector(vector)
+                for axis, vector in data.get("composition_projection", {}).get("right", {}).items()
+            },
+        ),
+        background=tuple(
+            BackgroundEntry(entry["id"], SemanticVector(entry["vector"]), entry.get("span_length"))
+            for entry in data.get("background", [])
+        ),
     )

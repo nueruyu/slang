@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from slang.semantics import SemanticExpression
+from slang.semantics import SemanticExpression, SemanticVector
 
 from ._memory import Memory
 from ._rule import EvaluationRule
@@ -20,13 +20,19 @@ def evaluate(
     rule: EvaluationRule,
     memory: Memory,
     unknown_predicate: str,
+    *,
+    vector: SemanticVector | None = None,
+    span_length: int | None = None,
 ) -> EvaluationResult:
     if expression.predicate != rule.predicate:
         raise ValueError("Evaluation rule does not match expression")
     subject = expression.arguments[rule.subject_role]
     if rule.operation == "assign":
         value = expression.arguments[rule.value_role]
-        previous = memory.assign(rule.relation, subject, value, expression)
+        previous = memory.assign(
+            rule.relation, subject, value, expression,
+            vector=vector, span_length=span_length,
+        )
         return EvaluationResult(rule, subject, previous, value, None)
 
     value = memory.lookup(rule.relation, subject)
