@@ -1,3 +1,8 @@
 {
-  "unknown_predicate": "unknown"
+  "symbols": {
+    "input": "@input",
+    "output": "@output",
+    "end": "@end"
+  },
+  "unknown_response": "unknown"
 }

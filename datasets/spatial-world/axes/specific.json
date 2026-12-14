@@ -1,0 +1,452 @@
+{
+  "detail_ball_sphere": {
+    "description": "Specific meaning of ball sphere",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_bat_equipment": {
+    "description": "Specific meaning of bat equipment",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_book_object": {
+    "description": "Specific meaning of book object",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_phone": {
+    "description": "Specific meaning of phone",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_lamp": {
+    "description": "Specific meaning of lamp",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_chair": {
+    "description": "Specific meaning of chair",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_table": {
+    "description": "Specific meaning of table",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_cup": {
+    "description": "Specific meaning of cup",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_key_lock": {
+    "description": "Specific meaning of key lock",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_glass_vessel": {
+    "description": "Specific meaning of glass vessel",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_bottle": {
+    "description": "Specific meaning of bottle",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_coin": {
+    "description": "Specific meaning of coin",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_crane_machine": {
+    "description": "Specific meaning of crane machine",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_hammer": {
+    "description": "Specific meaning of hammer",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_bass_instrument": {
+    "description": "Specific meaning of bass instrument",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_drum": {
+    "description": "Specific meaning of drum",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_guitar": {
+    "description": "Specific meaning of guitar",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_mouse_device": {
+    "description": "Specific meaning of mouse device",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_seal_stamp": {
+    "description": "Specific meaning of seal stamp",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_notebook": {
+    "description": "Specific meaning of notebook",
+    "vector": {
+      "artifact": 1
+    }
+  },
+  "detail_apple": {
+    "description": "Specific meaning of apple",
+    "vector": {
+      "food": 1
+    }
+  },
+  "detail_orange_fruit": {
+    "description": "Specific meaning of orange fruit",
+    "vector": {
+      "food": 1
+    }
+  },
+  "detail_alice": {
+    "description": "Specific meaning of alice",
+    "vector": {
+      "person": 1
+    }
+  },
+  "detail_bob": {
+    "description": "Specific meaning of bob",
+    "vector": {
+      "person": 1
+    }
+  },
+  "detail_horse": {
+    "description": "Specific meaning of horse",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_rabbit": {
+    "description": "Specific meaning of rabbit",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_bird": {
+    "description": "Specific meaning of bird",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_bear": {
+    "description": "Specific meaning of bear",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_bat_animal": {
+    "description": "Specific meaning of bat animal",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_mouse_animal": {
+    "description": "Specific meaning of mouse animal",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_fish": {
+    "description": "Specific meaning of fish",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_crane_bird": {
+    "description": "Specific meaning of crane bird",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_bass_fish": {
+    "description": "Specific meaning of bass fish",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_seal_animal": {
+    "description": "Specific meaning of seal animal",
+    "vector": {
+      "animal": 1
+    }
+  },
+  "detail_plant_organism": {
+    "description": "Specific meaning of plant organism",
+    "vector": {
+      "plant_life": 1
+    }
+  },
+  "detail_rose_flower": {
+    "description": "Specific meaning of rose flower",
+    "vector": {
+      "plant_life": 1
+    }
+  },
+  "detail_kitchen": {
+    "description": "Specific meaning of kitchen",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_bedroom": {
+    "description": "Specific meaning of bedroom",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_room": {
+    "description": "Specific meaning of room",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_garden": {
+    "description": "Specific meaning of garden",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_park_place": {
+    "description": "Specific meaning of park place",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_cave": {
+    "description": "Specific meaning of cave",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_forest": {
+    "description": "Specific meaning of forest",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_workshop": {
+    "description": "Specific meaning of workshop",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_garage": {
+    "description": "Specific meaning of garage",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_factory": {
+    "description": "Specific meaning of factory",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_river": {
+    "description": "Specific meaning of river",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_pond": {
+    "description": "Specific meaning of pond",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_wetland": {
+    "description": "Specific meaning of wetland",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_bank_riverside": {
+    "description": "Specific meaning of bank riverside",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_office": {
+    "description": "Specific meaning of office",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_library": {
+    "description": "Specific meaning of library",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_bank_building": {
+    "description": "Specific meaning of bank building",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_school": {
+    "description": "Specific meaning of school",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_a": {
+    "description": "Specific meaning of a",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_b": {
+    "description": "Specific meaning of b",
+    "vector": {
+      "location": 1
+    }
+  },
+  "detail_move": {
+    "description": "Specific meaning of move",
+    "vector": {
+      "spatial_change": 1
+    }
+  },
+  "detail_park_action": {
+    "description": "Specific meaning of park action",
+    "vector": {
+      "spatial_change": 1
+    }
+  },
+  "detail_book_reserve": {
+    "description": "Specific meaning of book reserve",
+    "vector": {
+      "verbal": 1
+    }
+  },
+  "detail_box_action": {
+    "description": "Specific meaning of box action",
+    "vector": {
+      "verbal": 1
+    }
+  },
+  "detail_red": {
+    "description": "Specific meaning of red",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_blue": {
+    "description": "Specific meaning of blue",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_green": {
+    "description": "Specific meaning of green",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_yellow": {
+    "description": "Specific meaning of yellow",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_black": {
+    "description": "Specific meaning of black",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_white": {
+    "description": "Specific meaning of white",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_orange_color": {
+    "description": "Specific meaning of orange color",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_rose_color": {
+    "description": "Specific meaning of rose color",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_gold_color": {
+    "description": "Specific meaning of gold color",
+    "vector": {
+      "color_value": 1
+    }
+  },
+  "detail_hard_difficult": {
+    "description": "Specific meaning of hard difficult",
+    "vector": {
+      "attribute": 1
+    }
+  },
+  "detail_key_importance": {
+    "description": "Specific meaning of key importance",
+    "vector": {
+      "attribute": 1
+    }
+  },
+  "detail_at": {
+    "description": "Specific meaning of at",
+    "vector": {
+      "current_location": 1
+    }
+  },
+  "detail_in": {
+    "description": "Specific meaning of in",
+    "vector": {
+      "current_location": 1
+    }
+  },
+  "detail_glass_material": {
+    "description": "Specific meaning of glass material",
+    "vector": {
+      "material": 1
+    }
+  },
+  "detail_gold_metal": {
+    "description": "Specific meaning of gold metal",
+    "vector": {
+      "material": 1
+    }
+  }
+}

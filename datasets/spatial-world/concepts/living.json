@@ -42,7 +42,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 1,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_alice": 1
   },
   "bob": {
     "nominal": 1,
@@ -57,7 +58,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 1,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bob": 1
   },
   "dog": {
     "nominal": 1,
@@ -102,7 +104,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 1
+    "context_garden": 1,
+    "detail_horse": 1
   },
   "bird": {
     "nominal": 1,
@@ -117,7 +120,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bird": 1
   },
   "fish": {
     "nominal": 1,
@@ -132,7 +136,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_fish": 1
   },
   "bear": {
     "nominal": 1,
@@ -147,7 +152,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bear": 1
   },
   "bat_animal": {
     "nominal": 1,
@@ -162,7 +168,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bat_animal": 1
   },
   "crane_bird": {
     "nominal": 1,
@@ -177,7 +184,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_crane_bird": 1
   },
   "bass_fish": {
     "nominal": 1,
@@ -192,7 +200,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bass_fish": 1
   },
   "mouse_animal": {
     "nominal": 1,
@@ -207,7 +216,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_mouse_animal": 1
   },
   "seal_animal": {
     "nominal": 1,
@@ -222,7 +232,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_seal_animal": 1
   },
   "plant_organism": {
     "nominal": 1,
@@ -237,7 +248,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 1
+    "context_garden": 1,
+    "detail_plant_organism": 1
   },
   "rose_flower": {
     "nominal": 1,
@@ -252,7 +264,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 1
+    "context_garden": 1,
+    "detail_rose_flower": 1
   },
   "frog": {
     "nominal": 1,
@@ -282,6 +295,7 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 1
+    "context_garden": 1,
+    "detail_rabbit": 1
   }
 }

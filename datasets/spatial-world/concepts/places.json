@@ -12,7 +12,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 1,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_kitchen": 1
   },
   "bedroom": {
     "nominal": 1,
@@ -27,7 +28,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 1,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bedroom": 1
   },
   "garden": {
     "nominal": 1,
@@ -42,7 +44,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 1
+    "context_garden": 1,
+    "detail_garden": 1
   },
   "cave": {
     "nominal": 1,
@@ -57,7 +60,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_cave": 1
   },
   "stadium": {
     "nominal": 1,
@@ -87,7 +91,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_workshop": 1
   },
   "river": {
     "nominal": 1,
@@ -102,7 +107,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_river": 1
   },
   "pond": {
     "nominal": 1,
@@ -117,7 +123,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_pond": 1
   },
   "office": {
     "nominal": 1,
@@ -132,7 +139,8 @@
     "context_music": 0,
     "context_office": 1,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_office": 1
   },
   "library": {
     "nominal": 1,
@@ -147,7 +155,8 @@
     "context_music": 0,
     "context_office": 1,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_library": 1
   },
   "harbor": {
     "nominal": 1,
@@ -177,7 +186,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_garage": 1
   },
   "field": {
     "nominal": 1,
@@ -207,7 +217,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_forest": 1
   },
   "wetland": {
     "nominal": 1,
@@ -222,7 +233,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_wetland": 1
   },
   "bank_riverside": {
     "nominal": 1,
@@ -237,7 +249,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bank_riverside": 1
   },
   "bank_building": {
     "nominal": 1,
@@ -252,7 +265,8 @@
     "context_music": 0,
     "context_office": 1,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_bank_building": 1
   },
   "factory": {
     "nominal": 1,
@@ -267,7 +281,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_factory": 1
   },
   "school": {
     "nominal": 1,
@@ -282,7 +297,8 @@
     "context_music": 0,
     "context_office": 1,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_school": 1
   },
   "studio": {
     "nominal": 1,
@@ -312,7 +328,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 1
+    "context_garden": 1,
+    "detail_park_place": 1
   },
   "room": {
     "nominal": 1,
@@ -327,7 +344,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 1,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_room": 1
   },
   "a": {
     "nominal": 1,
@@ -342,7 +360,8 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_a": 1
   },
   "b": {
     "nominal": 1,
@@ -357,6 +376,7 @@
     "context_music": 0,
     "context_office": 0,
     "context_household": 0,
-    "context_garden": 0
+    "context_garden": 0,
+    "detail_b": 1
   }
 }

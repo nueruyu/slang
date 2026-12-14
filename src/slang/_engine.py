@@ -1,24 +1,19 @@
 from dataclasses import dataclass
+from typing import Literal
 
 from ._knowledge import Knowledge
-from .inference import (
-    InferenceResult,
-    LodSearchPolicy,
-    MultiscaleSearchPolicy,
-    generate,
-    infer,
-    infer_multiscale,
-)
+from .inference import InferencePolicy, Prediction, Predictor
 from .language import tokenize
-from .memory import EvaluationResult, Memory, evaluate
-from .semantics import BackgroundIndex, SemanticExpression
+from .memory import Memory, certain
 
 
 @dataclass(frozen=True)
 class TurnResult:
-    inference: InferenceResult
-    evaluation: EvaluationResult | None
     output: str | None
+    concepts: tuple[str, ...]
+    predictions: tuple[Prediction, ...]
+    termination: Literal["end", "abstained", "limit", "unknown_input"]
+    unrecognized_words: tuple[str, ...] = ()
 
 
 class Engine:
@@ -27,58 +22,50 @@ class Engine:
         knowledge: Knowledge,
         memory: Memory | None = None,
         *,
-        lod: LodSearchPolicy | None = None,
-        multiscale: MultiscaleSearchPolicy | None = None,
+        policy: InferencePolicy = InferencePolicy(),
     ) -> None:
-        if lod is not None and multiscale is not None:
-            raise ValueError("Select only one search strategy")
         self.knowledge = knowledge
-        self.multiscale = multiscale
-        self._background = BackgroundIndex(knowledge.background)
-        self.lod = lod
+        self.policy = policy
         self.memory = memory if memory is not None else Memory()
-
-    def interpret(self, text: str) -> InferenceResult:
-        words = tokenize(text)
-        if self.multiscale is not None:
-            return infer_multiscale(
-                words,
-                self.knowledge.lexicon,
-                self.knowledge.concepts,
-                self.knowledge.space,
-                self.knowledge.compositions,
-                self.knowledge.scoring,
-                policy=self.multiscale,
-                projection=self.knowledge.composition_projection,
-                background=(self._background, self.memory.background),
-            )
-        return infer(
-            words,
-            self.knowledge.lexicon,
-            self.knowledge.concepts,
-            self.knowledge.space,
-            self.knowledge.compositions,
-            self.knowledge.scoring,
-            lod=self.lod,
+        self._predictor = Predictor(
+            knowledge.space, knowledge.concepts, knowledge.background,
+            knowledge.symbols, knowledge.composition_projection, policy,
         )
 
-    def generate(self, expression: SemanticExpression) -> str:
-        return generate(expression, self.knowledge.lexicon, self.knowledge.compositions)
+    def _finish(
+        self,
+        concepts: tuple[str, ...],
+        predictions: tuple[Prediction, ...],
+        termination: Literal["end", "abstained", "limit", "unknown_input"],
+        unknown: tuple[str, ...] = (),
+    ) -> TurnResult:
+        self.memory.append_output(concepts, self.knowledge.symbols)
+        output = " ".join(self.knowledge.lexicon.realize(key) for key in concepts)
+        return TurnResult(output or None, concepts, predictions, termination, unknown)
 
     def interact(self, text: str) -> TurnResult:
-        inference = self.interpret(text)
-        if inference.selected is None:
-            output = self.generate(SemanticExpression(self.knowledge.unknown_predicate, {}))
-            return TurnResult(inference, None, output)
+        words = tokenize(text)
+        choices = tuple(self.knowledge.lexicon.lookup(word) for word in words)
+        unknown = tuple(word for word, senses in zip(words, choices, strict=True) if not senses)
+        self.memory.append_input(choices, self.knowledge.symbols)
+        fallback = (self.knowledge.unknown_response,)
+        if unknown:
+            return self._finish(fallback, (), "unknown_input", unknown)
 
-        expression = inference.selected.expression
-        rule = self.knowledge.evaluations.get(expression.predicate)
-        if rule is None:
-            return TurnResult(inference, None, None)
-        evaluation = evaluate(
-            expression, rule, self.memory, self.knowledge.unknown_predicate,
-            vector=inference.selected.vector,
-            span_length=len(inference.selected.senses),
-        )
-        output = self.generate(evaluation.output) if evaluation.output is not None else None
-        return TurnResult(inference, evaluation, output)
+        context = self.memory.context(self.policy.context_limit)
+        output: list[str] = []
+        predictions: list[Prediction] = []
+        for _ in range(self.policy.max_output_tokens + 1):
+            prediction = self._predictor.predict(context)
+            predictions.append(prediction)
+            if prediction.selected is None:
+                return self._finish(fallback, tuple(predictions), "abstained")
+            concept = prediction.selected.concept_id
+            if concept == self.knowledge.symbols.end:
+                return self._finish(tuple(output), tuple(predictions), "end")
+            if len(output) == self.policy.max_output_tokens:
+                break
+            output.append(concept)
+            context = (*context, certain(concept))[-self.policy.context_limit:]
+
+        return self._finish(fallback, tuple(predictions), "limit")

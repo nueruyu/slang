@@ -1,19 +1,12 @@
 import json
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict, cast
+from typing import NotRequired, TypedDict, cast
 
 from ._knowledge import Knowledge
-from .inference import (
-    CompositionRelation,
-    CompositionRule,
-    CompositionSlot,
-    ScoringPolicy,
-)
 from .language import LexicalSense, Lexicon
-from .memory import EvaluationRule
+from .memory import DialogueSymbols, Observation, ObservationTurn
 from .semantics import (
     Axis,
-    BackgroundEntry,
     CompositionProjection,
     Concept,
     SemanticSpace,
@@ -31,31 +24,20 @@ class _SenseData(TypedDict):
     prior: float
 
 
-class _SlotData(TypedDict):
-    target: dict[str, float]
-    role: NotRequired[str]
-    canonical_concept: NotRequired[str]
+class _SymbolData(TypedDict):
+    input: str
+    output: str
+    end: str
 
 
-class _RelationData(TypedDict):
-    left_role: str
-    right_role: str
-    axes: list[str]
-    weight: NotRequired[float]
+class _TurnData(TypedDict):
+    input: list[str]
+    output: list[str]
 
 
-class _CompositionData(TypedDict):
+class _ObservationData(TypedDict):
     id: str
-    predicate: str
-    slots: list[_SlotData]
-    relations: NotRequired[list[_RelationData]]
-
-
-class _EvaluationData(TypedDict):
-    operation: Literal["assign", "query"]
-    relation: str
-    subject_role: str
-    value_role: str
+    turns: list[_TurnData]
 
 
 class _ProjectionData(TypedDict):
@@ -63,22 +45,14 @@ class _ProjectionData(TypedDict):
     right: NotRequired[dict[str, dict[str, float]]]
 
 
-class _BackgroundData(TypedDict):
-    id: str
-    vector: dict[str, float]
-    span_length: NotRequired[int]
-
-
 class _KnowledgeData(TypedDict):
     axes: dict[str, _AxisData]
     concepts: dict[str, dict[str, float]]
     lexicon: dict[str, list[_SenseData]]
-    compositions: list[_CompositionData]
-    evaluations: dict[str, _EvaluationData]
-    scoring: NotRequired[dict[str, float]]
-    unknown_predicate: str
+    symbols: _SymbolData
+    unknown_response: str
+    background: list[_ObservationData]
     composition_projection: NotRequired[_ProjectionData]
-    background: NotRequired[list[_BackgroundData]]
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -120,12 +94,9 @@ def _read_object_sections(directory: Path) -> dict[str, object]:
     return result
 
 
-def _read_list_sections(directory: Path, *, required: bool) -> list[object]:
+def _read_observations(directory: Path) -> list[object]:
     result: list[object] = []
-    paths = sorted(directory.rglob("*.json"))
-    if required and not paths:
-        raise ValueError(f"No knowledge fragments in {directory}")
-    for path in paths:
+    for path in sorted(directory.rglob("*.json")):
         entries = _read_json(path)
         if not isinstance(entries, list):
             raise ValueError(f"Expected a JSON array in {path}")
@@ -135,27 +106,27 @@ def _read_list_sections(directory: Path, *, required: bool) -> list[object]:
 
 def _read_directory(directory: Path) -> dict[str, object]:
     manifest = _read_object(directory / "knowledge.json")
-    if set(manifest) != {"unknown_predicate"}:
-        raise ValueError("Directory knowledge.json must define only unknown_predicate")
+    if set(manifest) != {"symbols", "unknown_response"}:
+        raise ValueError("Directory manifest must define symbols and unknown_response")
+    projection = directory / "composition_projection.json"
     return {
         **manifest,
         "axes": _read_object_sections(directory / "axes"),
         "concepts": _read_object_sections(directory / "concepts"),
         "lexicon": _read_object_sections(directory / "lexicon"),
-        "compositions": _read_list_sections(directory / "compositions", required=True),
-        "evaluations": _read_object(directory / "evaluations.json"),
-        "background": _read_list_sections(directory / "background", required=False),
-        **{
-            name: _read_object(directory / f"{name}.json")
-            for name in ("scoring", "composition_projection")
-            if (directory / f"{name}.json").exists()
-        },
+        "background": _read_observations(directory / "background"),
+        "composition_projection": _read_object(projection) if projection.exists() else {},
     }
 
 
 def load_knowledge(path: str | Path) -> Knowledge:
     path = Path(path)
     raw = _read_directory(path) if path.is_dir() else _read_object(path)
+    if set(raw) - {
+        "axes", "concepts", "lexicon", "symbols", "unknown_response",
+        "background", "composition_projection",
+    }:
+        raise ValueError("Unsupported knowledge fields")
     data = cast(_KnowledgeData, raw)
     return Knowledge(
         space=SemanticSpace([
@@ -170,36 +141,18 @@ def load_knowledge(path: str | Path) -> Knowledge:
             word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
             for word, senses in data["lexicon"].items()
         }),
-        compositions=tuple(
-            CompositionRule(
-                rule["id"],
-                rule["predicate"],
+        symbols=DialogueSymbols(**data["symbols"]),
+        unknown_response=data["unknown_response"],
+        background=tuple(
+            Observation(
+                item["id"],
                 tuple(
-                    CompositionSlot(
-                        SemanticVector(slot["target"]),
-                        slot.get("role"),
-                        slot.get("canonical_concept"),
-                    )
-                    for slot in rule["slots"]
-                ),
-                tuple(
-                    CompositionRelation(
-                        relation["left_role"],
-                        relation["right_role"],
-                        tuple(relation["axes"]),
-                        relation.get("weight", 1.0),
-                    )
-                    for relation in rule.get("relations", [])
+                    ObservationTurn(tuple(turn["input"]), tuple(turn["output"]))
+                    for turn in item["turns"]
                 ),
             )
-            for rule in data["compositions"]
+            for item in data["background"]
         ),
-        evaluations={
-            predicate: EvaluationRule(predicate, **rule)
-            for predicate, rule in data["evaluations"].items()
-        },
-        scoring=ScoringPolicy(**data.get("scoring", {})),
-        unknown_predicate=data["unknown_predicate"],
         composition_projection=CompositionProjection(
             left={
                 axis: SemanticVector(vector)
@@ -209,9 +162,5 @@ def load_knowledge(path: str | Path) -> Knowledge:
                 axis: SemanticVector(vector)
                 for axis, vector in data.get("composition_projection", {}).get("right", {}).items()
             },
-        ),
-        background=tuple(
-            BackgroundEntry(entry["id"], SemanticVector(entry["vector"]), entry.get("span_length"))
-            for entry in data.get("background", [])
         ),
     )

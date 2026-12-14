@@ -8,24 +8,10 @@
     "turns": [
       {
         "text": "crane belongs in wetland",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "crane_bird",
-            "location": "wetland"
-          }
-        },
         "output": null
       },
       {
         "text": "crane belongs in factory",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "crane_machine",
-            "location": "factory"
-          }
-        },
         "output": null
       }
     ]
@@ -39,24 +25,10 @@
     "turns": [
       {
         "text": "bass belongs in pond",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "bass_fish",
-            "location": "pond"
-          }
-        },
         "output": null
       },
       {
         "text": "bass belongs in studio",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "bass_instrument",
-            "location": "studio"
-          }
-        },
         "output": null
       }
     ]
@@ -70,24 +42,10 @@
     "turns": [
       {
         "text": "mouse belongs in forest",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "mouse_animal",
-            "location": "forest"
-          }
-        },
         "output": null
       },
       {
         "text": "mouse belongs in office",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "mouse_device",
-            "location": "office"
-          }
-        },
         "output": null
       }
     ]
@@ -101,24 +59,10 @@
     "turns": [
       {
         "text": "seal belongs in river",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "seal_animal",
-            "location": "river"
-          }
-        },
         "output": null
       },
       {
         "text": "seal belongs in office",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "seal_stamp",
-            "location": "office"
-          }
-        },
         "output": null
       }
     ]
@@ -132,7 +76,6 @@
     "turns": [
       {
         "text": "coin at bank",
-        "expression": null,
         "output": "unknown"
       }
     ]
@@ -146,7 +89,6 @@
     "turns": [
       {
         "text": "bat at room",
-        "expression": null,
         "output": "unknown"
       }
     ]
@@ -160,7 +102,6 @@
     "turns": [
       {
         "text": "where is crane?",
-        "expression": null,
         "output": "unknown"
       }
     ]
@@ -174,7 +115,6 @@
     "turns": [
       {
         "text": "mouse is white",
-        "expression": null,
         "output": "unknown"
       }
     ]
@@ -187,23 +127,10 @@
     "turns": [
       {
         "text": "light at room",
-        "expression": {
-          "predicate": "at",
-          "arguments": {
-            "entity": "lamp",
-            "location": "room"
-          }
-        },
         "output": null
       },
       {
         "text": "light where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "lamp"
-          }
-        },
         "output": "lamp at room"
       }
     ]
@@ -217,44 +144,18 @@
     "turns": [
       {
         "text": "rose is rose",
-        "expression": {
-          "predicate": "color_predicate",
-          "arguments": {
-            "entity": "rose_flower",
-            "value": "rose_color"
-          }
-        },
         "output": null
       },
       {
         "text": "rose what-color?",
-        "expression": {
-          "predicate": "color_where",
-          "arguments": {
-            "entity": "rose_flower"
-          }
-        },
         "output": "rose is rose"
       },
       {
         "text": "coin is gold",
-        "expression": {
-          "predicate": "color_predicate",
-          "arguments": {
-            "entity": "coin",
-            "value": "gold_color"
-          }
-        },
         "output": null
       },
       {
         "text": "coin what-color?",
-        "expression": {
-          "predicate": "color_where",
-          "arguments": {
-            "entity": "coin"
-          }
-        },
         "output": "coin is gold"
       }
     ]
@@ -267,23 +168,10 @@
     "turns": [
       {
         "text": "rabbit at park",
-        "expression": {
-          "predicate": "at",
-          "arguments": {
-            "entity": "rabbit",
-            "location": "park_place"
-          }
-        },
         "output": null
       },
       {
         "text": "rabbit where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "rabbit"
-          }
-        },
         "output": "rabbit at park"
       }
     ]
@@ -296,44 +184,18 @@
     "turns": [
       {
         "text": "glass at kitchen",
-        "expression": {
-          "predicate": "at",
-          "arguments": {
-            "entity": "glass_vessel",
-            "location": "kitchen"
-          }
-        },
         "output": null
       },
       {
         "text": "key at office",
-        "expression": {
-          "predicate": "at",
-          "arguments": {
-            "entity": "key_lock",
-            "location": "office"
-          }
-        },
         "output": null
       },
       {
         "text": "glass where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "glass_vessel"
-          }
-        },
         "output": "glass at kitchen"
       },
       {
         "text": "key where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "key_lock"
-          }
-        },
         "output": "key at office"
       }
     ]
@@ -347,66 +209,26 @@
     "turns": [
       {
         "text": "notebook travel to harbor",
-        "expression": {
-          "predicate": "move",
-          "arguments": {
-            "entity": "notebook",
-            "location": "harbor"
-          }
-        },
         "output": null
       },
       {
         "text": "rabbit move from forest to school",
-        "expression": {
-          "predicate": "move",
-          "arguments": {
-            "entity": "rabbit",
-            "location": "school",
-            "origin": "forest"
-          }
-        },
         "output": null
       },
       {
         "text": "drum is at library",
-        "expression": {
-          "predicate": "at",
-          "arguments": {
-            "entity": "drum",
-            "location": "library"
-          }
-        },
         "output": null
       },
       {
         "text": "where is notebook?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "notebook"
-          }
-        },
         "output": "notebook at harbor"
       },
       {
         "text": "rabbit where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "rabbit"
-          }
-        },
         "output": "rabbit at school"
       },
       {
         "text": "drum where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "drum"
-          }
-        },
         "output": "drum at library"
       }
     ]
@@ -420,23 +242,10 @@
     "turns": [
       {
         "text": "fish moved to office",
-        "expression": {
-          "predicate": "move",
-          "arguments": {
-            "entity": "fish",
-            "location": "office"
-          }
-        },
         "output": null
       },
       {
         "text": "where is fish?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "fish"
-          }
-        },
         "output": "fish at office"
       }
     ]
@@ -450,18 +259,10 @@
     "turns": [
       {
         "text": "bat belongs in field",
-        "expression": {
-          "predicate": "belong",
-          "arguments": {
-            "entity": "bat_equipment",
-            "location": "field"
-          }
-        },
         "output": null
       },
       {
         "text": "crane belongs in harbor",
-        "expression": null,
         "output": "unknown"
       }
     ]
@@ -475,44 +276,18 @@
     "turns": [
       {
         "text": "the teacher is at the library",
-        "expression": {
-          "predicate": "at",
-          "arguments": {
-            "entity": "teacher",
-            "location": "library"
-          }
-        },
         "output": null
       },
       {
         "text": "where is the teacher?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "teacher"
-          }
-        },
         "output": "teacher at library"
       },
       {
         "text": "the dog moves to the forest",
-        "expression": {
-          "predicate": "move",
-          "arguments": {
-            "entity": "dog",
-            "location": "forest"
-          }
-        },
         "output": null
       },
       {
         "text": "dog where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "dog"
-          }
-        },
         "output": "dog at forest"
       }
     ]
@@ -525,27 +300,22 @@
     "turns": [
       {
         "text": "blue move to kitchen",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "bedroom move to pond",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "ball move to guitar",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "coin is hard",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "ball where kitchen",
-        "expression": null,
         "output": "unknown"
       }
     ]
@@ -559,22 +329,18 @@
     "turns": [
       {
         "text": "the child picked up the ball",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "where did the child go",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "ball and box at kitchen",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "ball is not red",
-        "expression": null,
         "output": "unknown"
       }
     ]
@@ -588,28 +354,14 @@
     "turns": [
       {
         "text": "dog at garden",
-        "expression": {
-          "predicate": "at",
-          "arguments": {
-            "entity": "dog",
-            "location": "garden"
-          }
-        },
         "output": null
       },
       {
         "text": "dog move to red",
-        "expression": null,
         "output": "unknown"
       },
       {
         "text": "dog where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "dog"
-          }
-        },
         "output": "dog at garden"
       }
     ]
@@ -623,54 +375,22 @@
     "turns": [
       {
         "text": "chair is black",
-        "expression": {
-          "predicate": "color_predicate",
-          "arguments": {
-            "entity": "chair",
-            "value": "black"
-          }
-        },
         "output": null
       },
       {
         "text": "table is yellow",
-        "expression": {
-          "predicate": "color_predicate",
-          "arguments": {
-            "entity": "table",
-            "value": "yellow"
-          }
-        },
         "output": null
       },
       {
         "text": "chair what-color?",
-        "expression": {
-          "predicate": "color_where",
-          "arguments": {
-            "entity": "chair"
-          }
-        },
         "output": "chair is black"
       },
       {
         "text": "table what-color?",
-        "expression": {
-          "predicate": "color_where",
-          "arguments": {
-            "entity": "table"
-          }
-        },
         "output": "table is yellow"
       },
       {
         "text": "table where?",
-        "expression": {
-          "predicate": "where",
-          "arguments": {
-            "entity": "table"
-          }
-        },
         "output": "unknown"
       }
     ]

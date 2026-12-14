@@ -19,10 +19,9 @@ def _split_minimal_world(directory: Path) -> Path:
         first, *rest = entries.items()
         _write(directory / name / "first.json", dict([first]))
         _write(directory / name / "nested/rest.json", dict(rest))
-    for name in ("compositions", "background"):
-        _write(directory / name / "entries.json", knowledge.pop(name))
-    for name in ("evaluations", "scoring", "composition_projection"):
-        _write(directory / f"{name}.json", knowledge.pop(name))
+    _write(directory / "background/entries.json", knowledge.pop("background"))
+    if "composition_projection" in knowledge:
+        _write(directory / "composition_projection.json", knowledge.pop("composition_projection"))
     _write(directory / "knowledge.json", knowledge)
     return source
 
@@ -35,9 +34,8 @@ def test_directory_preserves_single_file_knowledge(tmp_path: Path) -> None:
     assert actual.space.axes == reference.space.axes
     assert actual.concepts == reference.concepts
     assert actual.lexicon.entries == reference.lexicon.entries
-    assert actual.compositions == reference.compositions
-    assert actual.evaluations == reference.evaluations
-    assert actual.scoring == reference.scoring
+    assert actual.symbols == reference.symbols
+    assert actual.unknown_response == reference.unknown_response
     assert actual.background == reference.background
     assert actual.composition_projection == reference.composition_projection
 
@@ -54,7 +52,7 @@ def test_duplicate_fragment_ids_are_rejected(tmp_path: Path) -> None:
 def test_duplicate_json_keys_are_rejected(tmp_path: Path) -> None:
     _split_minimal_world(tmp_path)
     path = tmp_path / "knowledge.json"
-    path.write_text('{"unknown_predicate":"unknown","unknown_predicate":"other"}')
+    path.write_text('{"unknown_response":"unknown","unknown_response":"other"}')
 
-    with pytest.raises(ValueError, match="Duplicate JSON key: unknown_predicate"):
+    with pytest.raises(ValueError, match="Duplicate JSON key: unknown_response"):
         load_knowledge(tmp_path)

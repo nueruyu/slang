@@ -11,8 +11,9 @@
   re-exported by a package facade. Import across packages through their
   `__init__.py` entry points. Directly imported modules, such as `cli.py`,
   have no leading underscore. Declare public exports with `__all__`.
-- Preserve explicit, editable semantic axes, relations, rules and score
-  contributions. Never hard-code example vocabulary or world rules in the engine.
+- Preserve explicit, editable semantic axes, observations and score contributions.
+  Do not introduce fixed sentence schemas, special world operations, or
+  hand-written answer rules, even as model data. Test general scoring first.
 - Keep numeric operations in semantics, language mappings in language,
   candidate search in inference, memory operations in memory, and wiring in the
   engine. Use ordinary functions for stateless computations.

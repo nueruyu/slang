@@ -123,16 +123,28 @@
         "speech_act": 1
       }
     },
-    "left_object": {
-      "description": "Physical object contributed by the left constituent",
+    "boundary_input": {
+      "description": "Dialogue input boundary (control signal, not a world concept)",
+      "vector": {}
+    },
+    "boundary_output": {
+      "description": "Dialogue output boundary (control signal, not a world concept)",
+      "vector": {}
+    },
+    "boundary_end": {
+      "description": "Dialogue end boundary (control signal, not a world concept)",
+      "vector": {}
+    },
+    "place_a": {
+      "description": "Location a",
       "vector": {
-        "entity": 1
+        "location": 1
       }
     },
-    "right_location": {
-      "description": "Location contributed by the right constituent",
+    "place_b": {
+      "description": "Location b",
       "vector": {
-        "spatial": 1
+        "location": 1
       }
     }
   },
@@ -145,12 +157,14 @@
     "a": {
       "nominal": 1,
       "physical_object": 0,
-      "location": 1
+      "location": 1,
+      "place_a": 1
     },
     "b": {
       "nominal": 1,
       "physical_object": 0,
-      "location": 1
+      "location": 1,
+      "place_b": 1
     },
     "move": {
       "verbal": 1,
@@ -176,6 +190,15 @@
     },
     "unknown": {
       "unknown_response": 1
+    },
+    "@input": {
+      "boundary_input": 1
+    },
+    "@output": {
+      "boundary_output": 1
+    },
+    "@end": {
+      "boundary_end": 1
     }
   },
   "lexicon": {
@@ -234,207 +257,148 @@
       }
     ]
   },
-  "compositions": [
-    {
-      "id": "movement_with_origin",
-      "predicate": "move",
-      "slots": [
-        {
-          "target": {
-            "nominal": 1,
-            "physical_object": 1
-          },
-          "role": "entity"
-        },
-        {
-          "target": {
-            "verbal": 1,
-            "spatial_change": 1
-          },
-          "canonical_concept": "move"
-        },
-        {
-          "target": {
-            "relational": 1,
-            "origin": 1
-          },
-          "canonical_concept": "from"
-        },
-        {
-          "target": {
-            "nominal": 1,
-            "location": 1
-          },
-          "role": "origin"
-        },
-        {
-          "target": {
-            "relational": 1,
-            "destination": 1
-          },
-          "canonical_concept": "to"
-        },
-        {
-          "target": {
-            "nominal": 1,
-            "location": 1
-          },
-          "role": "location"
-        }
-      ]
-    },
-    {
-      "id": "movement_to_destination",
-      "predicate": "move",
-      "slots": [
-        {
-          "target": {
-            "nominal": 1,
-            "physical_object": 1
-          },
-          "role": "entity"
-        },
-        {
-          "target": {
-            "verbal": 1,
-            "spatial_change": 1
-          },
-          "canonical_concept": "move"
-        },
-        {
-          "target": {
-            "relational": 1,
-            "destination": 1
-          },
-          "canonical_concept": "to"
-        },
-        {
-          "target": {
-            "nominal": 1,
-            "location": 1
-          },
-          "role": "location"
-        }
-      ]
-    },
-    {
-      "id": "location_statement",
-      "predicate": "at",
-      "slots": [
-        {
-          "target": {
-            "nominal": 1,
-            "physical_object": 1
-          },
-          "role": "entity"
-        },
-        {
-          "target": {
-            "relational": 1,
-            "current_location": 1
-          },
-          "canonical_concept": "at"
-        },
-        {
-          "target": {
-            "nominal": 1,
-            "location": 1
-          },
-          "role": "location"
-        }
-      ]
-    },
-    {
-      "id": "location_question",
-      "predicate": "where",
-      "slots": [
-        {
-          "target": {
-            "nominal": 1,
-            "physical_object": 1
-          },
-          "role": "entity"
-        },
-        {
-          "target": {
-            "interrogative": 1,
-            "location_query": 1
-          },
-          "canonical_concept": "where"
-        }
-      ]
-    },
-    {
-      "id": "unknown_response",
-      "predicate": "unknown",
-      "slots": [
-        {
-          "target": {
-            "unknown_response": 1
-          },
-          "canonical_concept": "unknown"
-        }
-      ]
-    }
-  ],
-  "evaluations": {
-    "move": {
-      "operation": "assign",
-      "relation": "at",
-      "subject_role": "entity",
-      "value_role": "location"
-    },
-    "at": {
-      "operation": "assign",
-      "relation": "at",
-      "subject_role": "entity",
-      "value_role": "location"
-    },
-    "where": {
-      "operation": "query",
-      "relation": "at",
-      "subject_role": "entity",
-      "value_role": "location"
-    }
+  "symbols": {
+    "input": "@input",
+    "output": "@output",
+    "end": "@end"
   },
-  "scoring": {
-    "semantic_weight": 4,
-    "coarse_weight": 0.25,
-    "max_slot_error": 0.4,
-    "ambiguity_margin": 1e-9
-  },
-  "unknown_predicate": "unknown",
-  "composition_projection": {
-    "left": {
-      "physical_object": {
-        "physical_object": 1,
-        "left_object": 1
-      }
-    },
-    "right": {
-      "location": {
-        "location": 1,
-        "right_location": 1
-      }
-    }
-  },
+  "unknown_response": "unknown",
   "background": [
     {
-      "id": "movement_pattern",
-      "span_length": 4,
-      "vector": {
-        "physical_object": 1,
-        "spatial_change": 1,
-        "location": 1
-      }
+      "id": "unobserved",
+      "turns": [
+        {
+          "input": [
+            "ball",
+            "where"
+          ],
+          "output": [
+            "unknown"
+          ]
+        }
+      ]
     },
     {
-      "id": "location_question_pattern",
-      "span_length": 2,
-      "vector": {
-        "physical_object": 1,
-        "location_query": 1
-      }
+      "id": "at-a",
+      "turns": [
+        {
+          "input": [
+            "ball",
+            "move",
+            "to",
+            "a"
+          ],
+          "output": []
+        },
+        {
+          "input": [
+            "ball",
+            "where"
+          ],
+          "output": [
+            "ball",
+            "at",
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "at-b",
+      "turns": [
+        {
+          "input": [
+            "ball",
+            "move",
+            "to",
+            "b"
+          ],
+          "output": []
+        },
+        {
+          "input": [
+            "ball",
+            "where"
+          ],
+          "output": [
+            "ball",
+            "at",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "from-a-to-b",
+      "turns": [
+        {
+          "input": [
+            "ball",
+            "move",
+            "to",
+            "a"
+          ],
+          "output": []
+        },
+        {
+          "input": [
+            "ball",
+            "move",
+            "from",
+            "a",
+            "to",
+            "b"
+          ],
+          "output": []
+        },
+        {
+          "input": [
+            "ball",
+            "where"
+          ],
+          "output": [
+            "ball",
+            "at",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "from-b-to-a",
+      "turns": [
+        {
+          "input": [
+            "ball",
+            "move",
+            "to",
+            "b"
+          ],
+          "output": []
+        },
+        {
+          "input": [
+            "ball",
+            "move",
+            "from",
+            "b",
+            "to",
+            "a"
+          ],
+          "output": []
+        },
+        {
+          "input": [
+            "ball",
+            "where"
+          ],
+          "output": [
+            "ball",
+            "at",
+            "a"
+          ]
+        }
+      ]
     }
   ]
 }
