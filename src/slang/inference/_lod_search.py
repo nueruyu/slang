@@ -5,7 +5,7 @@ from itertools import product
 from math import prod
 
 from slang.language import LexicalSense
-from slang.semantics import Concept, SemanticSpace, SemanticVector
+from slang.semantics import Concept, SemanticSpace
 
 from ._composition_rule import CompositionRule
 from ._grouping import _ConceptGroup, group_senses
