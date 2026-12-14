@@ -1,5 +1,8 @@
 # Semantic LOD search
 
+This document describes the original `lod` strategy. For the later temporal,
+semantic and possibility hierarchy, see [multiscale inference](multiscale-inference.md).
+
 ## Purpose
 
 The expensive search space is the Cartesian product of the possible meanings of

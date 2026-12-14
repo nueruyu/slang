@@ -1,10 +1,17 @@
 from dataclasses import dataclass
 
 from ._knowledge import Knowledge
-from .inference import InferenceResult, LodSearchPolicy, generate, infer
+from .inference import (
+    InferenceResult,
+    LodSearchPolicy,
+    MultiscaleSearchPolicy,
+    generate,
+    infer,
+    infer_multiscale,
+)
 from .language import tokenize
 from .memory import EvaluationResult, Memory, evaluate
-from .semantics import SemanticExpression
+from .semantics import BackgroundIndex, SemanticExpression
 
 
 @dataclass(frozen=True)
@@ -21,14 +28,32 @@ class Engine:
         memory: Memory | None = None,
         *,
         lod: LodSearchPolicy | None = None,
+        multiscale: MultiscaleSearchPolicy | None = None,
     ) -> None:
+        if lod is not None and multiscale is not None:
+            raise ValueError("Select only one search strategy")
         self.knowledge = knowledge
+        self.multiscale = multiscale
+        self._background = BackgroundIndex(knowledge.background)
         self.lod = lod
         self.memory = memory if memory is not None else Memory()
 
     def interpret(self, text: str) -> InferenceResult:
+        words = tokenize(text)
+        if self.multiscale is not None:
+            return infer_multiscale(
+                words,
+                self.knowledge.lexicon,
+                self.knowledge.concepts,
+                self.knowledge.space,
+                self.knowledge.compositions,
+                self.knowledge.scoring,
+                policy=self.multiscale,
+                projection=self.knowledge.composition_projection,
+                background=(self._background, self.memory.background),
+            )
         return infer(
-            tokenize(text),
+            words,
             self.knowledge.lexicon,
             self.knowledge.concepts,
             self.knowledge.space,
@@ -51,7 +76,9 @@ class Engine:
         if rule is None:
             return TurnResult(inference, None, None)
         evaluation = evaluate(
-            expression, rule, self.memory, self.knowledge.unknown_predicate
+            expression, rule, self.memory, self.knowledge.unknown_predicate,
+            vector=inference.selected.vector,
+            span_length=len(inference.selected.senses),
         )
         output = self.generate(evaluation.output) if evaluation.output is not None else None
         return TurnResult(inference, evaluation, output)

@@ -71,10 +71,11 @@ class Score:
     compatible: bool
     slots: tuple[SlotScore, ...]
     relations: tuple[RelationScore, ...] = ()
+    background_bonus: float = 0.0
 
     @property
     def total(self) -> float:
-        return self.lexical_log_prior - self.semantic_penalty
+        return self.lexical_log_prior - self.semantic_penalty + self.background_bonus
 
 
 def score_slot(

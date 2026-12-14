@@ -1,4 +1,4 @@
-"""Compare exhaustive and LOD search on a synthetic coupled composition."""
+"""Compare three search strategies on a synthetic coupled composition."""
 
 import argparse
 from time import perf_counter
@@ -8,8 +8,10 @@ from slang.inference import (
     CompositionRule,
     CompositionSlot,
     LodSearchPolicy,
+    MultiscaleSearchPolicy,
     ScoringPolicy,
     infer,
+    infer_multiscale,
 )
 from slang.language import LexicalSense, Lexicon
 from slang.semantics import Axis, Concept, SemanticSpace, SemanticVector
@@ -21,9 +23,12 @@ def main() -> None:
     parser.add_argument("--groups", type=int, default=3)
     parser.add_argument("--members", type=int, default=3)
     parser.add_argument("--beam-width", type=int, default=1)
+    parser.add_argument("--max-reference-combinations", type=int, default=100_000)
     args = parser.parse_args()
     if min(args.words, args.groups, args.members, args.beam_width) < 1:
         parser.error("all counts must be positive")
+    if args.max_reference_combinations < 0:
+        parser.error("reference cap must be nonnegative")
     if args.groups < 2:
         parser.error("at least two groups are required")
 
@@ -75,24 +80,45 @@ def main() -> None:
         ),
     )
     inference_args = (words, lexicon, concepts, space, (rule,), ScoringPolicy())
-    start = perf_counter()
-    reference = infer(*inference_args)
-    reference_seconds = perf_counter() - start
-
-    start = perf_counter()
-    lod = infer(
-        *inference_args,
-        lod=LodSearchPolicy(levels=2, bins=args.groups, beam_width=args.beam_width),
+    reference_count = len(concepts) ** len(words)
+    print(f"Reference assignment count: {reference_count:,}")
+    lod_policy = LodSearchPolicy(
+        levels=2, bins=args.groups, beam_width=args.beam_width
     )
-    lod_seconds = perf_counter() - start
 
-    print(f"Exhaustive: {reference.evaluated_combinations:,} combinations, {reference_seconds:.4f}s")
-    print(f"LOD:        {lod.evaluated_combinations:,} combinations, {lod_seconds:.4f}s")
-    print(f"Coarse levels: {[level.evaluated for level in lod.lod_levels]}")
-    print(f"Fine combinations: {len(lod.candidates):,}")
-    print(f"Pruned: {lod.pruned}")
-    print(f"Same selected result: {reference.selected == lod.selected}")
-    print(f"Wall-time ratio (exhaustive / LOD): {reference_seconds / lod_seconds:.2f}x")
+    if reference_count <= args.max_reference_combinations:
+        start = perf_counter()
+        reference = infer(*inference_args)
+        reference_seconds = perf_counter() - start
+        start = perf_counter()
+        lod = infer(*inference_args, lod=lod_policy)
+        lod_seconds = perf_counter() - start
+        print(f"Exhaustive: {reference.evaluated_combinations:,} assignments, {reference_seconds:.4f}s")
+        print(f"LOD:        {lod.evaluated_combinations:,} combinations, {lod_seconds:.4f}s")
+        print(f"Coarse levels: {[level.evaluated for level in lod.lod_levels]}")
+        print(f"Fine combinations: {len(lod.candidates):,}")
+    else:
+        reference = None
+        print("Exhaustive and original LOD skipped (reference cap)")
+
+    start = perf_counter()
+    multiscale = infer_multiscale(
+        *inference_args,
+        policy=MultiscaleSearchPolicy(lod_policy, background_weight=0.0),
+    )
+    seconds = perf_counter() - start
+    print(f"Multiscale: {multiscale.evaluated_combinations:,} local pairs, {seconds:.4f}s")
+    print(f"Leaf evaluations: {sum(level.leaf_evaluations for level in multiscale.multiscale_levels):,}")
+    print(f"Local axes per level: {[len(level.axes) for level in multiscale.multiscale_levels]}")
+    print(f"Pruned: {multiscale.pruned}")
+    if reference is not None:
+        expected, actual = reference.selected, multiscale.selected
+        agrees = (
+            expected is None and actual is None
+            or expected is not None and actual is not None
+            and expected.expression == actual.expression and expected.score == actual.score
+        )
+        print(f"Agrees with reference: {agrees}")
 
 
 if __name__ == "__main__":

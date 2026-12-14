@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from slang.semantics import SemanticExpression, SemanticVector
 
+from ._multiscale_trace import MultiscaleLevelTrace
 from ._scoring import Score
 
 
@@ -11,6 +12,7 @@ class Candidate:
     senses: tuple[str, ...]
     expression: SemanticExpression
     score: Score
+    vector: SemanticVector | None = None
 
 
 @dataclass(frozen=True)
@@ -35,11 +37,16 @@ class InferenceResult:
     unrecognized_words: tuple[str, ...] = ()
     reference_candidate_count: int = 0
     lod_levels: tuple[LodLevelTrace, ...] = ()
+    multiscale_levels: tuple[MultiscaleLevelTrace, ...] = ()
 
     @property
     def evaluated_combinations(self) -> int:
+        if self.multiscale_levels:
+            return sum(level.pair_evaluations for level in self.multiscale_levels)
         return len(self.candidates) + sum(level.evaluated for level in self.lod_levels)
 
     @property
     def pruned(self) -> bool:
-        return any(level.evaluated > len(level.retained) for level in self.lod_levels)
+        return any(level.pruned for level in self.multiscale_levels) or any(
+            level.evaluated > len(level.retained) for level in self.lod_levels
+        )

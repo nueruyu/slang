@@ -68,7 +68,12 @@ Using the same final scoring objective and data, introduce coarse-to-fine evalua
 
 Do not introduce fixed sentence-span subdivision as the definition of LOD. The key experiment is refinement of the semantic distinctions attached to words, roles, composed meanings, and relevant memory.
 
-The first LOD implementation compares projected group combinations against the exhaustive reference, including optional inter-role similarity preferences. It records coarse and fine evaluations and includes a synthetic benchmark. See [semantic LOD search](lod-search.md). Background-memory retrieval remains a later extension.
+The first LOD implementation compares projected group combinations against the exhaustive reference, including optional inter-role similarity preferences. It records coarse and fine evaluations and includes a synthetic benchmark. See [semantic LOD search](lod-search.md). The newer multiscale strategy also tests adjacent temporal composition,
+possibility grouping, bidirectional score propagation, local matrix kernels,
+and bounded background retrieval. See [multiscale inference](multiscale-inference.md).
+The scaling benchmark reports local pair evaluations separately from complete
+reference assignments. General language understanding and background truth
+inference remain unverified.
 
 ### Phase 3: Robustness and extension
 

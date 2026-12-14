@@ -36,7 +36,7 @@ Longer-term hypotheses concern learning new concepts, rules, axes and search str
 - **Explicit meaning:** name and document each semantic axis, its scale, and the interpretation of its values. Represent relations and uncertainty explicitly.
 - **Editable knowledge:** keep vocabulary, semantic coordinates, abstraction relationships, world knowledge, and scoring parameters separate from the general engine.
 - **Probabilistic interpretation:** retain competing interpretations rather than committing to a single lexical category or parse prematurely.
-- **Semantic level of detail (LOD):** perform inference over abstract categories before selectively refining their meanings. LOD is not primarily a division of the input into progressively shorter text spans.
+- **Multiscale inference:** use semantic projection, temporal grouping and possibility clustering to limit exploration. Retain multiple plausible regions, and propagate constraints and evidence between resolutions.
 - **Context and memory:** use relevant experience and prior knowledge as evidence, without treating every departure from prior knowledge as a language error.
 - **Compositionality:** represent relations, roles, order, and identity, not only aggregate similarity.
 - **Traceability:** expose actual candidate scores, evidence, refinements, and pruning decisions. An explanation should describe the computation performed rather than invent a plausible rationale afterward.
@@ -71,3 +71,4 @@ slang investigates how explicit axes, multi-perspective abstraction, coarse-to-f
 
 - [Proposed semantic model](semantic-model.md)
 - [Initial experiment](initial-experiment.md)
+- [Multiscale inference](multiscale-inference.md)

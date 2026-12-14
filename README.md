@@ -35,8 +35,17 @@ uv run slang examples/minimal-world/knowledge.json --search lod --trace
 uv run python examples/lod_benchmark.py
 ```
 
-See [semantic LOD search](docs/lod-search.md) for the algorithm, its controls,
-and the limits of approximate pruning.
+See [semantic LOD search](docs/lod-search.md) for the original group search.
+The newer experimental strategy combines semantic, temporal and possibility
+resolution with local NumPy operations and indexed background evidence:
+
+```sh
+uv run slang examples/minimal-world/knowledge.json --search multiscale --trace
+uv run python examples/lod_benchmark.py --words 32 --beam-width 4
+```
+
+See [multiscale inference](docs/multiscale-inference.md) for the model, traces,
+complexity assumptions and limitations. The exhaustive strategy is still the default.
 
 ```sh
 uv run ruff check .

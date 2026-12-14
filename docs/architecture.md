@@ -2,16 +2,21 @@
 
 Exhaustive inference is the reference implementation. An optional semantic LOD
 strategy evaluates groups of lexical senses before expanding their members.
+The multiscale strategy adds a dynamic temporal hierarchy and local matrix
+operations without a sentence-wide Cartesian product.
 
 ## Boundaries
 
 - `slang.semantics`: axes, coordinates, concepts, structured expressions, and
-  numeric abstraction. It does not depend on language, inference or memory.
+  numeric abstraction, local matrix operations, ordered axis projections and
+  a sparse background index. It does not depend on language, inference or memory.
 - `slang.language`: tokenization and lexical senses; independent of the world.
 - `slang.inference`: data-defined composition slots, candidate enumeration,
-  scoring, semantic group refinement, and canonical realization using those slots.
+  scoring, semantic group refinement, temporal hierarchy, local composition,
+  score propagation and canonical realization using those slots.
 - `slang.memory`: generic single-valued relation assignment and lookup, with
-  observation history and a trace of the operation.
+  observation history, an index of composed observation vectors, and a trace
+  of the operation.
 - `Knowledge` and `load_knowledge`: assemble and validate editable JSON model
   data. `Engine` coordinates interpretation, evaluation and generation.
 - `slang.cli`: terminal interface and presentation of actual inference traces.
@@ -83,7 +88,24 @@ The optional LOD search first projects candidate senses, groups nearby projected
 vectors, evaluates combinations of group representatives, and retains a bounded
 frontier. Each retained region is regrouped at the next finer depth. At the final
 resolution both strategies use the same detailed scoring and selection.
-See [semantic LOD search](lod-search.md) for the algorithm and limitations.
+See [semantic LOD search](lod-search.md) for that algorithm and limitations.
+
+## Multiscale inference
+
+The experimental strategy constructs local coordinates from input senses,
+applicable rule targets, relation axes, reachable composition axes and bounded
+background retrieval. It projects senses at all configured semantic depths.
+A greedy adjacent agglomeration creates a temporal hierarchy from the coarsest
+vectors. At each depth, local compositions are batched, clustered and scored;
+inside scores flow up and outside context flows down. Retained leaf memberships
+restrict the following depth. Fine scores are also reported against coarse
+derivations, and an empty fine frontier can trigger one wider retry.
+
+The main concepts are `CompositionProjection`, `LocalSemanticSpace`,
+`BackgroundEntry` / `BackgroundIndex`, and `MultiscaleSearchPolicy`. Internal
+span and possibility-group types are private to inference. See
+[multiscale inference](multiscale-inference.md) for the exact objective,
+representation and complexity limits.
 
 ## Evaluation and generation
 
@@ -100,9 +122,10 @@ generation.
 ## Limitations
 
 - Word boundaries, ordered slot schemas, axis associations and rules are supplied.
-  Learning, typo correction, omission handling, background-memory scoring,
-  recursive sentence composition and probabilistic world beliefs are not yet
-  implemented.
+  Learning, typo correction, omission handling, unrestricted compositional
+  parsing, and probabilistic world beliefs are not yet implemented. Multiscale
+  composition and background similarity are experimental; neither replaces
+  the ordered rule schemas or establishes the truth of an observation.
 - Origins are retained in the interpreted movement expression but not checked
   against current memory in this experiment. Partial movements without a
   destination are unsupported and cannot mutate memory.
