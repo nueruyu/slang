@@ -1,0 +1,6 @@
+{
+  "semantic_weight": 4,
+  "coarse_weight": 0.25,
+  "max_slot_error": 0.24,
+  "ambiguity_margin": 1e-9
+}

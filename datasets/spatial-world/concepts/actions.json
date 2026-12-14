@@ -1,0 +1,20 @@
+{
+  "move": {
+    "verbal": 1,
+    "spatial_change": 1
+  },
+  "belong": {
+    "verbal": 1,
+    "home_relation": 1
+  },
+  "park_action": {
+    "verbal": 1,
+    "spatial_change": 1
+  },
+  "book_reserve": {
+    "verbal": 1
+  },
+  "box_action": {
+    "verbal": 1
+  }
+}

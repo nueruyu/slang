@@ -1,0 +1,62 @@
+{
+  "move": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "moves": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "moved": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "go": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "goes": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "went": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "travel": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "travels": [
+    {
+      "concept": "move",
+      "prior": 1
+    }
+  ],
+  "belong": [
+    {
+      "concept": "belong",
+      "prior": 1
+    }
+  ],
+  "belongs": [
+    {
+      "concept": "belong",
+      "prior": 1
+    }
+  ]
+}

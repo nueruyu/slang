@@ -1,0 +1,14 @@
+[
+  {
+    "id": "unknown_response",
+    "predicate": "unknown",
+    "slots": [
+      {
+        "target": {
+          "unknown_response": 1
+        },
+        "canonical_concept": "unknown"
+      }
+    ]
+  }
+]

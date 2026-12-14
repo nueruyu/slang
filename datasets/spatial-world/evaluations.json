@@ -1,0 +1,44 @@
+{
+  "move": {
+    "operation": "assign",
+    "relation": "at",
+    "subject_role": "entity",
+    "value_role": "location"
+  },
+  "at": {
+    "operation": "assign",
+    "relation": "at",
+    "subject_role": "entity",
+    "value_role": "location"
+  },
+  "where": {
+    "operation": "query",
+    "relation": "at",
+    "subject_role": "entity",
+    "value_role": "location"
+  },
+  "belong": {
+    "operation": "assign",
+    "relation": "belong",
+    "subject_role": "entity",
+    "value_role": "location"
+  },
+  "home_where": {
+    "operation": "query",
+    "relation": "belong",
+    "subject_role": "entity",
+    "value_role": "location"
+  },
+  "color_predicate": {
+    "operation": "assign",
+    "relation": "color_predicate",
+    "subject_role": "entity",
+    "value_role": "value"
+  },
+  "color_where": {
+    "operation": "query",
+    "relation": "color_predicate",
+    "subject_role": "entity",
+    "value_role": "value"
+  }
+}

@@ -1,0 +1,194 @@
+{
+  "ball": [
+    {
+      "concept": "ball_sphere",
+      "prior": 0.5
+    },
+    {
+      "concept": "ball_event",
+      "prior": 0.5
+    }
+  ],
+  "box": [
+    {
+      "concept": "box_object",
+      "prior": 0.5
+    },
+    {
+      "concept": "box_action",
+      "prior": 0.5
+    }
+  ],
+  "book": [
+    {
+      "concept": "book_object",
+      "prior": 0.5
+    },
+    {
+      "concept": "book_reserve",
+      "prior": 0.5
+    }
+  ],
+  "key": [
+    {
+      "concept": "key_lock",
+      "prior": 0.5
+    },
+    {
+      "concept": "key_importance",
+      "prior": 0.5
+    }
+  ],
+  "bat": [
+    {
+      "concept": "bat_animal",
+      "prior": 0.5
+    },
+    {
+      "concept": "bat_equipment",
+      "prior": 0.5
+    }
+  ],
+  "crane": [
+    {
+      "concept": "crane_bird",
+      "prior": 0.5
+    },
+    {
+      "concept": "crane_machine",
+      "prior": 0.5
+    }
+  ],
+  "bass": [
+    {
+      "concept": "bass_fish",
+      "prior": 0.5
+    },
+    {
+      "concept": "bass_instrument",
+      "prior": 0.5
+    }
+  ],
+  "mouse": [
+    {
+      "concept": "mouse_animal",
+      "prior": 0.5
+    },
+    {
+      "concept": "mouse_device",
+      "prior": 0.5
+    }
+  ],
+  "seal": [
+    {
+      "concept": "seal_animal",
+      "prior": 0.5
+    },
+    {
+      "concept": "seal_stamp",
+      "prior": 0.5
+    }
+  ],
+  "glass": [
+    {
+      "concept": "glass_vessel",
+      "prior": 0.5
+    },
+    {
+      "concept": "glass_material",
+      "prior": 0.5
+    }
+  ],
+  "orange": [
+    {
+      "concept": "orange_fruit",
+      "prior": 0.5
+    },
+    {
+      "concept": "orange_color",
+      "prior": 0.5
+    }
+  ],
+  "rose": [
+    {
+      "concept": "rose_flower",
+      "prior": 0.5
+    },
+    {
+      "concept": "rose_color",
+      "prior": 0.5
+    }
+  ],
+  "gold": [
+    {
+      "concept": "gold_color",
+      "prior": 0.5
+    },
+    {
+      "concept": "gold_metal",
+      "prior": 0.5
+    }
+  ],
+  "plant": [
+    {
+      "concept": "plant_organism",
+      "prior": 0.5
+    },
+    {
+      "concept": "factory",
+      "prior": 0.5
+    }
+  ],
+  "bank": [
+    {
+      "concept": "bank_building",
+      "prior": 0.3333333333333333
+    },
+    {
+      "concept": "bank_riverside",
+      "prior": 0.3333333333333333
+    },
+    {
+      "concept": "bank_institution",
+      "prior": 0.3333333333333333
+    }
+  ],
+  "park": [
+    {
+      "concept": "park_place",
+      "prior": 0.5
+    },
+    {
+      "concept": "park_action",
+      "prior": 0.5
+    }
+  ],
+  "light": [
+    {
+      "concept": "lamp",
+      "prior": 0.25
+    },
+    {
+      "concept": "light_radiation",
+      "prior": 0.25
+    },
+    {
+      "concept": "light_weight",
+      "prior": 0.25
+    },
+    {
+      "concept": "light_brightness",
+      "prior": 0.25
+    }
+  ],
+  "hard": [
+    {
+      "concept": "hard_solid",
+      "prior": 0.5
+    },
+    {
+      "concept": "hard_difficult",
+      "prior": 0.5
+    }
+  ]
+}

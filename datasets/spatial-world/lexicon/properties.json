@@ -1,0 +1,38 @@
+{
+  "red": [
+    {
+      "concept": "red",
+      "prior": 1
+    }
+  ],
+  "blue": [
+    {
+      "concept": "blue",
+      "prior": 1
+    }
+  ],
+  "green": [
+    {
+      "concept": "green",
+      "prior": 1
+    }
+  ],
+  "yellow": [
+    {
+      "concept": "yellow",
+      "prior": 1
+    }
+  ],
+  "black": [
+    {
+      "concept": "black",
+      "prior": 1
+    }
+  ],
+  "white": [
+    {
+      "concept": "white",
+      "prior": 1
+    }
+  ]
+}

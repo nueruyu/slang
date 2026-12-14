@@ -1,0 +1,50 @@
+[
+  {
+    "id": "spatial-movement",
+    "span_length": 4,
+    "vector": {
+      "movable": 1,
+      "spatial_change": 1,
+      "destination": 1,
+      "location": 1
+    }
+  },
+  {
+    "id": "spatial-origin-movement",
+    "span_length": 6,
+    "vector": {
+      "movable": 1,
+      "spatial_change": 1,
+      "origin": 1,
+      "destination": 1,
+      "location": 1
+    }
+  },
+  {
+    "id": "location-observation",
+    "span_length": 3,
+    "vector": {
+      "movable": 1,
+      "current_location": 1,
+      "location": 1
+    }
+  },
+  {
+    "id": "location-question",
+    "span_length": 2,
+    "vector": {
+      "movable": 1,
+      "location_query": 1
+    }
+  },
+  {
+    "id": "typical-location",
+    "span_length": 4,
+    "vector": {
+      "movable": 1,
+      "home_relation": 1,
+      "current_location": 1,
+      "location": 1
+    }
+  }
+]

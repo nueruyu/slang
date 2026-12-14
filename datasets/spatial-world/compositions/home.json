@@ -1,0 +1,104 @@
+[
+  {
+    "id": "typical_location",
+    "predicate": "belong",
+    "slots": [
+      {
+        "target": {
+          "nominal": 1,
+          "movable": 1,
+          "location": 0
+        },
+        "role": "entity"
+      },
+      {
+        "target": {
+          "verbal": 1,
+          "home_relation": 1
+        },
+        "canonical_concept": "belong"
+      },
+      {
+        "target": {
+          "relational": 1,
+          "current_location": 1
+        },
+        "canonical_concept": "in"
+      },
+      {
+        "target": {
+          "nominal": 1,
+          "location": 1,
+          "movable": 0
+        },
+        "role": "location"
+      }
+    ],
+    "relations": [
+      {
+        "left_role": "entity",
+        "right_role": "location",
+        "axes": [
+          "context_aquatic",
+          "context_woodland",
+          "context_sports",
+          "context_industrial",
+          "context_music",
+          "context_office",
+          "context_household",
+          "context_garden"
+        ],
+        "weight": 3
+      }
+    ]
+  },
+  {
+    "id": "typical_location_question",
+    "predicate": "home_where",
+    "slots": [
+      {
+        "target": {
+          "nominal": 1,
+          "movable": 1,
+          "location": 0
+        },
+        "role": "entity"
+      },
+      {
+        "target": {
+          "interrogative": 1,
+          "home_query": 1
+        },
+        "canonical_concept": "home_where"
+      }
+    ]
+  },
+  {
+    "id": "typical_location_question_fronted",
+    "predicate": "home_where",
+    "slots": [
+      {
+        "target": {
+          "interrogative": 1,
+          "home_query": 1
+        },
+        "canonical_concept": "home_where"
+      },
+      {
+        "target": {
+          "verbal": 1,
+          "copula": 1
+        },
+        "canonical_concept": "is"
+      },
+      {
+        "target": {
+          "nominal": 1,
+          "movable": 1,
+          "location": 0
+        },
+        "role": "entity"
+      }
+    ]
+  }
+]

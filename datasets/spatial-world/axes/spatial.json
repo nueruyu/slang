@@ -1,0 +1,82 @@
+{
+  "spatial": {
+    "description": "Spatial meaning",
+    "vector": {
+      "world": 1
+    }
+  },
+  "location": {
+    "description": "Location",
+    "vector": {
+      "entity": 1,
+      "spatial": 1
+    }
+  },
+  "spatial_change": {
+    "description": "Change of location",
+    "vector": {
+      "spatial": 1,
+      "change": 1
+    }
+  },
+  "origin": {
+    "description": "Origin of change",
+    "vector": {
+      "spatial": 1,
+      "relation": 1
+    }
+  },
+  "destination": {
+    "description": "Destination of change",
+    "vector": {
+      "spatial": 1,
+      "relation": 1
+    }
+  },
+  "current_location": {
+    "description": "Current location relation",
+    "vector": {
+      "spatial": 1,
+      "relation": 1
+    }
+  },
+  "location_query": {
+    "description": "Request for a location",
+    "vector": {
+      "spatial": 1,
+      "speech_act": 1
+    }
+  },
+  "right_location": {
+    "description": "Location contributed by the right constituent",
+    "vector": {
+      "spatial": 1
+    }
+  },
+  "indoor": {
+    "description": "indoor location",
+    "vector": {
+      "location": 1
+    }
+  },
+  "outdoor": {
+    "description": "outdoor location",
+    "vector": {
+      "location": 1
+    }
+  },
+  "home_relation": {
+    "description": "Typical location rather than current location",
+    "vector": {
+      "spatial": 1,
+      "relation": 1
+    }
+  },
+  "home_query": {
+    "description": "Request for typical location",
+    "vector": {
+      "spatial": 1,
+      "speech_act": 1
+    }
+  }
+}

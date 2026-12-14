@@ -1,0 +1,109 @@
+[
+  {
+    "id": "color_statement",
+    "predicate": "color_predicate",
+    "slots": [
+      {
+        "target": {
+          "nominal": 1,
+          "movable": 1,
+          "location": 0
+        },
+        "role": "entity"
+      },
+      {
+        "target": {
+          "verbal": 1,
+          "copula": 1
+        },
+        "canonical_concept": "is"
+      },
+      {
+        "target": {
+          "adjectival": 1,
+          "color_value": 1,
+          "nominal": 0
+        },
+        "role": "value"
+      }
+    ]
+  },
+  {
+    "id": "color_statement_explicit",
+    "predicate": "color_predicate",
+    "slots": [
+      {
+        "target": {
+          "nominal": 1,
+          "movable": 1,
+          "location": 0
+        },
+        "role": "entity"
+      },
+      {
+        "target": {
+          "relational": 1,
+          "color_relation": 1
+        },
+        "canonical_concept": "color_predicate"
+      },
+      {
+        "target": {
+          "adjectival": 1,
+          "color_value": 1,
+          "nominal": 0
+        },
+        "role": "value"
+      }
+    ]
+  },
+  {
+    "id": "color_question",
+    "predicate": "color_where",
+    "slots": [
+      {
+        "target": {
+          "nominal": 1,
+          "movable": 1,
+          "location": 0
+        },
+        "role": "entity"
+      },
+      {
+        "target": {
+          "interrogative": 1,
+          "color_query": 1
+        },
+        "canonical_concept": "color_where"
+      }
+    ]
+  },
+  {
+    "id": "color_question_fronted",
+    "predicate": "color_where",
+    "slots": [
+      {
+        "target": {
+          "interrogative": 1,
+          "color_query": 1
+        },
+        "canonical_concept": "color_where"
+      },
+      {
+        "target": {
+          "verbal": 1,
+          "copula": 1
+        },
+        "canonical_concept": "is"
+      },
+      {
+        "target": {
+          "nominal": 1,
+          "movable": 1,
+          "location": 0
+        },
+        "role": "entity"
+      }
+    ]
+  }
+]

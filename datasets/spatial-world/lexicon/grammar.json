@@ -1,0 +1,68 @@
+{
+  "from": [
+    {
+      "concept": "from",
+      "prior": 1
+    }
+  ],
+  "to": [
+    {
+      "concept": "to",
+      "prior": 1
+    }
+  ],
+  "at": [
+    {
+      "concept": "at",
+      "prior": 1
+    }
+  ],
+  "where": [
+    {
+      "concept": "where",
+      "prior": 1
+    }
+  ],
+  "unknown": [
+    {
+      "concept": "unknown",
+      "prior": 1
+    }
+  ],
+  "is": [
+    {
+      "concept": "is",
+      "prior": 1
+    }
+  ],
+  "in": [
+    {
+      "concept": "in",
+      "prior": 1
+    }
+  ],
+  "the": [
+    {
+      "concept": "the",
+      "prior": 1
+    }
+  ],
+  "home": [
+    {
+      "concept": "home_where",
+      "prior": 1
+    }
+  ],
+  "what-color": [
+    {
+      "concept": "color_where",
+      "prior": 1
+    }
+  ],
+  "color": [
+    {
+      "concept": "color_predicate",
+      "prior": 1
+    }
+  ]
+}
