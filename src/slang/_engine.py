@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from ._knowledge import Knowledge
-from .inference import InferenceResult, generate, infer
+from .inference import InferenceResult, LodSearchPolicy, generate, infer
 from .language import tokenize
 from .memory import EvaluationResult, Memory, evaluate
 from .semantics import SemanticExpression
@@ -15,8 +15,15 @@ class TurnResult:
 
 
 class Engine:
-    def __init__(self, knowledge: Knowledge, memory: Memory | None = None) -> None:
+    def __init__(
+        self,
+        knowledge: Knowledge,
+        memory: Memory | None = None,
+        *,
+        lod: LodSearchPolicy | None = None,
+    ) -> None:
         self.knowledge = knowledge
+        self.lod = lod
         self.memory = memory if memory is not None else Memory()
 
     def interpret(self, text: str) -> InferenceResult:
@@ -27,6 +34,7 @@ class Engine:
             self.knowledge.space,
             self.knowledge.compositions,
             self.knowledge.scoring,
+            lod=self.lod,
         )
 
     def generate(self, expression: SemanticExpression) -> str:

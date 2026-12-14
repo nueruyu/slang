@@ -27,7 +27,16 @@ ball at b
 
 Use Ctrl-D or Ctrl-C to exit. Without `--trace`, only answers are printed.
 The JSON model defines vocabulary, axes, composition preferences and memory
-rules. This is an exhaustive-search baseline, not a trained language model.
+rules. Exhaustive search remains the reference strategy. The experimental LOD
+strategy groups projected semantic vectors and refines only retained combinations:
+
+```sh
+uv run slang examples/minimal-world/knowledge.json --search lod --trace
+uv run python examples/lod_benchmark.py
+```
+
+See [semantic LOD search](docs/lod-search.md) for the algorithm, its controls,
+and the limits of approximate pruning.
 
 ```sh
 uv run ruff check .

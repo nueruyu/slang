@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from slang.semantics import SemanticExpression
+from slang.semantics import SemanticExpression, SemanticVector
 
 from ._scoring import Score
 
@@ -14,7 +14,32 @@ class Candidate:
 
 
 @dataclass(frozen=True)
+class LodSelection:
+    rule_id: str
+    members: tuple[tuple[str, ...], ...]
+    vectors: tuple[SemanticVector, ...]
+    score: Score
+
+
+@dataclass(frozen=True)
+class LodLevelTrace:
+    depth: int
+    evaluated: int
+    retained: tuple[LodSelection, ...]
+
+
+@dataclass(frozen=True)
 class InferenceResult:
     candidates: tuple[Candidate, ...]
     selected: Candidate | None
     unrecognized_words: tuple[str, ...] = ()
+    reference_candidate_count: int = 0
+    lod_levels: tuple[LodLevelTrace, ...] = ()
+
+    @property
+    def evaluated_combinations(self) -> int:
+        return len(self.candidates) + sum(level.evaluated for level in self.lod_levels)
+
+    @property
+    def pruned(self) -> bool:
+        return any(level.evaluated > len(level.retained) for level in self.lod_levels)

@@ -3,7 +3,12 @@ from pathlib import Path
 from typing import Literal, NotRequired, TypedDict, cast
 
 from ._knowledge import Knowledge
-from .inference import CompositionRule, CompositionSlot, ScoringPolicy
+from .inference import (
+    CompositionRelation,
+    CompositionRule,
+    CompositionSlot,
+    ScoringPolicy,
+)
 from .language import LexicalSense, Lexicon
 from .memory import EvaluationRule
 from .semantics import Axis, Concept, SemanticSpace, SemanticVector
@@ -25,10 +30,18 @@ class _SlotData(TypedDict):
     canonical_concept: NotRequired[str]
 
 
+class _RelationData(TypedDict):
+    left_role: str
+    right_role: str
+    axes: list[str]
+    weight: NotRequired[float]
+
+
 class _CompositionData(TypedDict):
     id: str
     predicate: str
     slots: list[_SlotData]
+    relations: NotRequired[list[_RelationData]]
 
 
 class _EvaluationData(TypedDict):
@@ -74,6 +87,15 @@ def load_knowledge(path: str | Path) -> Knowledge:
                         slot.get("canonical_concept"),
                     )
                     for slot in rule["slots"]
+                ),
+                tuple(
+                    CompositionRelation(
+                        relation["left_role"],
+                        relation["right_role"],
+                        tuple(relation["axes"]),
+                        relation.get("weight", 1.0),
+                    )
+                    for relation in rule.get("relations", [])
                 ),
             )
             for rule in data["compositions"]

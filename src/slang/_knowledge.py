@@ -5,7 +5,7 @@ from types import MappingProxyType
 from .inference import CompositionRule, ScoringPolicy
 from .language import Lexicon
 from .memory import EvaluationRule
-from .semantics import Concept, SemanticSpace
+from .semantics import Concept, SemanticSpace, SemanticVector
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,8 @@ class Knowledge:
                     and slot.canonical_concept not in lexical_concepts
                 ):
                     raise ValueError(f"Unknown realization concept in {rule.id}")
+            for relation in rule.relations:
+                self.space.validate(SemanticVector(dict.fromkeys(relation.axes, 1.0)))
         self._validate_evaluations()
 
     def _validate_evaluations(self) -> None:

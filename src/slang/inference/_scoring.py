@@ -4,8 +4,9 @@ from math import isfinite, log
 from statistics import fmean
 from types import MappingProxyType
 
-from slang.language import LexicalSense
 from slang.semantics import SemanticSpace, SemanticVector
+
+from ._composition_rule import CompositionRelation, CompositionRule
 
 
 @dataclass(frozen=True)
@@ -51,11 +52,25 @@ class SlotScore:
 
 
 @dataclass(frozen=True)
+class RelationScore:
+    relation: CompositionRelation
+    errors: Mapping[str, float]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "errors", MappingProxyType(dict(self.errors)))
+
+    @property
+    def penalty(self) -> float:
+        return self.relation.weight * fmean(self.errors.values())
+
+
+@dataclass(frozen=True)
 class Score:
     lexical_log_prior: float
     semantic_penalty: float
     compatible: bool
     slots: tuple[SlotScore, ...]
+    relations: tuple[RelationScore, ...] = ()
 
     @property
     def total(self) -> float:
@@ -79,9 +94,10 @@ def score_slot(
 
 
 def score_candidate(
-    senses: Sequence[LexicalSense],
+    priors: Sequence[float],
     slots: tuple[SlotScore, ...],
     policy: ScoringPolicy,
+    relations: tuple[RelationScore, ...] = (),
 ) -> Score:
     # Coarse and fine errors are correlated features, not independent likelihoods.
     error = sum(
@@ -90,8 +106,50 @@ def score_candidate(
         for slot in slots
     )
     return Score(
-        lexical_log_prior=sum(log(sense.prior) for sense in senses),
-        semantic_penalty=policy.semantic_weight * error,
+        lexical_log_prior=sum(log(prior) for prior in priors),
+        semantic_penalty=policy.semantic_weight * (
+            error + sum(relation.penalty for relation in relations)
+        ),
         compatible=all(slot.fine_error <= policy.max_slot_error for slot in slots),
         slots=slots,
+        relations=relations,
+    )
+
+
+def project_relations(
+    space: SemanticSpace, rule: CompositionRule, depth: int
+) -> tuple[CompositionRelation, ...]:
+    return tuple(
+        CompositionRelation(
+            relation.left_role,
+            relation.right_role,
+            tuple(
+                space.project(
+                    SemanticVector(dict.fromkeys(relation.axes, 1.0)), depth
+                ).coordinates
+            ),
+            relation.weight,
+        )
+        for relation in rule.relations
+    )
+
+
+def score_relations(
+    rule: CompositionRule,
+    vectors: Sequence[SemanticVector],
+    relations: Sequence[CompositionRelation],
+) -> tuple[RelationScore, ...]:
+    by_role = {
+        slot.role: vector
+        for slot, vector in zip(rule.slots, vectors, strict=True)
+        if slot.role is not None
+    }
+    return tuple(
+        RelationScore(
+            relation,
+            by_role[relation.left_role].squared_differences(
+                by_role[relation.right_role], relation.axes
+            ),
+        )
+        for relation in relations
     )
