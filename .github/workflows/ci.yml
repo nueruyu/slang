@@ -19,3 +19,8 @@ jobs:
       - run: uv run pytest
       - run: uv run python -m evals.run datasets/spatial-world
       - run: uv run python -m evals.run examples/minimal-world/knowledge.json
+      - run: uv run python -m evals.generalization --report reports/generalization.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temporal-generalization
+          path: reports/generalization.json

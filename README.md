@@ -14,6 +14,7 @@ uv run slang examples/minimal-world/knowledge.json --trace
 uv run slang datasets/spatial-world --trace
 uv run python -m evals.run examples/minimal-world/knowledge.json
 uv run python -m evals.run datasets/spatial-world
+uv run python -m evals.generalization --report reports/generalization.json
 uv run ruff check .
 uv run pytest
 ```

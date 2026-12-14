@@ -45,3 +45,69 @@ The old fixture may reject a semantically correct shorter answer: do not
 compare its exact-string accuracy directly with the new minimal fixture.
 No gold answers are inserted into temporal knowledge. These authored examples
 do not constitute a statistical training/test split or a scalability benchmark.
+
+## Frozen temporal generalization experiment
+
+Run a reproducible held-out experiment without changing the nine temporal
+patterns, their coefficients, the existing concept vectors or any inference
+policy. The original minimal-world fixture remains unchanged. The evaluator
+constructs an extended copy of the model, adding four objects and four
+locations with ordinary distinguishing semantic coordinates. Each added
+concept projects to the same depth-one vector as its original exemplar.
+These are controlled concepts, not a test of natural language or word-sense
+learning. No concrete answers are added to knowledge.
+
+```sh
+uv run python -m evals.generalization --report reports/generalization.json
+```
+
+The generator independently models the last observed location of each object
+**only to calculate gold outputs**. It renders histories as input turns and
+expects silent observations and a short answer or unknown for the final
+question. The engine never imports the generator, oracle or labels.
+
+Before excluding exact input-sequence matches with the five development
+cases, the suite contains 324 cases:
+
+| Factor | Cases |
+| --- | ---: |
+| Direct observation | 36 |
+| Explicit origin and destination | 36 |
+| Updating a location | 36 |
+| Interleaved unrelated observation after the target | 36 |
+| Interleaved unrelated observation before the target | 36 |
+| Only unrelated observations | 36 |
+| Stationary location statement | 36 |
+| Question word before the object | 36 |
+| Two, four, or eight unrelated intervening observations | 12 each |
+
+Each of the first eight factors crosses six objects with six locations.
+The last three factors vary only the number of distractors for the same
+12 target/destination pairs. Eight distractors can exceed the default
+64-position context limit, including boundary symbols. This is a deliberate
+stress probe, not evidence that information outside that limit is available.
+
+The report separates the exact output accuracy of all turns, silent
+observations, known answers, unknown answers and whole dialogues. It also
+reports per-factor counts, original versus added words, first-prediction
+gold candidate rank, retention at each reached LOD, score components and
+failed turns. An absent gold concept in the first retained coarse frontier
+cannot distinguish retrieval failure from coarse pruning; do not report it
+as either alone. Retention with no positive score is distinguished from a
+ranked but unselected candidate. A correct first prediction can still fail
+at output completion. These diagnostics apply only to single-word expected
+answers; multiword outputs retain the exact-string metric.
+
+A separate matched comparison runs the same 24 cases in the six-object,
+six-location world and in an expanded world with 24 extra unused concepts
+of each kind. Neither the input histories nor the gold outputs change.
+Compare latency, setup time, evaluated groups, and accuracy across the two
+runs. This is a small controlled scaling probe, not a general complexity
+proof or a peak-memory measurement.
+
+CI saves the complete JSON report as the temporal-generalization artifact.
+No accuracy threshold is imposed on the new evaluation. Negative results
+must remain visible. This suite is held out by concrete history and new
+vocabulary, not by independent data provenance or by an unrestricted
+language grammar. The cases are known to the developers; subsequent
+parameter tuning against them would invalidate their use as held-out data.
