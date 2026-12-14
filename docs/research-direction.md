@@ -22,14 +22,14 @@ These hypotheses must be tested independently.
 
 | ID | Hypothesis |
 | --- | --- |
-| H1 | Named semantic axes and structured relations can represent enough meaning for a small language to support interpretation, memory-based inference, and generation. |
-| H2 | Composition at an abstract category level can generalize to unseen combinations of known concepts without enumerating each combination in memory. |
-| H3 | Coarse-to-fine semantic search can reduce candidate evaluations and, at sufficient scale, CPU time while preserving interpretation quality relative to an equivalent exhaustive search. |
-| H4 | Explicit background memory can improve the resolution of ambiguous or incomplete inputs, and distinguish an unsupported inference from a known fact. |
+| H1 | Named semantic axes can represent enough meaning for a small language to support context-dependent output prediction. |
+| H2 | Abstract semantic and temporal context representations can support unseen combinations of known concepts without enumerating every combination in memory. |
+| H3 | Multiscale search can reduce candidate evaluations and CPU time at sufficient scale while preserving useful output prediction quality. |
+| H4 | Explicit background observations can improve predictions from ambiguous or incomplete inputs. |
 | H5 | Editing the semantic model, relations, or memory can produce intended changes in behavior without changing the inference engine or retraining a dense model. |
-| H6 | The same general scoring and search machinery can be reused across interpretation, memory retrieval, inference, and generation. |
+| H6 | A common context scoring and search mechanism can produce successive output concepts without specialized parsing or world-update rules. |
 
-Longer-term hypotheses concern learning new concepts, rules, axes and search structures from experience, and maintaining efficiency as the domain expands. The initial experiment does not attempt to validate these.
+Longer-term hypotheses concern learning new concepts, associations, axes and search structures from experience, and maintaining efficiency as the domain expands. The initial experiment does not attempt to validate these.
 
 ## Design principles
 
@@ -38,16 +38,16 @@ Longer-term hypotheses concern learning new concepts, rules, axes and search str
 - **Probabilistic interpretation:** retain competing interpretations rather than committing to a single lexical category or parse prematurely.
 - **Multiscale inference:** use semantic projection, temporal grouping and possibility clustering to limit exploration. Retain multiple plausible regions, and propagate constraints and evidence between resolutions.
 - **Context and memory:** use relevant experience and prior knowledge as evidence, without treating every departure from prior knowledge as a language error.
-- **Compositionality:** represent relations, roles, order, and identity, not only aggregate similarity.
+- **General prediction:** do not introduce a dedicated role, identity, fact-update or parsing mechanism merely to reproduce a desired answer. Test whether general semantic and temporal scoring is sufficient first.
 - **Traceability:** expose actual candidate scores, evidence, refinements, and pruning decisions. An explanation should describe the computation performed rather than invent a plausible rationale afterward.
 - **Local computation:** aim to evaluate only the axes, concepts, and memories required for the task. Measure the cost of finding them as well as scoring them.
 - **Incremental scope:** add expressive power only when the existing experiment exposes a concrete limitation.
 
 ## Research strategy
 
-1. Define a minimal artificial language and a world containing objects, locations, and changes of location.
-2. Supply a small, manually editable semantic model and evaluate interpretation, memory updates, question answering, and generation on that world.
-3. Establish an exhaustive reference inference algorithm, then compare it with coarse-to-fine search using the same model and final scoring objective.
+1. Supply a small editable semantic model and background dialogue observations.
+2. Predict output concepts using semantic, temporal and possibility resolution, without fixed sentence schemas or specialized world operations.
+3. Evaluate unchanged gold outputs and previously unseen combinations, measuring errors and candidate survival instead of hiding failures with special rules.
 4. Expand vocabulary, ambiguity, and memory size separately; measure whether the general engine remains unchanged.
 5. Investigate learning from observations, including the acquisition of lexical meanings, semantic relationships, and new abstractions.
 6. Compare with statistical and neural baselines on matched tasks and resource budgets as the system becomes expressive enough for meaningful comparisons.

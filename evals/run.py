@@ -10,6 +10,7 @@ from typing import NotRequired, TypedDict, cast
 
 from slang import Engine, Knowledge, load_knowledge
 from slang.inference import InferencePolicy
+from slang.memory import Memory
 
 
 class _Turn(TypedDict):
@@ -50,8 +51,9 @@ def _evaluate(
     failures = []
     tags: dict[str, Counter[str]] = {}
     unknown = knowledge.lexicon.realize(knowledge.unknown_response)
+    engine = Engine(knowledge, policy=policy)
     for case in cases:
-        engine = Engine(knowledge, policy=policy)
+        engine.memory = Memory()
         for index, turn in enumerate(case["turns"]):
             start = perf_counter()
             result = engine.interact(turn["text"])

@@ -11,7 +11,7 @@ from slang.semantics import (
 )
 
 from ._alignment import context_similarity
-from ._context import _ContextEncoder
+from ._context import _ContextEncoder, _ReferenceLevel
 from ._index import _ContinuationIndex, _Evidence
 from ._policy import InferencePolicy
 from ._result import ContinuationCandidate, PossibilityTrace, Prediction, ResolutionTrace
@@ -21,8 +21,7 @@ from ._temporal import _TemporalSpan
 @dataclass(frozen=True)
 class _EvidenceContext:
     evidence: _Evidence
-    context: Context
-    hierarchy: tuple[_TemporalSpan, ...]
+    levels: tuple[_ReferenceLevel, ...]
 
 
 @dataclass(frozen=True)
@@ -63,6 +62,7 @@ class Predictor:
             for key, concept in concepts.items()
         }
         self._index = _ContinuationIndex(observations, symbols, self._projections, policy)
+        self._references: dict[str, _EvidenceContext] = {}
 
     def _encoder(
         self, context: Context, evidence: Sequence[_Evidence], depth: int
@@ -80,6 +80,23 @@ class Predictor:
         local = LocalSemanticSpace.from_vectors(tuple(vectors.values()), self._composition)
         return _ContextEncoder(vectors, local, self._composition, self._policy)
 
+    def _reference(self, evidence: _Evidence) -> _EvidenceContext:
+        cached = self._references.get(evidence.id)
+        if cached is not None:
+            return cached
+        context = tuple(certain(concept) for concept in evidence.context)
+        coarse = self._encoder(context, (evidence,), self._policy.semantic_levels)
+        hierarchy = coarse.hierarchy(context)
+        levels = tuple(
+            self._encoder(context, (evidence,), depth).reference(
+                context, hierarchy, depth
+            )
+            for depth in range(self._policy.semantic_levels + 1)
+        )
+        result = _EvidenceContext(evidence, levels)
+        self._references[evidence.id] = result
+        return result
+
     def _rank(
         self,
         context: Context,
@@ -92,7 +109,7 @@ class Predictor:
         groups: dict[tuple[object, ...], list[_EvidenceContext]] = {}
         scores: dict[tuple[object, ...], float] = {}
         for ref in references:
-            level = encoder.encode(ref.context, ref.hierarchy, depth)
+            level = ref.levels[depth].encode(encoder.local)
             key = (
                 encoder.key(level, ref.evidence.continuation)
                 if depth else (ref.evidence.id,)
@@ -152,13 +169,8 @@ class Predictor:
         depth = self._policy.semantic_levels
         encoder = self._encoder(context, evidence, depth)
         hierarchy = encoder.hierarchy(context)
-        references = []
-        for entry in evidence:
-            sequence = tuple(certain(concept) for concept in entry.context)
-            references.append(_EvidenceContext(entry, sequence, encoder.hierarchy(sequence)))
-
         levels: list[_Level] = []
-        frontier = tuple(references)
+        frontier = tuple(self._reference(entry) for entry in evidence)
         for depth in range(self._policy.semantic_levels, -1, -1):
             if levels:
                 encoder = self._encoder(context, tuple(ref.evidence for ref in frontier), depth)

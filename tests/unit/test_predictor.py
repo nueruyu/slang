@@ -5,7 +5,13 @@ import pytest
 from slang.inference import InferencePolicy, Predictor
 from slang.language import LexicalSense
 from slang.memory import DialogueSymbols, Observation, ObservationTurn, certain
-from slang.semantics import Axis, CompositionProjection, Concept, SemanticSpace, SemanticVector
+from slang.semantics import (
+    Axis,
+    CompositionProjection,
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+)
 
 _SYMBOLS = DialogueSymbols("@input", "@output", "@end")
 

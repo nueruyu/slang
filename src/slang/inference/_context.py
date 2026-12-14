@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -28,6 +28,23 @@ class _ContextLevel:
     spans: tuple[_TemporalSpan, ...]
     options: tuple[_Options, ...]
     length: int
+
+
+@dataclass(frozen=True)
+class _ReferenceLevel:
+    """Sparse, reusable representation of a fully observed context."""
+
+    spans: tuple[_TemporalSpan, ...]
+    vectors: tuple[SemanticVector, ...]
+    length: int
+
+    def encode(self, local: LocalSemanticSpace) -> _ContextLevel:
+        rows = local.encode(self.vectors)
+        return _ContextLevel(
+            self.spans,
+            tuple(_Options(rows[i:i + 1], np.zeros(1)) for i in range(len(rows))),
+            self.length,
+        )
 
 
 class _ContextEncoder:
@@ -110,6 +127,16 @@ class _ContextEncoder:
             tuple(hierarchy[i] for i in frontier),
             tuple(options[i] for i in frontier),
             len(context),
+        )
+
+    def reference(
+        self, context: Context, hierarchy: tuple[_TemporalSpan, ...], depth: int,
+    ) -> _ReferenceLevel:
+        level = self.encode(context, hierarchy, depth)
+        return _ReferenceLevel(
+            level.spans,
+            tuple(self.local.decode(option.rows[0]) for option in level.options),
+            level.length,
         )
 
     def key(self, level: _ContextLevel, continuation: str) -> tuple[object, ...]:

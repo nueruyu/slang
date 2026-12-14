@@ -1,197 +1,132 @@
-# Multiscale inference
+# Multiscale continuation inference
 
-## Goal
+## Objective
 
-Reduce the search space before performing detailed interpretation. The system
-should use sparse, editable knowledge and local numerical operations rather
-than score a full Cartesian product of word senses. This is an experimental
-algorithm, not a claim of general language understanding or linear-time exact
-inference for arbitrary dependency graphs.
+Use the same three-resolution search for each next-output-concept prediction.
+The engine has no sentence schemas, logical expressions or rule-based world
+updates. It is an initial, non-learned contextual predictor.
 
-## Three resolutions
+## Background and indexing
 
-| Resolution | Coarse | Fine | Operation |
-| --- | --- | --- | --- |
-| Semantic | Abstract axes | Specific axes | Max-product projection |
-| Temporal | Contiguous input/observation spans | Individual tokens | Ordered composition |
-| Possibility | Regions of candidate vectors | Individual senses or derivations | Clustering |
+For an observed turn with input x and output y, append the input boundary, x,
+and the output boundary to the preceding observed context. For each successive
+concept in y, followed by the end boundary, store the current prefix and that
+concept as a continuation record. Truncate prefixes to the context limit.
+An empty observed response contributes an end continuation directly.
 
-Temporal means order and extent in the input sequence, not a word's semantic
-time value. A representation combines a vector, an ordered span, candidate
-derivations and scores. Grouping preserves references to members; pruning
-discards exploration of regions. They are different operations.
+Index positive coordinates of the concepts in each prefix at every configured
+semantic depth. A query uses the union of candidate coordinates across its
+context. For each requested axis/depth posting, read at most retrieval_limit
+entries; weight matches by inverse posting length and inverse depth. Retain
+at most retrieval_limit records by overlap score. This is bounded approximate
+retrieval, not exact nearest-neighbor search. Background insertion order can
+matter when postings are capped.
 
-No dense three-dimensional array of all possible states is allocated.
+## Local semantic operations
 
-## Local coordinates and numeric operations
-
-The knowledge model stores sparse vectors and sparse axis associations. Start
-with the lexical senses, project them at all configured semantic depths, and
-collect their coordinate IDs. At each resolution include the applicable rule
-targets, projected relation axes, retrieved background vectors and reachable
-composition destinations. Map these axes to contiguous local columns. No
-global square axis matrix is needed.
-
-Use NumPy float64 matrices locally. NaN is a missing coordinate, distinct
-from a known zero. Sparse projection edges are represented by source indices,
-destination indices and weights. A batched max-product reduction evaluates
+Only projected query and retrieved reference concepts and reachable composition
+axes contribute to the current local coordinate system. Missing values are
+represented by NaN in the matrix and distinguished from known zero.
 
 ```text
-project(X)[row, j] = max_i (X[row, i] * A[i, j])
+project(v)[j] = max_i(v[i] * A[i, j])
+compose(a, b) = elementwise_max(P_left(a), P_right(b))
 ```
 
-over present source coordinates and positive edges. Terminal axes are retained.
+Both maps use sparse max-product edges. Unmapped composition coordinates pass
+through. These operations are provisional; order is also preserved separately
+by the temporal sequence. No special syntactic or semantic role mapping is
+required. Symmetric squared distances charge unit error for a coordinate
+known on only one side and normalize by the union of known coordinates.
 
-For adjacent left and right candidate matrices, compose ordered pairs using
+## Temporal and possibility resolution
+
+Construct a temporal hierarchy independently for the query and each retrieved
+reference at the coarsest semantic resolution. Compare candidate vectors in
+neighboring spans, greedily merge nonoverlapping closest pairs, and repeat
+until one span remains. This is a data-dependent binary layout, not a fixed
+sentence partition. It is a heuristic and does not search all segmentations.
+
+At coarse resolutions, quantize each span's candidate vectors. For the query,
+retain the best lexical-prior representative of each cell, with a bounded
+frontier. Compose local child pairs in a batch, then quantize again. The
+original lexical candidates remain available to rebuild the finer levels.
+At fine resolution compare individual token candidates without clustering.
+
+The first context comparison uses the root summaries. Subsequent semantic
+levels expand the temporal frontier toward its children. At depth zero the
+frontier contains the tokens. Background records are grouped by quantized
+frontier vectors, span lengths, and continuation vector. Evaluate one
+representative per group; retain all member references in selected groups.
+This is possibility LOD, not a rule restricting input length.
+
+Observed prefixes have single known senses. Their sparse summaries at each
+resolution are cached on demand; dense matrices remain local to the query.
+
+## Scoring and refinement
+
+Compare any two temporal frontiers using a weighted edit-distance alignment.
+The local substitution cost is a combination of semantic distance and lexical
+prior cost (one minus the prior). Use the minimum over the query's alternatives
+for each aligned pair. Gaps are permitted in either sequence. Recency decay
+weights later positions more strongly. A span's weight is the sum of its
+positions' weights.
+
+For query/reference span weights w, u and local cost d:
 
 ```text
-C(a, b) = elementwise_max(P_left(a), P_right(b))
+substitution = min(w, u) * d + gap_cost * abs(w - u)
+deletion = gap_cost * w
+insertion = gap_cost * u
+similarity = clip(1 - min_alignment_cost / max(total_w, total_u), 0, 1)
 ```
 
-where the P operations are sparse max-product projections. The model specifies
-left and right mappings; an unmapped axis passes through unchanged. Missing
-coordinates are excluded from the maximum. For example:
+The dynamic program computes the least-cost ordered alignment. There is no
+requirement that the input and reference have equal length or a matching
+sequence of predefined types. Fine scoring does not add coarse scores to
+itself. Each coarse beam restricts the finer reference frontier. Final
+similarities are reported back to retained coarse groups that support them.
 
-```json
-{
-  "composition_projection": {
-    "left": {
-      "physical_object": {"physical_object": 1, "left_object": 1}
-    },
-    "right": {
-      "location": {"location": 1, "right_location": 1}
-    }
-  }
-}
-```
+For each candidate continuation, take the largest retained fine similarity
+among its supporting references. Choose the best candidate if its similarity
+exceeds the minimum and is not tied within the ambiguity margin. These are
+uncalibrated heuristic scores, not probabilities. In particular, maximizing
+over individual alternatives is not exact joint inference.
 
-All source and destination axes must exist in the semantic space. The same
-mapping mechanism applies at every semantic depth; mappings for coarse axes
-can also be defined. The current operator is not guaranteed associative or
-sufficient for arbitrary semantic composition. The hierarchy and ordered
-sense assignments preserve order independently of vector pooling.
+## Generation and memory
 
-Matching uses batched squared distances. For target matching, evaluate known
-target coordinates, charging a unit error when the candidate is missing a
-requested coordinate. For temporal similarity, evaluate the union of known
-coordinates. For explicit inter-role relations, both values must be known on
-all requested axes. Masked dot products compute pairwise distances without
-materializing a separate dense tensor for each distance term.
+Append the selected concept to the current context and repeat the same
+prediction. An end symbol yields an empty or completed response. Unknown
+input, insufficient evidence, ties or the output limit yield the configured
+unknown response. Do not expose a partially generated response as complete.
 
-## Background evidence
+Memory records the actual input candidates and emitted outputs in time order.
+It never executes an assignment/query operation and does not treat predictions
+as training evidence. The context window is bounded; this is not yet
+long-term retrieval over arbitrary episodic memory.
 
-A background entry has an ID, a vector, and optionally the length of the span
-it describes. Static entries are editable knowledge data. Successful
-multiscale assignment observations also retain their composed vectors in
-memory. Both use a sparse inverted index by axis ID.
+## Limitations and cost
 
-For each relevant axis, retrieve a bounded number of recent posting entries,
-rank by overlap, and take at most the configured limit from each index.
-Project the retrieved entries into the current semantic resolution. This is
-a bounded, approximate retrieval policy rather than nearest-neighbor search
-over every memory. Observations made through the older strategies do not
-automatically gain composed vectors.
+The beam and capped postings can discard the best reference. Query summaries
+can conceal ambiguity. The current model can only emit lexical concepts
+observed as output continuations; it has no learned continuation distribution,
+copy mechanism or general rule for a novel answer. A new combination may
+therefore retrieve an analogous but incorrect answer. It may also generate
+incoherent sequences. The small authored corpus is not evidence of
+general-language accuracy.
 
-Each span may match a retrieved background vector of the same length (or one
-without a length restriction). The local evidence is the greatest matching
-similarity, multiplied by background_weight / number_of_temporal_nodes.
-This bounds the total bonus for a complete interpretation. The bonus is a
-heuristic preference, not a factual constraint or a calibrated probability.
-The same evidence is not cumulatively added across semantic LODs.
-
-## Temporal hierarchy
-
-From the coarsest projected lexical candidates, group by quantized coordinates
-and retain representative rows for layout only. Score adjacent span pairs by
-their closest representative vectors. Greedily merge nonoverlapping pairs
-in order of increasing distance and repeat until one span remains. A maximal
-matching guarantees progress even where no adjacent vectors are close.
-Only neighboring spans are eligible. This creates a data-dependent binary
-hierarchy; it is not a fixed-length dyadic subdivision. It is a heuristic
-layout, not a parse commitment. The final hierarchy has at most 2N - 1 nodes.
-The representative chosen for layout does not eliminate lexical hypotheses.
-
-## Search and feedback
-
-For each applicable ordered composition rule:
-
-1. At the current semantic depth, score lexical candidates against projected
-   slot targets. At coarse depths group nearby candidates by their quantized
-   local coordinates, with missing values in a distinct cell. Preserve all
-   member senses at leaves.
-2. Traverse the temporal hierarchy bottom-up. Evaluate the Cartesian product
-   of the retained groups of **two neighboring child spans only**. Compose
-   their representative vectors in a batch; score each relation when its two
-   roles first belong to the same parent. Include the local background bonus.
-3. Cluster composite candidates by their quantized vectors. A group uses its
-   best-scoring member as the representative; retain the actual local
-   derivation links to child groups. Keep at most beam_width groups at internal
-   spans. At depth zero, individual assignments are not clustered.
-4. Propagate max-sum outside scores top-down. For a parent derivation with
-   local score r and children A and B, the message to A is
-
-   ```text
-   outside(A) = max(outside(A), outside(parent) + r + inside(B))
-   ```
-
-   The receiving child's inside score is excluded. No score is repeatedly
-   added to itself. Only derivations reachable from retained root groups
-   contribute. This identifies the surviving leaf members for the next
-   semantic depth.
-5. Recompute scores at the next finer semantic depth, using the union of
-   reachable leaf choices. The union is a relaxation: different surviving
-   parent derivations may recombine. Re-evaluate all local relations for the
-   new derivations rather than treating a coarse score as a proof.
-6. At depth zero, apply the reference slot compatibility requirements and
-   score surviving concrete assignments with the existing detailed objective
-   plus the optional accumulated background bonus. If no compatible root
-   path survives and pruning occurred, restart once with twice the beam width.
-   Report fine scores back to groups with a supporting derivation, including
-   groups that have no surviving support. There is no unbounded iteration.
-
-With background_weight = 0, the final score of any retained assignment is
-the reference exhaustive score. The search can still lose its optimum or
-hide competing interpretations. Without group pruning and with sufficient
-beam width, the fine evaluation can enumerate the full reference space.
-With background enabled, the objective has a new, explicit bonus; comparing
-scores against an exhaustive run without that bonus is not an exact
-same-objective comparison.
-
-## Complexity and limitations
-
-Let N be the word count, L the semantic resolution count, K the maximum
-retained group count (including lexical groups), D the local axis count,
-B the retrieved background count and E the number of declared pair relations.
-With K, D, B and L bounded, there are at most O(L N K^2) local pair
-evaluations, plus O(L E K^2) relation entries. Temporal layout sorts a shrinking
-sequence of adjacent pair affinities; its scheduling overhead is O(N log N).
-The numerical composition and background matching costs also depend on D, B
-and sparse projection edges. Full paths and detailed traces can introduce
-additional span-length-dependent time and memory overhead.
-
-The bound is conditional. The first merge may see more lexical groups than
-the beam width; local group count, related axes, or background retrieval may
-grow with the input. Retaining all possible temporal trees or unbounded
-derivations is not part of this implementation. Group representatives can
-obscure correlations or discard the globally best meaning. A finite beam does
-not guarantee calibrated confidence. Current ordered composition schemas still
-restrict what can be interpreted. Tokenization, free-form grammar acquisition,
-general reasoning, and automatic semantic data construction remain out of scope.
-
-## Reproduce
+For a bounded context of N tokens, K retained query groups per span, D local
+axes, L resolutions and B retrieved references, local compositions are bounded
+by O(L N K^2) pairs and fine alignment by O(B N^2) cells, with numeric work
+depending on D. Reference preprocessing, group key construction, retrieval,
+and trace costs must also be measured. The algorithm is not a guarantee of
+linear inference time or better CPU latency than other models.
 
 ```sh
-uv run slang examples/minimal-world/knowledge.json --search multiscale --trace
-uv run python examples/lod_benchmark.py --words 4 --beam-width 4
-uv run python examples/lod_benchmark.py --words 32 --beam-width 4
+uv run slang datasets/spatial-world --trace
+uv run python -m evals.run datasets/spatial-world --split challenge
 ```
 
-The trace reports the actual local axes, retrieved background IDs, temporal
-ranges and children, candidate groups, inside and outside messages, local
-score, background contribution, member derivations, fine support, and
-discarded-group counts for each resolution and retry. Local pair evaluation
-counts and leaf evaluations are distinct work units, not counts of complete
-sentence assignments. The benchmark times inference including grouping,
-numerical operations and trace construction, and skips exponential reference
-runs above a configurable cap. Synthetic success demonstrates mechanics, not
-natural-language accuracy or performance at arbitrary knowledge scales.
+The trace exposes candidate scores, source observation/turn/offset IDs,
+resolution, actual local axes, temporal spans, group sizes, retained evidence,
+and fine feedback. It describes performed operations, not a post-hoc rationale.
