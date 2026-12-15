@@ -69,3 +69,25 @@ suffixes around every possible hole in the sequence using dynamic programming.
 This avoids enumerating combinations of senses or alignments. The highest
 matching member supplies the coarse group estimate. Fine scores use only each
 candidate's own evidence. Pair proposals still determine the initial hierarchy.
+
+## Context and recursive feedback
+
+Explicit dialogue symbols separate runs of observations. The nearest lexical
+run on each side of a hole supplies anchors. A recurrence may be in another
+run, but it transfers support only to neighbors in its own run. Missing
+observations do not create a boundary. Clusters spanning multiple lexical
+runs cannot transfer support at that level.
+
+For each observed position and sense, prefix and suffix scores also identify
+the strongest complete sequence occurrence. Its element importance scales
+that anchor's contribution after the similarity gate. Ties favor the larger
+importance. Composite anchors use the maximum constituent importance.
+Unmatched senses keep unit importance. The CLI trace includes the winning
+occurrence's pattern, zero-based element, score, sense and position.
+
+For feedback, blend a pair's projected affinity with the alignment of its
+retained children using feedback_weight. Compare two binary compositions in
+order. A singleton can match either child of a binary composition, counting
+the unmatched child as zero. Recurse to observations and cache matrices per
+level and cluster pair for one hierarchy. This affects the next pass's merge
+and option scores. It does not guarantee higher answer accuracy.

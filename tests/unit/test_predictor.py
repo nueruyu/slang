@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 
 from slang.inference import InferencePolicy, Predictor
+from slang.inference._sequences import _SequenceEvidence
 from slang.inference._temporal import _Cluster, _Hierarchy, _Possibility
 from slang.language import LexicalSense
 from slang.memory import DialogueSymbols, certain
@@ -172,7 +173,7 @@ def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
                 parents.append(_Cluster(tuple(i for i, _ in sources), (option,), indices))
             levels.append(tuple(parents))
         result = predictor._evaluate(
-            _Hierarchy(tuple(levels)), ("red", "blue"), len(words), set(range(len(words))), {}, {},
+            _Hierarchy(tuple(levels)), ("red", "blue"), len(words), set(range(len(words))), {}, _SequenceEvidence(),
         )
         return result.fine_scores
 
@@ -218,3 +219,13 @@ def test_importance_discounts_uncertainty_only_within_its_pattern() -> None:
 def test_invalid_sequence_importance(importance: float) -> None:
     with pytest.raises(ValueError, match="Importance"):
         _sequence(importance)
+
+
+def test_only_participating_senses_receive_local_importance() -> None:
+    predictor = _predictor(_sequence(0.25), _pattern("answer", "signal"))
+    ambiguous = (LexicalSense("cue", 0.5), LexicalSense("other", 0.5))
+    result = predictor.predict((ambiguous, certain("red"), certain("blue")))
+    assert [(m.position, m.concept_id, m.importance) for m in result.element_matches] == [
+        (0, "cue", 0.25), (1, "red", 1), (2, "blue", 1),
+    ]
+    assert not predictor.predict((ambiguous, certain("blue"))).element_matches

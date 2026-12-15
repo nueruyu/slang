@@ -1,4 +1,5 @@
-from collections.abc import Sequence
+from bisect import bisect_left
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -50,6 +51,7 @@ def _anchor_matches(
     anchors: tuple[int, ...],
     eligible: tuple[int, ...],
     threshold: float,
+    importance: Mapping[tuple[int, str], float],
 ) -> _FloatArray:
     """Gate raw similarity, retaining a separate column per reference interpretation."""
     local = LocalSemanticSpace.from_vectors(tuple(
@@ -66,6 +68,11 @@ def _anchor_matches(
     anchor_strengths = np.array([o.strength for i in anchors for o in clusters[i].options])
     evidence_strengths = np.array([o.strength for i in eligible for o in clusters[i].options])
     affinity *= np.minimum(anchor_strengths[:, None], evidence_strengths[None, :])
+    if importance:
+        affinity *= np.array([
+            max(importance.get(source, 1.0) for source in option.sources)
+            for i in anchors for option in clusters[i].options
+        ])[:, None]
     starts = np.cumsum([0, *(len(clusters[i].options) for i in anchors[:-1])])
     return np.maximum.reduceat(affinity, starts, axis=0)
 
@@ -78,22 +85,31 @@ def context_support(
     depth: int,
     policy: InferencePolicy,
     ancestry: _Ancestry | None,
+    boundaries: tuple[int, ...] = (),
+    importance: Mapping[tuple[int, str], float] | None = None,
 ) -> tuple[_FloatArray, ...]:
     """Reinforce observations whose local semantic neighborhood recurs near a hole."""
     support = tuple(np.zeros(len(node.options)) for node in clusters)
+    # Only explicit control observations delimit runs. Empty observations and
+    # the prediction hole have no boundary semantics.
+    runs = {p: bisect_left(boundaries, p) for p in lexical_positions}
+    neighbors = (max((p for p in runs if p < position), default=None),
+                 min((p for p in runs if p > position), default=None))
+    adjacent = {runs[p] for p in neighbors if p is not None}
+    regions = []
+    for node in clusters:
+        spans = {runs[p] for p in node.positions if p in runs}
+        regions.append(spans.pop() if len(spans) == 1 else None)
     anchors = tuple(
         i for i in nearest_clusters(clusters, position, policy.window_size)
-        if lexical_positions.intersection(clusters[i].positions)
+        if regions[i] in adjacent
     )
-    eligible = tuple(
-        i for i in sorted(active | set(anchors))
-        if lexical_positions.intersection(clusters[i].positions)
-    )
+    eligible = tuple(i for i in sorted(active | set(anchors)) if regions[i] is not None)
     if not anchors or not eligible:
         return support
 
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
-    matches = _anchor_matches(clusters, anchors, eligible, threshold)
+    matches = _anchor_matches(clusters, anchors, eligible, threshold, importance or {})
     directions = np.array([position - clusters[i].center for i in anchors])
     forward = matches[directions > 0].max(axis=0, initial=0.0)
     backward = matches[directions < 0].max(axis=0, initial=0.0)
@@ -108,7 +124,7 @@ def context_support(
                 max(0, reference - policy.window_size),
                 min(len(clusters), reference + policy.window_size + 1),
             ):
-                if not lexical_positions.intersection(clusters[j].positions):
+                if regions[j] != regions[reference]:
                     continue
                 # Match relative order, without preferring past over future.
                 # Each end of the relation can lie on either side of the hole.
