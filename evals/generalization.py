@@ -31,12 +31,16 @@ def main() -> None:
     parser.add_argument("--model", type=Path, default=_DEFAULT_MODEL)
     parser.add_argument("--unused-per-kind", type=int, default=24)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--feedback-iterations", type=int, default=InferencePolicy.feedback_iterations)
+    parser.add_argument("--context-limit", type=int, default=InferencePolicy.context_limit)
     args = parser.parse_args()
     if args.unused_per_kind < 1:
         parser.error("--unused-per-kind must be positive")
 
     base = load_knowledge(args.model)
-    policy = InferencePolicy()
+    policy = InferencePolicy(
+        feedback_iterations=args.feedback_iterations, context_limit=args.context_limit,
+    )
     development = load_cases(args.model.parent, "challenge")
     cases = held_out_cases(development)
     small = extend_vocabulary(base)

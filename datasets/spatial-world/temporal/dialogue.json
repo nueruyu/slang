@@ -39,10 +39,10 @@
     "weight": 0.99
   },
   {
-    "id": "attribute-completion",
+    "id": "value-completion",
     "depth": 1,
     "before": {
-      "attribute": 1
+      "value": 1
     },
     "after": {
       "boundary_end": 1

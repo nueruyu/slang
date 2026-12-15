@@ -42,6 +42,9 @@ def context_support(
         option.vector for i in eligible for option in clusters[i].options
     ))
     errors = semantic_affinities(anchor_rows, evidence_rows)
+    anchor_strengths = np.array([o.strength for i in anchors for o in clusters[i].options])
+    evidence_strengths = np.array([o.strength for i in eligible for o in clusters[i].options])
+    errors *= np.minimum(anchor_strengths[:, None], evidence_strengths[None, :])
     a_starts = np.cumsum([0, *(len(clusters[i].options) for i in anchors[:-1])])
     b_starts = np.cumsum([0, *(len(clusters[i].options) for i in eligible[:-1])])
     affinity = np.maximum.reduceat(np.maximum.reduceat(errors, a_starts, axis=0), b_starts, axis=1)
@@ -81,7 +84,7 @@ def candidate_support(
         return np.zeros(len(vectors))
     observations = tuple(option.vector for i in indices for option in clusters[i].options)
     weights = np.array([
-        support[i] * option.prior for i in indices for option in clusters[i].options
+        support[i] * option.strength for i in indices for option in clusters[i].options
     ])
     local = LocalSemanticSpace.from_vectors((*observations, *vectors))
     affinity = semantic_affinities(local.encode(observations), local.encode(vectors))

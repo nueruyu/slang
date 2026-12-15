@@ -18,11 +18,21 @@ from ._patterns import _PatternIndex
 from ._policy import InferencePolicy
 from ._result import (
     ContinuationCandidate,
+    MergeTrace,
     PossibilityTrace,
     Prediction,
+    RefinementTrace,
     ResolutionTrace,
 )
-from ._temporal import _Cluster, build_temporal_hierarchy
+from ._temporal import (
+    _Cluster,
+    _Hierarchy,
+    _MergeKey,
+    _TemporalFeedback,
+    alternative_merge,
+    build_temporal_hierarchy,
+    evaluate_temporal_feedback,
+)
 
 
 @dataclass(frozen=True)
@@ -43,6 +53,26 @@ class _Level:
     support: tuple[float, ...]
     evaluated: int
     retained: tuple[_RankedGroup, ...]
+
+
+@dataclass(frozen=True)
+class _Evaluation:
+    levels: tuple[_Level, ...]
+    hierarchy: _Hierarchy
+    feedback: _TemporalFeedback
+
+    @property
+    def fine_scores(self) -> dict[str, float]:
+        return {group.members[0]: group.score for group in self.levels[-1].retained}
+
+    @property
+    def quality(self) -> tuple[float, float]:
+        scores = self.fine_scores
+        detailed = self.feedback.merges
+        # A tie on continuation support is decided by the detailed coherence
+        # of the selected composition, not by its optimistic coarse estimate.
+        structural = sum(detailed.values()) / len(detailed) if detailed else 0.0
+        return max(scores.values(), default=0.0), structural
 
 
 class Predictor:
@@ -79,6 +109,7 @@ class Predictor:
         position: int,
         lexical_positions: set[int],
         depth: int,
+        feedback: Mapping[str, float],
     ) -> _Level:
         vectors = tuple(self._projections[key][depth] for key in ids)
         local = LocalSemanticSpace.from_vectors((
@@ -103,15 +134,22 @@ class Predictor:
         # Grounding modulates the association's own strength; a weak
         # temporal tendency must not become strong merely through repetition.
         scores = direct + (1 - direct) * direct * self._policy.grounding_weight * grounding
-        ranked = sorted(
-            (
-                _RankedGroup(group, float(score), float(base), float(ground), pattern)
-                for group, score, base, ground, pattern in zip(
-                    members, scores, direct, grounding, evidence, strict=True,
+        ranked = []
+        for group, score, base, ground, pattern in zip(
+            members, scores, direct, grounding, evidence, strict=True,
+        ):
+            estimate = float(score)
+            if depth and feedback:
+                # Known descendants are assessed using fine evidence. Unvisited
+                # descendants retain their estimates, so a poor detailed result
+                # can reopen an alternative in the next pass.
+                detailed = max(feedback.get(key, estimate) for key in group)
+                estimate = (
+                    (1 - self._policy.feedback_weight) * estimate
+                    + self._policy.feedback_weight * detailed
                 )
-            ),
-            key=lambda group: -group.score,
-        )
+            ranked.append(_RankedGroup(group, estimate, float(base), float(ground), pattern))
+        ranked.sort(key=lambda group: -group.score)
         retained = ranked[:self._policy.beam_width] if depth else ranked
         return _Level(
             depth, local.axes, clusters, tuple(sorted(active)),
@@ -130,6 +168,52 @@ class Predictor:
             return None
         return candidates[0]
 
+    def _evaluate(
+        self, hierarchy: _Hierarchy, ids: tuple[str, ...], position: int,
+        lexical_positions: set[int], feedback: Mapping[str, float],
+    ) -> _Evaluation:
+        levels: list[_Level] = []
+        active = set(range(len(hierarchy.levels[-1])))
+        for depth in range(self._policy.semantic_levels, -1, -1):
+            level = self._rank(
+                ids, hierarchy.levels[depth], active, position, lexical_positions, depth, feedback,
+            )
+            levels.append(level)
+            ids = tuple(key for group in level.retained for key in group.members)
+            if depth:
+                active = refine_context(level.clusters, np.array(level.support), position, self._policy)
+        temporal = evaluate_temporal_feedback(
+            hierarchy, self._space, self._patterns, self._policy,
+        )
+        return _Evaluation(tuple(levels), hierarchy, temporal)
+
+    @staticmethod
+    def _refinement_trace(
+        iteration: int, evaluation: _Evaluation, start: int,
+    ) -> RefinementTrace:
+        def positions(values: tuple[int, ...]) -> tuple[int, ...]:
+            return tuple(p + start for p in values)
+
+        best_score, structure = evaluation.quality
+        return RefinementTrace(
+            iteration,
+            tuple(
+                tuple(positions(cluster) for cluster in level)
+                for level in evaluation.hierarchy.signature
+            ),
+            len(evaluation.hierarchy.proposals),
+            tuple(
+                MergeTrace(
+                    p.key[0], positions(p.key[1]), positions(p.key[2]), p.estimate, p.score,
+                    evaluation.feedback.merges[p.key],
+                )
+                for p in evaluation.hierarchy.merges
+            ),
+            best_score, structure,
+            sum(level.evaluated for level in evaluation.levels),
+            len(evaluation.feedback.options),
+        )
+
     def predict(self, context: Context, position: int | None = None) -> Prediction:
         if position is None:
             position = len(context)
@@ -146,25 +230,43 @@ class Predictor:
         if not ids:
             return Prediction((), None, 0, ())
         retrieved = len(ids)
-        hierarchy = build_temporal_hierarchy(
-            context, position, self._space, self._vectors, self._composition,
-            self._patterns, self._policy,
-        )
         lexical_positions = {
             i for i, choices in enumerate(context)
             if any(s.concept_id not in self._symbols.ids for s in choices)
         }
+        temporal_feedback = _TemporalFeedback()
+        candidate_feedback: dict[str, float] = {}
+        excluded: set[_MergeKey] = set()
 
-        levels: list[_Level] = []
-        active = set(range(len(hierarchy[-1])))
-        for depth in range(self._policy.semantic_levels, -1, -1):
-            level = self._rank(ids, hierarchy[depth], active, position, lexical_positions, depth)
-            levels.append(level)
-            ids = tuple(key for group in level.retained for key in group.members)
-            if depth:
-                active = refine_context(
-                    level.clusters, np.array(level.support), position, self._policy,
-                )
+        def build() -> _Hierarchy:
+            return build_temporal_hierarchy(
+                context, position, self._space, self._vectors, self._composition,
+                self._patterns, self._policy, temporal_feedback, excluded,
+            )
+
+        hierarchy = build()
+        evaluations: list[_Evaluation] = []
+        for iteration in range(self._policy.feedback_iterations + 1):
+            evaluation = self._evaluate(hierarchy, ids, position, lexical_positions, candidate_feedback)
+            evaluations.append(evaluation)
+            if iteration == self._policy.feedback_iterations:
+                break
+
+            temporal_feedback.update(evaluation.feedback)
+            candidate_feedback.update(evaluation.fine_scores)
+            following = build()
+            seen = {item.hierarchy.signature for item in evaluations}
+            if following.signature in seen:
+                # Even if feedback has not changed the greedy layout, use the
+                # next bounded pass to test a competing composition.
+                alternative = alternative_merge(hierarchy, evaluation.feedback, excluded)
+                if alternative is not None:
+                    excluded.add(alternative)
+                    following = build()
+            hierarchy = following
+
+        chosen = max(range(len(evaluations)), key=lambda i: evaluations[i].quality)
+        levels = evaluations[chosen].levels
 
         candidates = tuple(
             ContinuationCandidate(
@@ -189,4 +291,9 @@ class Predictor:
                 tuple(len(node.options) for node in level.clusters),
                 level.evaluated, tuple(groups),
             ))
-        return Prediction(candidates, self._select(candidates), retrieved, tuple(traces))
+        refinements = tuple(
+            self._refinement_trace(i, evaluation, start) for i, evaluation in enumerate(evaluations)
+        )
+        return Prediction(
+            candidates, self._select(candidates), retrieved, tuple(traces), refinements, chosen,
+        )

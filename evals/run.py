@@ -18,6 +18,8 @@ def main() -> None:
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--retrieval-limit", type=int, default=InferencePolicy.retrieval_limit)
     parser.add_argument("--window-size", type=int, default=InferencePolicy.window_size)
+    parser.add_argument("--feedback-iterations", type=int, default=InferencePolicy.feedback_iterations)
+    parser.add_argument("--context-limit", type=int, default=InferencePolicy.context_limit)
     args = parser.parse_args()
 
     knowledge = load_knowledge(args.dataset)
@@ -27,6 +29,8 @@ def main() -> None:
         beam_width=args.beam_width,
         retrieval_limit=args.retrieval_limit,
         window_size=args.window_size,
+        feedback_iterations=args.feedback_iterations,
+        context_limit=args.context_limit,
     )
     report = {
         "dataset": str(args.dataset),

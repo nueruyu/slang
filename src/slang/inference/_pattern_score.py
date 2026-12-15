@@ -56,7 +56,7 @@ def score_patterns(
                 pattern_affinities(pattern, local, rows, outputs)
                 if before else pattern_affinities(pattern, local, outputs, rows).T
             )
-            scores = (pair_scores * np.array([o.prior for o in options])[:, None]).max(axis=0)
+            scores = (pair_scores * np.array([o.strength for o in options])[:, None]).max(axis=0)
             improved = scores > best
             for i in np.flatnonzero(improved):
                 evidence[i] = pattern.id

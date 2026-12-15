@@ -9,14 +9,16 @@
     "description": "Location",
     "vector": {
       "entity": 1,
-      "spatial": 1
+      "spatial": 1,
+      "value": 1
     }
   },
   "spatial_change": {
     "description": "Change of location",
     "vector": {
       "spatial": 1,
-      "change": 1
+      "change": 1,
+      "current_spatial": 1
     }
   },
   "origin": {
@@ -30,21 +32,24 @@
     "description": "Destination of change",
     "vector": {
       "spatial": 1,
-      "relation": 1
+      "relation": 1,
+      "current_spatial": 1
     }
   },
   "current_location": {
     "description": "Current location relation",
     "vector": {
       "spatial": 1,
-      "relation": 1
+      "relation": 1,
+      "current_spatial": 1
     }
   },
   "location_query": {
     "description": "Request for a location",
     "vector": {
       "spatial": 1,
-      "speech_act": 1
+      "speech_act": 1,
+      "current_spatial": 1
     }
   },
   "right_location": {
@@ -69,14 +74,28 @@
     "description": "Typical location rather than current location",
     "vector": {
       "spatial": 1,
-      "relation": 1
+      "relation": 1,
+      "typical_spatial": 1
     }
   },
   "home_query": {
     "description": "Request for typical location",
     "vector": {
       "spatial": 1,
-      "speech_act": 1
+      "speech_act": 1,
+      "typical_spatial": 1
+    }
+  },
+  "current_spatial": {
+    "description": "Current spatial circumstance",
+    "vector": {
+      "spatial": 1
+    }
+  },
+  "typical_spatial": {
+    "description": "Typical spatial circumstance",
+    "vector": {
+      "spatial": 1
     }
   }
 }

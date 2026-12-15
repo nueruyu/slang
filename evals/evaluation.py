@@ -16,6 +16,7 @@ from slang.memory import Memory
 class Turn(TypedDict):
     text: str
     output: str | None
+    answer_concept: NotRequired[str]
 
 
 class Case(TypedDict):
@@ -43,12 +44,15 @@ def load_cases(directory: Path, split: str) -> tuple[Case, ...]:
 
 
 def _gold_diagnostic(
-    result: TurnResult, expected: str, knowledge: Knowledge,
+    result: TurnResult, expected: str, knowledge: Knowledge, answer_concept: str | None = None,
 ) -> dict[str, object]:
     # A single-word answer has a well-defined set of lexical concept candidates.
     # Longer outputs retain the exact-string metric but are not treated as a
     # one-step semantic prediction.
-    gold = {sense.concept_id for sense in knowledge.lexicon.lookup(expected)}
+    gold = (
+        {answer_concept} if answer_concept is not None
+        else {sense.concept_id for sense in knowledge.lexicon.lookup(expected)}
+    )
     first = result.predictions[0] if result.predictions else None
     if not gold or first is None:
         return {"status": "no_prediction", "retained": {}}
@@ -141,24 +145,45 @@ def evaluate(
             _record(counts, category, correct)
             counts["predictions"] += len(result.predictions)
             counts["retrieved_candidates"] += sum(p.retrieved for p in result.predictions)
-            counts["evaluated_groups"] += sum(
-                level.evaluated_groups for prediction in result.predictions
-                for level in prediction.levels
+            counts["evaluated_groups"] += sum(p.evaluated_groups for p in result.predictions)
+            counts["refinement_passes"] += sum(len(p.refinements) for p in result.predictions)
+            counts["selected_refinements"] += sum(p.selected_iteration > 0 for p in result.predictions)
+            counts["changed_layouts"] += sum(
+                len({item.temporal_clusters for item in p.refinements}) > 1
+                for p in result.predictions
             )
             terminations[result.termination] += 1
             for tag in case.get("tags", []):
                 _record(tags.setdefault(tag, Counter()), category, correct)
 
+            answer_concept = turn.get("answer_concept")
+            value_correct = None
+            if answer_concept is not None:
+                if answer_concept not in knowledge.concepts or category != "answer":
+                    raise ValueError(f"Invalid answer concept in {case['id']}: {answer_concept}")
+                value_correct = (
+                    result.termination == "end"
+                    and (
+                        result.concepts == (answer_concept,)
+                        or (correct and answer_concept in result.concepts)
+                    )
+                )
+                counts.update(value_turns=1, value_correct=int(value_correct))
+                for tag in case.get("tags", []):
+                    tags[tag].update(value_turns=1, value_correct=int(value_correct))
+
             diagnostic = None
-            if category == "answer" and expected is not None and knowledge.lexicon.lookup(expected):
-                diagnostic = _gold_diagnostic(result, expected, knowledge)
+            if category == "answer" and expected is not None and (
+                answer_concept is not None or knowledge.lexicon.lookup(expected)
+            ):
+                diagnostic = _gold_diagnostic(result, expected, knowledge, answer_concept)
                 diagnostics[str(diagnostic["status"])] += 1
                 for depth, present in cast(dict[str, bool], diagnostic["retained"]).items():
                     survival.setdefault(depth, Counter()).update(total=1, retained=int(present))
                 if diagnostic["status"] == "selected" and not correct:
                     diagnostics["selected_but_wrong_output"] += 1
 
-            if not correct:
+            if not correct or value_correct is False:
                 failures.append({
                     "case": case["id"],
                     "turn": index + 1,
@@ -166,6 +191,9 @@ def evaluate(
                     "expected_output": expected,
                     "actual_output": result.output,
                     "termination": result.termination,
+                    "answer_concept": answer_concept,
+                    "actual_concepts": result.concepts,
+                    "value_correct": value_correct,
                     "first_prediction": diagnostic,
                 })
         counts["cases_correct"] += int(case_ok)
@@ -177,6 +205,9 @@ def evaluate(
         **dict(counts),
         "output_accuracy": counts["correct"] / counts["turns"],
         "case_accuracy": counts["cases_correct"] / len(cases),
+        "value_accuracy": (
+            counts["value_correct"] / counts["value_turns"] if counts["value_turns"] else None
+        ),
         "setup_ms": setup_ms,
         **_latency(times),
         "terminations": dict(terminations),

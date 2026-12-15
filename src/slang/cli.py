@@ -16,6 +16,7 @@ def main() -> None:
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--context-limit", type=int, default=InferencePolicy.context_limit)
     parser.add_argument("--window-size", type=int, default=InferencePolicy.window_size)
+    parser.add_argument("--feedback-iterations", type=int, default=InferencePolicy.feedback_iterations)
     parser.add_argument("--retrieval-limit", type=int, default=InferencePolicy.retrieval_limit)
     args = parser.parse_args()
 
@@ -25,6 +26,7 @@ def main() -> None:
             beam_width=args.beam_width,
             context_limit=args.context_limit,
             window_size=args.window_size,
+            feedback_iterations=args.feedback_iterations,
             retrieval_limit=args.retrieval_limit,
         )
     except ValueError as error:
@@ -64,6 +66,8 @@ def main() -> None:
                             for candidate in prediction.candidates
                         ],
                         "levels": [asdict(level) for level in prediction.levels],
+                        "selected_iteration": prediction.selected_iteration,
+                        "refinements": [asdict(item) for item in prediction.refinements],
                     }
                     for prediction in result.predictions
                 ],

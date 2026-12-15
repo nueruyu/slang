@@ -131,7 +131,8 @@
       },
       {
         "text": "light where?",
-        "output": "lamp at room"
+        "output": "lamp at room",
+        "answer_concept": "room"
       }
     ]
   },
@@ -148,7 +149,8 @@
       },
       {
         "text": "rose what-color?",
-        "output": "rose is rose"
+        "output": "rose is rose",
+        "answer_concept": "rose_color"
       },
       {
         "text": "coin is gold",
@@ -156,7 +158,8 @@
       },
       {
         "text": "coin what-color?",
-        "output": "coin is gold"
+        "output": "coin is gold",
+        "answer_concept": "gold_color"
       }
     ]
   },
@@ -172,7 +175,8 @@
       },
       {
         "text": "rabbit where?",
-        "output": "rabbit at park"
+        "output": "rabbit at park",
+        "answer_concept": "park_place"
       }
     ]
   },
@@ -192,11 +196,13 @@
       },
       {
         "text": "glass where?",
-        "output": "glass at kitchen"
+        "output": "glass at kitchen",
+        "answer_concept": "kitchen"
       },
       {
         "text": "key where?",
-        "output": "key at office"
+        "output": "key at office",
+        "answer_concept": "office"
       }
     ]
   },
@@ -221,15 +227,18 @@
       },
       {
         "text": "where is notebook?",
-        "output": "notebook at harbor"
+        "output": "notebook at harbor",
+        "answer_concept": "harbor"
       },
       {
         "text": "rabbit where?",
-        "output": "rabbit at school"
+        "output": "rabbit at school",
+        "answer_concept": "school"
       },
       {
         "text": "drum where?",
-        "output": "drum at library"
+        "output": "drum at library",
+        "answer_concept": "library"
       }
     ]
   },
@@ -246,7 +255,8 @@
       },
       {
         "text": "where is fish?",
-        "output": "fish at office"
+        "output": "fish at office",
+        "answer_concept": "office"
       }
     ]
   },
@@ -280,7 +290,8 @@
       },
       {
         "text": "where is the teacher?",
-        "output": "teacher at library"
+        "output": "teacher at library",
+        "answer_concept": "library"
       },
       {
         "text": "the dog moves to the forest",
@@ -288,7 +299,8 @@
       },
       {
         "text": "dog where?",
-        "output": "dog at forest"
+        "output": "dog at forest",
+        "answer_concept": "forest"
       }
     ]
   },
@@ -362,7 +374,8 @@
       },
       {
         "text": "dog where?",
-        "output": "dog at garden"
+        "output": "dog at garden",
+        "answer_concept": "garden"
       }
     ]
   },
@@ -383,11 +396,13 @@
       },
       {
         "text": "chair what-color?",
-        "output": "chair is black"
+        "output": "chair is black",
+        "answer_concept": "black"
       },
       {
         "text": "table what-color?",
-        "output": "table is yellow"
+        "output": "table is yellow",
+        "answer_concept": "yellow"
       },
       {
         "text": "table where?",

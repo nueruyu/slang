@@ -1,21 +1,19 @@
 [
   {
-    "id": "inquiry-entity",
+    "id": "inquiry-value",
     "depth": 1,
     "before": {
       "speech_act": 1,
       "grammar": 1
     },
     "after": {
-      "entity": 1
+      "value": 1
     },
     "min_distance": 2,
     "max_distance": 5,
     "weight": 0.46,
     "shared_axes": [
       "spatial",
-      "entity",
-      "change",
       "attribute"
     ]
   },
@@ -53,24 +51,5 @@
     "min_distance": 2,
     "max_distance": 5,
     "weight": 0.49
-  },
-  {
-    "id": "inquiry-property",
-    "depth": 1,
-    "before": {
-      "speech_act": 1,
-      "grammar": 1
-    },
-    "after": {
-      "attribute": 1
-    },
-    "min_distance": 2,
-    "max_distance": 5,
-    "weight": 0.46,
-    "shared_axes": [
-      "attribute",
-      "spatial",
-      "entity"
-    ]
   }
 ]

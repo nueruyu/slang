@@ -76,7 +76,7 @@ def test_future_observation_supports_preceding_missing_position() -> None:
 def test_clustering_can_merge_nonadjacent_elements() -> None:
     predictor = _predictor(
         _pattern("signal", "answer", weight=0.5),
-        policy=replace(InferencePolicy(), semantic_levels=1, window_size=3),
+        policy=replace(InferencePolicy(), semantic_levels=1, window_size=3, feedback_iterations=0),
     )
     result = predictor.predict((
         certain("cue"), certain("other"), certain("cue"), (), certain("red"),
@@ -118,3 +118,30 @@ def test_pattern_distance_is_a_data_parameter() -> None:
         replace(_pattern("signal", "answer"), min_distance=3)
     predictor = _predictor(_pattern("signal", "answer"))
     assert predictor.predict((certain("cue"), (), ()), position=3).selected is None
+
+
+def test_feedback_explores_another_composition() -> None:
+    predictor = _predictor(
+        _pattern("signal", "answer", weight=0.5),
+        policy=replace(InferencePolicy(), semantic_levels=1, window_size=3, feedback_iterations=2),
+    )
+    result = predictor.predict((
+        certain("cue"), certain("other"), certain("cue"), (), certain("red"),
+    ), position=3)
+
+    assert len(result.refinements) == 3
+    assert len({item.temporal_clusters for item in result.refinements}) > 1
+    assert result.evaluated_groups == sum(item.evaluated_groups for item in result.refinements)
+    selected = result.refinements[result.selected_iteration]
+    assert selected.best_score == max(item.best_score for item in result.refinements)
+    assert result.levels[0].temporal_clusters == selected.temporal_clusters[-1]
+
+
+def test_feedback_can_be_disabled() -> None:
+    predictor = _predictor(
+        _pattern("signal", "answer"),
+        policy=replace(InferencePolicy(), feedback_iterations=0),
+    )
+    result = predictor.predict((certain("cue"),))
+    assert len(result.refinements) == 1
+    assert result.selected_iteration == 0

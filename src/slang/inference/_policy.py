@@ -17,6 +17,8 @@ class InferencePolicy:
     grounding_threshold: float = 0.8
     grounding_weight: float = 0.85
     distance_decay: float = 0.96
+    feedback_iterations: int = 1
+    feedback_weight: float = 0.5
 
     def __post_init__(self) -> None:
         if (
@@ -33,6 +35,10 @@ class InferencePolicy:
         ):
             if not 0.0 < value <= 1.0:
                 raise ValueError("Similarity, thresholds and decay must be in (0, 1]")
+        if self.feedback_iterations < 0:
+            raise ValueError("Feedback iteration count must be nonnegative")
+        if not 0.0 <= self.feedback_weight <= 1.0:
+            raise ValueError("Feedback weight must be in [0, 1]")
         if not 0.0 <= self.grounding_weight <= 1.0:
             raise ValueError("Grounding weight must be in [0, 1]")
         if not isfinite(self.ambiguity_margin) or self.ambiguity_margin < 0.0:
