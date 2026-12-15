@@ -140,3 +140,8 @@ all passes, changed layouts and selected refinements. The two spatial-world
 runs use the same improved data, isolating the additional refinement pass.
 Historical comparisons with #9 also include the changed semantic knowledge
 and possibility representation, so cannot isolate data effects alone.
+
+The merge and option counters sum decisions across evaluated refinement passes,
+excluding discarded layout proposals before evaluation. Improved best scores
+count strict increases over the initial pass. A different layout or a higher
+score does not imply a correct prediction. Compare value accuracy separately.

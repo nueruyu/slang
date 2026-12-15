@@ -147,6 +147,15 @@ def evaluate(
             counts["retrieved_candidates"] += sum(p.retrieved for p in result.predictions)
             counts["evaluated_groups"] += sum(p.evaluated_groups for p in result.predictions)
             counts["refinement_passes"] += sum(len(p.refinements) for p in result.predictions)
+            for prediction in result.predictions:
+                for refinement in prediction.refinements:
+                    counts["proposed_merges"] += refinement.proposed_merges
+                    counts["selected_merges"] += len(refinement.merges)
+                    counts["option_updates"] += refinement.option_updates
+                if prediction.refinements:
+                    initial = prediction.refinements[0].best_score
+                    chosen = prediction.refinements[prediction.selected_iteration]
+                    counts["improved_best_scores"] += int(chosen.best_score > initial)
             counts["selected_refinements"] += sum(p.selected_iteration > 0 for p in result.predictions)
             counts["changed_layouts"] += sum(
                 len({item.temporal_clusters for item in p.refinements}) > 1
