@@ -56,6 +56,16 @@ class RefinementTrace:
 
 
 @dataclass(frozen=True)
+class ElementTrace:
+    position: int
+    concept_id: str
+    pattern: str
+    element: int
+    score: float
+    importance: float
+
+
+@dataclass(frozen=True)
 class Prediction:
     candidates: tuple[ContinuationCandidate, ...]
     selected: ContinuationCandidate | None
@@ -63,6 +73,7 @@ class Prediction:
     levels: tuple[ResolutionTrace, ...]
     refinements: tuple[RefinementTrace, ...] = ()
     selected_iteration: int = 0
+    element_matches: tuple[ElementTrace, ...] = ()
 
     @property
     def evaluated_groups(self) -> int:

@@ -67,6 +67,7 @@ def main() -> None:
                         ],
                         "levels": [asdict(level) for level in prediction.levels],
                         "selected_iteration": prediction.selected_iteration,
+                        "element_matches": [asdict(item) for item in prediction.element_matches],
                         "refinements": [asdict(item) for item in prediction.refinements],
                     }
                     for prediction in result.predictions

@@ -108,3 +108,38 @@ def test_window_preserves_distance_masks_and_unequal_option_counts() -> None:
     near, far = _PairAffinity(nodes, space, (pattern,), 0).window_scores(0, 1, 3)
     assert near.tolist() == [[1, 0.7]]
     assert far.tolist() == [[0]]
+
+
+def test_recursive_alignment_distinguishes_equal_parents_by_grandchildren() -> None:
+    from slang.inference._temporal import _Hierarchy
+    from slang.inference._temporal_feedback import _Alignment
+
+    space = SemanticSpace([Axis(name, name, _vector()) for name in ("a", "b", "kind")])
+    leaves = tuple(
+        _Cluster((i,), (_Possibility(_vector(**{name: 1}), 1, 1, ((i, name),)),))
+        for i, name in enumerate(("a", "b", "a"))
+    )
+    levels = [leaves]
+    for _ in range(2):
+        levels.append(tuple(
+            _Cluster(node.positions, (
+                _Possibility(_vector(kind=1), 1, 1, node.options[0].sources, node.options),
+            ), (index,))
+            for index, node in enumerate(levels[-1])
+        ))
+    alignment = _Alignment(_Hierarchy(tuple(levels)), space, (), 0.5)
+    assert alignment.scores(2, 0, 2).item() == 1
+    assert alignment.scores(2, 0, 1).item() == 0.75
+
+
+def test_explicit_boundaries_block_transfer_but_missing_positions_do_not() -> None:
+    policy = InferencePolicy(window_size=4, distance_decay=1)
+    for hole, boundary in ((0, 4), (6, 2)):
+        positions = (1, 3, 5)
+        nodes = tuple(
+            _Cluster((i,), (_Possibility(_vector(**{name: 1}), 1, 1, ((i, name),)),))
+            for i, name in zip(positions, ("cue", "value", "cue"), strict=True)
+        )
+        args = nodes, set(range(3)), hole, set(positions), 0, policy, None
+        assert context_support(*args)[1].item() == 1
+        assert context_support(*args, (boundary,))[1].item() == 0

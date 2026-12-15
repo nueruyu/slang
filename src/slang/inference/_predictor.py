@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -25,7 +25,7 @@ from ._result import (
     RefinementTrace,
     ResolutionTrace,
 )
-from ._sequences import _SequenceIndex
+from ._sequences import _SequenceEvidence, _SequenceIndex
 from ._temporal import (
     _Cluster,
     _Hierarchy,
@@ -116,7 +116,8 @@ class Predictor:
         depth: int,
         feedback: Mapping[str, float],
         ancestry: _Ancestry | None,
-        completions: Mapping[str, tuple[float, str]],
+        sequences: _SequenceEvidence,
+        boundaries: tuple[int, ...] = (),
     ) -> _Level:
         vectors = tuple(self._projections[key][depth] for key in ids)
         local = LocalSemanticSpace.from_vectors((
@@ -133,6 +134,7 @@ class Predictor:
             self._space, self._patterns, clusters, position, representatives,
             depth, self._policy.window_size,
         )
+        completions = sequences.completions
         if completions:
             sources = list(evidence)
             for i, group in enumerate(members):
@@ -141,7 +143,8 @@ class Predictor:
                         direct[i], sources[i] = completions[key]
             evidence = tuple(sources)
         support = context_support(
-            clusters, active, position, lexical_positions, depth, self._policy, ancestry,
+            clusters, active, position, lexical_positions, depth, self._policy, ancestry, boundaries,
+            {key: item.importance for key, item in sequences.matches.items()},
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.
@@ -185,7 +188,8 @@ class Predictor:
     def _evaluate(
         self, hierarchy: _Hierarchy, ids: tuple[str, ...], position: int,
         lexical_positions: set[int], feedback: Mapping[str, float],
-        completions: Mapping[str, tuple[float, str]],
+        sequences: _SequenceEvidence,
+        boundaries: tuple[int, ...] = (),
     ) -> _Evaluation:
         levels: list[_Level] = []
         ancestry = None
@@ -193,7 +197,7 @@ class Predictor:
         for depth in range(self._policy.semantic_levels, -1, -1):
             level = self._rank(
                 ids, hierarchy.levels[depth], active, position, lexical_positions,
-                depth, feedback, ancestry, completions,
+                depth, feedback, ancestry, sequences, boundaries,
             )
             levels.append(level)
             ids = tuple(key for group in level.retained for key in group.members)
@@ -244,8 +248,8 @@ class Predictor:
         # The requested location is unobserved, even when replacing an input token.
         if position < len(context):
             context = (*context[:position], (), *context[position + 1:])
-        completions = self._sequences.completions(context, position)
-        ids = self._index.retrieve(context, position, self._policy.retrieval_limit, completions)
+        sequences = self._sequences.match(context, position)
+        ids = self._index.retrieve(context, position, self._policy.retrieval_limit, sequences.completions)
         if not ids:
             return Prediction((), None, 0, ())
         retrieved = len(ids)
@@ -253,6 +257,7 @@ class Predictor:
             i for i, choices in enumerate(context)
             if any(s.concept_id not in self._symbols.ids for s in choices)
         }
+        boundaries = tuple(i for i, choices in enumerate(context) if choices and i not in lexical_positions)
         temporal_feedback = _TemporalFeedback()
         candidate_feedback: dict[str, float] = {}
         excluded: set[_MergeKey] = set()
@@ -267,7 +272,7 @@ class Predictor:
         evaluations: list[_Evaluation] = []
         for iteration in range(self._policy.feedback_iterations + 1):
             evaluation = self._evaluate(
-                hierarchy, ids, position, lexical_positions, candidate_feedback, completions,
+                hierarchy, ids, position, lexical_positions, candidate_feedback, sequences, boundaries,
             )
             evaluations.append(evaluation)
             if iteration == self._policy.feedback_iterations:
@@ -317,4 +322,5 @@ class Predictor:
         )
         return Prediction(
             candidates, self._select(candidates), retrieved, tuple(traces), refinements, chosen,
+            tuple(replace(item, position=item.position + start) for item in sequences.matches.values()),
         )
