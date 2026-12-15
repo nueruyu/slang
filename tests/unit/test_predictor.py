@@ -12,14 +12,16 @@ from slang.semantics import (
     Concept,
     SemanticSpace,
     SemanticVector,
+    TemporalElement,
     TemporalPattern,
+    TemporalSequence,
 )
 
 _SYMBOLS = DialogueSymbols("@input", "@output", "@end")
 
 
 def _predictor(
-    *patterns: TemporalPattern, policy: InferencePolicy = InferencePolicy(),
+    *patterns: TemporalPattern | TemporalSequence, policy: InferencePolicy = InferencePolicy(),
 ) -> Predictor:
     axes = [
         Axis("root", "General", SemanticVector({})),
@@ -170,7 +172,7 @@ def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
                 parents.append(_Cluster(tuple(i for i, _ in sources), (option,), indices))
             levels.append(tuple(parents))
         result = predictor._evaluate(
-            _Hierarchy(tuple(levels)), ("red", "blue"), len(words), set(range(len(words))), {},
+            _Hierarchy(tuple(levels)), ("red", "blue"), len(words), set(range(len(words))), {}, {},
         )
         return result.fine_scores
 
@@ -178,3 +180,41 @@ def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
     with_blue = score(((0, 2), (1,), (3,), (4,)))
     assert with_red["red"] > with_red["blue"]
     assert with_blue["blue"] > with_blue["red"]
+
+
+def _sequence(importance: float = 1.0) -> TemporalSequence:
+    return TemporalSequence(
+        "sequence", 0,
+        (
+            TemporalElement(SemanticVector({"cue": 1}), importance),
+            TemporalElement(SemanticVector({"red": 1})),
+            TemporalElement(SemanticVector({"blue": 1})),
+        ),
+        1, 2, 0.8,
+    )
+
+
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_sequence_scores_any_missing_position(position: int) -> None:
+    words = ("cue", "red", "blue")
+    context = tuple(certain(word) if i != position else () for i, word in enumerate(words))
+    result = _predictor(_sequence()).predict(context, position)
+    assert result.selected is not None
+    assert result.selected.concept_id == words[position]
+    assert result.selected.pattern_score == pytest.approx(0.8)
+    assert result.selected.evidence == "sequence"
+
+
+def test_importance_discounts_uncertainty_only_within_its_pattern() -> None:
+    context = ((LexicalSense("cue", 0.25), LexicalSense("other", 0.75)), (), certain("red"))
+    result = _predictor(_sequence(0.5)).predict(context)
+    assert result.candidates[0].pattern_score == pytest.approx(0.4)
+    assert _predictor(_sequence()).predict(context).candidates[0].pattern_score == pytest.approx(0.2)
+    assert not _predictor(_sequence()).predict((certain("cue"), (), (), certain("red"))).candidates
+    assert not _predictor(_sequence()).predict((certain("red"), certain("cue"))).candidates
+
+
+@pytest.mark.parametrize("importance", [0, -1, 1.1, float("nan")])
+def test_invalid_sequence_importance(importance: float) -> None:
+    with pytest.raises(ValueError, match="Importance"):
+        _sequence(importance)

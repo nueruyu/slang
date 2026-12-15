@@ -53,3 +53,19 @@ learning, exact joint posterior, or general deduction mechanism is provided.
 
 See [multiscale inference](multiscale-inference.md) for the actual equations
 and limitations.
+
+## Ordered temporal evidence
+
+A temporal entry can instead have an ordered `elements` array of two or more
+objects with a `vector` and optional `importance` in (0, 1] (default 1).
+Each consecutive gap uses the entry's inclusive distance bounds. The original
+pair format retains its endpoint sharing semantics. Do not mix the formats.
+
+At the declared depth, each element contributes (coordinate fit × lexical
+prior) raised to its importance, using unit prior for the unobserved candidate.
+Lower importance softens partial mismatches. Missing evidence still contributes
+zero. Multiply the factors and the pattern weight. Compute best prefixes and
+suffixes around every possible hole in the sequence using dynamic programming.
+This avoids enumerating combinations of senses or alignments. The highest
+matching member supplies the coarse group estimate. Fine scores use only each
+candidate's own evidence. Pair proposals still determine the initial hierarchy.

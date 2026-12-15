@@ -82,9 +82,12 @@ class _PatternIndex:
                 self._endpoints[pattern.id, is_before] = tuple(sorted(eligible))
                 self._eligible[pattern.id, is_before] = frozenset(eligible)
 
-    def retrieve(self, context: Context, position: int, limit: int) -> tuple[str, ...]:
+    def retrieve(
+        self, context: Context, position: int, limit: int,
+        completions: Mapping[str, tuple[float, str]] | None = None,
+    ) -> tuple[str, ...]:
         observed = {sense.concept_id for choices in context for sense in choices}
-        scores: dict[str, float] = {}
+        scores = {key: score for key, (score, _) in (completions or {}).items()}
         for pattern in self._patterns:
             for before in (True, False):
                 # If the evidence is before the hole, propose the after endpoint.

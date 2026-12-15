@@ -10,6 +10,7 @@ from slang.semantics import (
     LocalSemanticSpace,
     SemanticSpace,
     TemporalPattern,
+    TemporalSequence,
 )
 
 from ._grounding import _Ancestry, candidate_support, context_support, refine_context
@@ -24,6 +25,7 @@ from ._result import (
     RefinementTrace,
     ResolutionTrace,
 )
+from ._sequences import _SequenceIndex
 from ._temporal import (
     _Cluster,
     _Hierarchy,
@@ -81,7 +83,7 @@ class Predictor:
         self,
         space: SemanticSpace,
         concepts: Mapping[str, Concept],
-        patterns: Sequence[TemporalPattern],
+        patterns: Sequence[TemporalPattern | TemporalSequence],
         candidate_ids: Sequence[str],
         symbols: DialogueSymbols,
         projection: CompositionProjection,
@@ -90,7 +92,7 @@ class Predictor:
         self._space = space
         self._policy = policy
         self._composition = projection
-        self._patterns = tuple(patterns)
+        self._patterns = tuple(p for p in patterns if isinstance(p, TemporalPattern))
         self._symbols = symbols
         self._vectors = {key: concept.vector for key, concept in concepts.items()}
         max_depth = max(policy.semantic_levels, *(p.depth for p in patterns), 0)
@@ -98,7 +100,11 @@ class Predictor:
             key: tuple(space.project(vector, depth) for depth in range(max_depth + 1))
             for key, vector in self._vectors.items()
         }
-        self._index = _PatternIndex(patterns, self._projections, candidate_ids)
+        self._index = _PatternIndex(self._patterns, self._projections, candidate_ids)
+        self._sequences = _SequenceIndex(
+            tuple(p for p in patterns if isinstance(p, TemporalSequence)),
+            self._projections, candidate_ids,
+        )
 
     def _rank(
         self,
@@ -110,6 +116,7 @@ class Predictor:
         depth: int,
         feedback: Mapping[str, float],
         ancestry: _Ancestry | None,
+        completions: Mapping[str, tuple[float, str]],
     ) -> _Level:
         vectors = tuple(self._projections[key][depth] for key in ids)
         local = LocalSemanticSpace.from_vectors((
@@ -126,6 +133,13 @@ class Predictor:
             self._space, self._patterns, clusters, position, representatives,
             depth, self._policy.window_size,
         )
+        if completions:
+            sources = list(evidence)
+            for i, group in enumerate(members):
+                for key in group:
+                    if key in completions and completions[key][0] > direct[i]:
+                        direct[i], sources[i] = completions[key]
+            evidence = tuple(sources)
         support = context_support(
             clusters, active, position, lexical_positions, depth, self._policy, ancestry,
         )
@@ -171,6 +185,7 @@ class Predictor:
     def _evaluate(
         self, hierarchy: _Hierarchy, ids: tuple[str, ...], position: int,
         lexical_positions: set[int], feedback: Mapping[str, float],
+        completions: Mapping[str, tuple[float, str]],
     ) -> _Evaluation:
         levels: list[_Level] = []
         ancestry = None
@@ -178,7 +193,7 @@ class Predictor:
         for depth in range(self._policy.semantic_levels, -1, -1):
             level = self._rank(
                 ids, hierarchy.levels[depth], active, position, lexical_positions,
-                depth, feedback, ancestry,
+                depth, feedback, ancestry, completions,
             )
             levels.append(level)
             ids = tuple(key for group in level.retained for key in group.members)
@@ -229,7 +244,8 @@ class Predictor:
         # The requested location is unobserved, even when replacing an input token.
         if position < len(context):
             context = (*context[:position], (), *context[position + 1:])
-        ids = self._index.retrieve(context, position, self._policy.retrieval_limit)
+        completions = self._sequences.completions(context, position)
+        ids = self._index.retrieve(context, position, self._policy.retrieval_limit, completions)
         if not ids:
             return Prediction((), None, 0, ())
         retrieved = len(ids)
@@ -250,7 +266,9 @@ class Predictor:
         hierarchy = build()
         evaluations: list[_Evaluation] = []
         for iteration in range(self._policy.feedback_iterations + 1):
-            evaluation = self._evaluate(hierarchy, ids, position, lexical_positions, candidate_feedback)
+            evaluation = self._evaluate(
+                hierarchy, ids, position, lexical_positions, candidate_feedback, completions,
+            )
             evaluations.append(evaluation)
             if iteration == self._policy.feedback_iterations:
                 break
