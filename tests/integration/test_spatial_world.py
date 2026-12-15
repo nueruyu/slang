@@ -57,3 +57,14 @@ def test_color_question_distinguishes_gold_from_the_material() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("coin is gold")
     assert engine.interact("coin what-color?").concepts == ("gold_color",)
+
+
+@pytest.mark.parametrize("target_first", [True, False])
+def test_shared_copula_does_not_outweigh_the_queried_noun(target_first: bool) -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    observations = ["key at office", "drum is at library"]
+    for text in observations if target_first else reversed(observations):
+        assert engine.interact(text).output is None
+    result = engine.interact("where is key?")
+    assert result.concepts == ("office",)
+    assert result.termination == "end"

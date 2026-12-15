@@ -12,6 +12,7 @@ datasets/spatial-world/
     dialogue.json
     communication.json
     neighborhood.json
+    phrasing.json
   composition_projection.json    # optional
   cases/
     development/
@@ -145,3 +146,23 @@ The merge and option counters sum decisions across evaluated refinement passes,
 excluding discarded layout proposals before evaluation. Improved best scores
 count strict increases over the initial pass. A different layout or a higher
 score does not imply a correct prediction. Compare value accuracy separately.
+
+## SpatialWorld element importance experiment
+
+The phrasing association describes an interrogative, a copula and a nominal
+with gaps of one or two positions. It can match a subsequence. It specifies
+neither an output nor a particular entity. The nominal carries full importance,
+the interrogative half and the copula one quarter. These are experimental
+relative strengths chosen after inspecting development and challenge failures.
+The 37 value turns therefore measure regression behavior, not blind accuracy.
+
+To isolate the effect of importance, try all combinations below with fresh
+memory and the default policy. Compare the original pairs, the added sequence
+with all importances set to one and the authored weights.
+
+- Use (key, drum), (rabbit, table) or (hammer, notebook) as (A, B).
+- Use (office, library) or (library, office) as (X, Y).
+- Present “A at X” and “B is at Y” in either order.
+- Ask “where is A?” and check for the single concept X.
+
+These probes exercise distractor resistance within one phrasing family.
