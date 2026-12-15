@@ -1,4 +1,3 @@
-from ._axis import Axis
 from ._composition import CompositionProjection
 from ._concept import Concept
 from ._matrix import (
@@ -14,7 +13,6 @@ from ._temporal_pattern import TemporalElement, TemporalPattern, TemporalSequenc
 from ._vector import SemanticVector
 
 __all__ = [
-    "Axis",
     "CompositionProjection",
     "Concept",
     "LocalSemanticSpace",

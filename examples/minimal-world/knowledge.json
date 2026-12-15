@@ -1,5 +1,5 @@
 {
-  "axes": {
+  "concepts": {
     "world": {
       "description": "World-related meaning",
       "vector": {}
@@ -165,66 +165,90 @@
       "vector": {
         "physical_object": 1
       }
-    }
-  },
-  "concepts": {
+    },
     "ball": {
-      "nominal": 1,
-      "physical_object": 1,
-      "location": 0,
-      "sphere_shape": 1
+      "vector": {
+        "nominal": 1,
+        "physical_object": 1,
+        "location": 0,
+        "sphere_shape": 1
+      }
     },
     "a": {
-      "nominal": 1,
-      "physical_object": 0,
-      "location": 1,
-      "place_a": 1
+      "vector": {
+        "nominal": 1,
+        "physical_object": 0,
+        "location": 1,
+        "place_a": 1
+      }
     },
     "b": {
-      "nominal": 1,
-      "physical_object": 0,
-      "location": 1,
-      "place_b": 1
+      "vector": {
+        "nominal": 1,
+        "physical_object": 0,
+        "location": 1,
+        "place_b": 1
+      }
     },
     "move": {
-      "verbal": 1,
-      "spatial_change": 1
+      "vector": {
+        "verbal": 1,
+        "spatial_change": 1
+      }
     },
     "from": {
-      "relational": 1,
-      "origin": 1,
-      "destination": 0
+      "vector": {
+        "relational": 1,
+        "origin": 1,
+        "destination": 0
+      }
     },
     "to": {
-      "relational": 1,
-      "origin": 0,
-      "destination": 1
+      "vector": {
+        "relational": 1,
+        "origin": 0,
+        "destination": 1
+      }
     },
     "at": {
-      "relational": 1,
-      "current_location": 1
+      "vector": {
+        "relational": 1,
+        "current_location": 1
+      }
     },
     "where": {
-      "interrogative": 1,
-      "location_query": 1
+      "vector": {
+        "interrogative": 1,
+        "location_query": 1
+      }
     },
     "unknown": {
-      "unknown_response": 1
+      "vector": {
+        "unknown_response": 1
+      }
     },
     "@input": {
-      "boundary_input": 1
+      "vector": {
+        "boundary_input": 1
+      }
     },
     "@output": {
-      "boundary_output": 1
+      "vector": {
+        "boundary_output": 1
+      }
     },
     "@end": {
-      "boundary_end": 1
+      "vector": {
+        "boundary_end": 1
+      }
     },
     "box": {
-      "nominal": 1,
-      "physical_object": 1,
-      "location": 0,
-      "container_shape": 1
+      "vector": {
+        "nominal": 1,
+        "physical_object": 1,
+        "location": 0,
+        "container_shape": 1
+      }
     }
   },
   "lexicon": {

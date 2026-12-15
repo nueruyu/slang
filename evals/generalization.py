@@ -21,7 +21,7 @@ def _run(
         "name": name,
         "vocabulary": len(knowledge.lexicon.entries),
         "concepts": len(knowledge.concepts),
-        "axes": len(knowledge.space.axes),
+        "lexical_concepts": len(knowledge.lexicon.concept_ids),
         "results": evaluate(knowledge, cases, policy),
     }
 

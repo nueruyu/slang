@@ -29,7 +29,7 @@ class Specificity:
         self.weights = MappingProxyType({
             name: axis.specificity if axis.specificity is not None
             else 1 - log(max(1, coverage[name])) / log(size)
-            for name, axis in space.axes.items()
+            for name, axis in space.concepts.items()
         })
         self._profiles = {
             key: tuple((v.coordinates, self._peak(v)) for v in vectors[:levels + 1])
@@ -37,7 +37,7 @@ class Specificity:
         }
         self._parents = {
             a: {b for b, w in axis.vector.coordinates.items() if w > 0}
-            for a, axis in space.axes.items()
+            for a, axis in space.concepts.items()
         }
 
     def _peak(self, vector: SemanticVector) -> float:

@@ -5,8 +5,8 @@ The editable spatial-world knowledge directory contains:
 ```text
 datasets/spatial-world/
   knowledge.json
-  axes/
   concepts/
+    abstractions/               # ordinary concept fragments
   lexicon/
   temporal/                      # arrays of abstract temporal associations
     dialogue.json
@@ -21,8 +21,20 @@ datasets/spatial-world/
 
 The loader also accepts a single JSON file with a temporal_patterns array.
 Fragments are loaded recursively in sorted path order; duplicate map IDs,
-pattern IDs, JSON keys and unknown semantic axes are errors. The old concrete
+pattern IDs, JSON keys and unknown concept references are errors. The old concrete
 dialogue background format is removed. Case data is not part of knowledge.
+
+Each concept entry contains a `vector` keyed by concept ID. See the
+[semantic model](semantic-model.md) for an example. Subdirectories are
+organizational only. The loader accepts the previous split JSON format
+when an `axes` object or directory is present. It wraps the old bare
+vectors and merges the two ID sets, rejecting collisions. New files
+should use one namespace. Positive abstraction cycles remain invalid.
+
+Evaluation reports count all registered meanings under `concepts` and the
+distinct IDs with lexical entries under `lexical_concepts`. This replaces
+the earlier split counts of concepts and axes. SpatialWorld has 244 total
+concepts, 102 with lexical entries and three dialogue symbols.
 
 A temporal pattern defines before/after vectors, semantic depth, minimum
 and maximum distance, weight, and optionally shared_axes. All values are

@@ -10,9 +10,9 @@ binding, fact assignment/query operation, or lookup of concrete stored answers.
 
 ## Boundaries
 
-- `slang.semantics`: sparse named axes, concept vectors, projections, local
-  NumPy operations and `TemporalPattern`, an editable association between
-  semantic properties at two ordered positions.
+- `slang.semantics` owns the concept registry in `SemanticSpace.concepts`,
+  sparse vectors referencing those concepts, projections, local NumPy
+  operations, temporal pairs and sequences.
 - `slang.language`: lexical senses, priors, tokenization and surface realization.
 - `slang.memory`: ordered input/output positions and dialogue control symbols.
 - `slang.inference`: sparse pattern endpoint index, windowed temporal clustering,
@@ -23,6 +23,13 @@ binding, fact assignment/query operation, or lookup of concrete stored answers.
 - `slang.cli`: inspect actual candidate scores and refinement traces.
 
 ## Computation
+
+The Python API uses `Concept(id, vector, description="", specificity=None)`
+for both lexical meanings and properties. `Knowledge.concepts` exposes the
+same read-only mapping. Construct `Knowledge` and `Predictor` with the space
+alone instead of passing a second concept table. Only lexical meanings and
+dialogue symbols form the observation population for specificity estimates.
+Retrieval considers lexical meanings and the end symbol.
 
 Each observed position has a set of possible vectors. At each temporal LOD,
 project these vectors, compare nearby elements and merge compatible groups.

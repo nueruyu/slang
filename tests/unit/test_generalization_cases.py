@@ -20,7 +20,6 @@ def test_extension_preserves_the_original_model() -> None:
     assert extended.temporal_patterns is base.temporal_patterns
     assert extended.composition_projection is base.composition_projection
     assert extended.symbols is base.symbols
-    assert all(extended.space.axes[key] == axis for key, axis in base.space.axes.items())
     assert all(extended.concepts[key] == concept for key, concept in base.concepts.items())
     assert all(extended.lexicon.lookup(word) == senses for word, senses in base.lexicon.entries.items())
     assert len(extended.lexicon.entries) == len(base.lexicon.entries) + 8 + 48

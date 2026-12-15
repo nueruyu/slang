@@ -8,7 +8,6 @@ from slang.inference._temporal import _Cluster, _Hierarchy, _Possibility
 from slang.language import LexicalSense
 from slang.memory import DialogueSymbols, certain
 from slang.semantics import (
-    Axis,
     CompositionProjection,
     Concept,
     SemanticSpace,
@@ -25,22 +24,20 @@ def _predictor(
     *patterns: TemporalPattern | TemporalSequence, policy: InferencePolicy = InferencePolicy(),
     cue_specificity: float | None = None,
 ) -> Predictor:
-    axes = [
-        Axis("root", "General", SemanticVector({})),
-        Axis("signal", "Signal", SemanticVector({"root": 1.0})),
-        Axis("answer", "Answer", SemanticVector({"root": 1.0})),
-        Axis("other", "Other", SemanticVector({"root": 1.0})),
-        Axis("red", "Red", SemanticVector({"answer": 1.0})),
-        Axis("blue", "Blue", SemanticVector({"answer": 1.0})),
-        Axis("cue", "Cue", SemanticVector({"signal": 1.0}), cue_specificity),
-        *(Axis(name, name, SemanticVector({})) for name in _SYMBOLS.ids),
+    concepts = [
+        Concept("root", SemanticVector({})),
+        Concept("signal", SemanticVector({"root": 1.0})),
+        Concept("answer", SemanticVector({"root": 1.0})),
+        Concept("other_kind", SemanticVector({"root": 1.0})),
+        Concept("red_kind", SemanticVector({"answer": 1.0})),
+        Concept("blue_kind", SemanticVector({"answer": 1.0})),
+        Concept("cue_kind", SemanticVector({"signal": 1.0}), specificity=cue_specificity),
+        *(Concept(name, SemanticVector({f"{name}_kind": 1.0}))
+          for name in ("red", "blue", "cue", "other")),
+        *(Concept(name, SemanticVector({})) for name in _SYMBOLS.ids),
     ]
-    concepts = {
-        name: Concept(name, SemanticVector({name: 1.0}))
-        for name in ("red", "blue", "cue", "other", *_SYMBOLS.ids)
-    }
     return Predictor(
-        SemanticSpace(axes), concepts, patterns,
+        SemanticSpace(concepts), patterns,
         ("red", "blue", "cue", "other", "@end"), _SYMBOLS,
         CompositionProjection(), policy,
     )
@@ -158,7 +155,7 @@ def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
     )
     words = ("cue", "red", "blue", "other", "cue")
     leaves = tuple(
-        _Cluster((i,), (_Possibility(SemanticVector({word: 1}), 1, 1, ((i, word),)),))
+        _Cluster((i,), (_Possibility(SemanticVector({f"{word}_kind": 1}), 1, 1, ((i, word),)),))
         for i, word in enumerate(words)
     )
 
@@ -188,9 +185,9 @@ def _sequence(importance: float = 1.0) -> TemporalSequence:
     return TemporalSequence(
         "sequence", 0,
         (
-            TemporalElement(SemanticVector({"cue": 1}), importance),
-            TemporalElement(SemanticVector({"red": 1})),
-            TemporalElement(SemanticVector({"blue": 1})),
+            TemporalElement(SemanticVector({"cue_kind": 1}), importance),
+            TemporalElement(SemanticVector({"red_kind": 1})),
+            TemporalElement(SemanticVector({"blue_kind": 1})),
         ),
         1, 2, 0.8,
     )

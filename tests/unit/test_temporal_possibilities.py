@@ -6,7 +6,12 @@ from slang.inference._temporal import _Cluster, _Possibility, build_temporal_hie
 from slang.inference._temporal_feedback import evaluate_temporal_feedback
 from slang.language import LexicalSense
 from slang.memory import certain
-from slang.semantics import Axis, CompositionProjection, SemanticSpace, SemanticVector
+from slang.semantics import (
+    CompositionProjection,
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+)
 
 
 def _vector(**coordinates: float) -> SemanticVector:
@@ -15,9 +20,9 @@ def _vector(**coordinates: float) -> SemanticVector:
 
 def test_composite_keeps_the_child_interpretations_that_share_a_coarse_vector() -> None:
     space = SemanticSpace([
-        Axis("kind", "Kind", _vector()),
-        Axis("red", "Red", _vector(kind=1)),
-        Axis("blue", "Blue", _vector(kind=1)),
+        Concept("kind", _vector()),
+        Concept("red", _vector(kind=1)),
+        Concept("blue", _vector(kind=1)),
     ])
     context = (
         (LexicalSense("red", 0.5), LexicalSense("blue", 0.5)),
@@ -42,9 +47,9 @@ def test_composite_keeps_the_child_interpretations_that_share_a_coarse_vector() 
 
 def test_lower_level_scores_update_lexical_and_composite_possibilities() -> None:
     space = SemanticSpace([
-        Axis("kind", "Kind", _vector()),
-        Axis("red", "Red", _vector(kind=1)),
-        Axis("blue", "Blue", _vector(kind=1)),
+        Concept("kind", _vector()),
+        Concept("red", _vector(kind=1)),
+        Concept("blue", _vector(kind=1)),
     ])
     context = (
         (LexicalSense("red", 0.5), LexicalSense("blue", 0.5)),
@@ -68,7 +73,7 @@ def test_lower_level_scores_update_lexical_and_composite_possibilities() -> None
 
 def test_threshold_checks_affinity_before_discounting_an_ambiguous_match() -> None:
     cue = _vector(cue=1)
-    space = SemanticSpace([Axis("cue", "Cue", _vector()), Axis("value", "Value", _vector())])
+    space = SemanticSpace([Concept("cue", _vector()), Concept("value", _vector())])
     policy = InferencePolicy(window_size=1, distance_decay=1)
     hierarchy = build_temporal_hierarchy(
         ((LexicalSense("cue", 0.5),), certain("value"), certain("cue")),
@@ -100,7 +105,7 @@ def test_window_preserves_distance_masks_and_unequal_option_counts() -> None:
     from slang.inference._temporal import _PairAffinity
     from slang.semantics import TemporalPattern
 
-    space = SemanticSpace([Axis(name, name, _vector()) for name in ("a", "b")])
+    space = SemanticSpace([Concept(name, _vector()) for name in ("a", "b")])
     pattern = TemporalPattern("near", 0, _vector(a=1), _vector(b=1), 1, 1, 0.7)
     a = _Possibility(_vector(a=1), 1, 1, ((0, "a"),))
     b = _Possibility(_vector(b=1), 1, 1, ((1, "b"),))
@@ -114,7 +119,7 @@ def test_recursive_alignment_distinguishes_equal_parents_by_grandchildren() -> N
     from slang.inference._temporal import _Hierarchy
     from slang.inference._temporal_feedback import _Alignment
 
-    space = SemanticSpace([Axis(name, name, _vector()) for name in ("a", "b", "kind")])
+    space = SemanticSpace([Concept(name, _vector()) for name in ("a", "b", "kind")])
     leaves = tuple(
         _Cluster((i,), (_Possibility(_vector(**{name: 1}), 1, 1, ((i, name),)),))
         for i, name in enumerate(("a", "b", "a"))
