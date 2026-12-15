@@ -59,12 +59,15 @@ class LocalSemanticSpace:
                     source_indices.append(index)
                     target_indices.append(target._indices[destination])
                     weights.append(weight)
-        result = np.full((len(rows), len(target.axes)), -np.inf)
+        result = np.full((len(rows), len(target.axes)), np.nan)
         if weights:
-            values = rows[:, source_indices] * np.asarray(weights)
-            values = np.where(np.isnan(values), -np.inf, values)
-            np.maximum.at(result.T, np.asarray(target_indices), values.T)
-        result[result == -np.inf] = np.nan
+            values = rows[:, source_indices]
+            known = ~np.isnan(values)
+            totals = np.zeros_like(result)
+            masses = np.zeros_like(result)
+            np.add.at(totals.T, target_indices, (np.where(known, values, 0.0) * weights).T)
+            np.add.at(masses.T, target_indices, (known * weights).T)
+            np.divide(totals, masses, out=result, where=masses > 0)
         return result
 
     def compose(
@@ -73,7 +76,7 @@ class LocalSemanticSpace:
         right: _FloatMatrix,
         projection: CompositionProjection,
     ) -> _FloatMatrix:
-        """All local ordered pairs, using max-product maps and masked maximum."""
+        """All local ordered pairs, using weighted maps and masked maximum."""
         left = self._transform(left, self, projection.left)
         right = self._transform(right, self, projection.right)
         return np.fmax(left[:, None, :], right[None, :, :]).reshape(
@@ -94,7 +97,7 @@ class LocalSemanticSpace:
 def project_vectors(
     space: SemanticSpace, vectors: Sequence[SemanticVector], depth: int
 ) -> tuple[SemanticVector, ...]:
-    """Batched sparse max-product projection, retaining terminal coordinates."""
+    """Batched sparse weighted projection, retaining terminal coordinates."""
     if depth < 0:
         raise ValueError("Projection depth must be nonnegative")
     for vector in vectors:

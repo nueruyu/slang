@@ -30,7 +30,7 @@ For a pair of vectors a and b, the compatibility of an applicable pattern is
 
 ```text
 weight * membership(a,before) * membership(b,after) * shared(a,b)
-shared(a,b) = max_i(a_i * b_i) over specified shared axes, or 1 if none
+shared(a,b) = max_i(1 - (a_i - b_i)^2) for positive pairs over specified shared axes, or 1 if none
 ```
 
 Unknown shared coordinates supply zero positive support. The earlier and
@@ -48,7 +48,7 @@ universal language laws. There is no fixed response length in the engine.
 
 ## Local coordinates and temporal hierarchy
 
-Projection uses sparse max-product. The local dense NumPy matrix contains
+Projection uses a weighted mean over known coordinates. The local dense NumPy matrix contains
 only relevant vectors and reachable composition/pattern coordinates. Missing
 is NaN, distinct from known zero. Semantic affinity is the smaller of the
 positive weighted-Jaccard overlap (sum of coordinatewise minima divided by
@@ -115,7 +115,7 @@ An interpretation with no surviving path contributes no contextual support.
 For each compatible path, multiply the match by the following factors:
 
 - distance decay raised to the observation's distance from the hole
-- distance decay raised to the sum of the pair's region-index distances
+- distance decay once per separation
   across coarser levels (zero within a shared region)
 - the weaker root strength divided by the weaker starting strength, so
   inherited strength is not multiplied again at each level
@@ -146,7 +146,7 @@ Apply a higher similarity threshold at fine resolution to distinguish
 specific semantic properties.
 
 ```text
-score = p + (1 - p) * p * grounding_weight * g
+score = p + (1 - p) * g if p > 0 else 0
 ```
 
 All quantities are bounded in [0, 1]. A nonzero abstract association is
@@ -188,8 +188,8 @@ affinity = sum(weight * (weight * fit)) / sum(weight)
 
 Weight controls both the strength attainable by one match and its share of
 the mean. Missing coordinates and joint zeros supply no evidence. A known
-zero opposite a positive contributes zero fit with its weight. Count each
-axis at its first comparable level, excluding shared ancestors of more
+zero opposite a positive contributes zero fit with its weight. Use only the finest comparable
+level, excluding shared ancestors of more
 specific comparisons to avoid repeated credit. No surviving weight gives
 zero. These choices are provisional and only affect contextual alignment.
 

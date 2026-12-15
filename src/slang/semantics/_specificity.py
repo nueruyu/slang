@@ -59,6 +59,8 @@ class Specificity:
         """A shared axis contributes at its first comparable resolution only."""
         scores: dict[str, tuple[float, float]] = {}
         for (a, x), (b, y) in zip(self._profiles[left], self._profiles[right], strict=True):
+            if scores:
+                break
             peak = min(x, y)
             if not peak:
                 continue

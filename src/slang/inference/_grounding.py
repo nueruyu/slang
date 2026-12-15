@@ -47,7 +47,7 @@ class _Ancestry:
                 weight = min(left.strength, right.strength) / strength
                 if self.above is not None:
                     weight *= self.above.transfer(left, right, decay)
-                best = max(best, weight * decay ** abs(i - j))
+                best = max(best, weight * decay ** int(i != j))
         return best
 
 

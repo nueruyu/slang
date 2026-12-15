@@ -231,11 +231,11 @@ def test_only_participating_senses_receive_local_importance() -> None:
 
 @pytest.mark.parametrize("specificity", [0.1, 0.5, 1.0])
 def test_specificity_scales_final_context_gain_even_for_exact_repetition(specificity: float) -> None:
-    policy = InferencePolicy(distance_decay=1.0, grounding_weight=1.0, feedback_iterations=0)
+    policy = InferencePolicy(distance_decay=1.0, feedback_iterations=0)
     predictor = _predictor(
         _pattern("signal", "answer", weight=0.5), policy=policy, cue_specificity=specificity,
     )
     result = predictor.predict(tuple(certain(word) for word in ("cue", "red", "@input", "cue")))
     red = next(item for item in result.candidates if item.concept_id == "red")
     assert red.context_support == pytest.approx(specificity)
-    assert red.score == pytest.approx(0.5 + 0.25 * specificity)
+    assert red.score == pytest.approx(0.5 + 0.5 * specificity)

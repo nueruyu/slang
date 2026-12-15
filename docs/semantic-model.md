@@ -34,7 +34,9 @@ surface forms. A property does not automatically become an output candidate.
 Descriptions and explicit specificity are optional metadata on the referenced
 concept. Local numerical matrices still have axes, indexed by concept ID.
 
-Projection uses max-product across positive associations, retaining terminal
+Projection averages known coordinates weighted by positive associations. A single
+link preserves its input. Explicit zero contributes to the denominator, while
+missing input contributes nothing. Terminal axes retain their
 coordinates. An abstract group of observations uses the same vector
 representation as a word. There is no separate identity manager, symbolic
 role binding or attention-specific representation.
