@@ -162,3 +162,19 @@ def test_importance_weights_compare_distinct_anchors_across_observation_runs() -
     )
     assert support[1].item() == 0.25
     assert support[3].item() == 0.75
+
+
+def test_temporal_mean_tracks_each_leaf_and_ignores_absent_coordinates():
+    space = SemanticSpace([Concept(axis, _vector()) for axis in ("kind", "detail")])
+    vectors = {
+        "first": _vector(kind=1, detail=1),
+        "second": _vector(kind=1),
+        "third": _vector(kind=1, detail=0),
+    }
+    hierarchy = build_temporal_hierarchy(
+        tuple(certain(word) for word in vectors), 3, space, vectors,
+        CompositionProjection(), (), InferencePolicy(semantic_levels=2),
+        importance={(0, "first"): 0.25, (2, "third"): 0.75},
+    )
+    group, = hierarchy.levels[2]
+    assert group.options[0].vector.coordinates == {"kind": 1, "detail": 0.25}

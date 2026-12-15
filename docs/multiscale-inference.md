@@ -65,7 +65,10 @@ At each higher depth:
    Use the maximum of semantic affinity and applicable temporal-pattern
    compatibility, discounted by the separation in active-element order.
 4. Greedily select disjoint high-affinity pairs above the threshold.
-   Merge their vectors by the existing ordered projection/max operation.
+   Apply the ordered maps and average the projected leaf contributions by
+   matched sequence importance (unit by default). Missing coordinates add no
+   mass. A known zero participates. Reproject leaves at each depth to avoid
+   weighting a subtree as a single token.
    Retain exact original positions and child references. Carry unmatched
    elements forward.
 

@@ -70,18 +70,12 @@ class LocalSemanticSpace:
             np.divide(totals, masses, out=result, where=masses > 0)
         return result
 
-    def compose(
-        self,
-        left: _FloatMatrix,
-        right: _FloatMatrix,
-        projection: CompositionProjection,
-    ) -> _FloatMatrix:
-        """All local ordered pairs, using weighted maps and masked maximum."""
-        left = self._transform(left, self, projection.left)
-        right = self._transform(right, self, projection.right)
-        return np.fmax(left[:, None, :], right[None, :, :]).reshape(
-            (len(left) * len(right), len(self.axes))
-        )
+    def transform(
+        self, vectors: Sequence[SemanticVector], mapping: Mapping[str, SemanticVector],
+    ) -> tuple[SemanticVector, ...]:
+        if not mapping:
+            return tuple(vectors)
+        return tuple(self.decode(row) for row in self._transform(self.encode(vectors), self, mapping))
 
     def columns(self, axes: Sequence[str]) -> tuple[int, ...]:
         return tuple(self._indices[axis] for axis in axes)

@@ -42,8 +42,11 @@ def test_local_matrix_preserves_missing_and_order() -> None:
     local = LocalSemanticSpace.from_vectors((a, b), projection)
     rows = local.encode((a, b))
     forward, backward = (
-        local.decode(local.compose(rows[i : i + 1], rows[j : j + 1], projection)[0])
-        for i, j in ((0, 1), (1, 0))
+        SemanticVector.weighted_mean((
+            (local.transform((left,), projection.left)[0], 1),
+            (local.transform((right,), projection.right)[0], 1),
+        ))
+        for left, right in ((a, b), (b, a))
     )
 
     assert local.decode(rows[0]) == a
