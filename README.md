@@ -28,3 +28,37 @@ evidence of general language understanding.
 See [research direction](docs/research-direction.md),
 [semantic model](docs/semantic-model.md), [architecture](docs/architecture.md),
 [multiscale inference](docs/multiscale-inference.md) and [evaluation](docs/evaluation.md).
+
+## Build the English vocabulary
+
+Run `uv run slang build wordnet` with Git installed. The first build downloads
+[Open English WordNet 2026](https://github.com/globalwordnet/english-wordnet/releases/tag/2026-edition)
+into `data/sources/english-wordnet`. Each build checks the revision and clean
+working tree, then regenerates `data/generated/wordnet`. Both directories are
+ignored by Git. Use `--data-dir PATH` to change the data root.
+
+```python
+from slang import load_vocabulary
+
+space, lexicon = load_vocabulary("data/generated/wordnet")
+for sense in lexicon.lookup("cat"):
+    print(space.concepts[sense.concept_id].description)
+    print(space.project_concept(sense.concept_id, depth=1).coordinates)
+```
+
+- Each synset becomes a concept. At depth zero, `project_concept` uses its own
+  ID with strength 1. Each hop follows hypernyms and instance hypernyms with
+  strength 1. Identity requires no stored self-edge.
+- Specificity is `1 - log(covered) / log(max(2, concept_count))`. Coverage
+  includes the concept and each distinct descendant once. Leaves and isolated
+  concepts both score 1. This estimates hierarchy coverage only.
+- Lemmas and listed forms preserve spelling and case. Each distinct sense of
+  a form gets equal prior weight. Multiword forms are stored in `phrases.json`
+  separately from the single-token lexicon.
+- `examples.json` preserves source examples by synset for future pattern learning.
+  This stage produces vocabulary fragments only. Dialogue needs additional
+  configuration and temporal patterns. Existing experiments keep their own data.
+
+The generated files adapt Princeton WordNet and Open English WordNet.
+See `source.json` for the revision and counts, and the accompanying
+`LICENSE.md` and `WNDB_License.txt` for attribution and terms.

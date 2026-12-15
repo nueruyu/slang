@@ -8,7 +8,26 @@ from . import Engine, load_knowledge
 from .inference import InferencePolicy
 
 
+def _build(arguments: list[str]) -> None:
+    from subprocess import CalledProcessError
+
+    from .wordnet import build_wordnet
+
+    parser = argparse.ArgumentParser(prog="slang build")
+    parser.add_argument("dataset", choices=["wordnet"])
+    parser.add_argument("--data-dir", type=Path, default=Path("data"))
+    args = parser.parse_args(arguments)
+    try:
+        print(json.dumps(build_wordnet(args.data_dir), sort_keys=True))
+    except (ValueError, OSError, CalledProcessError) as error:
+        parser.error(str(error))
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["build"]:
+        _build(sys.argv[2:])
+        return
+
     parser = argparse.ArgumentParser(description="Run a contextual semantic experiment")
     parser.add_argument("knowledge", type=Path)
     parser.add_argument("--trace", action="store_true")

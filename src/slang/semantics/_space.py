@@ -18,7 +18,7 @@ class SemanticSpace:
         self._validate_abstraction_graph()
 
     def validate(self, vector: SemanticVector) -> None:
-        unknown = vector.coordinates.keys() - self.concepts.keys()
+        unknown = {axis for axis in vector.coordinates if axis not in self.concepts}
         if unknown:
             raise ValueError(f"Unknown concept references: {sorted(unknown)}")
 
@@ -41,6 +41,10 @@ class SemanticSpace:
         values = np.array([vector.coordinates[axis] for axis in source])
         projected = np.max(weights * values, axis=1)
         return SemanticVector(dict(zip(parents, projected.tolist(), strict=True)))
+
+    def project_concept(self, concept_id: str, depth: int = 0) -> SemanticVector:
+        """Start at the concept itself and follow its properties one hop per level."""
+        return self.project(SemanticVector({concept_id: 1.0}), depth)
 
     def project(self, vector: SemanticVector, depth: int) -> SemanticVector:
         """Project repeatedly, retaining terminal axes at every resolution."""

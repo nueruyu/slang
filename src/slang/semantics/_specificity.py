@@ -1,5 +1,6 @@
 from collections import Counter
 from collections.abc import Mapping
+from graphlib import TopologicalSorter
 from math import log
 from types import MappingProxyType
 
@@ -84,3 +85,25 @@ class Specificity:
             total += weight * score
             mass += weight
         return total / mass if mass else 0.0
+
+
+def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:
+    """Estimate specificity from complete descendant sets, independent of search depth."""
+    graph = TopologicalSorter()
+    for child, axes in parents.items():
+        graph.add(child)
+        for axis in axes:
+            if axis not in parents:
+                raise ValueError(f"Unknown parent {axis} for {child}")
+            graph.add(axis, child)
+
+    descendants: dict[str, set[str]] = {}
+    weights = {}
+    scale = log(max(2, len(parents)))
+    for child in graph.static_order():
+        covered = descendants.pop(child, set())
+        covered.add(child)
+        weights[child] = 1 - log(len(covered)) / scale
+        for axis in parents[child]:
+            descendants.setdefault(axis, set()).update(covered)
+    return weights
