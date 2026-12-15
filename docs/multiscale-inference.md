@@ -10,7 +10,7 @@ substitution are used by the predictor.
 
 ## Temporal knowledge
 
-A temporal pattern is a weighted association between two named semantic
+A pair pattern is a weighted association between two named semantic
 endpoint vectors at a specified semantic depth. The endpoints are ordered
 in time, but the operator works from either side of an unobserved position.
 The distance interval is expressed in original position units, including
@@ -38,6 +38,9 @@ later endpoints are chosen from actual time order; either endpoint may be
 the hole. The same formula is used in both cases. At coarser semantic depths
 project both endpoint signatures and shared axes. Distinct patterns can
 collapse into approximate equivalents at a coarse resolution.
+
+Ordered sequences use a separate [element matching procedure](architecture.md#ordered-temporal-evidence)
+with per-element importance. Complete matches can also weight context anchors.
 
 Dialogue completion and uncertainty are ordinary data-defined associations
 with the dialogue/communication axes. They are provisional tendencies, not
