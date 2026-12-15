@@ -14,7 +14,7 @@
     "weight": 0.46,
     "shared_axes": [
       "spatial",
-      "attribute"
+      "chromatic"
     ]
   },
   {

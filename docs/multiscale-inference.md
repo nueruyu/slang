@@ -97,11 +97,27 @@ relative-order agreement assumption. It is invariant under reflecting the
 positions and reversing the temporal associations. It does not prefer earlier
 over later positions and has no vocabulary or world-specific branches.
 
-For an observation at distance d from the hole, the transferred support is
+Apply the similarity threshold before weighting the match by the weaker
+of the two interpretation strengths. Keep reference interpretations separate
+until the observation they support is known. For each reference and supported
+observation, follow retained parent choices through every coarser level.
+Within one region, both children must belong to the same parent option.
+An interpretation with no surviving path contributes no contextual support.
 
-```text
-max_matching_anchor_affinity * distance_decay^d
-```
+For each compatible path, multiply the match by the following factors:
+
+- distance decay raised to the observation's distance from the hole
+- distance decay raised to the sum of the pair's region-index distances
+  across coarser levels (zero within a shared region)
+- the weaker root strength divided by the weaker starting strength, so
+  inherited strength is not multiplied again at each level
+
+Use the maximum over paths for each observation alternative. Only the
+maximum across alternatives is used for region selection and trace display.
+The distance model is provisional. A different composition can change
+the final ranking even with the same set of active leaves; repeated coarse
+separations can also attenuate relevant evidence. Comparing all compatible
+retained paths adds work for ambiguous observations.
 
 Compare supported observation alternatives with the output candidate using
 semantic affinity and prior. Let g be their maximum supported affinity.

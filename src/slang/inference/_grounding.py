@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
@@ -6,9 +7,67 @@ from numpy.typing import NDArray
 from slang.semantics import LocalSemanticSpace, SemanticVector, semantic_affinities
 
 from ._policy import InferencePolicy
-from ._temporal import _Cluster, nearest_clusters
+from ._temporal import _Cluster, _Possibility, _Source, nearest_clusters
 
 _FloatArray = NDArray[np.float64]
+
+
+@dataclass(frozen=True)
+class _Ancestry:
+    """Retained parent choices for each child interpretation at one resolution."""
+
+    parents: dict[_Source, list[tuple[int, _Possibility]]]
+    above: "_Ancestry | None"
+
+    @classmethod
+    def descend(cls, clusters: Sequence[_Cluster], above: "_Ancestry | None") -> "_Ancestry":
+        parents: dict[_Source, list[tuple[int, _Possibility]]] = {}
+        for region, cluster in enumerate(clusters):
+            for option in cluster.options:
+                for child in option.children:
+                    parents.setdefault(child.sources, []).append((region, option))
+        return cls(parents, above)
+
+    def transfer(self, source: _Possibility, target: _Possibility, decay: float) -> float:
+        """Maximize over joint paths, counting only additional strength loss."""
+        strength = min(source.strength, target.strength)
+        if not strength:
+            return 0.0
+        best = 0.0
+        for i, left in self.parents.get(source.sources, ()):
+            for j, right in self.parents.get(target.sources, ()):
+                if i == j and left is not right:
+                    continue
+                weight = min(left.strength, right.strength) / strength
+                if self.above is not None:
+                    weight *= self.above.transfer(left, right, decay)
+                best = max(best, weight * decay ** abs(i - j))
+        return best
+
+
+def _anchor_matches(
+    clusters: Sequence[_Cluster],
+    anchors: tuple[int, ...],
+    eligible: tuple[int, ...],
+    threshold: float,
+) -> _FloatArray:
+    """Gate raw similarity, retaining a separate column per reference interpretation."""
+    local = LocalSemanticSpace.from_vectors(tuple(
+        option.vector for i in (*anchors, *eligible) for option in clusters[i].options
+    ))
+    anchor_rows = local.encode(tuple(
+        option.vector for i in anchors for option in clusters[i].options
+    ))
+    evidence_rows = local.encode(tuple(
+        option.vector for i in eligible for option in clusters[i].options
+    ))
+    affinity = semantic_affinities(anchor_rows, evidence_rows)
+    affinity[affinity < threshold] = 0.0
+    anchor_strengths = np.array([o.strength for i in anchors for o in clusters[i].options])
+    evidence_strengths = np.array([o.strength for i in eligible for o in clusters[i].options])
+    affinity *= np.minimum(anchor_strengths[:, None], evidence_strengths[None, :])
+    starts = np.cumsum([0, *(len(clusters[i].options) for i in anchors[:-1])])
+    return np.maximum.reduceat(affinity, starts, axis=0)
 
 
 def context_support(
@@ -18,9 +77,10 @@ def context_support(
     lexical_positions: set[int],
     depth: int,
     policy: InferencePolicy,
-) -> _FloatArray:
+    ancestry: _Ancestry | None,
+) -> tuple[_FloatArray, ...]:
     """Reinforce observations whose local semantic neighborhood recurs near a hole."""
-    support = np.zeros(len(clusters))
+    support = tuple(np.zeros(len(node.options)) for node in clusters)
     anchors = tuple(
         i for i in nearest_clusters(clusters, position, policy.window_size)
         if lexical_positions.intersection(clusters[i].positions)
@@ -32,28 +92,17 @@ def context_support(
     if not anchors or not eligible:
         return support
 
-    local = LocalSemanticSpace.from_vectors(tuple(
-        option.vector for i in (*anchors, *eligible) for option in clusters[i].options
-    ))
-    anchor_rows = local.encode(tuple(
-        option.vector for i in anchors for option in clusters[i].options
-    ))
-    evidence_rows = local.encode(tuple(
-        option.vector for i in eligible for option in clusters[i].options
-    ))
-    errors = semantic_affinities(anchor_rows, evidence_rows)
-    anchor_strengths = np.array([o.strength for i in anchors for o in clusters[i].options])
-    evidence_strengths = np.array([o.strength for i in eligible for o in clusters[i].options])
-    errors *= np.minimum(anchor_strengths[:, None], evidence_strengths[None, :])
-    a_starts = np.cumsum([0, *(len(clusters[i].options) for i in anchors[:-1])])
-    b_starts = np.cumsum([0, *(len(clusters[i].options) for i in eligible[:-1])])
-    affinity = np.maximum.reduceat(np.maximum.reduceat(errors, a_starts, axis=0), b_starts, axis=1)
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
-    for a, anchor in enumerate(anchors):
-        direction = position - clusters[anchor].center
-        for b, reference in enumerate(eligible):
-            match = float(affinity[a, b])
-            if match < threshold:
+    matches = _anchor_matches(clusters, anchors, eligible, threshold)
+    directions = np.array([position - clusters[i].center for i in anchors])
+    forward = matches[directions > 0].max(axis=0, initial=0.0)
+    backward = matches[directions < 0].max(axis=0, initial=0.0)
+    offset = 0
+    for reference in eligible:
+        for source in clusters[reference].options:
+            ahead, behind = forward[offset], backward[offset]
+            offset += 1
+            if not (ahead or behind):
                 continue
             for j in range(
                 max(0, reference - policy.window_size),
@@ -64,28 +113,37 @@ def context_support(
                 # Match relative order, without preferring past over future.
                 # Each end of the relation can lie on either side of the hole.
                 displacement = clusters[j].center - clusters[reference].center
-                if direction * displacement <= 0:
+                if not displacement:
                     continue
-                support[j] = max(
-                    support[j], match * policy.distance_decay ** clusters[j].distance(position)
-                )
+                match = ahead if displacement > 0 else behind
+                if not match:
+                    continue
+                decay = policy.distance_decay ** clusters[j].distance(position)
+                for k, target in enumerate(clusters[j].options):
+                    weight = (
+                        ancestry.transfer(source, target, policy.distance_decay)
+                        if ancestry is not None else 1.0
+                    )
+                    support[j][k] = max(support[j][k], match * decay * weight)
     return support
 
 
 def candidate_support(
     clusters: Sequence[_Cluster],
-    support: _FloatArray,
+    support: tuple[_FloatArray, ...],
     vectors: Sequence[SemanticVector],
     depth: int,
     policy: InferencePolicy,
 ) -> _FloatArray:
-    indices = np.flatnonzero(support > 0)
-    if not len(indices):
+    supported = [
+        (option.vector, weight * option.strength)
+        for node, weights in zip(clusters, support, strict=True)
+        for option, weight in zip(node.options, weights, strict=True) if weight > 0
+    ]
+    if not supported:
         return np.zeros(len(vectors))
-    observations = tuple(option.vector for i in indices for option in clusters[i].options)
-    weights = np.array([
-        support[i] * option.strength for i in indices for option in clusters[i].options
-    ])
+    observations, strengths = zip(*supported)
+    weights = np.asarray(strengths)
     local = LocalSemanticSpace.from_vectors((*observations, *vectors))
     affinity = semantic_affinities(local.encode(observations), local.encode(vectors))
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold

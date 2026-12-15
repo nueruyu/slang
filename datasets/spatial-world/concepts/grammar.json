@@ -27,7 +27,7 @@
   },
   "in": {
     "relational": 1,
-    "current_location": 1,
+    "current_location": 0.5,
     "detail_in": 1
   },
   "home_where": {

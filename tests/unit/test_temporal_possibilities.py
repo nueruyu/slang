@@ -1,7 +1,8 @@
 from dataclasses import replace
 
 from slang.inference import InferencePolicy
-from slang.inference._temporal import build_temporal_hierarchy
+from slang.inference._grounding import _Ancestry, context_support
+from slang.inference._temporal import _Cluster, _Possibility, build_temporal_hierarchy
 from slang.inference._temporal_feedback import evaluate_temporal_feedback
 from slang.language import LexicalSense
 from slang.memory import certain
@@ -63,3 +64,33 @@ def test_lower_level_scores_update_lexical_and_composite_possibilities() -> None
     assert red.strength > blue.strength
     options = refined.levels[1][0].options
     assert options[0].strength > options[1].strength
+
+
+def test_threshold_checks_affinity_before_discounting_an_ambiguous_match() -> None:
+    cue = _vector(cue=1)
+    space = SemanticSpace([Axis("cue", "Cue", _vector()), Axis("value", "Value", _vector())])
+    policy = InferencePolicy(window_size=1, distance_decay=1)
+    hierarchy = build_temporal_hierarchy(
+        ((LexicalSense("cue", 0.5),), certain("value"), certain("cue")),
+        3, space, {"cue": cue, "value": _vector(value=1)}, CompositionProjection(), (), policy,
+    )
+    support = context_support(hierarchy.levels[0], {0, 1, 2}, 3, {0, 1, 2}, 0, policy, None)
+    assert support[1].tolist() == [0.5]
+
+
+def test_support_requires_one_consistent_parent_interpretation() -> None:
+    def leaf(position: int, name: str) -> _Possibility:
+        return _Possibility(_vector(kind=1), 0.5, 0.5, ((position, name),))
+
+    def pair(left: _Possibility, right: _Possibility) -> _Possibility:
+        return _Possibility(
+            _vector(kind=1), 0.5, 0.25, left.sources + right.sources, (left, right),
+        )
+
+    a, b = leaf(0, "a"), leaf(0, "b")
+    x, y = leaf(1, "x"), leaf(1, "y")
+    parent = _Cluster((0, 1), (pair(a, x), pair(b, y)), (0, 1))
+    ancestry = _Ancestry.descend((parent,), None)
+
+    assert ancestry.transfer(a, x, decay=1) == 0.5
+    assert ancestry.transfer(a, y, decay=1) == 0.0

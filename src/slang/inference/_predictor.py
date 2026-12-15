@@ -12,7 +12,7 @@ from slang.semantics import (
     TemporalPattern,
 )
 
-from ._grounding import candidate_support, context_support, refine_context
+from ._grounding import _Ancestry, candidate_support, context_support, refine_context
 from ._pattern_score import score_patterns
 from ._patterns import _PatternIndex
 from ._policy import InferencePolicy
@@ -109,6 +109,7 @@ class Predictor:
         lexical_positions: set[int],
         depth: int,
         feedback: Mapping[str, float],
+        ancestry: _Ancestry | None,
     ) -> _Level:
         vectors = tuple(self._projections[key][depth] for key in ids)
         local = LocalSemanticSpace.from_vectors((
@@ -126,7 +127,7 @@ class Predictor:
             depth, self._policy.window_size,
         )
         support = context_support(
-            clusters, active, position, lexical_positions, depth, self._policy,
+            clusters, active, position, lexical_positions, depth, self._policy, ancestry,
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.
@@ -152,7 +153,7 @@ class Predictor:
         retained = ranked[:self._policy.beam_width] if depth else ranked
         return _Level(
             depth, local.axes, clusters, tuple(sorted(active)),
-            tuple(float(value) for value in support), len(ranked), tuple(retained),
+            tuple(float(weights.max()) for weights in support), len(ranked), tuple(retained),
         )
 
     def _select(
@@ -172,14 +173,17 @@ class Predictor:
         lexical_positions: set[int], feedback: Mapping[str, float],
     ) -> _Evaluation:
         levels: list[_Level] = []
+        ancestry = None
         active = set(range(len(hierarchy.levels[-1])))
         for depth in range(self._policy.semantic_levels, -1, -1):
             level = self._rank(
-                ids, hierarchy.levels[depth], active, position, lexical_positions, depth, feedback,
+                ids, hierarchy.levels[depth], active, position, lexical_positions,
+                depth, feedback, ancestry,
             )
             levels.append(level)
             ids = tuple(key for group in level.retained for key in group.members)
             if depth:
+                ancestry = _Ancestry.descend(level.clusters, ancestry)
                 active = refine_context(level.clusters, np.array(level.support), position, self._policy)
         temporal = evaluate_temporal_feedback(
             hierarchy, self._space, self._patterns, self._policy,
