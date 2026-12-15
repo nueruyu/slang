@@ -84,3 +84,20 @@ def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
                 SemanticVector({}))
     assert tuple(space.project(v, 1) for v in vectors) == expected
     assert project_vectors(space, vectors, 1) == expected
+
+
+def test_missing_axes_reduce_coverage_but_do_not_contradict_known_values():
+    from slang.semantics import semantic_affinities
+
+    local = LocalSemanticSpace(("first", "second"))
+    rows = local.encode((
+        SemanticVector({"first": 1, "second": 1}),
+        SemanticVector({"first": 1}),
+        SemanticVector({"first": 1, "second": 0}),
+        SemanticVector({}),
+        SemanticVector({"first": 0, "second": 0}),
+    ))
+    scores = semantic_affinities(rows, rows)
+    np.testing.assert_allclose(scores[0], (1, 0.5, 0.25, 0, 0))
+    np.testing.assert_allclose(scores, scores.T)
+    assert scores[-1, -1] == 0
