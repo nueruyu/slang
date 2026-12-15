@@ -92,3 +92,16 @@ def test_location_is_constrained_by_the_observed_relation(event: str, answer: st
     engine = Engine(load_knowledge(_MINIMAL / "knowledge.json"))
     assert engine.interact(event).output is None
     assert engine.interact("ball where?").output == answer
+
+
+def test_reordering_constituents_does_not_change_destination_support() -> None:
+    knowledge = load_knowledge(_MINIMAL / "knowledge.json")
+
+    def support(event: str) -> float:
+        engine = Engine(knowledge)
+        engine.interact(event)
+        answer = engine.interact("ball where?")
+        assert answer.output == "b"
+        return answer.predictions[0].candidates[0].context_support
+
+    assert support("ball move from a to b") == support("ball move to b from a")

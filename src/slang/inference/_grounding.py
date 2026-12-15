@@ -139,7 +139,9 @@ def context_support(
     support = tuple(np.zeros(len(node.options)) for node in clusters)
     # Only explicit control observations delimit runs. Empty observations and
     # the prediction hole have no boundary semantics.
-    runs = {p: bisect_left(boundaries, p) for p in lexical_positions}
+    segments = {p: bisect_left(boundaries, p) for p in lexical_positions}
+    order = {segment: i for i, segment in enumerate(sorted(set(segments.values())))}
+    runs = {p: order[segment] for p, segment in segments.items()}
     neighbors = (max((p for p in runs if p < position), default=None),
                  min((p for p in runs if p > position), default=None))
     adjacent = {runs[p] for p in neighbors if p is not None}
@@ -162,6 +164,12 @@ def context_support(
     )
     indices = np.asarray(anchors)
     directions = np.array([position - clusters[i].center for i in anchors])
+    # Recency is shared by a whole observation run. Reordering its words
+    # cannot make one of two constituents more recent than the other.
+    run_decay = {
+        region: policy.distance_decay ** min(abs(region - a) for a in adjacent)
+        for region in set(regions) if region is not None
+    }
     contributions = [np.zeros((len(node.options), len(anchors))) for node in clusters]
     grounded = [np.zeros(len(node.options), dtype=bool) for node in clusters]
     columns = iter(zip(matches.T, direct.T, strict=True))
@@ -182,10 +190,9 @@ def context_support(
                 if not displacement:
                     continue
                 aligned = (directions * displacement > 0) & (indices != j)
-                match = scores * aligned
+                match = scores * aligned * run_decay[regions[j]]
                 if not match.any():
                     continue
-                decay = policy.distance_decay ** clusters[j].distance(position)
                 for k, target in enumerate(clusters[j].options):
                     weight = (
                         ancestry.transfer(source, target, policy.distance_decay, requested)
@@ -193,7 +200,7 @@ def context_support(
                     )
                     if weight:
                         grounded[j][k] |= (detailed & aligned).any()
-                        contributions[j][k] = np.maximum(contributions[j][k], match * decay * weight)
+                        contributions[j][k] = np.maximum(contributions[j][k], match * weight)
     return _aggregate(anchors, contributions, grounded, weights)
 
 
