@@ -65,8 +65,10 @@ At each higher depth:
    in each cell, with a bounded number of representatives.
 3. Evaluate pairs within a window of active elements, not just adjacent pairs.
    Use the maximum of semantic affinity and applicable temporal-pattern
-   compatibility, discounted by the separation in active-element order.
-4. Greedily select disjoint high-affinity pairs above the threshold.
+   compatibility. The window limits search only. Exclude the prediction hole
+   and dialogue control symbols as merge boundaries.
+4. Choose disjoint adjacent pairs above threshold by maximum total score
+   over prefixes. Permit nonlocal associations in remaining unoccupied gaps.
    Apply the ordered maps and average the projected leaf contributions by
    matched sequence importance (unit by default). Missing coordinates add no
    mass. A known zero participates. Reproject leaves at each depth to avoid

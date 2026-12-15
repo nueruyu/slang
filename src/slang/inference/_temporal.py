@@ -198,6 +198,38 @@ def _merge(
     )
 
 
+def _layout(
+    size: int, candidates: Sequence[_Merge],
+) -> list[_Merge]:
+    """Optimize disjoint adjacent pairs over prefixes, then fill isolated gaps."""
+    adjacent = {p.right: p for p in candidates if p.left + 1 == p.right}
+    totals = [0.0] * (size + 1)
+    chosen = set()
+    for end in range(1, size + 1):
+        totals[end] = totals[end - 1]
+        pair = adjacent.get(end - 1)
+        if pair and totals[pair.left] + pair.score > totals[end]:
+            totals[end] = totals[pair.left] + pair.score
+            chosen.add(end)
+    selected = []
+    end = size
+    while end:
+        if end in chosen:
+            selected.append(adjacent[end - 1])
+            end -= 2
+        else:
+            end -= 1
+    # A nonlocal association may span unused observations. It must never
+    # cross another accepted association or displace a contiguous layout.
+    occupied = {i for p in selected for i in (p.left, p.right)}
+    for p in sorted(candidates, key=lambda p: -p.score):
+        span = range(p.left, p.right + 1)
+        if occupied.isdisjoint(span):
+            selected.append(p)
+            occupied.update(span)
+    return sorted(selected, key=lambda p: p.left)
+
+
 def _coarsen(
     clusters: tuple[_Cluster, ...],
     space: SemanticSpace,
@@ -207,6 +239,7 @@ def _coarsen(
     depth: int,
     feedback: _TemporalFeedback,
     excluded: set[_MergeKey],
+    barriers: frozenset[int],
 ) -> tuple[tuple[_Cluster, ...], tuple[_Merge, ...], tuple[_Merge, ...]]:
     if not clusters:
         return (), (), ()
@@ -233,8 +266,9 @@ def _coarsen(
         stop = min(len(nodes), i + policy.window_size + 1)
         for j, scores in enumerate(affinity.window_scores(i, i + 1, stop), i + 1):
             right = nodes[j]
+            if any(left.positions[0] <= p <= right.positions[-1] for p in barriers):
+                continue
             estimate = float(scores.max())
-            estimate /= 1.0 + (j - i - 1) / policy.window_size
             key = depth, left.positions, right.positions
             score = estimate
             if key in feedback.merges:
@@ -246,19 +280,13 @@ def _coarsen(
 
     used: set[int] = set()
     following: list[_Cluster] = []
-    selected = []
-    for proposal in sorted(
-        proposals, key=lambda p: (-p.score, p.right - p.left, p.left),
-    ):
+    selected = _layout(len(nodes), [
+        p for p in proposals if p.key not in excluded and p.score >= policy.cluster_threshold
+    ])
+    for proposal in selected:
         i, j = proposal.left, proposal.right
-        if (
-            proposal.key in excluded or proposal.score < policy.cluster_threshold
-            or i in used or j in used
-        ):
-            continue
         following.append(_merge(nodes[i], nodes[j], local, projection, policy, (i, j), depth, feedback))
         used.update((i, j))
-        selected.append(proposal)
     # Leaving an element unmerged is also a possible composition.
     following.extend(node for i, node in enumerate(nodes) if i not in used)
     return (
@@ -279,6 +307,7 @@ def build_temporal_hierarchy(
     feedback: _TemporalFeedback | None = None,
     excluded: set[_MergeKey] | None = None,
     importance: Mapping[tuple[int, str], float] | None = None,
+    boundaries: tuple[int, ...] = (),
 ) -> _Hierarchy:
     feedback = feedback if feedback is not None else _TemporalFeedback()
     excluded = excluded if excluded is not None else set()
@@ -303,6 +332,7 @@ def build_temporal_hierarchy(
     for depth in range(1, policy.semantic_levels + 1):
         following, candidates, merges = _coarsen(
             levels[-1], space, projection, patterns, policy, depth, feedback, excluded,
+            frozenset((*boundaries, position)),
         )
         levels.append(following)
         proposals.extend(candidates)
