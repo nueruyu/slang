@@ -32,3 +32,22 @@ def test_evaluation_separates_answer_accuracy_and_candidate_survival() -> None:
         "0": {"total": 1, "retained": 1},
     }
     assert report["failures"] == []
+
+
+def test_value_accuracy_is_distinct_from_exact_text() -> None:
+    knowledge = load_knowledge(_MINIMAL)
+    report = evaluate(
+        knowledge,
+        ({
+            "id": "value",
+            "turns": [
+                {"text": "ball move to a", "output": None},
+                {"text": "ball where?", "output": "ball at a", "answer_concept": "a"},
+            ],
+        },),
+        InferencePolicy(),
+    )
+    assert report["answer_correct"] == 0
+    assert report["value_correct"] == 1
+    assert report["value_accuracy"] == 1.0
+    assert report["first_prediction"] == {"selected": 1, "selected_but_wrong_output": 1}

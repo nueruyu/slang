@@ -97,11 +97,27 @@ relative-order agreement assumption. It is invariant under reflecting the
 positions and reversing the temporal associations. It does not prefer earlier
 over later positions and has no vocabulary or world-specific branches.
 
-For an observation at distance d from the hole, the transferred support is
+Apply the similarity threshold before weighting the match by the weaker
+of the two interpretation strengths. Keep reference interpretations separate
+until the observation they support is known. For each reference and supported
+observation, follow retained parent choices through every coarser level.
+Within one region, both children must belong to the same parent option.
+An interpretation with no surviving path contributes no contextual support.
 
-```text
-max_matching_anchor_affinity * distance_decay^d
-```
+For each compatible path, multiply the match by the following factors:
+
+- distance decay raised to the observation's distance from the hole
+- distance decay raised to the sum of the pair's region-index distances
+  across coarser levels (zero within a shared region)
+- the weaker root strength divided by the weaker starting strength, so
+  inherited strength is not multiplied again at each level
+
+Use the maximum over paths for each observation alternative. Only the
+maximum across alternatives is used for region selection and trace display.
+The distance model is provisional. A different composition can change
+the final ranking even with the same set of active leaves; repeated coarse
+separations can also attenuate relevant evidence. Comparing all compatible
+retained paths adds work for ambiguous observations.
 
 Compare supported observation alternatives with the output candidate using
 semantic affinity and prior. Let g be their maximum supported affinity.
@@ -124,8 +140,68 @@ Keep bounded groups and promising context neighborhoods, then expand their
 members/children at the next finer level. Original lexical alternatives are
 available at the leaves. The final score is recomputed at fine resolution;
 coarse scores are not added again. Report detailed scores back to coarse
-candidate groups as feedback. This is one coarse-to-fine pass, not iterative
-joint message-passing or convergence of a global probability field.
+candidate groups as feedback. Each pass refines coarse to fine; subsequent passes use the feedback
+described below. This is not exact joint message-passing or convergence of
+a global probability field.
+
+## Iterative refinement of temporal possibilities
+
+Lexical and composite possibilities use the same representation: semantic
+vector, immutable prior, current support, and exact lexical sources.
+A composite additionally references its constituent possibilities. A
+quantized cell may retain multiple interpretations, within the same bounded
+frontier. The model no longer commits irreversibly to the first temporal
+composition: all eligible pair proposals within the window are retained as
+compact merge candidates. Each evaluated hierarchy is one compatible
+configuration; alternative configurations can reuse the same observations.
+A proposal is not an asserted world fact.
+
+Evaluate the constituent pairs at their next finer resolution with the same
+semantic affinity and temporal association operator, preserving their
+native pattern depths. Re-rank evaluated merge proposals with
+
+```text
+new_estimate = (1 - feedback_weight) * coarse_estimate
+             + feedback_weight * detailed_compatibility
+```
+
+An unevaluated proposal keeps its original estimate. If the next
+configuration repeats one already evaluated, revisit the most overestimated
+merge by excluding that choice in the next bounded pass. The other merges
+or unmerged alternatives remain available. This is approximate local
+configuration search, not enumeration of all partitions.
+
+For a position or composite with multiple semantic possibilities, evaluate
+the strongest pairwise support from neighboring possibilities at its
+current resolution. Weight evidence by the neighbor's current strength,
+normalize by the highest support within that element, and modulate the
+original prior:
+
+```text
+strength = prior * (1 - feedback_weight + feedback_weight * support / best_support)
+```
+
+If there is no positive evidence, leave the prior unchanged. A composite
+also inherits the minimum of its children's current strengths. Priors
+and semantic vectors are not modified. These strengths enter the existing
+temporal-pattern and context support scoring. The same operation applies to
+leaf and composed possibilities; it does not require word-specific rules.
+
+At each iteration the coarse output group estimate incorporates the best
+known detailed member score, with unvisited members retaining their
+coarse estimate. The predictor starts from the original retrieved candidates,
+allowing a different coarse group to survive. Fine scores are recomputed,
+not repeatedly added. Choose the explored configuration with the highest
+fine candidate score, breaking ties using mean detailed merge compatibility.
+This objective is provisional: maximizing support does not guarantee the
+correct interpretation. The process does not solve a calibrated joint
+posterior or guarantee convergence. Context outside the hard context limit
+remains inaccessible.
+
+The default is one additional feedback iteration; set
+`--feedback-iterations 0` for a single-pass comparison or increase it for a
+larger bounded search. The trace records the evaluated layouts, estimates,
+detailed merge scores, updated option count and selected iteration.
 
 ## Costs and limitations
 
@@ -136,6 +212,8 @@ Context support compares at most W near-hole elements with the retained
 context regions, and examines bounded local neighborhoods. Candidate
 matching additionally depends on the number of retrieved candidates and
 patterns. Fine lexical alternatives are not capped by the coarse beam.
+Each additional refinement pass repeats hierarchy construction and scoring,
+and evaluates detailed compatibility of selected pairs and ambiguous options.
 Sorting, coordinate materialization and the trace also cost time. A shrinking
 hierarchy may reduce the number of evaluations, but neither geometric
 shrinkage nor linear whole-inference time is guaranteed.

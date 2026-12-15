@@ -34,8 +34,38 @@ class ContinuationCandidate:
 
 
 @dataclass(frozen=True)
+class MergeTrace:
+    depth: int
+    left: tuple[int, ...]
+    right: tuple[int, ...]
+    estimate: float
+    score: float
+    detailed_score: float
+
+
+@dataclass(frozen=True)
+class RefinementTrace:
+    iteration: int
+    temporal_clusters: tuple[tuple[tuple[int, ...], ...], ...]
+    proposed_merges: int
+    merges: tuple[MergeTrace, ...]
+    best_score: float
+    structural_score: float
+    evaluated_groups: int
+    option_updates: int
+
+
+@dataclass(frozen=True)
 class Prediction:
     candidates: tuple[ContinuationCandidate, ...]
     selected: ContinuationCandidate | None
     retrieved: int
     levels: tuple[ResolutionTrace, ...]
+    refinements: tuple[RefinementTrace, ...] = ()
+    selected_iteration: int = 0
+
+    @property
+    def evaluated_groups(self) -> int:
+        if self.refinements:
+            return sum(item.evaluated_groups for item in self.refinements)
+        return sum(level.evaluated_groups for level in self.levels)

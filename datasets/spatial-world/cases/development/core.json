@@ -24,7 +24,8 @@
       },
       {
         "text": "ball where?",
-        "output": "sphere at a"
+        "output": "sphere at a",
+        "answer_concept": "a"
       },
       {
         "text": "ball move from a to b",
@@ -32,7 +33,8 @@
       },
       {
         "text": "ball where?",
-        "output": "sphere at b"
+        "output": "sphere at b",
+        "answer_concept": "b"
       }
     ]
   },
@@ -53,11 +55,13 @@
       },
       {
         "text": "where is alice?",
-        "output": "alice at kitchen"
+        "output": "alice at kitchen",
+        "answer_concept": "kitchen"
       },
       {
         "text": "where is bob?",
-        "output": "bob at garden"
+        "output": "bob at garden",
+        "answer_concept": "garden"
       },
       {
         "text": "alice moved to bedroom",
@@ -65,11 +69,13 @@
       },
       {
         "text": "where is alice?",
-        "output": "alice at bedroom"
+        "output": "alice at bedroom",
+        "answer_concept": "bedroom"
       },
       {
         "text": "bob where?",
-        "output": "bob at garden"
+        "output": "bob at garden",
+        "answer_concept": "garden"
       }
     ]
   },
@@ -86,7 +92,8 @@
       },
       {
         "text": "cup where?",
-        "output": "cup at kitchen"
+        "output": "cup at kitchen",
+        "answer_concept": "kitchen"
       }
     ]
   },
@@ -103,7 +110,8 @@
       },
       {
         "text": "dog where?",
-        "output": "dog at garden"
+        "output": "dog at garden",
+        "answer_concept": "garden"
       }
     ]
   },
@@ -120,7 +128,8 @@
       },
       {
         "text": "where is the ball?",
-        "output": "sphere at kitchen"
+        "output": "sphere at kitchen",
+        "answer_concept": "kitchen"
       }
     ]
   },
@@ -137,7 +146,8 @@
       },
       {
         "text": "box where?",
-        "output": "crate at garage"
+        "output": "crate at garage",
+        "answer_concept": "garage"
       },
       {
         "text": "kid moved to school",
@@ -145,7 +155,8 @@
       },
       {
         "text": "where is child?",
-        "output": "child at school"
+        "output": "child at school",
+        "answer_concept": "school"
       }
     ]
   },
@@ -162,7 +173,8 @@
       },
       {
         "text": "ball what-color?",
-        "output": "sphere is red"
+        "output": "sphere is red",
+        "answer_concept": "red"
       },
       {
         "text": "ball color blue",
@@ -170,7 +182,8 @@
       },
       {
         "text": "what-color is ball?",
-        "output": "sphere is blue"
+        "output": "sphere is blue",
+        "answer_concept": "blue"
       }
     ]
   },
@@ -191,11 +204,13 @@
       },
       {
         "text": "orange where?",
-        "output": "orange at kitchen"
+        "output": "orange at kitchen",
+        "answer_concept": "kitchen"
       },
       {
         "text": "orange what-color?",
-        "output": "orange is orange"
+        "output": "orange is orange",
+        "answer_concept": "orange_color"
       }
     ]
   },
@@ -216,11 +231,13 @@
       },
       {
         "text": "book where?",
-        "output": "volume at office"
+        "output": "volume at office",
+        "answer_concept": "office"
       },
       {
         "text": "book what-color?",
-        "output": "volume is green"
+        "output": "volume is green",
+        "answer_concept": "green"
       }
     ]
   },
@@ -241,11 +258,13 @@
       },
       {
         "text": "fish home?",
-        "output": "fish belong in pond"
+        "output": "fish belong in pond",
+        "answer_concept": "pond"
       },
       {
         "text": "fish where?",
-        "output": "fish at river"
+        "output": "fish at river",
+        "answer_concept": "river"
       }
     ]
   },
@@ -266,7 +285,8 @@
       },
       {
         "text": "baseball-bat home?",
-        "output": "baseball-bat belong in stadium"
+        "output": "baseball-bat belong in stadium",
+        "answer_concept": "stadium"
       }
     ]
   },
@@ -287,11 +307,13 @@
       },
       {
         "text": "where is plant?",
-        "output": "plant at garden"
+        "output": "plant at garden",
+        "answer_concept": "garden"
       },
       {
         "text": "hammer where?",
-        "output": "hammer at factory"
+        "output": "hammer at factory",
+        "answer_concept": "factory"
       }
     ]
   },

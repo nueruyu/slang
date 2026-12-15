@@ -111,3 +111,32 @@ must remain visible. This suite is held out by concrete history and new
 vocabulary, not by independent data provenance or by an unrestricted
 language grammar. The cases are known to the developers; subsequent
 parameter tuning against them would invalidate their use as held-out data.
+
+## Semantic value and feedback comparisons
+
+The older spatial-world exact-string expectations remain unchanged. Its
+37 concrete answers also have explicit expected value concept IDs, including
+color senses of ambiguous words. A value succeeds if generation finishes
+and produces that single concept, or produces the expected full string
+containing the expected concept. This measures the requested value, not the
+validity of arbitrary alternative sentences. Gold values exist only in
+evaluation cases and are never read by inference.
+
+The spatial-world knowledge distinguishes concrete values from requests or
+relations about a dimension. A generic inquiry/value association shares
+the relevant abstract topic rather than rewarding the question word itself.
+Current and typical spatial relationships also have distinct topic axes.
+These are provisional semantic data improvements, not dedicated answer
+schemas. The original minimal-world knowledge remains unchanged.
+
+```sh
+uv run python -m evals.run datasets/spatial-world --feedback-iterations 0
+uv run python -m evals.run datasets/spatial-world --feedback-iterations 1
+uv run python -m evals.generalization --feedback-iterations 1 --report reports/generalization.json
+```
+
+Compare value accuracy, answer candidate retention, evaluated groups across
+all passes, changed layouts and selected refinements. The two spatial-world
+runs use the same improved data, isolating the additional refinement pass.
+Historical comparisons with #9 also include the changed semantic knowledge
+and possibility representation, so cannot isolate data effects alone.

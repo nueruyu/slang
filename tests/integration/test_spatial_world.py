@@ -51,3 +51,9 @@ def test_structured_dataset_uses_temporal_patterns() -> None:
     assert result.termination in {"end", "abstained", "limit"}
     assert knowledge.temporal_patterns
     assert not hasattr(knowledge, "background")
+
+
+def test_color_question_distinguishes_gold_from_the_material() -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("coin is gold")
+    assert engine.interact("coin what-color?").concepts == ("gold_color",)

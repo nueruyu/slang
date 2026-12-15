@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 
 from slang.inference import InferencePolicy, Predictor
+from slang.inference._temporal import _Cluster, _Hierarchy, _Possibility
 from slang.language import LexicalSense
 from slang.memory import DialogueSymbols, certain
 from slang.semantics import (
@@ -76,7 +77,7 @@ def test_future_observation_supports_preceding_missing_position() -> None:
 def test_clustering_can_merge_nonadjacent_elements() -> None:
     predictor = _predictor(
         _pattern("signal", "answer", weight=0.5),
-        policy=replace(InferencePolicy(), semantic_levels=1, window_size=3),
+        policy=replace(InferencePolicy(), semantic_levels=1, window_size=3, feedback_iterations=0),
     )
     result = predictor.predict((
         certain("cue"), certain("other"), certain("cue"), (), certain("red"),
@@ -118,3 +119,62 @@ def test_pattern_distance_is_a_data_parameter() -> None:
         replace(_pattern("signal", "answer"), min_distance=3)
     predictor = _predictor(_pattern("signal", "answer"))
     assert predictor.predict((certain("cue"), (), ()), position=3).selected is None
+
+
+def test_feedback_explores_another_composition() -> None:
+    predictor = _predictor(
+        _pattern("signal", "answer", weight=0.5),
+        policy=replace(InferencePolicy(), semantic_levels=1, window_size=3, feedback_iterations=2),
+    )
+    result = predictor.predict((
+        certain("cue"), certain("other"), certain("cue"), (), certain("red"),
+    ), position=3)
+
+    assert len(result.refinements) == 3
+    assert len({item.temporal_clusters for item in result.refinements}) > 1
+    assert result.evaluated_groups == sum(item.evaluated_groups for item in result.refinements)
+    selected = result.refinements[result.selected_iteration]
+    assert selected.best_score == max(item.best_score for item in result.refinements)
+    assert result.levels[0].temporal_clusters == selected.temporal_clusters[-1]
+
+
+def test_feedback_can_be_disabled() -> None:
+    predictor = _predictor(
+        _pattern("signal", "answer"),
+        policy=replace(InferencePolicy(), feedback_iterations=0),
+    )
+    result = predictor.predict((certain("cue"),))
+    assert len(result.refinements) == 1
+    assert result.selected_iteration == 0
+
+
+def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
+    predictor = _predictor(
+        _pattern("signal", "answer"), policy=InferencePolicy(window_size=2),
+    )
+    words = ("cue", "red", "blue", "other", "cue")
+    leaves = tuple(
+        _Cluster((i,), (_Possibility(SemanticVector({word: 1}), 1, 1, ((i, word),)),))
+        for i, word in enumerate(words)
+    )
+
+    def score(groups: tuple[tuple[int, ...], ...]) -> dict[str, float]:
+        levels = [leaves]
+        # Hold all coarse vectors and priors constant; only membership varies.
+        for partitions in (groups, tuple((i,) for i in range(len(groups)))):
+            parents = []
+            for indices in partitions:
+                children = tuple(levels[-1][i].options[0] for i in indices)
+                sources = tuple(s for child in children for s in child.sources)
+                option = _Possibility(SemanticVector({"root": 1}), 1, 1, sources, children)
+                parents.append(_Cluster(tuple(i for i, _ in sources), (option,), indices))
+            levels.append(tuple(parents))
+        result = predictor._evaluate(
+            _Hierarchy(tuple(levels)), ("red", "blue"), len(words), set(range(len(words))), {},
+        )
+        return result.fine_scores
+
+    with_red = score(((0, 1), (2,), (3,), (4,)))
+    with_blue = score(((0, 2), (1,), (3,), (4,)))
+    assert with_red["red"] > with_red["blue"]
+    assert with_blue["blue"] > with_blue["red"]

@@ -8,39 +8,58 @@
   "color_value": {
     "description": "color_value property",
     "vector": {
-      "attribute": 1
+      "attribute": 1,
+      "value": 1,
+      "chromatic": 1
     }
   },
   "weight": {
     "description": "weight property",
     "vector": {
-      "attribute": 1
+      "attribute": 1,
+      "value": 1
     }
   },
   "brightness": {
     "description": "brightness property",
     "vector": {
-      "attribute": 1
+      "attribute": 1,
+      "value": 1
     }
   },
   "material": {
     "description": "material property",
     "vector": {
-      "attribute": 1
+      "attribute": 1,
+      "value": 1
     }
   },
   "color_relation": {
     "description": "Color predication",
     "vector": {
       "attribute": 1,
-      "relation": 1
+      "relation": 1,
+      "chromatic": 1
     }
   },
   "color_query": {
     "description": "Request for color",
     "vector": {
       "attribute": 1,
-      "speech_act": 1
+      "speech_act": 1,
+      "chromatic": 1
+    }
+  },
+  "value": {
+    "description": "A concrete value of a semantic dimension, rather than a request or relation about that dimension",
+    "vector": {
+      "world": 1
+    }
+  },
+  "chromatic": {
+    "description": "Chromatic attribute",
+    "vector": {
+      "attribute": 1
     }
   }
 }
