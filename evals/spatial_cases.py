@@ -163,3 +163,24 @@ def scale_cases(cases: Sequence[Case]) -> tuple[Case, ...]:
         and "new-words" in case.get("tags", [])
         and case["id"].endswith(("/c", "/f"))
     )
+
+
+def direction_cases() -> tuple[Case, ...]:
+    """Hold entity and places fixed while reversing or omitting the destination."""
+    cases: list[Case] = []
+    for entity in _OBJECTS:
+        for i, origin in enumerate(_PLACES):
+            destination = _PLACES[(i + 1) % len(_PLACES)]
+            for tag, statement, answer in (
+                ("reversed", f"{entity} move to {destination} from {origin}", destination),
+                ("origin-only", f"{entity} move from {origin}", "unknown"),
+            ):
+                cases.append({
+                    "id": f"{tag}/{entity}/{origin}",
+                    "tags": [tag],
+                    "turns": [
+                        {"text": statement, "output": None},
+                        {"text": f"{entity} where?", "output": answer},
+                    ],
+                })
+    return tuple(cases)
