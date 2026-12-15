@@ -1,11 +1,17 @@
 {
   "@input": {
-    "boundary_input": 1
+    "vector": {
+      "boundary_input": 1
+    }
   },
   "@output": {
-    "boundary_output": 1
+    "vector": {
+      "boundary_output": 1
+    }
   },
   "@end": {
-    "boundary_end": 1
+    "vector": {
+      "boundary_end": 1
+    }
   }
 }

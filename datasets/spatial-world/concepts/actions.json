@@ -1,24 +1,34 @@
 {
   "move": {
-    "verbal": 1,
-    "spatial_change": 1,
-    "detail_move": 1
+    "vector": {
+      "verbal": 1,
+      "spatial_change": 1,
+      "detail_move": 1
+    }
   },
   "belong": {
-    "verbal": 1,
-    "home_relation": 1
+    "vector": {
+      "verbal": 1,
+      "home_relation": 1
+    }
   },
   "park_action": {
-    "verbal": 1,
-    "spatial_change": 1,
-    "detail_park_action": 1
+    "vector": {
+      "verbal": 1,
+      "spatial_change": 1,
+      "detail_park_action": 1
+    }
   },
   "book_reserve": {
-    "verbal": 1,
-    "detail_book_reserve": 1
+    "vector": {
+      "verbal": 1,
+      "detail_book_reserve": 1
+    }
   },
   "box_action": {
-    "verbal": 1,
-    "detail_box_action": 1
+    "vector": {
+      "verbal": 1,
+      "detail_box_action": 1
+    }
   }
 }

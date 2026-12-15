@@ -25,6 +25,9 @@ class Lexicon:
             if not isclose(sum(sense.prior for sense in senses), 1.0):
                 raise ValueError(f"Lexical priors for {word} must sum to one")
         self.entries = MappingProxyType(entries)
+        self.concept_ids = frozenset(
+            sense.concept_id for senses in entries.values() for sense in senses
+        )
 
     def lookup(self, word: str) -> tuple[LexicalSense, ...]:
         return self.entries.get(word, ())

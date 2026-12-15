@@ -6,7 +6,6 @@ from ._knowledge import Knowledge
 from .language import LexicalSense, Lexicon
 from .memory import DialogueSymbols
 from .semantics import (
-    Axis,
     CompositionProjection,
     Concept,
     SemanticSpace,
@@ -17,8 +16,8 @@ from .semantics import (
 )
 
 
-class _AxisData(TypedDict):
-    description: str
+class _ConceptData(TypedDict):
+    description: NotRequired[str]
     specificity: NotRequired[float]
     vector: dict[str, float]
 
@@ -57,8 +56,7 @@ class _ProjectionData(TypedDict):
 
 
 class _KnowledgeData(TypedDict):
-    axes: dict[str, _AxisData]
-    concepts: dict[str, dict[str, float]]
+    concepts: dict[str, _ConceptData]
     lexicon: dict[str, list[_SenseData]]
     symbols: _SymbolData
     unknown_response: str
@@ -120,14 +118,38 @@ def _read_directory(directory: Path) -> dict[str, object]:
     if set(manifest) != {"symbols", "unknown_response"}:
         raise ValueError("Directory manifest must define symbols and unknown_response")
     projection = directory / "composition_projection.json"
+    legacy_axes = directory / "axes"
+    if legacy_axes.exists():
+        manifest["axes"] = _read_object_sections(legacy_axes)
     return {
         **manifest,
-        "axes": _read_object_sections(directory / "axes"),
         "concepts": _read_object_sections(directory / "concepts"),
         "lexicon": _read_object_sections(directory / "lexicon"),
         "temporal_patterns": _read_patterns(directory / "temporal"),
         "composition_projection": _read_object(projection) if projection.exists() else {},
     }
+
+
+def _combine_legacy_concepts(raw: dict[str, object]) -> dict[str, object]:
+    """Normalize the former split schema at the input boundary only."""
+    axes = cast(dict[str, object], raw.pop("axes"))
+    vectors = cast(dict[str, object], raw["concepts"])
+    duplicates = axes.keys() & vectors.keys()
+    if duplicates:
+        raise ValueError(f"Duplicate concept IDs in legacy knowledge: {sorted(duplicates)}")
+    entries = {key: {"vector": vector} for key, vector in vectors.items()}
+    return {**raw, "concepts": {**axes, **entries}}
+
+
+def _concept(key: str, entry: _ConceptData) -> Concept:
+    if not isinstance(entry, dict) or not isinstance(entry.get("vector"), dict):
+        raise ValueError(f"Expected a vector for concept {key}")
+    if entry.keys() - {"vector", "description", "specificity"}:
+        raise ValueError(f"Unsupported fields for concept {key}")
+    return Concept(
+        key, SemanticVector(entry["vector"]),
+        description=entry.get("description", ""), specificity=entry.get("specificity"),
+    )
 
 
 def load_knowledge(path: str | Path) -> Knowledge:
@@ -138,16 +160,11 @@ def load_knowledge(path: str | Path) -> Knowledge:
         "temporal_patterns", "composition_projection",
     }:
         raise ValueError("Unsupported knowledge fields")
+    if "axes" in raw:
+        raw = _combine_legacy_concepts(raw)
     data = cast(_KnowledgeData, raw)
     return Knowledge(
-        space=SemanticSpace([
-            Axis(key, axis["description"], SemanticVector(axis["vector"]), axis.get("specificity"))
-            for key, axis in data["axes"].items()
-        ]),
-        concepts={
-            key: Concept(key, SemanticVector(vector))
-            for key, vector in data["concepts"].items()
-        },
+        space=SemanticSpace([_concept(key, entry) for key, entry in data["concepts"].items()]),
         lexicon=Lexicon({
             word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
             for word, senses in data["lexicon"].items()

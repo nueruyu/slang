@@ -14,7 +14,7 @@ def _write(path: Path, data: object) -> None:
 def _split_minimal_world(directory: Path) -> Path:
     source = Path(__file__).resolve().parents[2] / "examples/minimal-world/knowledge.json"
     knowledge = json.loads(source.read_text(encoding="utf-8"))
-    for name in ("axes", "concepts", "lexicon"):
+    for name in ("concepts", "lexicon"):
         entries = knowledge.pop(name)
         first, *rest = entries.items()
         _write(directory / name / "first.json", dict([first]))
@@ -31,7 +31,6 @@ def test_directory_preserves_single_file_knowledge(tmp_path: Path) -> None:
     reference = load_knowledge(source)
     actual = load_knowledge(tmp_path)
 
-    assert actual.space.axes == reference.space.axes
     assert actual.concepts == reference.concepts
     assert actual.lexicon.entries == reference.lexicon.entries
     assert actual.symbols == reference.symbols
@@ -79,11 +78,48 @@ def test_sequence_elements_load_and_validate_individually(tmp_path: Path) -> Non
         load_knowledge(tmp_path)
 
 
-def test_optional_axis_specificity_is_loaded(tmp_path: Path) -> None:
+def test_optional_concept_specificity_is_loaded(tmp_path: Path) -> None:
     _split_minimal_world(tmp_path)
-    path = tmp_path / "axes/first.json"
-    axes = json.loads(path.read_text())
-    key = next(iter(axes))
-    axes[key]["specificity"] = 0
-    _write(path, axes)
-    assert load_knowledge(tmp_path).space.axes[key].specificity == 0
+    path = tmp_path / "concepts/first.json"
+    concepts = json.loads(path.read_text())
+    key = next(iter(concepts))
+    concepts[key]["specificity"] = 0
+    _write(path, concepts)
+    assert load_knowledge(tmp_path).space.concepts[key].specificity == 0
+
+
+def test_lexical_concept_can_also_be_a_coordinate(tmp_path: Path) -> None:
+    _split_minimal_world(tmp_path)
+    _write(tmp_path / "concepts/subtype.json", {
+        "toy": {"vector": {"ball": 0.75}},
+        "toy_box": {"vector": {"toy": 1}},
+    })
+    _write(tmp_path / "lexicon/subtype.json", {"toy": [{"concept": "toy", "prior": 1}]})
+
+    knowledge = load_knowledge(tmp_path)
+    assert knowledge.concepts is knowledge.space.concepts
+    assert "toy" in knowledge.lexicon.concept_ids
+    assert "toy_box" not in knowledge.lexicon.concept_ids
+    toy = knowledge.concepts["toy"]
+    assert knowledge.space.abstract(knowledge.concepts["toy_box"].vector) == toy.vector
+    assert knowledge.space.abstract(toy.vector).coordinates == {
+        key: 0.75 * value for key, value in knowledge.concepts["ball"].vector.coordinates.items()
+        if value > 0
+    }
+
+
+def test_legacy_fragments_use_the_same_registry_and_reject_collisions(tmp_path: Path) -> None:
+    source = _split_minimal_world(tmp_path)
+    reference = load_knowledge(source)
+    entries = json.loads(source.read_text())["concepts"]
+    observed = reference.lexicon.concept_ids | reference.symbols.ids
+    axes = {key: item for key, item in entries.items() if key not in observed}
+    vectors = {key: entries[key]["vector"] for key in observed}
+    _write(tmp_path / "axes/legacy.json", axes)
+    _write(tmp_path / "concepts/first.json", vectors)
+    _write(tmp_path / "concepts/nested/rest.json", {})
+    assert load_knowledge(tmp_path).concepts == reference.concepts
+
+    _write(tmp_path / "axes/conflict.json", {"ball": {"vector": {}}})
+    with pytest.raises(ValueError, match="Duplicate concept IDs.*ball"):
+        load_knowledge(tmp_path)

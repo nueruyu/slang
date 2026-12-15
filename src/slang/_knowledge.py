@@ -1,6 +1,5 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from types import MappingProxyType
 
 from .language import Lexicon
 from .memory import DialogueSymbols
@@ -16,25 +15,18 @@ from .semantics import (
 @dataclass(frozen=True)
 class Knowledge:
     space: SemanticSpace
-    concepts: Mapping[str, Concept]
     lexicon: Lexicon
     symbols: DialogueSymbols
     unknown_response: str
     temporal_patterns: tuple[TemporalPattern | TemporalSequence, ...]
     composition_projection: CompositionProjection = CompositionProjection()
 
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "concepts", MappingProxyType(dict(self.concepts)))
-        for key, concept in self.concepts.items():
-            if not key or key != concept.id:
-                raise ValueError(f"Invalid concept identity: {key}")
-            self.space.validate(concept.vector)
+    @property
+    def concepts(self) -> Mapping[str, Concept]:
+        return self.space.concepts
 
-        lexical = {
-            sense.concept_id
-            for senses in self.lexicon.entries.values()
-            for sense in senses
-        }
+    def __post_init__(self) -> None:
+        lexical = self.lexicon.concept_ids
         if lexical - self.concepts.keys():
             raise ValueError("Lexicon references unknown concepts")
         if self.symbols.ids - self.concepts.keys() or self.symbols.ids & lexical:

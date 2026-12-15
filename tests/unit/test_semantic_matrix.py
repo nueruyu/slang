@@ -1,8 +1,8 @@
 import numpy as np
 
 from slang.semantics import (
-    Axis,
     CompositionProjection,
+    Concept,
     LocalSemanticSpace,
     SemanticSpace,
     SemanticVector,
@@ -14,10 +14,10 @@ from slang.semantics import (
 
 def test_batch_projection_matches_sparse_projection() -> None:
     space = SemanticSpace([
-        Axis("root", "Root", SemanticVector({})),
-        Axis("other", "Other", SemanticVector({})),
-        Axis("middle", "Middle", SemanticVector({"root": 0.5})),
-        Axis("detail", "Detail", SemanticVector({"middle": 1.0, "other": 0.5})),
+        Concept("root", SemanticVector({})),
+        Concept("other", SemanticVector({})),
+        Concept("middle", SemanticVector({"root": 0.5})),
+        Concept("detail", SemanticVector({"middle": 1.0, "other": 0.5})),
     ])
     vectors = (
         SemanticVector({"detail": 0.8, "other": 0.2}),

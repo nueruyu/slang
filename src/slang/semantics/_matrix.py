@@ -106,8 +106,8 @@ def project_vectors(
     for _ in range(depth):
         mapping = {
             axis: (
-                space.axes[axis].vector
-                if any(space.axes[axis].vector.coordinates.values())
+                space.concepts[axis].vector
+                if any(space.concepts[axis].vector.coordinates.values())
                 else SemanticVector({axis: 1.0})
             )
             for axis in local.axes

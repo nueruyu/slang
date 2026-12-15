@@ -27,12 +27,9 @@ class Engine:
         self.knowledge = knowledge
         self.policy = policy
         self.memory = memory if memory is not None else Memory()
-        candidate_ids = tuple(sorted({
-            sense.concept_id
-            for senses in knowledge.lexicon.entries.values() for sense in senses
-        } | {knowledge.symbols.end}))
+        candidate_ids = tuple(sorted(knowledge.lexicon.concept_ids | {knowledge.symbols.end}))
         self._predictor = Predictor(
-            knowledge.space, knowledge.concepts, knowledge.temporal_patterns,
+            knowledge.space, knowledge.temporal_patterns,
             candidate_ids, knowledge.symbols, knowledge.composition_projection, policy,
         )
 

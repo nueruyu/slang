@@ -1,15 +1,15 @@
 import pytest
 
-from slang.semantics import Axis, SemanticSpace, SemanticVector
+from slang.semantics import Concept, SemanticSpace, SemanticVector
 
 
 def test_abstraction_follows_multiple_axes_and_recurses() -> None:
     space = SemanticSpace([
-        Axis("root", "root", SemanticVector({})),
-        Axis("physical", "physical", SemanticVector({"root": 1.0})),
-        Axis("spatial", "spatial", SemanticVector({"root": 0.5})),
-        Axis("object", "object", SemanticVector({"physical": 1.0, "spatial": 0.5})),
-        Axis("location", "location", SemanticVector({"spatial": 1.0})),
+        Concept("root", SemanticVector({})),
+        Concept("physical", SemanticVector({"root": 1.0})),
+        Concept("spatial", SemanticVector({"root": 0.5})),
+        Concept("object", SemanticVector({"physical": 1.0, "spatial": 0.5})),
+        Concept("location", SemanticVector({"spatial": 1.0})),
     ])
 
     levels = space.abstraction_levels(SemanticVector({"object": 0.8, "location": 0.0}))
@@ -21,8 +21,8 @@ def test_abstraction_follows_multiple_axes_and_recurses() -> None:
 
 def test_unknown_coordinate_is_not_zero() -> None:
     space = SemanticSpace([
-        Axis("parent", "parent", SemanticVector({})),
-        Axis("child", "child", SemanticVector({"parent": 1.0})),
+        Concept("parent", SemanticVector({})),
+        Concept("child", SemanticVector({"parent": 1.0})),
     ])
 
     assert space.abstract(SemanticVector({})).coordinates == {}
@@ -46,24 +46,24 @@ def test_invalid_coordinates_are_rejected(value: float) -> None:
 
 
 def test_unknown_axis_is_rejected() -> None:
-    with pytest.raises(ValueError, match="Unknown semantic axes"):
-        SemanticSpace([Axis("child", "child", SemanticVector({"missing": 1.0}))])
+    with pytest.raises(ValueError, match="Unknown concept references"):
+        SemanticSpace([Concept("child", SemanticVector({"missing": 1.0}))])
 
 
 def test_cycle_is_rejected() -> None:
     with pytest.raises(ValueError, match="Cyclic semantic abstraction"):
         SemanticSpace([
-            Axis("a", "a", SemanticVector({"b": 1.0})),
-            Axis("b", "b", SemanticVector({"a": 1.0})),
+            Concept("a", SemanticVector({"b": 1.0})),
+            Concept("b", SemanticVector({"a": 1.0})),
         ])
 
 
 def test_project_preserves_terminal_axes_at_mixed_depths() -> None:
     space = SemanticSpace([
-        Axis("root", "root", SemanticVector({})),
-        Axis("other", "other", SemanticVector({})),
-        Axis("parent", "parent", SemanticVector({"root": 0.5})),
-        Axis("child", "child", SemanticVector({"parent": 1.0, "other": 0.5})),
+        Concept("root", SemanticVector({})),
+        Concept("other", SemanticVector({})),
+        Concept("parent", SemanticVector({"root": 0.5})),
+        Concept("child", SemanticVector({"parent": 1.0, "other": 0.5})),
     ])
     vector = SemanticVector({"child": 0.8, "other": 0.2})
 

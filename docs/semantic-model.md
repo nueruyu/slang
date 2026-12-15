@@ -6,11 +6,33 @@ computation and hierarchical search possible.
 
 ## Semantic space
 
-A concept is a sparse vector over named axes. An axis itself has a vector
-describing associations with other, more abstract axes. Values in [0, 1]
-describe properties, not necessarily probabilities. Missing values are
-distinct from known zeros. Multiple properties of a concept are present at
-the same time; contextual weighting is not lexical ambiguity.
+Every meaning has one concept ID. A semantic axis is the role a concept
+plays when its ID appears as a coordinate of a vector. Each coordinate in
+[0, 1] gives the strength of that property. Missing values remain distinct
+from known zeros. Several properties can hold at once.
+
+For example, the following fragment uses `mammal` both as a property of
+`dog` and as a concept that can be lexicalized in its own right.
+
+```json
+{
+  "concepts": {
+    "animal": {"vector": {}},
+    "mammal": {"vector": {"animal": 1}, "description": "Mammal"},
+    "dog": {"vector": {"mammal": 1}}
+  },
+  "lexicon": {
+    "dog": [{"concept": "dog", "prior": 1}],
+    "mammal": [{"concept": "mammal", "prior": 1}]
+  }
+}
+```
+
+A projection of the dog's vector follows the reference to mammal and
+produces the animal coordinate. The lexicon selects which concepts have
+surface forms. A property does not automatically become an output candidate.
+Descriptions and explicit specificity are optional metadata on the referenced
+concept. Local numerical matrices still have axes, indexed by concept ID.
 
 Projection uses max-product across positive associations, retaining terminal
 coordinates. An abstract group of observations uses the same vector

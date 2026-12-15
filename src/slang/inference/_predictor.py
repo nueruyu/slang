@@ -6,7 +6,6 @@ import numpy as np
 from slang.memory import Context, DialogueSymbols
 from slang.semantics import (
     CompositionProjection,
-    Concept,
     LocalSemanticSpace,
     SemanticSpace,
     Specificity,
@@ -83,7 +82,6 @@ class Predictor:
     def __init__(
         self,
         space: SemanticSpace,
-        concepts: Mapping[str, Concept],
         patterns: Sequence[TemporalPattern | TemporalSequence],
         candidate_ids: Sequence[str],
         symbols: DialogueSymbols,
@@ -95,7 +93,10 @@ class Predictor:
         self._composition = projection
         self._patterns = tuple(p for p in patterns if isinstance(p, TemporalPattern))
         self._symbols = symbols
-        self._vectors = {key: concept.vector for key, concept in concepts.items()}
+        # Only observable concepts enter retrieval and the specificity population.
+        # Other concepts remain reachable through their coordinate references.
+        observable = set(candidate_ids) | symbols.ids
+        self._vectors = {key: space.concepts[key].vector for key in sorted(observable)}
         max_depth = max(policy.semantic_levels, *(p.depth for p in patterns), 0)
         self._projections = {
             key: tuple(space.project(vector, depth) for depth in range(max_depth + 1))

@@ -1,73 +1,99 @@
 {
   "red": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_red": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_red": 1
+    }
   },
   "blue": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_blue": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_blue": 1
+    }
   },
   "green": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_green": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_green": 1
+    }
   },
   "yellow": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_yellow": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_yellow": 1
+    }
   },
   "black": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_black": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_black": 1
+    }
   },
   "white": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_white": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_white": 1
+    }
   },
   "orange_color": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_orange_color": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_orange_color": 1
+    }
   },
   "rose_color": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_rose_color": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_rose_color": 1
+    }
   },
   "gold_color": {
-    "adjectival": 1,
-    "color_value": 1,
-    "nominal": 0,
-    "detail_gold_color": 1
+    "vector": {
+      "adjectival": 1,
+      "color_value": 1,
+      "nominal": 0,
+      "detail_gold_color": 1
+    }
   },
   "light_weight": {
-    "adjectival": 1,
-    "weight": 0
+    "vector": {
+      "adjectival": 1,
+      "weight": 0
+    }
   },
   "light_brightness": {
-    "adjectival": 1,
-    "brightness": 1
+    "vector": {
+      "adjectival": 1,
+      "brightness": 1
+    }
   },
   "hard_solid": {
-    "adjectival": 1,
-    "material": 1
+    "vector": {
+      "adjectival": 1,
+      "material": 1
+    }
   },
   "hard_difficult": {
-    "adjectival": 1,
-    "attribute": 1,
-    "detail_hard_difficult": 1
+    "vector": {
+      "adjectival": 1,
+      "attribute": 1,
+      "detail_hard_difficult": 1
+    }
   }
 }

@@ -6,7 +6,7 @@ from itertools import product
 
 from slang import Knowledge
 from slang.language import LexicalSense, Lexicon
-from slang.semantics import Axis, Concept, SemanticSpace, SemanticVector
+from slang.semantics import Concept, SemanticSpace, SemanticVector
 
 from .evaluation import Case
 
@@ -37,7 +37,6 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
     """Add specific coordinates only; preserve every existing vector and pattern."""
     if unused_per_kind < 0:
         raise ValueError("unused_per_kind must be nonnegative")
-    axes = dict(base.space.axes)
     concepts = dict(base.concepts)
     entries = dict(base.lexicon.entries)
 
@@ -55,16 +54,15 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
         }
         for word in words:
             axis = f"detail_{word}"
-            if word in concepts or word in entries or axis in axes:
+            if word in concepts or word in entries or axis in concepts:
                 raise ValueError(f"Vocabulary extension collision: {word}")
-            axes[axis] = Axis(axis, f"Specific meaning of {word}", SemanticVector({parent: 1}))
+            concepts[axis] = Concept(axis, SemanticVector({parent: 1}), f"Specific meaning of {word}")
             concepts[word] = Concept(word, SemanticVector({**common, axis: 1}))
             entries[word] = (LexicalSense(word, 1.0),)
 
     return replace(
         base,
-        space=SemanticSpace(tuple(axes.values())),
-        concepts=concepts,
+        space=SemanticSpace(tuple(concepts.values())),
         lexicon=Lexicon(entries),
     )
 

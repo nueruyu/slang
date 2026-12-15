@@ -1,10 +1,10 @@
 import pytest
 
-from slang.semantics import Axis, SemanticSpace, SemanticVector, Specificity
+from slang.semantics import Concept, SemanticSpace, SemanticVector, Specificity
 
 
-def _axis(name: str, specificity: float | None, **parents: float) -> Axis:
-    return Axis(name, name, SemanticVector(parents), specificity)
+def _axis(name: str, specificity: float | None, **parents: float) -> Concept:
+    return Concept(name, SemanticVector(parents), specificity=specificity)
 
 
 def test_lower_peak_sets_the_comparison_scale_on_each_side() -> None:

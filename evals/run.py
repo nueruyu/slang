@@ -37,7 +37,7 @@ def main() -> None:
         "split": args.split,
         "vocabulary": len(knowledge.lexicon.entries),
         "concepts": len(knowledge.concepts),
-        "axes": len(knowledge.space.axes),
+        "lexical_concepts": len(knowledge.lexicon.concept_ids),
         "temporal_patterns": len(knowledge.temporal_patterns),
         "results": evaluate(knowledge, load_cases(directory, args.split), policy),
     }
