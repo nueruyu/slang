@@ -98,3 +98,26 @@ order. A singleton can match either child of a binary composition, counting
 the unmatched child as zero. Recurse to observations and cache matrices per
 level and cluster pair for one hierarchy. This affects the next pass's merge
 and option scores. It does not guarantee higher answer accuracy.
+
+### Experimental input evidence
+
+A knowledge manifest may opt into local input expectations. Each expectation
+names a positive cue axis, a side (before or after), and required axes on the
+adjacent lexical observation. It applies only if all senses of the cue carry
+that axis. An explicit zero conflicts with a required property. A missing
+coordinate supplies neither confirmation nor contradiction. The check does
+not search past intervening words.
+
+If multiple senses fully satisfy the expectations, compare their summed
+coordinates on positive axes shared by every sense of another word in the
+same input. Lexical prior breaks a tie. Unresolved ties and contradictions
+cause abstention before continuation search. TurnResult.input_issue records
+the input position, axes and tied alternatives. Raw memory keeps the input,
+while inference masks its lexical positions. The mechanism does not change
+the stored priors or resolve senses in later turns.
+
+This is an opt-in experiment for small controlled vocabularies. Ordinary
+statements can be ambiguous without needing a clarification. The distinction
+between ambiguity that matters and ambiguity that can be ignored remains
+open. The handwritten expectations require independent evaluation beyond
+the diagnostic examples.

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ._knowledge import Knowledge
-from .inference import InferencePolicy, Prediction, Predictor
+from .inference import InferencePolicy, InputIssue, Prediction, Predictor, assess_input
 from .language import tokenize
 from .memory import Memory, certain
 
@@ -14,6 +14,7 @@ class TurnResult:
     predictions: tuple[Prediction, ...]
     termination: Literal["end", "abstained", "limit", "unknown_input"]
     unrecognized_words: tuple[str, ...] = ()
+    input_issue: InputIssue | None = None
 
 
 class Engine:
@@ -39,21 +40,28 @@ class Engine:
         predictions: tuple[Prediction, ...],
         termination: Literal["end", "abstained", "limit", "unknown_input"],
         unknown: tuple[str, ...] = (),
+        issue: InputIssue | None = None,
     ) -> TurnResult:
         self.memory.append_output(concepts, self.knowledge.symbols)
         output = " ".join(self.knowledge.lexicon.realize(key) for key in concepts)
-        return TurnResult(output or None, concepts, predictions, termination, unknown)
+        return TurnResult(output or None, concepts, predictions, termination, unknown, issue)
 
     def interact(self, text: str) -> TurnResult:
         words = tokenize(text)
         choices = tuple(self.knowledge.lexicon.lookup(word) for word in words)
         unknown = tuple(word for word, senses in zip(words, choices, strict=True) if not senses)
-        self.memory.append_input(choices, self.knowledge.symbols)
+        issue = None if unknown else assess_input(
+            self.knowledge.space, choices, self.knowledge.input_expectations,
+        )
+        self.memory.append_input(choices, self.knowledge.symbols, eligible=issue is None)
         fallback = (self.knowledge.unknown_response,)
         if unknown:
             return self._finish(fallback, (), "unknown_input", unknown)
 
-        context = self.memory.context(self.policy.context_limit)
+        if issue:
+            return self._finish(fallback, (), "abstained", issue=issue)
+
+        context = self.memory.inference_context(self.policy.context_limit)
         output: list[str] = []
         predictions: list[Prediction] = []
         for _ in range(self.policy.max_output_tokens + 1):

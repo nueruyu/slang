@@ -105,3 +105,22 @@ def test_reordering_constituents_does_not_change_destination_support() -> None:
         return answer.predictions[0].candidates[0].context_support
 
     assert support("ball move from a to b") == support("ball move to b from a")
+
+
+def test_rejected_input_is_visible_in_history_but_cannot_ground_an_answer() -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    result = engine.interact("bedroom move to pond")
+    assert result.output == "unknown"
+    assert result.input_issue and result.input_issue.reason == "incompatible"
+    assert engine.memory.context(32)[1][0].concept_id == "bedroom"
+    assert engine.memory.inference_context(32)[1] == ()
+    assert engine.interact("bedroom where?").output == "unknown"
+
+
+def test_context_can_break_a_tie_between_supported_senses() -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    result = engine.interact("crane belongs in harbor")
+    assert result.output == "unknown"
+    assert result.input_issue and result.input_issue.reason == "ambiguous"
+    assert set(result.input_issue.alternatives) == {"crane_bird", "crane_machine"}
+    assert engine.interact("crane belongs in wetland").output is None

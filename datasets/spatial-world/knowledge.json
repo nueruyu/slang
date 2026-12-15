@@ -4,5 +4,15 @@
     "output": "@output",
     "end": "@end"
   },
-  "unknown_response": "unknown"
+  "unknown_response": "unknown",
+  "input_expectations": [
+    {"cue": "spatial_change", "side": "before", "axes": ["nominal", "movable"]},
+    {"cue": "destination", "side": "after", "axes": ["nominal", "location"]},
+    {"cue": "origin", "side": "after", "axes": ["nominal", "location"]},
+    {"cue": "current_location", "side": "after", "axes": ["nominal", "location"]},
+    {"cue": "current_location", "side": "before", "axes": ["physical_object"]},
+    {"cue": "home_relation", "side": "before", "axes": ["physical_object"]},
+    {"cue": "copula", "side": "before", "axes": ["physical_object"]},
+    {"cue": "copula", "side": "after", "axes": ["adjectival"]}
+  ]
 }
