@@ -62,3 +62,19 @@ for sense in lexicon.lookup("cat"):
 The generated files adapt Princeton WordNet and Open English WordNet.
 See `source.json` for the revision and counts, and the accompanying
 `LICENSE.md` and `WNDB_License.txt` for attribution and terms.
+
+### Full evaluation
+
+Add the `full-eval` label to a pull request to run **Full evaluation** once.
+Further pushes do not repeat it. Remove and reapply the label to evaluate a
+new revision. Once the workflow is on the default branch, you can also select
+**Actions → Full evaluation → Run workflow** and choose a branch.
+
+The job rebuilds WordNet, reloads the vocabulary, and checks counts, lexical
+coverage and example references. The log and the `wordnet-evaluation` artifact
+include the source revision, build and load times, output size, and hierarchy
+statistics. Build time includes the initial download on a fresh runner.
+These metrics describe the vocabulary. The regular CI evaluates inference
+on the existing datasets.
+
+Run locally with `uv run python -m evals.wordnet --report reports/wordnet.json`.
