@@ -94,3 +94,17 @@ def test_support_requires_one_consistent_parent_interpretation() -> None:
 
     assert ancestry.transfer(a, x, decay=1) == 0.5
     assert ancestry.transfer(a, y, decay=1) == 0.0
+
+
+def test_window_preserves_distance_masks_and_unequal_option_counts() -> None:
+    from slang.inference._temporal import _PairAffinity
+    from slang.semantics import TemporalPattern
+
+    space = SemanticSpace([Axis(name, name, _vector()) for name in ("a", "b")])
+    pattern = TemporalPattern("near", 0, _vector(a=1), _vector(b=1), 1, 1, 0.7)
+    a = _Possibility(_vector(a=1), 1, 1, ((0, "a"),))
+    b = _Possibility(_vector(b=1), 1, 1, ((1, "b"),))
+    nodes = (_Cluster((0,), (a,)), _Cluster((1,), (a, b)), _Cluster((3,), (b,)))
+    near, far = _PairAffinity(nodes, space, (pattern,), 0).window_scores(0, 1, 3)
+    assert near.tolist() == [[1, 0.7]]
+    assert far.tolist() == [[0]]

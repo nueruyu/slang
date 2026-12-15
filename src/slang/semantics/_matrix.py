@@ -99,6 +99,8 @@ def project_vectors(
         raise ValueError("Projection depth must be nonnegative")
     for vector in vectors:
         space.validate(vector)
+    if depth == 0:
+        return tuple(vectors)
     local = LocalSemanticSpace.from_vectors(vectors)
     rows = local.encode(vectors)
     for _ in range(depth):

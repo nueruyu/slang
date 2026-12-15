@@ -119,14 +119,28 @@ class _PairAffinity:
             self._matrices[target] = local, tuple(local.encode(group) for group in vectors)
 
     def scores(self, i: int, j: int) -> _FloatMatrix:
+        return self.window_scores(i, j, j + 1)[0]
+
+    def window_scores(self, i: int, start: int, stop: int) -> tuple[_FloatMatrix, ...]:
+        """Batch only the right neighbors in this window, preserving option boundaries."""
+        if start >= stop:
+            return ()
         _, rows = self._matrices[self._depth]
-        result = semantic_affinities(rows[i], rows[j])
-        distance = abs(self._clusters[i].center - self._clusters[j].center)
+        sizes = [len(row) for row in rows[start:stop]]
+        result = semantic_affinities(rows[i], np.concatenate(rows[start:stop]))
+        distances = np.repeat(
+            [abs(self._clusters[i].center - node.center) for node in self._clusters[start:stop]],
+            sizes,
+        )
         for pattern in self._patterns:
-            if pattern.min_distance <= distance <= pattern.max_distance:
-                local, rows = self._matrices[pattern.depth]
-                result = np.maximum(result, pattern_affinities(pattern, local, rows[i], rows[j]))
-        return result
+            valid = (distances >= pattern.min_distance) & (distances <= pattern.max_distance)
+            if not valid.any():
+                continue
+            local, projected = self._matrices[pattern.depth]
+            right = np.concatenate(projected[start:stop])[valid]
+            scores = pattern_affinities(pattern, local, projected[i], right)
+            result[:, valid] = np.maximum(result[:, valid], scores)
+        return tuple(np.split(result, np.cumsum(sizes[:-1], dtype=int), axis=1))
 
 
 def _group(
@@ -212,9 +226,10 @@ def _coarsen(
     affinity = _PairAffinity(nodes, space, patterns, depth)
     proposals = []
     for i, left in enumerate(nodes):
-        for j in range(i + 1, min(len(nodes), i + policy.window_size + 1)):
+        stop = min(len(nodes), i + policy.window_size + 1)
+        for j, scores in enumerate(affinity.window_scores(i, i + 1, stop), i + 1):
             right = nodes[j]
-            estimate = float(affinity.scores(i, j).max())
+            estimate = float(scores.max())
             estimate /= 1.0 + (j - i - 1) / policy.window_size
             key = depth, left.positions, right.positions
             score = estimate
