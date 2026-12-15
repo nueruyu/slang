@@ -14,6 +14,23 @@ from .semantics import hierarchy_specificity
 __all__ = ["build_wordnet"]
 
 _REPOSITORY = "https://github.com/globalwordnet/english-wordnet"
+_RELATIONS = (
+    "also",
+    "attribute",
+    "causes",
+    "domain_region",
+    "domain_topic",
+    "entails",
+    "exemplifies",
+    "has_domain_region",
+    "has_domain_topic",
+    "holo_member",
+    "holo_part",
+    "mero_member",
+    "mero_part",
+    "mero_substance",
+    "similar",
+)
 _TAG = "2026-edition"
 _REVISION = "31eff7383c1e4e23e795047ee6ffa5299cc21155"
 
@@ -88,6 +105,7 @@ def _build_fragments(directory: Path, output: Path) -> dict[str, int]:
     parents: dict[str, set[str]] = {}
     descriptions = {}
     examples = {}
+    relations = {}
     for path in sorted(directory.glob("*.*.yaml")):
         for key, record in _read(path).items():
             if key in parents:
@@ -96,10 +114,18 @@ def _build_fragments(directory: Path, output: Path) -> dict[str, int]:
                 record.get("instance_hypernym", [])
             )
             descriptions[key] = "\n".join(record["definition"])
+            links = {r: sorted(set(record[r])) for r in _RELATIONS if record.get(r)}
+            if links:
+                relations[key] = links
             if record.get("example"):
                 examples[key] = record["example"]
     if not parents:
         raise ValueError(f"No synsets in {directory}")
+    for key, links in relations.items():
+        for targets in links.values():
+            for target in targets:
+                if target not in parents:
+                    raise ValueError(f"Unknown related concept {target} for {key}")
     weights = hierarchy_specificity(parents)
 
     words, phrases = _lexical_entries(directory, parents.keys())
@@ -118,6 +144,7 @@ def _build_fragments(directory: Path, output: Path) -> dict[str, int]:
     _write(output / "lexicon/wordnet.json", words)
     _write(output / "phrases.json", phrases)
     _write(output / "examples.json", examples)
+    _write(output / "relations.json", relations)
     return {
         "concepts": len(parents),
         "words": len(words),

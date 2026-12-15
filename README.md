@@ -78,3 +78,30 @@ These metrics describe the vocabulary. The regular CI evaluates inference
 on the existing datasets.
 
 Run locally with `uv run python -m evals.wordnet --report reports/wordnet.json`.
+
+### Context evidence
+
+Full evaluation also runs a sense ranking experiment. After rebuilding the
+vocabulary, run `uv run python -m evals.context` to repeat it locally.
+`relations.json` stores typed links separately from abstraction edges.
+
+Use the example's synset to locate a single matching token and to check the
+result. The candidate list comes from that token alone. Missing or ambiguous
+positions are counted separately. A lexical hit does not establish that the
+correct sense exists for an arbitrary context word. Phrase segmentation and
+inflection recovery remain open.
+
+Hash the case-folded token sequence into five buckets. Reserve bucket zero
+for evaluation and score its polysemous targets only. Identical token sequences
+stay together. Only training examples contribute to document frequencies and
+synset context counts. The dictionary is shared. The target surface is excluded
+from its own context. The examples provide weak labels, so this measures internal
+WordNet consistency, not generalization to independent text.
+
+Compare uniform choice, definition overlap, normalized inverse document frequency
+(IDF), projected definition and relation overlap, and positive excess context
+frequency over background. Projection uses the concept itself and two successive
+parent levels. Each context word contributes at most once using its strongest
+weighted signal across levels and sources. The raw definition count is a separate
+baseline. Report unique winners and correct unique winners. Overall accuracy
+credits a tied gold winner with 1 divided by the number of winners.

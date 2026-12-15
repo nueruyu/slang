@@ -8,6 +8,8 @@ from time import perf_counter
 from slang import load_vocabulary
 from slang.wordnet import build_wordnet
 
+from .context import evaluate_context
+
 
 def evaluate(root: Path) -> dict[str, object]:
     start = perf_counter()
@@ -51,6 +53,7 @@ def evaluate(root: Path) -> dict[str, object]:
         "concepts_without_parents": links.count(0),
         "concepts_with_multiple_parents": sum(n > 1 for n in links),
         "concepts_only_in_phrases": len(covered - lexicon.concept_ids),
+        "context": evaluate_context(output, space, lexicon),
     }
 
 
