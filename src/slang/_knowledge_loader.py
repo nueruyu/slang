@@ -55,9 +55,12 @@ class _ProjectionData(TypedDict):
     right: NotRequired[dict[str, dict[str, float]]]
 
 
-class _KnowledgeData(TypedDict):
+class _VocabularyData(TypedDict):
     concepts: dict[str, _ConceptData]
     lexicon: dict[str, list[_SenseData]]
+
+
+class _KnowledgeData(_VocabularyData):
     symbols: _SymbolData
     unknown_response: str
     temporal_patterns: list[_PatternData]
@@ -152,6 +155,27 @@ def _concept(key: str, entry: _ConceptData) -> Concept:
     )
 
 
+def _vocabulary(data: _VocabularyData) -> tuple[SemanticSpace, Lexicon]:
+    space = SemanticSpace([_concept(key, entry) for key, entry in data["concepts"].items()])
+    lexicon = Lexicon({
+        word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
+        for word, senses in data["lexicon"].items()
+    })
+    return space, lexicon
+
+
+def load_vocabulary(path: str | Path) -> tuple[SemanticSpace, Lexicon]:
+    """Load concept and word fragments without requiring a dialogue configuration."""
+    directory = Path(path)
+    space, lexicon = _vocabulary(cast(_VocabularyData, {
+        "concepts": _read_object_sections(directory / "concepts"),
+        "lexicon": _read_object_sections(directory / "lexicon"),
+    }))
+    if lexicon.concept_ids - space.concepts.keys():
+        raise ValueError("Lexicon references unknown concepts")
+    return space, lexicon
+
+
 def load_knowledge(path: str | Path) -> Knowledge:
     path = Path(path)
     raw = _read_directory(path) if path.is_dir() else _read_object(path)
@@ -163,12 +187,10 @@ def load_knowledge(path: str | Path) -> Knowledge:
     if "axes" in raw:
         raw = _combine_legacy_concepts(raw)
     data = cast(_KnowledgeData, raw)
+    space, lexicon = _vocabulary(data)
     return Knowledge(
-        space=SemanticSpace([_concept(key, entry) for key, entry in data["concepts"].items()]),
-        lexicon=Lexicon({
-            word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
-            for word, senses in data["lexicon"].items()
-        }),
+        space=space,
+        lexicon=lexicon,
         symbols=DialogueSymbols(**data["symbols"]),
         unknown_response=data["unknown_response"],
         temporal_patterns=tuple(_pattern(item) for item in data["temporal_patterns"]),

@@ -3,7 +3,7 @@ name = "slang"
 version = "0.1.0"
 description = "Experiments in explicit semantic inference"
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.26,<3"]
+dependencies = ["numpy>=1.26,<3", "PyYAML>=6,<7"]
 
 [project.scripts]
 slang = "slang.cli:main"

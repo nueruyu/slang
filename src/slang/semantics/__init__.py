@@ -8,7 +8,7 @@ from ._matrix import (
     symmetric_errors,
 )
 from ._space import SemanticSpace
-from ._specificity import Specificity
+from ._specificity import Specificity, hierarchy_specificity
 from ._temporal_pattern import TemporalElement, TemporalPattern, TemporalSequence
 from ._vector import SemanticVector
 
@@ -22,6 +22,7 @@ __all__ = [
     "TemporalPattern",
     "TemporalElement",
     "TemporalSequence",
+    "hierarchy_specificity",
     "matching_errors",
     "project_vectors",
     "semantic_affinities",
