@@ -1,30 +1,34 @@
+import json
 from pathlib import Path
+
+import pytest
 
 from slang import Engine, load_knowledge
 from slang.inference import InferencePolicy
 
 _ROOT = Path(__file__).resolve().parents[2]
+_MINIMAL = _ROOT / "examples/minimal-world"
+_CASES = json.loads((_MINIMAL / "cases/challenge/location.json").read_text())
 
 
-def test_minimal_observation_generates_a_continuation() -> None:
-    engine = Engine(load_knowledge(_ROOT / "examples/minimal-world/knowledge.json"))
-
-    result = engine.interact("ball where?")
-
-    assert result.output == "unknown"
-    assert result.termination == "end"
-    assert tuple(item.selected.concept_id for item in result.predictions if item.selected) == (
-        "unknown", "@end"
-    )
-
-
-def test_memory_is_used_as_ordered_context() -> None:
-    engine = Engine(load_knowledge(_ROOT / "examples/minimal-world/knowledge.json"))
-    movement = engine.interact("ball move to a")
-    assert movement.output is None
-    answer = engine.interact("ball where?")
-    assert answer.output == "ball at a"
-    assert answer.termination == "end"
+@pytest.mark.parametrize("case", _CASES, ids=[case["id"] for case in _CASES])
+def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
+    knowledge = load_knowledge(_MINIMAL / "knowledge.json")
+    engine = Engine(knowledge)
+    for turn in case["turns"]:
+        result = engine.interact(turn["text"])
+        assert result.output == turn["output"], (
+            turn["text"],
+            result.termination,
+            [
+                [
+                    (candidate.concept_id, candidate.score, candidate.pattern_score, candidate.context_support)
+                    for candidate in prediction.candidates[:3]
+                ]
+                for prediction in result.predictions
+            ],
+        )
+        assert result.predictions
 
 
 def test_unrecognized_input_keeps_its_position() -> None:
@@ -37,11 +41,13 @@ def test_unrecognized_input_keeps_its_position() -> None:
     assert () in engine.memory.context(32)
 
 
-def test_structured_dataset_generates_without_composition_schemas() -> None:
+def test_structured_dataset_uses_temporal_patterns() -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     engine = Engine(knowledge, policy=InferencePolicy(retrieval_limit=32))
     result = engine.interact("notebook at office")
+
     assert result.predictions
     assert result.predictions[0].levels
     assert result.termination in {"end", "abstained", "limit"}
-    assert not hasattr(knowledge, "compositions")
+    assert knowledge.temporal_patterns
+    assert not hasattr(knowledge, "background")

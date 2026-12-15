@@ -5,17 +5,19 @@ from slang.semantics import SemanticVector
 
 @dataclass(frozen=True)
 class PossibilityTrace:
-    evidence: tuple[str, ...]
+    members: tuple[str, ...]
     representative: str
-    similarity: float
-    fine_similarity: float | None
+    score: float
+    fine_score: float | None
 
 
 @dataclass(frozen=True)
 class ResolutionTrace:
     depth: int
     axes: tuple[str, ...]
-    temporal_spans: tuple[tuple[int, int], ...]
+    temporal_clusters: tuple[tuple[int, ...], ...]
+    context_support: tuple[float, ...]
+    active_clusters: tuple[int, ...]
     possibility_counts: tuple[int, ...]
     evaluated_groups: int
     retained: tuple[PossibilityTrace, ...]
@@ -26,7 +28,9 @@ class ContinuationCandidate:
     concept_id: str
     vector: SemanticVector
     score: float
-    evidence: str
+    pattern_score: float
+    context_support: float
+    evidence: str | None
 
 
 @dataclass(frozen=True)

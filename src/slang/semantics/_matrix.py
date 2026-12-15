@@ -161,3 +161,12 @@ def fixed_axis_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
     squared, overlap, _ = _distance_terms(left, right)
     dimensions = left.shape[1]
     return np.clip((squared + dimensions - overlap) / dimensions, 0.0, 1.0)
+
+def semantic_affinities(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
+    """Similarity with positive evidence, not agreement on many known zeros."""
+    a = np.nan_to_num(left, nan=0.0)
+    b = np.nan_to_num(right, nan=0.0)
+    common = np.minimum(a[:, None, :], b[None, :, :]).sum(axis=2)
+    union = np.maximum(a[:, None, :], b[None, :, :]).sum(axis=2)
+    positive = np.divide(common, union, out=np.zeros_like(common), where=union > 0)
+    return np.minimum(positive, 1.0 - symmetric_errors(left, right))

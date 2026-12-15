@@ -1,75 +1,60 @@
 # Semantic model
 
-Status: exploratory. The purpose is to test a general explicit numerical model
-rather than predefine which sentences are valid or how each should be executed.
+Status: exploratory. Semantic, temporal and possibility space describe three
+aspects of information available to the system. Their LODs also make local
+computation and hierarchical search possible.
 
-## Representations
+## Semantic space
 
-A concept is a sparse vector over named semantic axes. An axis itself has a
-vector expressing associations with more abstract axes. Coordinates in [0, 1]
-describe a degree or distinction; they are not necessarily probabilities. An
-absent coordinate means unavailable information. It must not be silently
-converted to a known zero.
+A concept is a sparse vector over named axes. An axis itself has a vector
+describing associations with other, more abstract axes. Values in [0, 1]
+describe properties, not necessarily probabilities. Missing values are
+distinct from known zeros. Multiple properties of a concept are present at
+the same time; contextual weighting is not lexical ambiguity.
 
-A word maps to multiple candidate concepts with lexical priors. Concepts are
-not forced to belong to a single category. Distinctions such as a particular
-location, an attribute, or a grammatical association can be represented in
-data using the same coordinate representation. No dedicated identity manager
-or symbolic subject/object binding is required for this experiment.
+Projection uses max-product across positive associations, retaining terminal
+coordinates. An abstract group of observations uses the same vector
+representation as a word. There is no separate identity manager, symbolic
+role binding or attention-specific representation.
 
-## Three resolutions
+## Temporal space
 
-| Space | Coarse | Fine |
-| --- | --- | --- |
-| Semantic | More abstract axes | More specific coordinates |
-| Temporal | Contiguous ranges in an observation sequence | Individual tokens |
-| Possibility | Groups of nearby alternatives | Individual alternatives |
+Temporal position is the order and extent of observed information, not an
+intrinsic grammatical tense. At each resolution, nearby elements in a bounded
+window can be clustered by semantic affinity and temporal compatibility.
+The elements do not have to be adjacent. Retain original positions and child
+links when forming a more abstract element. A cluster has multiple semantic
+properties simultaneously, just as a lexical concept does.
 
-Projection is max-product over positive axis associations. Terminal coordinates
-are retained. Temporal grouping combines adjacent vectors with editable left
-and right projections and an elementwise maximum. The hierarchy is chosen by
-semantic affinity rather than fixed-length partitioning. Possibility grouping
-uses quantized coordinates and keeps references to background members.
+Temporal patterns are explicit information about relationships in time, not
+commands. A pattern relates two semantic endpoint vectors at a semantic depth,
+a distance interval, a weight and optionally shared semantic axes. Project
+the pattern as its semantic resolution becomes coarser. Temporal order is
+represented by the association; the inference operator is not restricted to
+looking backward. Distance itself is absolute. The algorithm can evaluate a
+missing position with evidence before or after it.
 
-These operations have different purposes even when the current algorithm
-schedules them together. None guarantees preservation of every useful
-distinction. Coarse summaries and representatives are approximate.
+## Possibility space
 
-## Context and prediction
+A position or cluster can have alternative vectors. At coarse resolutions
+quantize nearby possibilities and retain representatives and access to finer
+members. Candidate groups may be refined or pruned. Coexistence of multiple
+properties in a single vector is not the same as competing alternative
+vectors. Possibility scores are uncalibrated support scores, not posterior
+probabilities.
 
-The conceptual objective is to estimate the next output concept conditioned on
-input, preceding outputs, and background observations:
+## Prediction
 
-```text
-next = argmax_c score(c | context, background)
-```
+The same general operation estimates a concept at a specified unobserved
+position. A temporal pattern supplies graded compatibility with observed
+neighbors. Contextual support compares recurring semantic neighborhoods
+at multiple resolutions, then returns to original observations for detailed
+evaluation. Concept candidates are not restricted to previously observed
+continuations.
 
-An observation is an ordered sequence of inputs and outputs. Empty output is
-permitted. At inference time, context retains candidate senses at each input
-position, rather than requiring a selected logical expression. Boundary
-concepts mark dialogue structure. Previous predictions are context, not newly
-verified facts or automatic training data.
+The current model uses approximate local scoring and a bounded frontier.
+Generation repeatedly estimates the next position; dialogue symbols and
+insufficient support can end generation. Raw observations remain available
+as context, not as verified logical facts.
 
-Candidate scoring uses semantic similarity and variable-length temporal
-alignment of the observed prefixes. A candidate is supported by a reference
-in which that concept occurs as the next output. This is a provisional
-nearest-evidence objective, not a learned model or a calibrated probability.
-It deliberately does not derive or execute predicate/argument rules.
-
-Generation repeatedly predicts the next concept and realizes its lexical
-surface form. The end symbol, insufficient support, ambiguity and the output
-limit terminate generation. A later prediction can disagree with a prior
-prediction; the current implementation does not guarantee global optimality.
-
-## Open questions
-
-- Can abstract context similarity support genuinely unseen combinations rather
-  than reproducing nearby observations?
-- What representations and scoring operators preserve enough temporal and
-  semantic information to predict useful continuations?
-- Can candidate retrieval and refinement remain efficient at large knowledge
-  scales without missing important evidence?
-- How should data, coordinates, associations and score parameters be learned
-  from observations while maintaining interpretability?
-
-See [multiscale inference](multiscale-inference.md).
+See [multiscale inference](multiscale-inference.md) for the numerical model.

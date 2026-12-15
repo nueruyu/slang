@@ -65,7 +65,8 @@
   "unknown_response": {
     "description": "Response indicating lack of knowledge",
     "vector": {
-      "speech_act": 1
+      "speech_act": 1,
+      "uncertainty": 1
     }
   },
   "copula": {
@@ -84,6 +85,12 @@
     "description": "determiner usage",
     "vector": {
       "grammar": 1
+    }
+  },
+  "uncertainty": {
+    "description": "Expression of uncertainty or lack of support",
+    "vector": {
+      "speech_act": 1
     }
   }
 }

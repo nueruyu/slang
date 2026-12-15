@@ -18,3 +18,4 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest
       - run: uv run python -m evals.run datasets/spatial-world
+      - run: uv run python -m evals.run examples/minimal-world/knowledge.json

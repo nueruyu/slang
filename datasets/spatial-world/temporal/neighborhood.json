@@ -1,0 +1,41 @@
+[
+  {
+    "id": "entity-change",
+    "depth": 1,
+    "before": {
+      "entity": 1
+    },
+    "after": {
+      "change": 1
+    },
+    "min_distance": 1,
+    "max_distance": 1,
+    "weight": 0.6
+  },
+  {
+    "id": "change-relation",
+    "depth": 1,
+    "before": {
+      "change": 1
+    },
+    "after": {
+      "relation": 1
+    },
+    "min_distance": 1,
+    "max_distance": 1,
+    "weight": 0.6
+  },
+  {
+    "id": "relation-entity",
+    "depth": 1,
+    "before": {
+      "relation": 1
+    },
+    "after": {
+      "entity": 1
+    },
+    "min_distance": 1,
+    "max_distance": 1,
+    "weight": 0.6
+  }
+]

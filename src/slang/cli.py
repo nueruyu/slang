@@ -15,6 +15,7 @@ def main() -> None:
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--context-limit", type=int, default=InferencePolicy.context_limit)
+    parser.add_argument("--window-size", type=int, default=InferencePolicy.window_size)
     parser.add_argument("--retrieval-limit", type=int, default=InferencePolicy.retrieval_limit)
     args = parser.parse_args()
 
@@ -23,6 +24,7 @@ def main() -> None:
             semantic_levels=args.levels,
             beam_width=args.beam_width,
             context_limit=args.context_limit,
+            window_size=args.window_size,
             retrieval_limit=args.retrieval_limit,
         )
     except ValueError as error:
@@ -55,6 +57,8 @@ def main() -> None:
                                 "concept": candidate.concept_id,
                                 "vector": dict(candidate.vector.coordinates),
                                 "score": candidate.score,
+                                "pattern_score": candidate.pattern_score,
+                                "context_support": candidate.context_support,
                                 "evidence": candidate.evidence,
                             }
                             for candidate in prediction.candidates

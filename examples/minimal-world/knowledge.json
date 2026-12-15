@@ -120,7 +120,8 @@
     "unknown_response": {
       "description": "Response indicating lack of knowledge",
       "vector": {
-        "speech_act": 1
+        "speech_act": 1,
+        "uncertainty": 1
       }
     },
     "boundary_input": {
@@ -146,13 +147,32 @@
       "vector": {
         "location": 1
       }
+    },
+    "uncertainty": {
+      "description": "Expression of uncertainty or lack of support",
+      "vector": {
+        "speech_act": 1
+      }
+    },
+    "sphere_shape": {
+      "description": "Spherical object",
+      "vector": {
+        "physical_object": 1
+      }
+    },
+    "container_shape": {
+      "description": "Container-shaped object",
+      "vector": {
+        "physical_object": 1
+      }
     }
   },
   "concepts": {
     "ball": {
       "nominal": 1,
       "physical_object": 1,
-      "location": 0
+      "location": 0,
+      "sphere_shape": 1
     },
     "a": {
       "nominal": 1,
@@ -199,6 +219,12 @@
     },
     "@end": {
       "boundary_end": 1
+    },
+    "box": {
+      "nominal": 1,
+      "physical_object": 1,
+      "location": 0,
+      "container_shape": 1
     }
   },
   "lexicon": {
@@ -255,6 +281,12 @@
         "concept": "unknown",
         "prior": 1
       }
+    ],
+    "box": [
+      {
+        "concept": "box",
+        "prior": 1
+      }
     ]
   },
   "symbols": {
@@ -263,142 +295,137 @@
     "end": "@end"
   },
   "unknown_response": "unknown",
-  "background": [
+  "temporal_patterns": [
     {
-      "id": "unobserved",
-      "turns": [
-        {
-          "input": [
-            "ball",
-            "where"
-          ],
-          "output": [
-            "unknown"
-          ]
-        }
+      "id": "empty-output",
+      "depth": 0,
+      "before": {
+        "boundary_output": 1
+      },
+      "after": {
+        "boundary_end": 1
+      },
+      "min_distance": 1,
+      "max_distance": 1,
+      "weight": 0.44
+    },
+    {
+      "id": "entity-completion",
+      "depth": 1,
+      "before": {
+        "entity": 1
+      },
+      "after": {
+        "boundary_end": 1
+      },
+      "min_distance": 1,
+      "max_distance": 1,
+      "weight": 0.99
+    },
+    {
+      "id": "uncertainty-completion",
+      "depth": 1,
+      "before": {
+        "uncertainty": 1
+      },
+      "after": {
+        "boundary_end": 1
+      },
+      "min_distance": 1,
+      "max_distance": 1,
+      "weight": 0.99
+    },
+    {
+      "id": "inquiry-entity",
+      "depth": 1,
+      "before": {
+        "speech_act": 1,
+        "grammar": 1
+      },
+      "after": {
+        "entity": 1
+      },
+      "min_distance": 2,
+      "max_distance": 5,
+      "weight": 0.46,
+      "shared_axes": [
+        "spatial",
+        "entity",
+        "change"
       ]
     },
     {
-      "id": "at-a",
-      "turns": [
-        {
-          "input": [
-            "ball",
-            "move",
-            "to",
-            "a"
-          ],
-          "output": []
-        },
-        {
-          "input": [
-            "ball",
-            "where"
-          ],
-          "output": [
-            "ball",
-            "at",
-            "a"
-          ]
-        }
+      "id": "inquiry-elaboration",
+      "depth": 1,
+      "before": {
+        "speech_act": 1,
+        "grammar": 1
+      },
+      "after": {
+        "speech_act": 1,
+        "grammar": 1
+      },
+      "min_distance": 2,
+      "max_distance": 5,
+      "weight": 0.18,
+      "shared_axes": [
+        "spatial",
+        "entity",
+        "change"
       ]
     },
     {
-      "id": "at-b",
-      "turns": [
-        {
-          "input": [
-            "ball",
-            "move",
-            "to",
-            "b"
-          ],
-          "output": []
-        },
-        {
-          "input": [
-            "ball",
-            "where"
-          ],
-          "output": [
-            "ball",
-            "at",
-            "b"
-          ]
-        }
-      ]
+      "id": "inquiry-uncertainty",
+      "depth": 1,
+      "before": {
+        "speech_act": 1,
+        "grammar": 1
+      },
+      "after": {
+        "uncertainty": 1
+      },
+      "min_distance": 2,
+      "max_distance": 5,
+      "weight": 0.49
     },
     {
-      "id": "from-a-to-b",
-      "turns": [
-        {
-          "input": [
-            "ball",
-            "move",
-            "to",
-            "a"
-          ],
-          "output": []
-        },
-        {
-          "input": [
-            "ball",
-            "move",
-            "from",
-            "a",
-            "to",
-            "b"
-          ],
-          "output": []
-        },
-        {
-          "input": [
-            "ball",
-            "where"
-          ],
-          "output": [
-            "ball",
-            "at",
-            "b"
-          ]
-        }
-      ]
+      "id": "entity-change",
+      "depth": 1,
+      "before": {
+        "entity": 1
+      },
+      "after": {
+        "change": 1
+      },
+      "min_distance": 1,
+      "max_distance": 1,
+      "weight": 0.6
     },
     {
-      "id": "from-b-to-a",
-      "turns": [
-        {
-          "input": [
-            "ball",
-            "move",
-            "to",
-            "b"
-          ],
-          "output": []
-        },
-        {
-          "input": [
-            "ball",
-            "move",
-            "from",
-            "b",
-            "to",
-            "a"
-          ],
-          "output": []
-        },
-        {
-          "input": [
-            "ball",
-            "where"
-          ],
-          "output": [
-            "ball",
-            "at",
-            "a"
-          ]
-        }
-      ]
+      "id": "change-relation",
+      "depth": 1,
+      "before": {
+        "change": 1
+      },
+      "after": {
+        "relation": 1
+      },
+      "min_distance": 1,
+      "max_distance": 1,
+      "weight": 0.6
+    },
+    {
+      "id": "relation-entity",
+      "depth": 1,
+      "before": {
+        "relation": 1
+      },
+      "after": {
+        "entity": 1
+      },
+      "min_distance": 1,
+      "max_distance": 1,
+      "weight": 0.6
     }
   ]
 }
