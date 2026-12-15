@@ -105,3 +105,25 @@ parent levels. Each context word contributes at most once using its strongest
 weighted signal across levels and sources. The raw definition count is a separate
 baseline. Report unique winners and correct unique winners. Overall accuracy
 credits a tied gold winner with 1 divided by the number of winners.
+
+### Ordered cluster experiment
+
+The context evaluation also writes `data/generated/wordnet-clusters.jsonl`.
+A row represents one training occurrence at one semantic depth. It contains
+the target position, projected target axes and ordered context cues with
+their positions, surface forms and importance. No fixed arity, distance range
+or per-pattern weight is required. Omit unsupported cues and empty groups.
+Membership can change with the candidate sense and depth. To avoid rewarding
+a singleton co-occurrence, subtract the current training example from its
+association counts. IDF still uses the whole training partition.
+
+For each candidate and depth, retrieve training clusters sharing a target
+axis and a cue. Match identical cue forms on either side of the target by
+weighted longest common subsequence, using the smaller importance of each
+matched pair. Keep the strongest cluster match across levels. The unordered
+control permits the same occurrences to match in any order across the anchor.
+Compare each score added to the independent evidence baseline. The additive
+combination is experimental and can reuse evidence from the same words.
+
+These are alternative target-centered groups. This experiment does not infer
+a recursive parse of the entire sentence or change dialogue inference.

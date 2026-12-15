@@ -2,11 +2,20 @@
 
 import json
 from collections import Counter
+from dataclasses import asdict
 from math import fsum
 from pathlib import Path
 
 from slang import load_vocabulary
-from slang.learning import ContextStatistics, split_examples
+from slang.learning import (
+    ClusterIndex,
+    ContextStatistics,
+    Example,
+    assemble,
+    cluster,
+    importance,
+    split_examples,
+)
 
 
 def summarize(rows: list[tuple[str, dict[str, float]]]) -> dict:
@@ -26,6 +35,28 @@ def summarize(rows: list[tuple[str, dict[str, float]]]) -> dict:
     }
 
 
+def _candidate_scores(
+    stats: ContextStatistics, index: ClusterIndex, candidate: Example
+) -> Counter[str]:
+    key = candidate.target
+    totals = Counter()
+    weights = [{} for _ in stats.levels]
+    for word in sorted(candidate.context):
+        levels = [stats.evidence(key, word, d) for d in stats.levels]
+        for name in levels[0]:
+            totals[name] += max(level[name] for level in levels)
+        for depth, level in enumerate(levels):
+            weights[depth][word] = importance(level)
+        totals["combined"] += max(row[word] for row in weights)
+    matches = [
+        index.support(assemble(stats, candidate, d, weights[d])) for d in stats.levels
+    ]
+    totals["ordered"] = max(pair[0] for pair in matches)
+    totals["combined_ordered"] = totals["combined"] + totals["ordered"]
+    totals["combined_unordered"] = totals["combined"] + max(pair[1] for pair in matches)
+    return totals
+
+
 def evaluate_context(output: Path, space, lexicon) -> dict:
     examples = json.loads((output / "examples.json").read_text(encoding="utf-8"))
     relations = json.loads((output / "relations.json").read_text(encoding="utf-8"))
@@ -33,6 +64,17 @@ def evaluate_context(output: Path, space, lexicon) -> dict:
     if not test:
         raise ValueError("No held-out ambiguous targets")
     stats = ContextStatistics(space, lexicon, relations, train)
+    index = ClusterIndex()
+    sizes = Counter()
+    cluster_path = output.parent / "wordnet-clusters.jsonl"
+    with cluster_path.open("w", encoding="utf-8") as stream:
+        for item in train:
+            for depth in stats.levels:
+                group = cluster(stats, item, depth, training=True)
+                if group.cues:
+                    index.add(group)
+                    sizes[len(group.cues) + 1] += 1
+                    print(json.dumps(asdict(group), ensure_ascii=False), file=stream)
     rows = {
         name: []
         for name in (
@@ -43,26 +85,27 @@ def evaluate_context(output: Path, space, lexicon) -> dict:
             "relations",
             "examples",
             "combined",
+            "ordered",
+            "combined_ordered",
+            "combined_unordered",
         )
     }
     for item in test:
         scores = {name: {} for name in rows}
         for sense in lexicon.lookup(item.words[item.position]):
             key = sense.concept_id
-            totals = Counter()
-            for word in sorted(item.context):
-                levels = [stats.evidence(key, word, d) for d in stats.levels]
-                for name in levels[0]:
-                    totals[name] += max(level[name] for level in levels)
-                totals["combined"] += max(
-                    v for level in levels for n, v in level.items() if n != "definition"
-                )
+            totals = _candidate_scores(
+                stats, index, Example(item.words, item.position, key)
+            )
             for name in rows:
                 scores[name][key] = totals[name]
         for name in rows:
             rows[name].append((item.target, scores[name]))
     return {
         "coverage": coverage,
+        "clusters": index.count,
+        "cluster_bytes": cluster_path.stat().st_size,
+        "cluster_sizes": dict(sorted(sizes.items())),
         "related_synsets": len(relations),
         "axes_per_level": [len(f) for f in stats.axis_frequency],
         "methods": {name: summarize(values) for name, values in rows.items()},

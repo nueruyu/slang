@@ -70,19 +70,27 @@ class ContextStatistics:
     def idf(self, frequency: int) -> float:
         return log((self.size + 1) / (frequency + 1)) / log(self.size + 1)
 
-    def association(self, key: str, word: str, depth: int) -> float:
+    def association(
+        self, key: str, word: str, depth: int, exclude_current: bool = False
+    ) -> float:
         """Positive excess over background with one training observation of shrinkage."""
-        background = self.frequency[word] / self.size
+        removed = int(exclude_current)
+        if self.size == removed:
+            return 0.0
+        background = (self.frequency[word] - removed) / (self.size - removed)
         return max(
             (
                 self.cooccurrence[depth].get(axis, {}).get(word, 0)
-                - self.support[depth][axis] * background
+                - removed
+                - (self.support[depth][axis] - removed) * background
             )
-            / (1 + self.support[depth][axis])
+            / (1 + self.support[depth][axis] - removed)
             for axis in self.project(key, depth)
         )
 
-    def evidence(self, key: str, word: str, depth: int) -> dict[str, float]:
+    def evidence(
+        self, key: str, word: str, depth: int, *, exclude_current: bool = False
+    ) -> dict[str, float]:
         terms = self.definition(key)
         axes = self.axes(word, depth)
         gloss = self.gloss_axes(key, depth)
@@ -101,7 +109,8 @@ class ContextStatistics:
             "idf": exact * rarity,
             "semantic": overlap(gloss),
             "relations": overlap(related),
-            "examples": max(0.0, self.association(key, word, depth)) * rarity,
+            "examples": max(0.0, self.association(key, word, depth, exclude_current))
+            * rarity,
         }
 
     def gloss_axes(self, key: str, depth: int) -> frozenset[str]:
