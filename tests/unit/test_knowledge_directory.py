@@ -77,3 +77,13 @@ def test_sequence_elements_load_and_validate_individually(tmp_path: Path) -> Non
     _write(path, [{**pattern, "before": {"location": 1}}])
     with pytest.raises(ValueError, match="Cannot mix"):
         load_knowledge(tmp_path)
+
+
+def test_optional_axis_specificity_is_loaded(tmp_path: Path) -> None:
+    _split_minimal_world(tmp_path)
+    path = tmp_path / "axes/first.json"
+    axes = json.loads(path.read_text())
+    key = next(iter(axes))
+    axes[key]["specificity"] = 0
+    _write(path, axes)
+    assert load_knowledge(tmp_path).space.axes[key].specificity == 0

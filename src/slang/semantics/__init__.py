@@ -9,6 +9,7 @@ from ._matrix import (
     symmetric_errors,
 )
 from ._space import SemanticSpace
+from ._specificity import Specificity
 from ._temporal_pattern import TemporalElement, TemporalPattern, TemporalSequence
 from ._vector import SemanticVector
 
@@ -19,6 +20,7 @@ __all__ = [
     "LocalSemanticSpace",
     "SemanticSpace",
     "SemanticVector",
+    "Specificity",
     "TemporalPattern",
     "TemporalElement",
     "TemporalSequence",

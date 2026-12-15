@@ -19,6 +19,7 @@ from .semantics import (
 
 class _AxisData(TypedDict):
     description: str
+    specificity: NotRequired[float]
     vector: dict[str, float]
 
 
@@ -140,7 +141,7 @@ def load_knowledge(path: str | Path) -> Knowledge:
     data = cast(_KnowledgeData, raw)
     return Knowledge(
         space=SemanticSpace([
-            Axis(key, axis["description"], SemanticVector(axis["vector"]))
+            Axis(key, axis["description"], SemanticVector(axis["vector"]), axis.get("specificity"))
             for key, axis in data["axes"].items()
         ]),
         concepts={

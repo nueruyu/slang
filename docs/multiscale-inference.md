@@ -100,8 +100,9 @@ relative-order agreement assumption. It is invariant under reflecting the
 positions and reversing the temporal associations. It does not prefer earlier
 over later positions and has no vocabulary or world-specific branches.
 
-Apply the similarity threshold before weighting the match by the weaker
-of the two interpretation strengths. Keep reference interpretations separate
+Use distinct positions for the anchor, reference and supported observation.
+For direct matches, apply the similarity threshold before weighting by the
+weaker of the two interpretation strengths. Keep reference interpretations separate
 until the observation they support is known. For each reference and supported
 observation, follow retained parent choices through every coarser level.
 Within one region, both children must belong to the same parent option.
@@ -115,8 +116,21 @@ For each compatible path, multiply the match by the following factors:
 - the weaker root strength divided by the weaker starting strength, so
   inherited strength is not multiplied again at each level
 
-Use the maximum over paths for each observation alternative. Only the
-maximum across alternatives is used for region selection and trace display.
+At fine resolution, a pair below the direct threshold can still contribute
+through specificity (below). Its affinity times weaker strength must reach
+cluster_threshold. Require a direct match along a surviving path for the
+same target interpretation. A broad class match by itself could otherwise
+transfer evidence from an unrelated observation.
+
+Retain the best weighted path **per anchor position** and target option.
+An option's weight is its local element importance (default one, maximum
+over constituents for a composite). Normalize the sum by the total available
+anchor weight, counting the largest possible importance at each position
+once. Exclude the target position and anchors with no qualifying paths to any
+grounded option. An anchor available elsewhere but absent for this target
+contributes zero. This distinguishes a missing cue from a competing match.
+Use the maximum across target options for region selection and trace display.
+
 The distance model is provisional. A different composition can change
 the final ranking even with the same set of active leaves; repeated coarse
 separations can also attenuate relevant evidence. Comparing all compatible
@@ -146,6 +160,34 @@ coarse scores are not added again. Report detailed scores back to coarse
 candidate groups as feedback. Each pass refines coarse to fine; subsequent passes use the feedback
 described below. This is not exact joint message-passing or convergence of
 a global probability field.
+
+## Specificity across semantic levels
+
+An axis can specify `specificity` in [0, 1]. Otherwise estimate it from
+positive coverage over the configured semantic levels as
+`1 - log(max(1, coverage)) / log(max(2, concept_count))`. Count a concept
+once per axis. This estimate depends on vocabulary and projection depth.
+
+At each level compute each vector's highest specificity among positive
+coordinates **before** looking for shared properties. The reference peak
+is the lower of the two maxima. For peaks 0.9 and 0.5, both sides are
+compared around 0.5. Zero peaks provide no positive evidence.
+
+For a shared property of specificity s near peak p, use a continuous falloff:
+
+```text
+proximity = min(s, p) / max(s, p)
+weight = min(s, p) * proximity
+fit = min(a, b) * (1 - (a - b)^2)
+affinity = sum(weight * (weight * fit)) / sum(weight)
+```
+
+Weight controls both the strength attainable by one match and its share of
+the mean. Missing coordinates and joint zeros supply no evidence. A known
+zero opposite a positive contributes zero fit with its weight. Count each
+axis at its first comparable level, excluding shared ancestors of more
+specific comparisons to avoid repeated credit. No surviving weight gives
+zero. These choices are provisional and only affect contextual alignment.
 
 ## Iterative refinement of temporal possibilities
 
