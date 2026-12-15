@@ -1,0 +1,30 @@
+name: Full evaluation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  wordnet:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'full-eval'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run python -m evals.wordnet --report reports/wordnet.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wordnet-evaluation
+          path: reports/wordnet.json
+          if-no-files-found: error
