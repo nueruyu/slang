@@ -7,7 +7,7 @@ from slang.semantics import SemanticSpace, SemanticVector
 
 @dataclass(frozen=True)
 class InputExpectation:
-    """Local evidence about one observed neighbor of a semantic cue."""
+    """Local evidence about the nearest comparable observation of a semantic cue."""
 
     cue: str
     side: Literal["before", "after"]
@@ -42,9 +42,15 @@ def assess_input(
         for rule in expectations:
             if not choices or not all(v.get(rule.cue, 0) > 0 for v in choices):
                 continue
-            target = i + (-1 if rule.side == "before" else 1)
-            if 0 <= target < len(words):
-                requirements.setdefault(target, set()).update(rule.axes)
+            step = -1 if rule.side == "before" else 1
+            target = i + step
+            while 0 <= target < len(words):
+                # Missing axes provide no evidence. Stop at the first
+                # comparable observation, even if its evidence is negative.
+                if any(v.keys() & rule.axes for v in profiles[target]):
+                    requirements.setdefault(target, set()).update(rule.axes)
+                    break
+                target += step
 
     ambiguous = None
     for i, axes in requirements.items():

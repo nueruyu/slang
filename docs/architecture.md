@@ -103,10 +103,11 @@ and option scores. It does not guarantee higher answer accuracy.
 
 A knowledge manifest may opt into local input expectations. Each expectation
 names a positive cue axis, a side (before or after), and required axes on the
-adjacent lexical observation. It applies only if all senses of the cue carry
+nearest comparable observation on that side of the input. It applies only if all senses of the cue carry
 that axis. An explicit zero conflicts with a required property. A missing
-coordinate supplies neither confirmation nor contradiction. The check does
-not search past intervening words.
+coordinate supplies neither confirmation nor contradiction. Skip observations with no required axes. Stop at the first
+observation defining any required axis, including an explicit zero. This
+search is bounded by the input turn and can cross clause boundaries.
 
 If multiple senses fully satisfy the expectations, compare their summed
 coordinates on positive axes shared by every sense of another word in the

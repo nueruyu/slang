@@ -124,3 +124,13 @@ def test_context_can_break_a_tie_between_supported_senses() -> None:
     assert result.input_issue and result.input_issue.reason == "ambiguous"
     assert set(result.input_issue.alternatives) == {"crane_bird", "crane_machine"}
     assert engine.interact("crane belongs in wetland").output is None
+
+
+@pytest.mark.parametrize(("phrase", "expected"), [
+    ("ball move to the guitar", "unknown"),
+    ("ball move to the kitchen", None),
+    ("coin at the bank", "unknown"),
+])
+def test_input_evidence_skips_incomparable_modifiers(phrase: str, expected: str | None) -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    assert engine.interact(phrase).output == expected
