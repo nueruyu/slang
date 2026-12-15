@@ -1,10 +1,8 @@
 from dataclasses import replace
 
 from slang.inference import InferencePolicy
-from slang.inference._temporal import (
-    build_temporal_hierarchy,
-    evaluate_temporal_feedback,
-)
+from slang.inference._temporal import build_temporal_hierarchy
+from slang.inference._temporal_feedback import evaluate_temporal_feedback
 from slang.language import LexicalSense
 from slang.memory import certain
 from slang.semantics import Axis, CompositionProjection, SemanticSpace, SemanticVector

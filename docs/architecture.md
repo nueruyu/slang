@@ -40,9 +40,11 @@ The predictor evaluates retained possibility groups from coarse to fine.
 A pair association supplies base support for a candidate at the hole.
 Recurring semantic neighborhoods supply contextual support. The same
 position-relative computation can use observed positions on either side.
-Coarse support guides the refinement of context regions and output groups;
-fine support is recomputed from original observations and returned in the
-trace, rather than accumulating correlated scores across LODs.
+Coarse support guides the refinement of context regions and output groups.
+Fine evaluation feeds back into temporal merge choices, lexical/composite
+possibility strengths, and the next pass's coarse group ranking. Retain
+alternative compositions within a bounded search and choose by the same
+fine scoring objective. Priors and raw observations remain unchanged.
 
 This is an initial model. Relative-order agreement and the affinity and
 combination formulas are provisional. It is not a proof that these three

@@ -29,10 +29,9 @@ from ._temporal import (
     _Hierarchy,
     _MergeKey,
     _TemporalFeedback,
-    alternative_merge,
     build_temporal_hierarchy,
-    evaluate_temporal_feedback,
 )
+from ._temporal_feedback import alternative_merge, evaluate_temporal_feedback
 
 
 @dataclass(frozen=True)
