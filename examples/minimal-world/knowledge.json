@@ -96,25 +96,34 @@
         "relation": 1
       }
     },
+    "current_spatial": {
+      "description": "Current spatial circumstance",
+      "vector": {
+        "spatial": 1
+      }
+    },
     "destination": {
       "description": "Destination of change",
       "vector": {
         "spatial": 1,
-        "relation": 1
+        "relation": 1,
+        "current_spatial": 1
       }
     },
     "current_location": {
       "description": "Current location relation",
       "vector": {
         "spatial": 1,
-        "relation": 1
+        "relation": 1,
+        "current_spatial": 1
       }
     },
     "location_query": {
       "description": "Request for a location",
       "vector": {
         "spatial": 1,
-        "speech_act": 1
+        "speech_act": 1,
+        "current_spatial": 1
       }
     },
     "unknown_response": {

@@ -82,3 +82,13 @@ def test_relation_evidence_survives_both_observation_orders(
     result = engine.interact(question)
     assert result.concepts == (answer,)
     assert result.termination == "end"
+
+
+@pytest.mark.parametrize(("event", "answer"), [
+    ("ball move to b from a", "b"),
+    ("ball move from a", "unknown"),
+])
+def test_location_is_constrained_by_the_observed_relation(event: str, answer: str) -> None:
+    engine = Engine(load_knowledge(_MINIMAL / "knowledge.json"))
+    assert engine.interact(event).output is None
+    assert engine.interact("ball where?").output == answer
