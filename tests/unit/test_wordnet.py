@@ -26,6 +26,7 @@ right:
   definition: [second]
   hypernym: [root]
 leaf:
+  similar: [left]
   definition: [specific]
   instance_hypernym: [left, right]
   example: [An example.]
@@ -45,6 +46,9 @@ one word:
     assert counts == dict(concepts=4, words=2, phrases=1, examples=1, links=4)
     output = tmp_path / "generated/wordnet"
     space, lexicon = load_vocabulary(output)
+    assert json.loads((output / "relations.json").read_text()) == {
+        "leaf": {"similar": ["left"]}
+    }
     assert lexicon.lookup("001") == lexicon.lookup("on")
     assert [s.prior for s in lexicon.lookup("on")] == [0.5, 0.5]
     assert space.concepts["leaf"].description == "specific"
