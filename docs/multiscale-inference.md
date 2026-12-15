@@ -119,9 +119,18 @@ observation, follow retained parent choices through every coarser level.
 Within one region, both children must belong to the same parent option.
 An interpretation with no surviving path contributes no contextual support.
 
-For each compatible path, multiply the match by the following factors:
+During response generation, retain the input's unit-valued coordinates
+at the first projected level when all senses at a position agree on them.
+At fine resolution, exclude a path when the immediate parent of the
+target explicitly assigns zero to any such coordinate. An absent axis
+leaves the path eligible. This interpretation of unit values as requirements
+is provisional. It applies to the whole response, including continuations.
 
-- distance decay raised to the observation's distance from the hole
+For each compatible path, multiply the match by the following factors.
+
+- distance decay raised to the difference in nonempty lexical run indices
+  from the nearest anchor run. Every word in an observation shares this
+  factor. Empty runs and consecutive control symbols add no extra penalty.
 - distance decay once per separation
   across coarser levels (zero within a shared region)
 - the weaker root strength divided by the weaker starting strength, so
@@ -279,7 +288,7 @@ unknown spellings, model distributions over whole sequences, or optimize
 for exact global interpretation. It uses a bounded context window and
 heuristic output selection. The pattern index is built over the lexicon;
 broad endpoints and many patterns may need more efficient postings later.
-Recency is an absolute-distance preference, not a causal model. The
+Recency compares lexical runs symmetrically across the hole. The
 current associations support short answers; long natural language
 generation remains unverified.
 
