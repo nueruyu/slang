@@ -11,7 +11,9 @@ from .semantics import (
     Concept,
     SemanticSpace,
     SemanticVector,
+    TemporalElement,
     TemporalPattern,
+    TemporalSequence,
 )
 
 
@@ -31,11 +33,17 @@ class _SymbolData(TypedDict):
     end: str
 
 
+class _ElementData(TypedDict):
+    vector: dict[str, float]
+    importance: NotRequired[float]
+
+
 class _PatternData(TypedDict):
     id: str
     depth: int
-    before: dict[str, float]
-    after: dict[str, float]
+    before: NotRequired[dict[str, float]]
+    after: NotRequired[dict[str, float]]
+    elements: NotRequired[list[_ElementData]]
     min_distance: int
     max_distance: int
     weight: float
@@ -145,14 +153,7 @@ def load_knowledge(path: str | Path) -> Knowledge:
         }),
         symbols=DialogueSymbols(**data["symbols"]),
         unknown_response=data["unknown_response"],
-        temporal_patterns=tuple(
-            TemporalPattern(
-                item["id"], item["depth"], SemanticVector(item["before"]),
-                SemanticVector(item["after"]), item["min_distance"],
-                item["max_distance"], item["weight"], tuple(item.get("shared_axes", ())),
-            )
-            for item in data["temporal_patterns"]
-        ),
+        temporal_patterns=tuple(_pattern(item) for item in data["temporal_patterns"]),
         composition_projection=CompositionProjection(
             left={
                 axis: SemanticVector(vector)
@@ -163,4 +164,21 @@ def load_knowledge(path: str | Path) -> Knowledge:
                 for axis, vector in data.get("composition_projection", {}).get("right", {}).items()
             },
         ),
+    )
+
+
+def _pattern(item: _PatternData) -> TemporalPattern | TemporalSequence:
+    if "elements" in item:
+        if {"before", "after", "shared_axes"} & item.keys():
+            raise ValueError("Cannot mix sequence and pair fields")
+        return TemporalSequence(
+            item["id"], item["depth"],
+            tuple(TemporalElement(SemanticVector(e["vector"]), e.get("importance", 1.0))
+                  for e in item["elements"]),
+            item["min_distance"], item["max_distance"], item["weight"],
+        )
+    return TemporalPattern(
+        item["id"], item["depth"], SemanticVector(item["before"]),
+        SemanticVector(item["after"]), item["min_distance"],
+        item["max_distance"], item["weight"], tuple(item.get("shared_axes", ())),
     )

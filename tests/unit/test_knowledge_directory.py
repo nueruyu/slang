@@ -56,3 +56,24 @@ def test_duplicate_json_keys_are_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="Duplicate JSON key: unknown_response"):
         load_knowledge(tmp_path)
+
+
+def test_sequence_elements_load_and_validate_individually(tmp_path: Path) -> None:
+    from slang.semantics import TemporalSequence
+
+    _split_minimal_world(tmp_path)
+    path = tmp_path / "temporal/sequence.json"
+    pattern = {
+        "id": "sample", "depth": 0, "min_distance": 1, "max_distance": 2,
+        "weight": 0.6, "elements": [
+            {"vector": {"physical_object": 1}, "importance": 0.25},
+            {"vector": {"location": 1}},
+        ],
+    }
+    _write(path, [pattern])
+    sequence = load_knowledge(tmp_path).temporal_patterns[-1]
+    assert isinstance(sequence, TemporalSequence)
+    assert [e.importance for e in sequence.elements] == [0.25, 1]
+    _write(path, [{**pattern, "before": {"location": 1}}])
+    with pytest.raises(ValueError, match="Cannot mix"):
+        load_knowledge(tmp_path)

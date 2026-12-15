@@ -4,7 +4,13 @@ from types import MappingProxyType
 
 from .language import Lexicon
 from .memory import DialogueSymbols
-from .semantics import CompositionProjection, Concept, SemanticSpace, TemporalPattern
+from .semantics import (
+    CompositionProjection,
+    Concept,
+    SemanticSpace,
+    TemporalPattern,
+    TemporalSequence,
+)
 
 
 @dataclass(frozen=True)
@@ -14,7 +20,7 @@ class Knowledge:
     lexicon: Lexicon
     symbols: DialogueSymbols
     unknown_response: str
-    temporal_patterns: tuple[TemporalPattern, ...]
+    temporal_patterns: tuple[TemporalPattern | TemporalSequence, ...]
     composition_projection: CompositionProjection = CompositionProjection()
 
     def __post_init__(self) -> None:
