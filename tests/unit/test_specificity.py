@@ -60,3 +60,14 @@ def test_automatic_specificity_counts_concepts_once_and_ignores_zero() -> None:
 def test_specificity_is_bounded(value: float) -> None:
     with pytest.raises(ValueError, match="Specificity"):
         _axis("invalid", value)
+
+
+def test_generic_reference_only_shares_a_broad_property_with_a_specific_noun() -> None:
+    space = SemanticSpace([_axis("entity", 0.1), _axis("feline", 0.9)])
+    index = Specificity(space, {
+        "it": (SemanticVector({"entity": 1}),),
+        "cat": (SemanticVector({"entity": 1, "feline": 1}),),
+    }, 0)
+    assert index.affinity("it", "cat") == pytest.approx(0.1)
+    assert index.direct_weight("it", "cat") == 0.1
+    assert index.direct_weight("cat", "cat") == 0.9

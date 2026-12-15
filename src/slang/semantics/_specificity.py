@@ -46,6 +46,14 @@ class Specificity:
             default=0.0,
         )
 
+    def direct_weight(self, left: str, right: str) -> float:
+        """A direct comparison can only be as specific as its shared evidence."""
+        a, b = self._profiles[left][0][0], self._profiles[right][0][0]
+        return max(
+            (self.weights[axis] for axis in a.keys() & b.keys() if a[axis] and b[axis]),
+            default=0.0,
+        )
+
     def affinity(self, left: str, right: str) -> float:
         """A shared axis contributes at its first comparable resolution only."""
         scores: dict[str, tuple[float, float]] = {}

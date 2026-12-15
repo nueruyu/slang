@@ -102,7 +102,11 @@ over later positions and has no vocabulary or world-specific branches.
 
 Use distinct positions for the anchor, reference and supported observation.
 For direct matches, apply the similarity threshold before weighting by the
-weaker of the two interpretation strengths. Keep reference interpretations separate
+weaker of the two interpretation strengths. At the final level, scale a direct
+match by the highest specificity of a positive property shared by both sides.
+Even exact repetition of a broad cue provides only weak support. This factor
+stays outside the anchor weight denominator so normalization cannot cancel it.
+Keep reference interpretations separate
 until the observation they support is known. For each reference and supported
 observation, follow retained parent choices through every coarser level.
 Within one region, both children must belong to the same parent option.

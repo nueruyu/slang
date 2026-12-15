@@ -73,6 +73,10 @@ def _anchor_matches(
     affinity[~direct] = 0.0
     strength = np.minimum.outer([o.strength for _, o in left], [o.strength for _, o in right])
     if specificity is not None:
+        for row, col in zip(*np.nonzero(direct), strict=True):
+            affinity[row, col] *= specificity.direct_weight(
+                left[row][1].sources[0][1], right[col][1].sources[0][1],
+            )
         for row, col in zip(*np.nonzero(distinct & ~direct), strict=True):
             abstract = specificity.affinity(
                 left[row][1].sources[0][1], right[col][1].sources[0][1],
@@ -88,7 +92,7 @@ def _anchor_matches(
     starts = np.cumsum([0, *(len(clusters[i].options) for i in anchors[:-1])])
     return (
         np.maximum.reduceat(affinity * strength * weights[:, None], starts, axis=0),
-        np.logical_or.reduceat(direct & (strength > 0), starts, axis=0),
+        np.logical_or.reduceat(direct & (strength > 0) & (affinity > 0), starts, axis=0),
         np.maximum.reduceat(weights, starts),
     )
 

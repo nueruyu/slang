@@ -23,6 +23,7 @@ _SYMBOLS = DialogueSymbols("@input", "@output", "@end")
 
 def _predictor(
     *patterns: TemporalPattern | TemporalSequence, policy: InferencePolicy = InferencePolicy(),
+    cue_specificity: float | None = None,
 ) -> Predictor:
     axes = [
         Axis("root", "General", SemanticVector({})),
@@ -31,7 +32,7 @@ def _predictor(
         Axis("other", "Other", SemanticVector({"root": 1.0})),
         Axis("red", "Red", SemanticVector({"answer": 1.0})),
         Axis("blue", "Blue", SemanticVector({"answer": 1.0})),
-        Axis("cue", "Cue", SemanticVector({"signal": 1.0})),
+        Axis("cue", "Cue", SemanticVector({"signal": 1.0}), cue_specificity),
         *(Axis(name, name, SemanticVector({})) for name in _SYMBOLS.ids),
     ]
     concepts = {
@@ -229,3 +230,15 @@ def test_only_participating_senses_receive_local_importance() -> None:
         (0, "cue", 0.25), (1, "red", 1), (2, "blue", 1),
     ]
     assert not predictor.predict((ambiguous, certain("blue"))).element_matches
+
+
+@pytest.mark.parametrize("specificity", [0.1, 0.5, 1.0])
+def test_specificity_scales_final_context_gain_even_for_exact_repetition(specificity: float) -> None:
+    policy = InferencePolicy(distance_decay=1.0, grounding_weight=1.0, feedback_iterations=0)
+    predictor = _predictor(
+        _pattern("signal", "answer", weight=0.5), policy=policy, cue_specificity=specificity,
+    )
+    result = predictor.predict(tuple(certain(word) for word in ("cue", "red", "@input", "cue")))
+    red = next(item for item in result.candidates if item.concept_id == "red")
+    assert red.context_support == pytest.approx(specificity)
+    assert red.score == pytest.approx(0.5 + 0.25 * specificity)
