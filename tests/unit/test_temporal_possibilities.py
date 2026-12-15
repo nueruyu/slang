@@ -143,3 +143,17 @@ def test_explicit_boundaries_block_transfer_but_missing_positions_do_not() -> No
         args = nodes, set(range(3)), hole, set(positions), 0, policy, None
         assert context_support(*args)[1].item() == 1
         assert context_support(*args, (boundary,))[1].item() == 0
+
+
+def test_importance_weights_compare_distinct_anchors_across_observation_runs() -> None:
+    # Each run has one of the two query cues. Both have perfect local similarity.
+    nodes = tuple(
+        _Cluster((pos,), (_Possibility(_vector(**{key: 1}), 1, 1, ((pos, key),)),))
+        for pos, key in [(0, "a"), (1, "x"), (3, "b"), (4, "y"), (6, "a"), (7, "b")]
+    )
+    support = context_support(
+        nodes, set(range(6)), 8, {0, 1, 3, 4, 6, 7}, 0,
+        InferencePolicy(distance_decay=1), None, (2, 5), {(6, "a"): 0.25, (7, "b"): 0.75},
+    )
+    assert support[1].item() == 0.25
+    assert support[3].item() == 0.75

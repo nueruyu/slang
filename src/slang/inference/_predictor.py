@@ -9,6 +9,7 @@ from slang.semantics import (
     Concept,
     LocalSemanticSpace,
     SemanticSpace,
+    Specificity,
     TemporalPattern,
     TemporalSequence,
 )
@@ -100,6 +101,7 @@ class Predictor:
             key: tuple(space.project(vector, depth) for depth in range(max_depth + 1))
             for key, vector in self._vectors.items()
         }
+        self._specificity = Specificity(space, self._projections, policy.semantic_levels)
         self._index = _PatternIndex(self._patterns, self._projections, candidate_ids)
         self._sequences = _SequenceIndex(
             tuple(p for p in patterns if isinstance(p, TemporalSequence)),
@@ -145,6 +147,7 @@ class Predictor:
         support = context_support(
             clusters, active, position, lexical_positions, depth, self._policy, ancestry, boundaries,
             {key: item.importance for key, item in sequences.matches.items()},
+            self._specificity if depth == 0 else None,
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.

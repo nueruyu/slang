@@ -68,3 +68,17 @@ def test_shared_copula_does_not_outweigh_the_queried_noun(target_first: bool) ->
     result = engine.interact("where is key?")
     assert result.concepts == ("office",)
     assert result.termination == "end"
+
+
+@pytest.mark.parametrize("typical_first", [True, False])
+@pytest.mark.parametrize(("question", "answer"), [("fish home?", "pond"), ("fish where?", "river")])
+def test_relation_evidence_survives_both_observation_orders(
+    typical_first: bool, question: str, answer: str,
+) -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    observations = ["fish belongs in pond", "fish at river"]
+    for text in observations if typical_first else reversed(observations):
+        assert engine.interact(text).output is None
+    result = engine.interact(question)
+    assert result.concepts == (answer,)
+    assert result.termination == "end"

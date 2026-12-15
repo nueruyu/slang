@@ -1,0 +1,86 @@
+from collections import Counter
+from collections.abc import Mapping
+from math import log
+from types import MappingProxyType
+
+from ._space import SemanticSpace
+from ._vector import SemanticVector
+
+
+class Specificity:
+    """Compare properties near the specificity attainable by both observations."""
+
+    def __init__(
+        self,
+        space: SemanticSpace,
+        projections: Mapping[str, tuple[SemanticVector, ...]],
+        levels: int,
+    ) -> None:
+        # Count each concept once per property, even along multiple inheritance paths.
+        coverage = Counter(
+            axis
+            for vectors in projections.values()
+            for axis in {
+                name for vector in vectors[:levels + 1]
+                for name, value in vector.coordinates.items() if value > 0
+            }
+        )
+        size = max(2, len(projections))
+        self.weights = MappingProxyType({
+            name: axis.specificity if axis.specificity is not None
+            else 1 - log(max(1, coverage[name])) / log(size)
+            for name, axis in space.axes.items()
+        })
+        self._profiles = {
+            key: tuple((v.coordinates, self._peak(v)) for v in vectors[:levels + 1])
+            for key, vectors in projections.items()
+        }
+        self._parents = {
+            a: {b for b, w in axis.vector.coordinates.items() if w > 0}
+            for a, axis in space.axes.items()
+        }
+
+    def _peak(self, vector: SemanticVector) -> float:
+        return max(
+            (self.weights[a] for a, x in vector.coordinates.items() if x > 0),
+            default=0.0,
+        )
+
+    def direct_weight(self, left: str, right: str) -> float:
+        """A direct comparison can only be as specific as its shared evidence."""
+        a, b = self._profiles[left][0][0], self._profiles[right][0][0]
+        return max(
+            (self.weights[axis] for axis in a.keys() & b.keys() if a[axis] and b[axis]),
+            default=0.0,
+        )
+
+    def affinity(self, left: str, right: str) -> float:
+        """A shared axis contributes at its first comparable resolution only."""
+        scores: dict[str, tuple[float, float]] = {}
+        for (a, x), (b, y) in zip(self._profiles[left], self._profiles[right], strict=True):
+            peak = min(x, y)
+            if not peak:
+                continue
+            for axis in a.keys() & b.keys():
+                if axis in scores or not (a[axis] or b[axis]):
+                    continue
+                specificity = self.weights[axis]
+                proximity = min(specificity, peak) / max(specificity, peak)
+                weight = min(specificity, peak) * proximity
+                fit = min(a[axis], b[axis]) * (1 - (a[axis] - b[axis]) ** 2)
+                scores[axis] = weight, fit * weight
+
+        # A shared descendant already accounts for its broader abstractions.
+        redundant: set[str] = set()
+        pending = list(scores)
+        while pending:
+            for parent in self._parents[pending.pop()]:
+                if parent not in redundant:
+                    redundant.add(parent)
+                    pending.append(parent)
+        total = mass = 0.0
+        for axis in sorted(scores.keys() - redundant):
+            weight, score = scores[axis]
+            total += weight * score
+            mass += weight
+        return total / mass if mass else 0.0
