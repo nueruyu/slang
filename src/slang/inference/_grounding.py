@@ -34,7 +34,8 @@ class _Ancestry:
                     parents.setdefault(child.sources, []).append((region, option))
         return cls(parents, above)
 
-    def transfer(self, source: _Possibility, target: _Possibility, decay: float) -> float:
+    def transfer(self, source: _Possibility, target: _Possibility, decay: float,
+                 requested: frozenset[str] = frozenset()) -> float:
         """Maximize over joint paths, counting only additional strength loss."""
         strength = min(source.strength, target.strength)
         if not strength:
@@ -43,6 +44,9 @@ class _Ancestry:
         for i, left in self.parents.get(source.sources, ()):
             for j, right in self.parents.get(target.sources, ()):
                 if i == j and left is not right:
+                    continue
+                # Only an explicit contradiction rules out a particular path.
+                if any(right.vector.coordinates.get(axis) == 0 for axis in requested):
                     continue
                 weight = min(left.strength, right.strength) / strength
                 if self.above is not None:
@@ -129,6 +133,7 @@ def context_support(
     boundaries: tuple[int, ...] = (),
     importance: Mapping[tuple[int, str], float] | None = None,
     specificity: Specificity | None = None,
+    requested: frozenset[str] = frozenset(),
 ) -> tuple[_FloatArray, ...]:
     """Reinforce observations whose local semantic neighborhood recurs near a hole."""
     support = tuple(np.zeros(len(node.options)) for node in clusters)
@@ -183,7 +188,7 @@ def context_support(
                 decay = policy.distance_decay ** clusters[j].distance(position)
                 for k, target in enumerate(clusters[j].options):
                     weight = (
-                        ancestry.transfer(source, target, policy.distance_decay)
+                        ancestry.transfer(source, target, policy.distance_decay, requested)
                         if ancestry is not None else 1.0
                     )
                     if weight:

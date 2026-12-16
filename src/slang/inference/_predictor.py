@@ -109,6 +109,27 @@ class Predictor:
             self._projections, candidate_ids,
         )
 
+    def _requested_axes(self, context: Context) -> frozenset[str]:
+        """Keep the input's unambiguous requirements throughout its response."""
+        axes: set[str] = set()
+        history = reversed(context)
+        for choices in history:
+            ids = {choice.concept_id for choice in choices}
+            if self._symbols.output in ids:
+                break
+            if ids & self._symbols.ids:
+                return frozenset()
+        for choices in history:
+            if any(c.concept_id in self._symbols.ids for c in choices):
+                break
+            if choices:
+                axes.update(set.intersection(*[
+                    {axis for axis, value in self._projections[c.concept_id][1].coordinates.items()
+                     if value == 1}
+                    for c in choices
+                ]))
+        return frozenset(axes)
+
     def _rank(
         self,
         ids: tuple[str, ...],
@@ -121,6 +142,7 @@ class Predictor:
         ancestry: _Ancestry | None,
         sequences: _SequenceEvidence,
         boundaries: tuple[int, ...] = (),
+        requested: frozenset[str] = frozenset(),
     ) -> _Level:
         vectors = tuple(self._projections[key][depth] for key in ids)
         local = LocalSemanticSpace.from_vectors((
@@ -148,7 +170,7 @@ class Predictor:
         support = context_support(
             clusters, active, position, lexical_positions, depth, self._policy, ancestry, boundaries,
             {key: item.importance for key, item in sequences.matches.items()},
-            self._specificity if depth == 0 else None,
+            self._specificity if depth == 0 else None, requested if depth == 0 else frozenset(),
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.
@@ -192,6 +214,7 @@ class Predictor:
         lexical_positions: set[int], feedback: Mapping[str, float],
         sequences: _SequenceEvidence,
         boundaries: tuple[int, ...] = (),
+        requested: frozenset[str] = frozenset(),
     ) -> _Evaluation:
         levels: list[_Level] = []
         ancestry = None
@@ -199,7 +222,7 @@ class Predictor:
         for depth in range(self._policy.semantic_levels, -1, -1):
             level = self._rank(
                 ids, hierarchy.levels[depth], active, position, lexical_positions,
-                depth, feedback, ancestry, sequences, boundaries,
+                depth, feedback, ancestry, sequences, boundaries, requested,
             )
             levels.append(level)
             ids = tuple(key for group in level.retained for key in group.members)
@@ -260,6 +283,7 @@ class Predictor:
             if any(s.concept_id not in self._symbols.ids for s in choices)
         }
         boundaries = tuple(i for i, choices in enumerate(context) if choices and i not in lexical_positions)
+        requested = self._requested_axes(context[:position])
         temporal_feedback = _TemporalFeedback()
         candidate_feedback: dict[str, float] = {}
         excluded: set[_MergeKey] = set()
@@ -275,7 +299,8 @@ class Predictor:
         evaluations: list[_Evaluation] = []
         for iteration in range(self._policy.feedback_iterations + 1):
             evaluation = self._evaluate(
-                hierarchy, ids, position, lexical_positions, candidate_feedback, sequences, boundaries,
+                hierarchy, ids, position, lexical_positions, candidate_feedback, sequences,
+                boundaries, requested,
             )
             evaluations.append(evaluation)
             if iteration == self._policy.feedback_iterations:
