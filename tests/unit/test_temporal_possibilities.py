@@ -80,7 +80,7 @@ def test_threshold_checks_affinity_before_discounting_an_ambiguous_match() -> No
         3, space, {"cue": cue, "value": _vector(value=1)}, CompositionProjection(), (), policy,
     )
     support = context_support(hierarchy.levels[0], {0, 1, 2}, 3, {0, 1, 2}, 0, policy, None)
-    assert support[1].tolist() == [0.5]
+    assert support[1].support.tolist() == [0.5]
 
 
 def test_support_requires_one_consistent_parent_interpretation() -> None:
@@ -146,8 +146,8 @@ def test_explicit_boundaries_block_transfer_but_missing_positions_do_not() -> No
             for i, name in zip(positions, ("cue", "value", "cue"), strict=True)
         )
         args = nodes, set(range(3)), hole, set(positions), 0, policy, None
-        assert context_support(*args)[1].item() == 1
-        assert context_support(*args, (boundary,))[1].item() == 0
+        assert context_support(*args)[1].support.item() == 1
+        assert context_support(*args, (boundary,))[1].support.item() == 0
 
 
 def test_importance_weights_compare_distinct_anchors_across_observation_runs() -> None:
@@ -160,8 +160,11 @@ def test_importance_weights_compare_distinct_anchors_across_observation_runs() -
         nodes, set(range(6)), 8, {0, 1, 3, 4, 6, 7}, 0,
         InferencePolicy(distance_decay=1), None, (2, 5), {(6, "a"): 0.25, (7, "b"): 0.75},
     )
-    assert support[1].item() == 0.25
-    assert support[3].item() == 0.75
+    assert support[1].support.item() == 0.25
+    assert support[3].support.item() == 0.75
+    assert support[1].fits[0].agreement == support[3].fits[0].agreement == 1
+    assert support[1].fits[0].coverage == 0.25
+    assert support[3].fits[0].coverage == 0.75
 
 
 def test_temporal_mean_tracks_each_leaf_and_ignores_absent_coordinates():

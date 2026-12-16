@@ -14,6 +14,7 @@ from slang.semantic import (
 )
 
 from ._policy import InferencePolicy
+from ._result import ContextFit
 from ._temporal import _Cluster, _Possibility, _Source, nearest_clusters
 
 _FloatArray = NDArray[np.float64]
@@ -106,10 +107,16 @@ def _anchor_matches(
     )
 
 
+@dataclass(frozen=True)
+class _ContextEvidence:
+    support: _FloatArray
+    fits: tuple[ContextFit, ...]
+
+
 def _aggregate(
     anchors: tuple[int, ...], contributions: list[_FloatArray],
     grounded: list[NDArray[np.bool_]], weights: _FloatArray,
-) -> tuple[_FloatArray, ...]:
+) -> tuple[_ContextEvidence, ...]:
     """Average over comparable anchors, with zero for missing matches in a region."""
     indices = np.asarray(anchors)
     available = np.zeros(len(anchors), dtype=bool)
@@ -118,12 +125,22 @@ def _aggregate(
         available |= values.any(axis=0)
     support = []
     for j, values in enumerate(contributions):
-        mask = available & (indices != j)
+        # Preserve the ranking denominator. The trace also accounts for
+        # anchors that received no support anywhere, excluding the target.
+        requested = indices != j
+        mask = available & requested
         total = weights[mask].sum()
         scores = values[:, mask].sum(axis=1)
+        requested_mass = weights[requested].sum()
+        matched = (values[:, mask] > 0) @ weights[mask]
+        fits = tuple(
+            ContextFit(float(score / mass), float(mass / requested_mass))
+            if mass else ContextFit()
+            for score, mass in zip(scores, matched, strict=True)
+        )
         if total:
             scores /= total
-        support.append(scores)
+        support.append(_ContextEvidence(scores, fits))
     return tuple(support)
 
 
@@ -138,9 +155,8 @@ def context_support(
     boundaries: tuple[int, ...] = (),
     importance: Mapping[tuple[int, str], float] | None = None,
     specificity: Specificity | None = None,
-) -> tuple[_FloatArray, ...]:
+) -> tuple[_ContextEvidence, ...]:
     """Reinforce observations whose local semantic neighborhood recurs near a hole."""
-    support = tuple(np.zeros(len(node.options)) for node in clusters)
     # Only explicit control observations delimit runs. Empty observations and
     # the prediction hole have no boundary semantics.
     segments = {p: bisect_left(boundaries, p) for p in lexical_positions}
@@ -159,7 +175,10 @@ def context_support(
     )
     eligible = tuple(i for i in sorted(active | set(anchors)) if regions[i] is not None)
     if not anchors or not eligible:
-        return support
+        return tuple(
+            _ContextEvidence(np.zeros(len(node.options)), (ContextFit(),) * len(node.options))
+            for node in clusters
+        )
 
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
     matches, direct, weights = _anchor_matches(
@@ -218,26 +237,32 @@ def context_support(
 
 def candidate_support(
     clusters: Sequence[_Cluster],
-    support: tuple[_FloatArray, ...],
+    support: tuple[_ContextEvidence, ...],
     vectors: Sequence[SemanticVector],
     depth: int,
     policy: InferencePolicy,
     specificity: Mapping[str, float] | None = None,
-) -> _FloatArray:
+) -> tuple[tuple[float, ContextFit], ...]:
     supported = [
-        (option.vector, weight * option.strength)
-        for node, weights in zip(clusters, support, strict=True)
-        for option, weight in zip(node.options, weights, strict=True) if weight > 0
+        (option.vector, weight * option.strength, fit)
+        for node, evidence in zip(clusters, support, strict=True)
+        for option, weight, fit in zip(node.options, evidence.support, evidence.fits, strict=True)
+        if weight > 0
     ]
     if not supported:
-        return np.zeros(len(vectors))
-    observations, strengths = zip(*supported)
+        return ((0.0, ContextFit()),) * len(vectors)
+    observations, strengths, fits = zip(*supported)
     weights = np.asarray(strengths)
     local = LocalSemanticSpace.from_vectors((*observations, *vectors))
     affinity = semantic_affinities(local.encode(observations), local.encode(vectors), local.relevance(specificity))
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
     affinity[affinity < threshold] = 0.0
-    return (weights[:, None] * affinity).max(axis=0)
+    scores = weights[:, None] * affinity
+    # Keep both measurements from the same winning observation.
+    return tuple(
+        (float(scores[row, col]), fits[row] if scores[row, col] else ContextFit())
+        for col, row in enumerate(scores.argmax(axis=0))
+    )
 
 
 def refine_context(
