@@ -20,6 +20,10 @@ class InferencePolicy:
     feedback_weight: float = 0.5
     minimum_agreement: float = 0.7
 
+    def revised_strength(self, prior: float, support: float, best: float) -> float:
+        """Recompute from the prior. A weak comparison has a weak effect."""
+        return prior * (1 - self.feedback_weight * (best - support))
+
     def __post_init__(self) -> None:
         if (
             self.semantic_levels < 1 or self.possibility_bins < 2

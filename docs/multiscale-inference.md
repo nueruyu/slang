@@ -216,21 +216,23 @@ merge by excluding that choice in the next bounded pass. The other merges
 or unmerged alternatives remain available. This is approximate local
 configuration search, not enumeration of all partitions.
 
-For a position or composite with multiple semantic possibilities, evaluate
-the strongest pairwise support from neighboring possibilities at its
-current resolution. Weight evidence by the neighbor's current strength,
-normalize by the highest support within that element, and modulate the
-original prior:
+For competing lexical or composite interpretations, compare each option
+with disjoint neighbors at the same resolution. Multiply conditional
+agreement by coverage, specificity of the compared coordinates and the
+neighbor's original prior. Pass this external evidence down to the exact
+child options. Use the strongest available path, including local evidence;
+do not sum repeated projections. A single retained option needs no relative
+reweighting. Sequence evidence uses the same prior update, with specificity
+of the surrounding cues and a leave-one-out alignment.
 
 ```text
-strength = prior * (1 - feedback_weight + feedback_weight * support / best_support)
+strength = prior * (1 - feedback_weight * (best_support - support))
 ```
 
-If there is no positive evidence, leave the prior unchanged. A composite
-also inherits the minimum of its children's current strengths. Priors
-and semantic vectors are not modified. These strengths enter the existing
-temporal-pattern and context support scoring. The same operation applies to
-leaf and composed possibilities; it does not require word-specific rules.
+The absolute gap preserves the effect of weak or abstract evidence.
+Use the immutable prior at each pass. The smaller of the sequence and
+hierarchy estimates limits the effective strength. Merge refinement
+continues to use child alignment separately.
 
 At each iteration the coarse output group estimate incorporates the best
 known detailed member score, with unvisited members retaining their

@@ -241,3 +241,33 @@ def test_projected_links_keep_distinct_weights_and_ranges_across_windows() -> No
     assert [x.item() for x in affinity.window_scores(1, 2, 4)] == [0, 0.4]
     assert affinity.scores(0, 1).item() == 0.7
     assert affinity.scores(1, 3).item() == 0.4
+
+
+def test_parent_comparison_uses_specificity_coverage_and_immutable_priors() -> None:
+    from slang.inference._temporal import _Hierarchy
+
+    space = SemanticSpace([Concept(name, _vector()) for name in ("x", "y", "z", "a", "b", "c")])
+    policy = InferencePolicy(feedback_weight=1)
+    x, y, z = (
+        _Possibility(_vector(**{key: 1}), prior, prior, ((i, key),))
+        for i, key, prior in ((0, "x", 0.5), (0, "y", 0.5), (1, "z", 1))
+    )
+    leaves = (_Cluster((0,), (x, y)), _Cluster((1,), (z,)))
+
+    def strength(specificity: float, previous: float) -> float:
+        parents = (
+            _Cluster((0,), (
+                replace(x, vector=_vector(a=1, b=1), children=(x,)),
+                replace(y, vector=_vector(c=1), strength=previous, children=(y,)),
+            ), (0,)),
+            _Cluster((1,), (replace(z, vector=_vector(a=1), children=(z,)),), (1,)),
+        )
+        weights = dict.fromkeys(space.concepts, specificity)
+        result = evaluate_temporal_feedback(_Hierarchy((leaves, parents)), space, (), policy, weights)
+        assert result.options[x.key(0)] == x.prior
+        return result.options[y.key(0)]
+
+    # Only one of two parent properties is defined. The leaves share no axes.
+    assert strength(1, 0.5) == 0.25
+    assert strength(0.5, 0.5) == 0.375
+    assert strength(0.5, 0.375) == 0.375

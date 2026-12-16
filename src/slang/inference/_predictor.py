@@ -198,7 +198,7 @@ class Predictor:
                     level.clusters, np.array(level.support), position, self._policy, lexical_positions,
                 )
         temporal = evaluate_temporal_feedback(
-            hierarchy, self._space, self._patterns, self._policy,
+            hierarchy, self._space, self._patterns, self._policy, self._specificity.weights,
         )
         return _Evaluation(tuple(levels), hierarchy, temporal)
 
@@ -278,7 +278,7 @@ class Predictor:
             if iteration == self._policy.feedback_iterations:
                 break
 
-            temporal_feedback.update(evaluation.feedback)
+            temporal_feedback = evaluation.feedback
             candidate_feedback.update(evaluation.fine_scores)
             following = build()
             seen = {item.hierarchy.signature for item in evaluations}
