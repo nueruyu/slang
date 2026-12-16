@@ -188,3 +188,18 @@ destination first and about a move stating only the origin. Replay the
 spatial-world challenge histories for five incompatible and four ambiguous
 inputs. The artifact includes first-step scores and termination to distinguish
 a fallback from an explicit uncertainty prediction. Counts are diagnostic.
+
+### Output dispersion
+
+With `--trace`, each prediction includes `output_axis_statistics` keyed by
+semantic depth. Project the same retained fine output candidates at every
+depth and weight them by their final scores. For each axis, mass sums the
+scores of candidates defining it. Coverage divides this by total candidate
+score. Mean and population variance use only the defined mass, including
+explicit zero coordinates. Omit axes with zero mass.
+
+For example, two equally weighted candidates with values 0 and 1 have
+mean 0.5, variance 0.25 and full coverage. If the first value is missing,
+mean becomes 1 and variance becomes zero, with coverage 0.5. A small
+variance alone does not establish certainty. These diagnostics describe
+the retained output distribution only. They do not affect selection.
