@@ -35,6 +35,10 @@ class _Possibility:
     sources: _Source
     children: tuple["_Possibility", ...] = ()
 
+    # Keep leaf contributions separate across levels. A subgroup may define
+    # only a subset of its parent's axes.
+    parts: tuple[tuple[SemanticVector, float], ...] = ()
+
     def key(self, depth: int) -> _OptionKey:
         return depth, self.sources, tuple(sorted(self.vector.coordinates.items()))
 
@@ -174,18 +178,20 @@ def _merge(
     projection: CompositionProjection, policy: InferencePolicy,
     children: tuple[int, int], depth: int, feedback: _TemporalFeedback,
 ) -> _Cluster:
-    rows = local.compose(
-        local.encode(tuple(option.vector for option in left.options)),
-        local.encode(tuple(option.vector for option in right.options)),
-        projection,
-    )
-    options = tuple(
-        _apply_feedback(_Possibility(
-            local.decode(row), min(a.prior, b.prior), min(a.strength, b.strength),
-            tuple(sorted((*a.sources, *b.sources))), (*a.children, *b.children),
+    def mapped(option: _Possibility, mapping: Mapping[str, SemanticVector]):
+        if not mapping:
+            return option.parts
+        vectors, weights = zip(*option.parts, strict=True)
+        return tuple(zip(local.transform(vectors, mapping), weights, strict=True))
+
+    def combine(a: _Possibility, b: _Possibility) -> _Possibility:
+        parts = mapped(a, projection.left) + mapped(b, projection.right)
+        return _apply_feedback(_Possibility(
+            SemanticVector.weighted_mean(parts), min(a.prior, b.prior), min(a.strength, b.strength),
+            tuple(sorted((*a.sources, *b.sources))), (*a.children, *b.children), parts,
         ), depth, feedback.options)
-        for row, (a, b) in zip(rows, product(left.options, right.options), strict=True)
-    )
+
+    options = tuple(combine(a, b) for a, b in product(left.options, right.options))
     return _Cluster(
         tuple(sorted((*left.positions, *right.positions))),
         _group(options, local, policy), children,
@@ -205,23 +211,21 @@ def _coarsen(
     if not clusters:
         return (), (), ()
     vectors = project_vectors(
-        space, tuple(option.vector for node in clusters for option in node.options), 1,
+        space, tuple(v for node in clusters for option in node.options for v, _ in option.parts), 1,
     )
     local = LocalSemanticSpace.from_vectors(vectors, projection)
+    projected = iter(vectors)
     nodes = []
-    offset = 0
     for i, node in enumerate(clusters):
-        options = tuple(
-            _apply_feedback(
-                _Possibility(vector, old.prior, old.strength, old.sources, (old,)),
+        options = []
+        for old in node.options:
+            parts = tuple((next(projected), weight) for _, weight in old.parts)
+            vector = parts[0][0] if len(parts) == 1 else SemanticVector.weighted_mean(parts)
+            options.append(_apply_feedback(
+                _Possibility(vector, old.prior, old.strength, old.sources, (old,), parts),
                 depth, feedback.options,
-            )
-            for vector, old in zip(
-                vectors[offset:offset + len(node.options)], node.options, strict=True,
-            )
-        )
-        offset += len(node.options)
-        nodes.append(_Cluster(node.positions, _group(options, local, policy), (i,)))
+            ))
+        nodes.append(_Cluster(node.positions, _group(tuple(options), local, policy), (i,)))
 
     affinity = _PairAffinity(nodes, space, patterns, depth)
     proposals = []
@@ -274,13 +278,18 @@ def build_temporal_hierarchy(
     policy: InferencePolicy,
     feedback: _TemporalFeedback | None = None,
     excluded: set[_MergeKey] | None = None,
+    importance: Mapping[tuple[int, str], float] | None = None,
 ) -> _Hierarchy:
     feedback = feedback if feedback is not None else _TemporalFeedback()
     excluded = excluded if excluded is not None else set()
+    importance = importance or {}
     leaves = tuple(
         _Cluster((i,), tuple(
             _apply_feedback(
-                _Possibility(vectors[s.concept_id], s.prior, s.prior, ((i, s.concept_id),)),
+                _Possibility(
+                    vectors[s.concept_id], s.prior, s.prior, ((i, s.concept_id),),
+                    parts=((vectors[s.concept_id], importance.get((i, s.concept_id), 1.0)),),
+                ),
                 0, feedback.options,
             )
             for s in senses

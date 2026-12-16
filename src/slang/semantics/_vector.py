@@ -17,6 +17,19 @@ class SemanticVector:
                 raise ValueError(f"Invalid semantic coordinate: {axis}={value}")
         object.__setattr__(self, "coordinates", MappingProxyType(coordinates))
 
+    @classmethod
+    def weighted_mean(cls, parts: Iterable[tuple["SemanticVector", float]]) -> "SemanticVector":
+        """Each axis receives only the importance of constituents defining it."""
+        totals: dict[str, float] = {}
+        masses: dict[str, float] = {}
+        for vector, weight in parts:
+            if not isfinite(weight) or weight <= 0:
+                raise ValueError("Expected positive finite importance")
+            for axis, value in vector.coordinates.items():
+                totals[axis] = totals.get(axis, 0.0) + value * weight
+                masses[axis] = masses.get(axis, 0.0) + weight
+        return cls({axis: value / masses[axis] for axis, value in totals.items()})
+
     def squared_errors(self, target: "SemanticVector") -> dict[str, float]:
         """Compare requested coordinates; absence incurs maximal error."""
         axes = tuple(target.coordinates)
