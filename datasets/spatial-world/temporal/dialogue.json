@@ -2,9 +2,6 @@
   {
     "id": "empty-output",
     "depth": 0,
-    "min_distance": 1,
-    "max_distance": 1,
-    "weight": 0.44,
     "elements": [
       {
         "vector": {
@@ -16,14 +13,18 @@
           "boundary_end": 1
         }
       }
+    ],
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 1,
+        "weight": 0.44
+      }
     ]
   },
   {
     "id": "entity-completion",
     "depth": 1,
-    "min_distance": 1,
-    "max_distance": 1,
-    "weight": 0.99,
     "elements": [
       {
         "vector": {
@@ -35,14 +36,18 @@
           "boundary_end": 1
         }
       }
+    ],
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 1,
+        "weight": 0.99
+      }
     ]
   },
   {
     "id": "uncertainty-completion",
     "depth": 1,
-    "min_distance": 1,
-    "max_distance": 1,
-    "weight": 0.99,
     "elements": [
       {
         "vector": {
@@ -54,14 +59,18 @@
           "boundary_end": 1
         }
       }
+    ],
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 1,
+        "weight": 0.99
+      }
     ]
   },
   {
     "id": "value-completion",
     "depth": 1,
-    "min_distance": 1,
-    "max_distance": 1,
-    "weight": 0.99,
     "elements": [
       {
         "vector": {
@@ -72,6 +81,13 @@
         "vector": {
           "boundary_end": 1
         }
+      }
+    ],
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 1,
+        "weight": 0.99
       }
     ]
   }

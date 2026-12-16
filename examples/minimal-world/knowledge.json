@@ -332,9 +332,6 @@
     {
       "id": "empty-output",
       "depth": 0,
-      "min_distance": 1,
-      "max_distance": 1,
-      "weight": 0.44,
       "elements": [
         {
           "vector": {
@@ -346,14 +343,18 @@
             "boundary_end": 1
           }
         }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 1,
+          "weight": 0.44
+        }
       ]
     },
     {
       "id": "entity-completion",
       "depth": 1,
-      "min_distance": 1,
-      "max_distance": 1,
-      "weight": 0.99,
       "elements": [
         {
           "vector": {
@@ -364,15 +365,19 @@
           "vector": {
             "boundary_end": 1
           }
+        }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 1,
+          "weight": 0.99
         }
       ]
     },
     {
       "id": "uncertainty-completion",
       "depth": 1,
-      "min_distance": 1,
-      "max_distance": 1,
-      "weight": 0.99,
       "elements": [
         {
           "vector": {
@@ -384,25 +389,68 @@
             "boundary_end": 1
           }
         }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 1,
+          "weight": 0.99
+        }
       ]
     },
     {
-      "id": "inquiry-entity",
+      "id": "inquiry-entity-spatial",
       "depth": 1,
-      "min_distance": 2,
-      "max_distance": 5,
-      "weight": 0.46,
-      "shared_axes": [
-        "spatial",
-        "entity",
-        "change"
-      ],
       "elements": [
         {
           "vector": {
             "speech_act": 1,
-            "grammar": 1
+            "grammar": 1,
+            "spatial": 1
           }
+        },
+        {
+          "vector": {
+            "boundary_output": 1
+          },
+          "importance": 0.1
+        },
+        {
+          "vector": {
+            "entity": 1,
+            "location": 1
+          }
+        }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 1
+        },
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 0.46
+        }
+      ]
+    },
+    {
+      "id": "inquiry-entity-entity",
+      "depth": 1,
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "entity": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_output": 1
+          },
+          "importance": 0.1
         },
         {
           "vector": {
@@ -410,19 +458,173 @@
           }
         }
       ],
-      "cross_boundary": true
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 1
+        },
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 0.46
+        }
+      ]
     },
     {
-      "id": "inquiry-elaboration",
+      "id": "inquiry-entity-change",
       "depth": 1,
-      "min_distance": 2,
-      "max_distance": 5,
-      "weight": 0.18,
-      "shared_axes": [
-        "spatial",
-        "entity",
-        "change"
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "change": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_output": 1
+          },
+          "importance": 0.1
+        },
+        {
+          "vector": {
+            "entity": 1,
+            "change": 1
+          }
+        }
       ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 1
+        },
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 0.46
+        }
+      ]
+    },
+    {
+      "id": "inquiry-elaboration-spatial",
+      "depth": 1,
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "spatial": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_output": 1
+          },
+          "importance": 0.1
+        },
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "location": 1
+          }
+        }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 1
+        },
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 0.18
+        }
+      ]
+    },
+    {
+      "id": "inquiry-elaboration-entity",
+      "depth": 1,
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "entity": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_output": 1
+          },
+          "importance": 0.1
+        },
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "entity": 1
+          }
+        }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 1
+        },
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 0.18
+        }
+      ]
+    },
+    {
+      "id": "inquiry-elaboration-change",
+      "depth": 1,
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "change": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_output": 1
+          },
+          "importance": 0.1
+        },
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1,
+            "change": 1
+          }
+        }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 1
+        },
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 0.18
+        }
+      ]
+    },
+    {
+      "id": "inquiry-uncertainty",
+      "depth": 1,
       "elements": [
         {
           "vector": {
@@ -432,25 +634,9 @@
         },
         {
           "vector": {
-            "speech_act": 1,
-            "grammar": 1
-          }
-        }
-      ],
-      "cross_boundary": true
-    },
-    {
-      "id": "inquiry-uncertainty",
-      "depth": 1,
-      "min_distance": 2,
-      "max_distance": 5,
-      "weight": 0.49,
-      "elements": [
-        {
-          "vector": {
-            "speech_act": 1,
-            "grammar": 1
-          }
+            "boundary_output": 1
+          },
+          "importance": 0.1
         },
         {
           "vector": {
@@ -458,14 +644,22 @@
           }
         }
       ],
-      "cross_boundary": true
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 1
+        },
+        {
+          "min_distance": 1,
+          "max_distance": 4,
+          "weight": 0.49
+        }
+      ]
     },
     {
       "id": "entity-change",
       "depth": 1,
-      "min_distance": 1,
-      "max_distance": 1,
-      "weight": 0.6,
       "elements": [
         {
           "vector": {
@@ -476,15 +670,19 @@
           "vector": {
             "change": 1
           }
+        }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 1,
+          "weight": 0.6
         }
       ]
     },
     {
       "id": "change-relation",
       "depth": 1,
-      "min_distance": 1,
-      "max_distance": 1,
-      "weight": 0.6,
       "elements": [
         {
           "vector": {
@@ -496,14 +694,18 @@
             "relation": 1
           }
         }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 1,
+          "weight": 0.6
+        }
       ]
     },
     {
       "id": "relation-entity",
       "depth": 1,
-      "min_distance": 1,
-      "max_distance": 1,
-      "weight": 0.6,
       "elements": [
         {
           "vector": {
@@ -514,6 +716,13 @@
           "vector": {
             "entity": 1
           }
+        }
+      ],
+      "links": [
+        {
+          "min_distance": 1,
+          "max_distance": 1,
+          "weight": 0.6
         }
       ]
     }

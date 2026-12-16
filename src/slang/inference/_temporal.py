@@ -137,13 +137,13 @@ class _PairAffinity:
             sizes,
         )
         for pattern in self._patterns:
-            valid = (distances >= pattern.min_distance) & (distances <= pattern.max_distance)
-            if not valid.any():
-                continue
             local, projected = self._matrices[pattern.depth]
-            right = np.concatenate(projected[start:stop])[valid]
-            scores = pattern_affinities(pattern, local, projected[i], right)
-            result[:, valid] = np.maximum(result[:, valid], scores)
+            for index, link in enumerate(pattern.links):
+                valid = (distances >= link.min_distance) & (distances <= link.max_distance)
+                if valid.any():
+                    right = np.concatenate(projected[start:stop])[valid]
+                    scores = pattern_affinities(pattern, index, local, projected[i], right)
+                    result[:, valid] = np.maximum(result[:, valid], scores)
         return tuple(np.split(result, np.cumsum(sizes[:-1], dtype=int), axis=1))
 
 

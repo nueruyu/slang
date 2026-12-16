@@ -15,9 +15,13 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 1
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      }
+    ]
   },
   {
     "id": "destination-before-location",
@@ -35,9 +39,13 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 1
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      }
+    ]
   },
   {
     "id": "origin-before-location",
@@ -55,9 +63,13 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 1
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      }
+    ]
   },
   {
     "id": "current_location-before-location",
@@ -75,9 +87,13 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 1
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      }
+    ]
   },
   {
     "id": "physical_object-before-current_location",
@@ -94,9 +110,13 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 1
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      }
+    ]
   },
   {
     "id": "physical_object-before-home_relation",
@@ -113,9 +133,13 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 1
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      }
+    ]
   },
   {
     "id": "physical-object-copula-attribute",
@@ -137,8 +161,17 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 1
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      },
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      }
+    ]
   }
 ]

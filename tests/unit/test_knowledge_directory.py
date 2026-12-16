@@ -64,8 +64,9 @@ def test_sequence_elements_load_and_validate_individually(tmp_path: Path) -> Non
     _split_minimal_world(tmp_path)
     path = tmp_path / "temporal/sequence.json"
     pattern = {
-        "id": "sample", "depth": 0, "min_distance": 1, "max_distance": 2,
-        "weight": 0.6, "elements": [
+        "id": "sample", "depth": 0,
+        "links": [{"min_distance": 1, "max_distance": 2, "weight": 0.6}],
+        "elements": [
             {"vector": {"physical_object": 1}, "importance": 0.25},
             {"vector": {"location": 1}},
         ],
