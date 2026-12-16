@@ -214,7 +214,9 @@ class Predictor:
             ids = tuple(key for group in level.retained for key in group.members)
             if depth:
                 ancestry = _Ancestry.descend(level.clusters, ancestry)
-                active = refine_context(level.clusters, np.array(level.support), position, self._policy)
+                active = refine_context(
+                    level.clusters, np.array(level.support), position, self._policy, lexical_positions,
+                )
         temporal = evaluate_temporal_feedback(
             hierarchy, self._space, self._patterns, self._policy,
         )

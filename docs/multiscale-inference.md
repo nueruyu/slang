@@ -130,6 +130,11 @@ grounded option. An anchor available elsewhere but absent for this target
 contributes zero. This distinguishes a missing cue from a competing match.
 Use the maximum across target options for region selection and trace display.
 
+When selecting regions for refinement, rank by support first. Break ties by
+the rarest lexical concept shared with a nearby anchor, then distance and
+position. Count each region once per concept, ignoring control positions.
+This preserves evidence that coarse projection can erase.
+
 The distance model is provisional. A different composition can change
 the final ranking even with the same set of active leaves; repeated coarse
 separations can also attenuate relevant evidence. Comparing all compatible

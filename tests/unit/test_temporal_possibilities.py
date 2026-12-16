@@ -199,3 +199,22 @@ def test_explicit_boundary_blocks_even_identical_cluster_matches():
         CompositionProjection(), (), InferencePolicy(), boundaries=(1,),
     )
     assert all(len(level) == 3 for level in hierarchy.levels)
+
+
+def test_refinement_recovers_distant_identity_only_when_support_is_tied() -> None:
+    import numpy as np
+
+    from slang.inference._grounding import refine_context
+
+    words = ("target", "a", "b", "c", "d", "target")
+    clusters = tuple(
+        _Cluster((i,), (_Possibility(_vector(root=1), 1, 1, ((i, word),)),), (i,))
+        for i, word in enumerate(words)
+    )
+    policy = InferencePolicy(window_size=1, beam_width=2)
+    support = np.zeros(len(words))
+    positions = set(range(len(words)))
+    assert 0 in refine_context(clusters, support, len(words), policy, positions)
+    assert 0 not in refine_context(clusters, support, len(words), policy, positions - {0})
+    support[2] = 1
+    assert 0 not in refine_context(clusters, support, len(words), policy, positions)

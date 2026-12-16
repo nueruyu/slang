@@ -1,4 +1,5 @@
 from bisect import bisect_left
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -240,11 +241,21 @@ def refine_context(
     support: _FloatArray,
     position: int,
     policy: InferencePolicy,
+    lexical_positions: set[int],
 ) -> set[int]:
     anchors = nearest_clusters(clusters, position, policy.window_size)
+    # Projection may erase identity. Break support ties using the rarest
+    # matching lexical source, counting a region once across all its layouts.
+    sources = [
+        {key for option in node.options for pos, key in option.sources if pos in lexical_positions}
+        for node in clusters
+    ]
+    cues = {key for i in anchors for key in sources[i]}
+    counts = Counter(key for keys in sources for key in keys & cues)
+    hits = [max((1 / counts[key] for key in keys & cues), default=0.0) for keys in sources]
     ranked = sorted(
         range(len(clusters)),
-        key=lambda i: (-support[i], clusters[i].distance(position), i),
+        key=lambda i: (-support[i], -hits[i], clusters[i].distance(position), i),
     )
     frontier = set(anchors) | set(ranked[:policy.beam_width])
     # Retain the local neighborhoods of the selected regions.

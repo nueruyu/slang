@@ -126,8 +126,8 @@ def generate_cases() -> tuple[Case, ...]:
         ))
 
     # Each distance probe keeps the same target and destination; only the number
-    # of irrelevant intervening observations changes. Eight distractors may put
-    # the relevant event outside the default context limit.
+    # of irrelevant intervening observations changes. Eight distractors put
+    # the relevant event outside a 64-position context.
     for i, entity in enumerate(_OBJECTS):
         for j in (i, (i + 3) % len(_PLACES)):
             destination = _PLACES[j]
