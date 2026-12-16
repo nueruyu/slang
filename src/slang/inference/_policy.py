@@ -19,7 +19,6 @@ class InferencePolicy:
     feedback_iterations: int = 1
     feedback_weight: float = 0.5
     minimum_agreement: float = 0.7
-    ambiguity_ratio: float = 1.0
 
     def __post_init__(self) -> None:
         if (
@@ -40,7 +39,7 @@ class InferencePolicy:
             raise ValueError("Feedback iteration count must be nonnegative")
         if not 0.0 <= self.feedback_weight <= 1.0:
             raise ValueError("Feedback weight must be in [0, 1]")
-        if not 0 <= self.minimum_agreement <= 1 or not 0 < self.ambiguity_ratio <= 1:
-            raise ValueError("Invalid minimum agreement or ambiguity ratio")
+        if not 0 <= self.minimum_agreement <= 1:
+            raise ValueError("Invalid minimum agreement")
         if not isfinite(self.ambiguity_margin) or self.ambiguity_margin < 0.0:
             raise ValueError("Ambiguity margin must be finite and nonnegative")

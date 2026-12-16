@@ -16,22 +16,6 @@ class Memory:
 
     def __init__(self) -> None:
         self._positions: list[tuple[LexicalSense, ...]] = []
-        self._uncertain: dict[int, tuple[str, ...]] = {}
-
-    def remember_alternatives(
-        self, length: int, offset: int, alternatives: tuple[str, ...]
-    ) -> None:
-        self._uncertain[len(self._positions) - 1 - length + offset] = alternatives
-
-    def alternatives(
-        self, context_length: int, generated: int
-    ) -> dict[int, tuple[str, ...]]:
-        start = len(self._positions) + generated - context_length
-        return {
-            i - start: self._uncertain[i]
-            for i in range(start, len(self._positions))
-            if i in self._uncertain
-        }
 
     def context(self, limit: int) -> Context:
         if limit < 1:
