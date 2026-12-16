@@ -4,7 +4,7 @@ from functools import lru_cache
 from math import log
 
 from slang.language import Lexicon
-from slang.semantics import SemanticSpace
+from slang.semantic import SemanticSpace
 
 from ._examples import Example
 

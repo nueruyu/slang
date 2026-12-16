@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
-from ._space import SemanticSpace
-from ._vector import SemanticVector
+from slang.semantic import SemanticSpace, SemanticVector
 
 
 @dataclass(frozen=True)

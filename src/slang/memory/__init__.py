@@ -1,4 +1,5 @@
+from ._knowledge import Knowledge
 from ._memory import Context, Memory, certain
 from ._observation import DialogueSymbols
 
-__all__ = ["Context", "DialogueSymbols", "Memory", "certain"]
+__all__ = ["Knowledge", "Context", "DialogueSymbols", "Memory", "certain"]

@@ -3,7 +3,9 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from slang.semantics import SemanticSpace, TemporalFit, TemporalSequence
+from slang.scoring import option_support, refine, revised_strength
+from slang.semantic import SemanticFit, SemanticSpace
+from slang.temporal import TemporalSequence
 
 from ._policy import InferencePolicy
 from ._temporal import (
@@ -49,7 +51,7 @@ class _Alignment:
                 for a, left in enumerate(nodes[i].options):
                     for b, right in enumerate(nodes[j].options):
                         detail = self._children(depth - 1, left.children, right.children)
-                        scores[a, b] += self._weight * (detail - scores[a, b])
+                        scores[a, b] = refine(scores[a, b], detail, self._weight)
             self._cache[key] = scores
         return self._cache[key]
 
@@ -99,15 +101,14 @@ def evaluate_temporal_feedback(
                 # feed a child's own score or previous strength back into it.
                 for k, option in enumerate(node.options):
                     for other in clusters[j].options:
-                        fit = TemporalFit.compare(other.vector, option.vector, specificity)
-                        confidence = fit.specificity if specificity is not None else 1.0
-                        evidence = fit.score * confidence * other.prior
+                        fit = SemanticFit.compare(other.vector, option.vector, specificity)
+                        evidence = option_support(fit, other.prior, weighted=specificity is not None)
                         support[k] = max(support[k], evidence)
             best = max(support)
             if not best:
                 continue
             for option, value in zip(node.options, support, strict=True):
-                feedback.options[option.key(depth)] = policy.revised_strength(option.prior, value, best)
+                feedback.options[option.key(depth)] = revised_strength(option.prior, value, best, policy.feedback_weight)
                 # A child can occur in several competing parent layouts.
                 # Take the strongest path, never sum repeated observations.
                 for child in option.children:

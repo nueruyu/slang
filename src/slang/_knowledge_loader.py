@@ -2,18 +2,11 @@ import json
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
-from ._knowledge import Knowledge
+from slang.semantic import CompositionProjection, Concept, SemanticSpace, SemanticVector
+from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
+
 from .language import LexicalSense, Lexicon
-from .memory import DialogueSymbols
-from .semantics import (
-    CompositionProjection,
-    Concept,
-    SemanticSpace,
-    SemanticVector,
-    TemporalElement,
-    TemporalLink,
-    TemporalSequence,
-)
+from .memory import DialogueSymbols, Knowledge
 
 
 class _ConceptData(TypedDict):

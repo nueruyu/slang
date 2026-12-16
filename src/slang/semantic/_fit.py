@@ -6,7 +6,7 @@ from ._vector import SemanticVector
 
 
 @dataclass(frozen=True)
-class TemporalFit:
+class SemanticFit:
     """Agreement conditional on known evidence, and its coverage."""
 
     agreement: float | None
@@ -19,7 +19,7 @@ class TemporalFit:
         if not 0 <= self.coverage <= 1 or (self.agreement is None) != (self.coverage == 0):
             raise ValueError("Agreement requires nonzero coverage in (0, 1]")
         if self.agreement is not None and not 0 <= self.agreement <= 1:
-            raise ValueError("Temporal agreement must be in [0, 1]")
+            raise ValueError("Semantic agreement must be in [0, 1]")
 
     @property
     def score(self) -> float:
@@ -29,7 +29,7 @@ class TemporalFit:
     def compare(
         cls, actual: SemanticVector, expected: SemanticVector,
         weights: Mapping[str, float] | None = None,
-    ) -> "TemporalFit":
+    ) -> "SemanticFit":
         known = actual.coordinates.keys() & expected.coordinates.keys()
         if not known:
             return cls(None, 0.0)
@@ -38,7 +38,7 @@ class TemporalFit:
         return cls(1 - errors / len(known), len(known) / len(expected.coordinates), specificity)
 
     @classmethod
-    def combine(cls, parts: Iterable[tuple["TemporalFit", float]]) -> "TemporalFit":
+    def combine(cls, parts: Iterable[tuple["SemanticFit", float]]) -> "SemanticFit":
         """Pool the defined mass once, including partially observed subgroups."""
         total = known = matched = specific = 0.0
         for fit, weight in parts:

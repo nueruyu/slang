@@ -10,17 +10,22 @@ binding, fact assignment/query operation, or lookup of concrete stored answers.
 
 ## Boundaries
 
-- `slang.semantics` owns the concept registry in `SemanticSpace.concepts`,
-  sparse vectors referencing those concepts, projections, local NumPy
-  operations, temporal pairs and sequences.
-- `slang.language`: lexical senses, priors, tokenization and surface realization.
-- `slang.memory`: ordered input/output positions and dialogue control symbols.
-- `slang.inference`: sparse pattern endpoint index, windowed temporal clustering,
-  possibility groups, contextual support, pair compatibility, refinement.
-- `Knowledge` and `load_knowledge`: load and validate the data.
-- `Engine`: append input candidates, request predictions, realize output
-  concepts, and record emitted output.
-- `slang.cli`: inspect actual candidate scores and refinement traces.
+- `common` holds domain-independent statistics.
+- `semantic` owns vectors, projections, specificity, symmetric affinity and
+  directional matching (scalar and batch). `semantics` preserves old imports.
+- `temporal` owns ordered patterns, link windows, path alignment and layout.
+- `possibility` groups alternatives and bounds the frontier without knowing
+  the meaning of a cell or how its members were scored.
+- `scoring` combines evidence, compares support against the prior and
+  blends resolutions. Scores are relative weights, not probabilities.
+- `memory` holds Knowledge and ordered observations. `language` maps forms
+  to senses and back.
+- `inference` orchestrates retrieval, hierarchy construction, refinement
+  and acceptance. It joins lexical and temporal evidence at observed positions.
+- `Engine` coordinates observation, prediction and rendering.
+
+Use the package facades. The space dependency test excludes reverse imports.
+Keep the scalar and batched versions of each comparison under parity tests.
 
 ## Computation
 

@@ -1,17 +1,11 @@
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
-from math import fsum, isfinite
+from math import isfinite
+
+from slang.common import WeightedStatistics as AxisStatistics
+from slang.common import weighted_statistics
 
 from ._vector import SemanticVector
-
-
-@dataclass(frozen=True)
-class AxisStatistics:
-    mean: float
-    variance: float
-    mass: float
-    coverage: float
 
 
 def axis_statistics(parts: Iterable[tuple[SemanticVector, float]]) -> dict[str, AxisStatistics]:
@@ -27,10 +21,4 @@ def axis_statistics(parts: Iterable[tuple[SemanticVector, float]]) -> dict[str, 
         for axis, value in vector.coordinates.items():
             samples[axis].append((value, weight))
 
-    result = {}
-    for axis, values in sorted(samples.items()):
-        mass = sum(w for _, w in values)
-        mean = fsum(x * w for x, w in values) / mass
-        variance = fsum(w * (x - mean) ** 2 for x, w in values) / mass
-        result[axis] = AxisStatistics(mean, variance, mass, mass / total)
-    return result
+    return {axis: weighted_statistics(values, total) for axis, values in sorted(samples.items())}

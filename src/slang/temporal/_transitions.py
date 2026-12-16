@@ -3,30 +3,15 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from slang.semantics import (
-    LocalSemanticSpace,
-    SemanticVector,
-    TemporalLink,
-    TemporalSequence,
-)
+from slang.semantic import LocalSemanticSpace, match_rows
+
+from ._pattern import TemporalLink, TemporalSequence
 
 _FloatArray = NDArray[np.float64]
 
 
-def _endpoint_rows(
-    rows: _FloatArray,
-    local: LocalSemanticSpace,
-    endpoint: SemanticVector,
-) -> _FloatArray:
-    target = local.encode((endpoint,))[0]
-    requested = ~np.isnan(target)
-    actual = rows[:, requested]
-    errors = np.where(np.isnan(actual), 1.0, np.square(actual - target[requested]))
-    return 1.0 - errors.mean(axis=1)
-
-
 @dataclass(frozen=True)
-class _Transition:
+class Transition:
     link: TemporalLink
     before: _FloatArray
     after: _FloatArray
@@ -52,14 +37,14 @@ class _Transition:
 
 def transitions(
     pattern: TemporalSequence, local: LocalSemanticSpace, rows: _FloatArray,
-) -> tuple[_Transition, ...]:
+) -> tuple[Transition, ...]:
     """Fit each element once per option. Pair matrices remain window-local."""
     fits = [
-        _endpoint_rows(rows, local, element.vector)
+        match_rows(rows, local, element.vector)
         for element in pattern.elements
     ]
     return tuple(
-        _Transition(link, fits[i], fits[i + 1],
+        Transition(link, fits[i], fits[i + 1],
                     (pattern.elements[i].importance, pattern.elements[i + 1].importance))
         for i, link in enumerate(pattern.links)
         if fits[i].any() and fits[i + 1].any()

@@ -173,3 +173,15 @@ def semantic_affinities(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix
     # (1 - squared / overlap) * (overlap / union), including empty comparisons.
     covered_fit = np.maximum(overlap - squared, 0.0) / np.maximum(union, 1.0)
     return positive * covered_fit
+
+
+def match_rows(
+    rows: _FloatMatrix,
+    local: LocalSemanticSpace,
+    endpoint: SemanticVector,
+) -> _FloatMatrix:
+    target = local.encode((endpoint,))[0]
+    requested = ~np.isnan(target)
+    actual = rows[:, requested]
+    errors = np.where(np.isnan(actual), 1.0, np.square(actual - target[requested]))
+    return 1.0 - errors.mean(axis=1)
