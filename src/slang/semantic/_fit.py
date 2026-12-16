@@ -33,9 +33,23 @@ class SemanticFit:
         known = actual.coordinates.keys() & expected.coordinates.keys()
         if not known:
             return cls(None, 0.0)
-        errors = sum((actual.coordinates[a] - expected.coordinates[a]) ** 2 for a in sorted(known))
-        specificity = sum(weights[a] for a in sorted(known)) / len(known) if weights else 0.0
-        return cls(1 - errors / len(known), len(known) / len(expected.coordinates), specificity)
+        axes = sorted(known)
+        mass = sum(weights[a] for a in axes) if weights is not None else 0.0
+        # A zero-mass overlap still has observable agreement, but no specificity.
+        errors = sum(
+            (weights[a] if mass else 1.0) * (actual.coordinates[a] - expected.coordinates[a]) ** 2
+            for a in axes
+        )
+        return cls(
+            1 - errors / (mass or len(axes)),
+            len(axes) / len(expected.coordinates),
+            mass / len(axes),
+        )
+
+    @property
+    def support(self) -> float:
+        """Weight compatibility by the informativeness of the observed overlap."""
+        return self.score * specificity_factor(self.specificity)
 
     @classmethod
     def combine(cls, parts: Iterable[tuple["SemanticFit", float]]) -> "SemanticFit":
@@ -51,3 +65,12 @@ class SemanticFit:
         if not known:
             return cls(None, 0.0)
         return cls(min(1.0, matched / known), known / total, min(1.0, specific / known))
+
+
+# Provisional bound for temporal matching. See docs/multiscale-inference.md.
+_SPECIFICITY_DISCOUNT = 0.1
+
+
+def specificity_factor(specificity: float) -> float:
+    """Bound the effect of specificity when comparing independent patterns."""
+    return 1 - _SPECIFICITY_DISCOUNT * (1 - specificity)

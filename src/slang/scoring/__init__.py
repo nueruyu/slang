@@ -1,6 +1,6 @@
 from ._support import (
+    PatternEvidence,
     continuation_score,
-    interpretation_support,
     option_support,
     refine,
     revised_strength,
@@ -8,8 +8,8 @@ from ._support import (
 )
 
 __all__ = [
+    "PatternEvidence",
     "continuation_score",
-    "interpretation_support",
     "option_support",
     "refine",
     "revised_strength",

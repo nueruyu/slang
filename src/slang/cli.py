@@ -91,6 +91,7 @@ def main() -> None:
                                 "pattern_score": candidate.pattern_score,
                                 "context_support": candidate.context_support,
                                 "evidence": candidate.evidence,
+                                "pattern_fit": asdict(candidate.pattern_fit) if candidate.pattern_fit else None,
                             }
                             for candidate in prediction.candidates
                         ],

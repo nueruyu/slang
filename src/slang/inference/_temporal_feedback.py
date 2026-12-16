@@ -4,7 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from slang.scoring import option_support, refine, revised_strength
-from slang.semantic import SemanticFit, SemanticSpace
+from slang.semantic import SemanticFit, SemanticSpace, vector_information
 from slang.temporal import TemporalSequence
 
 from ._policy import InferencePolicy
@@ -26,10 +26,12 @@ class _Alignment:
     def __init__(
         self, hierarchy: _Hierarchy, space: SemanticSpace,
         patterns: Sequence[TemporalSequence], weight: float,
+        specificity: Mapping[str, float] | None = None,
     ) -> None:
         self._levels = hierarchy.levels
+        self._specificity = specificity
         self._affinities = [
-            _PairAffinity(nodes, space, patterns, depth)
+            _PairAffinity(nodes, space, patterns, depth, specificity)
             for depth, nodes in enumerate(self._levels)
         ]
         self._indices = [
@@ -51,7 +53,14 @@ class _Alignment:
                 for a, left in enumerate(nodes[i].options):
                     for b, right in enumerate(nodes[j].options):
                         detail = self._children(depth - 1, left.children, right.children)
-                        scores[a, b] = refine(scores[a, b], detail, self._weight)
+                        scores[a, b] = refine(
+                            scores[a, b], detail, self._weight,
+                            min(vector_information(o.vector, self._specificity) for o in (left, right)),
+                            min(
+                                max(vector_information(c.vector, self._specificity) for c in o.children)
+                                for o in (left, right)
+                            ),
+                        )
             self._cache[key] = scores
         return self._cache[key]
 
@@ -76,7 +85,7 @@ def evaluate_temporal_feedback(
 ) -> _TemporalFeedback:
     """Evaluate constituent interpretations, not their lossy parent summaries."""
     feedback = _TemporalFeedback()
-    alignment = _Alignment(hierarchy, space, patterns, policy.feedback_weight)
+    alignment = _Alignment(hierarchy, space, patterns, policy.feedback_weight, specificity)
     inherited: dict[_OptionKey, float] = {}
     for depth in reversed(range(len(hierarchy.levels))):
         clusters = hierarchy.levels[depth]

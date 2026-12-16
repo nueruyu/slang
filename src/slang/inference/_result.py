@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from slang.scoring import PatternEvidence
 from slang.semantic import SemanticFit, SemanticVector
 
 
@@ -31,6 +32,7 @@ class ContinuationCandidate:
     pattern_score: float
     context_support: float
     evidence: str | None
+    pattern_fit: PatternEvidence | None = None
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,7 @@ class InterpretationTrace:
 
     @property
     def score(self) -> float:
-        return self.support * self.fit.score
+        return self.support * self.fit.support
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,5 @@
 from dataclasses import replace
+from math import log
 
 import pytest
 
@@ -54,13 +55,17 @@ def _pattern(
     )
 
 
+# Two of seven observable concepts share the answer property. The cue is unique.
+_ANSWER_FACTOR = 1 - 0.1 * log(2) / log(7)
+
+
 def test_unobserved_lexical_concepts_are_candidates() -> None:
     predictor = _predictor(_pattern("signal", "answer"))
     result = predictor.predict((certain("cue"),))
 
     assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
     assert result.selected is None
-    assert all(candidate.pattern_score == pytest.approx(0.9) for candidate in result.candidates)
+    assert all(candidate.pattern_score == pytest.approx(0.9 * _ANSWER_FACTOR) for candidate in result.candidates)
     assert all(candidate.context_support == 0.0 for candidate in result.candidates)
 
 
@@ -101,7 +106,7 @@ def test_coarse_groups_retain_distinct_fine_candidates() -> None:
     assert result.retrieved == 2
     assert any(set(group.members) == {"red", "blue"} for group in result.levels[0].retained)
     assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
-    assert result.levels[0].retained[0].fine_score == pytest.approx(0.45)
+    assert result.levels[0].retained[0].fine_score == pytest.approx(0.45 * _ANSWER_FACTOR)
 
 
 def test_retrieval_limit_and_prior_are_respected() -> None:
@@ -113,7 +118,7 @@ def test_retrieval_limit_and_prior_are_respected() -> None:
 
     assert result.retrieved == 1
     assert result.selected is not None
-    assert result.selected.pattern_score == pytest.approx(0.45)
+    assert result.selected.pattern_score == pytest.approx(0.45 * _ANSWER_FACTOR)
 
 
 def test_pattern_distance_is_a_data_parameter() -> None:
@@ -250,7 +255,7 @@ def test_completion_requires_sufficient_observed_membership() -> None:
     assert not _predictor(partial).predict(context).candidates
     policy = InferencePolicy(minimum_agreement=0.5)
     result = _predictor(partial, policy=policy).predict(context)
-    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight * 0.75)
+    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight * 0.75 * _ANSWER_FACTOR)
 
 
 def test_control_as_an_explicit_element_with_distinct_links() -> None:

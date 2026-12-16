@@ -172,7 +172,10 @@ def test_competing_patterns_do_not_veto_a_supported_explanation() -> None:
     traces = result.predictions[0].interpretations
     assert any(t.concept_id == "from" and t.score == 0 for t in traces)
     assert any(t.concept_id == "from" and t.score > 0 for t in traces)
-    assert any(t.concept_id == "ball_event" and t.fit.score == 0.5 for t in traces)
+    # The broad nominal match carries less weight than the movable mismatch.
+    event = next(t for t in traces if t.concept_id == "ball_event" and "movable" in t.axes)
+    assert event.fit.coverage == 1
+    assert 0 < event.fit.agreement < 0.5
     assert any(t.concept_id == "ball_sphere" and t.score > 0 for t in traces)
     assert result.output is None
 

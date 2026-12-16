@@ -2,7 +2,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 
 from slang.memory import Context
-from slang.scoring import interpretation_support, revised_strength
+from slang.scoring import revised_strength
 
 from ._policy import InferencePolicy
 from ._result import InterpretationTrace
@@ -29,7 +29,7 @@ class _Interpretations:
         self.strengths: dict[tuple[int, str], float] = {}
         for pos, options in options_by_position.items():
             support = {
-                key: interpretation_support(item.score, item.surroundings)
+                key: item.score
                 for key, item in options.items() if item.fit.coverage
             }
             if len(support) < 2:

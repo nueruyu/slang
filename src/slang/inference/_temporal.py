@@ -15,6 +15,7 @@ from slang.semantic import (
     SemanticVector,
     project_vectors,
     semantic_affinities,
+    vector_information,
 )
 from slang.temporal import Merge as _Merge
 from slang.temporal import MergeKey as _MergeKey
@@ -86,12 +87,20 @@ def nearest_clusters(
     )[:window])
 
 
+def pair_information(left: _Cluster, right: _Cluster, weights: Mapping[str, float] | None) -> float:
+    return min(
+        max(vector_information(o.vector, weights) for o in node.options)
+        for node in (left, right)
+    )
+
+
 class _PairAffinity:
     """One compatibility operator for proposals and their detailed evaluation."""
 
     def __init__(
         self, clusters: Sequence[_Cluster], space: SemanticSpace,
         patterns: Sequence[TemporalSequence], depth: int,
+        specificity: Mapping[str, float] | None = None,
     ) -> None:
         self._clusters = clusters
         paths = tuple(p.at_depth(space, max(depth, p.depth)) for p in patterns)
@@ -107,8 +116,9 @@ class _PairAffinity:
             rows = local.encode(projected)
             if target == depth:
                 self._rows = rows
+                self._relevance = local.relevance(specificity)
             for pattern in patterns_at_depth:
-                self._transitions.extend(transitions(pattern, local, rows))
+                self._transitions.extend(transitions(pattern, local, rows, specificity))
 
     def scores(self, i: int, j: int) -> _FloatMatrix:
         return self.window_scores(i, j, j + 1)[0]
@@ -121,7 +131,7 @@ class _PairAffinity:
         left = slice(offsets[i], offsets[i + 1])
         right = slice(offsets[start], offsets[stop])
         sizes = [len(node.options) for node in self._clusters[start:stop]]
-        result = semantic_affinities(self._rows[left], self._rows[right])
+        result = semantic_affinities(self._rows[left], self._rows[right], self._relevance)
         distances = np.repeat(
             [abs(self._clusters[i].center - node.center) for node in self._clusters[start:stop]],
             sizes,
@@ -187,6 +197,7 @@ def _coarsen(
     feedback: _TemporalFeedback,
     excluded: set[_MergeKey],
     barriers: frozenset[int],
+    specificity: Mapping[str, float] | None,
 ) -> tuple[tuple[_Cluster, ...], tuple[_Merge, ...], tuple[_Merge, ...]]:
     if not clusters:
         return (), (), ()
@@ -207,7 +218,7 @@ def _coarsen(
             ))
         nodes.append(_Cluster(node.positions, _group(tuple(options), local, policy), (i,)))
 
-    affinity = _PairAffinity(nodes, space, patterns, depth)
+    affinity = _PairAffinity(nodes, space, patterns, depth, specificity)
     proposals = []
     for i, left in enumerate(nodes):
         stop = min(len(nodes), i + policy.window_size + 1)
@@ -222,7 +233,11 @@ def _coarsen(
             key = depth, left.positions, right.positions
             score = estimate
             if key in feedback.merges:
-                score = refine(estimate, feedback.merges[key], policy.feedback_weight)
+                score = refine(
+                    estimate, feedback.merges[key], policy.feedback_weight,
+                    pair_information(left, right, specificity),
+                    pair_information(clusters[i], clusters[j], specificity),
+                )
             if estimate >= policy.cluster_threshold or score >= policy.cluster_threshold:
                 proposals.append(_Merge(key, i, j, estimate, score))
 
@@ -257,6 +272,7 @@ def build_temporal_hierarchy(
     importance: Mapping[tuple[int, str], float] | None = None,
     boundaries: tuple[int, ...] = (),
     strengths: Mapping[tuple[int, str], float] | None = None,
+    specificity: Mapping[str, float] | None = None,
 ) -> _Hierarchy:
     feedback = feedback if feedback is not None else _TemporalFeedback()
     excluded = excluded if excluded is not None else set()
@@ -283,7 +299,7 @@ def build_temporal_hierarchy(
     for depth in range(1, policy.semantic_levels + 1):
         following, candidates, merges = _coarsen(
             levels[-1], space, projection, patterns, policy, depth, feedback, excluded,
-            frozenset((*boundaries, position)),
+            frozenset((*boundaries, position)), specificity,
         )
         levels.append(following)
         proposals.extend(candidates)

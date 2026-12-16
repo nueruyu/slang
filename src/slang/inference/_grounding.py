@@ -47,7 +47,8 @@ class _Ancestry:
                     continue
                 weight = min(left.strength, right.strength) / strength
                 if self.above is not None:
-                    weight *= self.above.transfer(left, right, decay)
+                    # Repeated projections of the same separation incur one penalty.
+                    weight *= self.above.transfer(left, right, decay if i == j else 1.0)
                 best = max(best, weight * decay ** int(i != j))
         return best
 
@@ -60,6 +61,7 @@ def _anchor_matches(
     abstract_threshold: float,
     specificity: Specificity | None,
     importance: Mapping[tuple[int, str], float],
+    depth: int,
 ) -> tuple[_FloatArray, NDArray[np.bool_], _FloatArray]:
     """Match each interpretation before combining alternatives at the same position."""
     left = [(i, option) for i in anchors for option in clusters[i].options]
@@ -68,12 +70,18 @@ def _anchor_matches(
     affinity = semantic_affinities(
         local.encode(tuple(o.vector for _, o in left)),
         local.encode(tuple(o.vector for _, o in right)),
+        local.relevance(specificity.weights if specificity else None),
     )
     distinct = np.not_equal.outer([i for i, _ in left], [i for i, _ in right])
     direct = (affinity >= threshold) & distinct
     affinity[~direct] = 0.0
     strength = np.minimum.outer([o.strength for _, o in left], [o.strength for _, o in right])
-    if specificity is not None:
+    if specificity is not None and depth:
+        affinity *= np.minimum.outer(
+            [specificity.information(o.vector) for _, o in left],
+            [specificity.information(o.vector) for _, o in right],
+        )
+    elif specificity is not None:
         for row, col in zip(*np.nonzero(direct), strict=True):
             affinity[row, col] *= specificity.direct_weight(
                 left[row][1].sources[0][1], right[col][1].sources[0][1],
@@ -156,7 +164,7 @@ def context_support(
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
     matches, direct, weights = _anchor_matches(
         clusters, anchors, eligible, threshold, policy.cluster_threshold,
-        specificity, importance or {},
+        specificity, importance or {}, depth,
     )
     indices = np.asarray(anchors)
     directions = np.array([position - clusters[i].center for i in anchors])
@@ -214,6 +222,7 @@ def candidate_support(
     vectors: Sequence[SemanticVector],
     depth: int,
     policy: InferencePolicy,
+    specificity: Mapping[str, float] | None = None,
 ) -> _FloatArray:
     supported = [
         (option.vector, weight * option.strength)
@@ -225,7 +234,7 @@ def candidate_support(
     observations, strengths = zip(*supported)
     weights = np.asarray(strengths)
     local = LocalSemanticSpace.from_vectors((*observations, *vectors))
-    affinity = semantic_affinities(local.encode(observations), local.encode(vectors))
+    affinity = semantic_affinities(local.encode(observations), local.encode(vectors), local.relevance(specificity))
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
     affinity[affinity < threshold] = 0.0
     return (weights[:, None] * affinity).max(axis=0)

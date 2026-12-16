@@ -47,6 +47,9 @@ class Specificity:
             for a, axis in space.concepts.items()
         }
 
+    def information(self, vector: SemanticVector) -> float:
+        return vector_information(vector, self.weights)
+
     def _peak(self, vector: SemanticVector) -> float:
         return max(
             (self.weights[a] for a, x in vector.coordinates.items() if x > 0),
@@ -126,3 +129,11 @@ def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:
         for axis in parents[child]:
             descendants.setdefault(axis, set()).update(covered)
     return weights
+
+
+def vector_information(vector: SemanticVector, weights: Mapping[str, float] | None) -> float:
+    """Expected specificity of a positive property, weighted by its activation."""
+    if weights is None:
+        return 1.0
+    mass = sum(vector.coordinates.values())
+    return sum(weights[a] * x for a, x in vector.coordinates.items()) / mass if mass else 0.0

@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from slang.memory import Context
-from slang.scoring import sequence_support
+from slang.scoring import PatternEvidence, sequence_support
 from slang.semantic import SemanticFit, SemanticVector
 from slang.temporal import AlignmentPath, TemporalSequence, align_side
 
@@ -11,7 +11,7 @@ from ._result import ElementTrace, InterpretationTrace
 
 @dataclass(frozen=True)
 class _SequenceEvidence:
-    completions: dict[str, tuple[float, str]] = field(default_factory=dict)
+    completions: dict[str, PatternEvidence] = field(default_factory=dict)
     matches: dict[tuple[int, str], ElementTrace] = field(default_factory=dict)
     interpretations: list[InterpretationTrace] = field(default_factory=list)
 
@@ -75,7 +75,7 @@ class _SequenceIndex:
                         fit = fits.get(key, unknown)
                         if not fit.coverage:
                             continue
-                        score = fit.score * sense.prior * element.importance
+                        score = fit.support * sense.prior * element.importance
                         if pos not in row or score > row[pos].support:
                             row[pos] = AlignmentPath(
                                 score, ((fit, element.importance),), sense.prior * element.importance,
@@ -92,14 +92,17 @@ class _SequenceIndex:
                     other_mass = sum(w for _, w in others)
                     other_priors = prefix.prior_mass + suffix.prior_mass
                     prior = other_priors / other_mass
-                    support = sequence_support(strength, context_fit, prior)
+                    support = sequence_support(strength, context_fit, prior, observed)
                     if pos == hole:
                         if not observed.score or observed.score < self._minimum_agreement:
                             continue
                         for key, fit in self._outputs[pattern.id, i].items():
-                            score = support * fit.score
-                            if score > evidence.completions.get(key, (0.0, ""))[0]:
-                                evidence.completions[key] = score, pattern.id
+                            candidate = PatternEvidence(
+                                pattern.id, observed, fit, context_fit, strength, prior,
+                            )
+                            previous = evidence.completions.get(key)
+                            if candidate.score > (previous.score if previous else 0):
+                                evidence.completions[key] = candidate
                         continue
                     for sense in context[pos]:
                         key = pos, sense.concept_id
@@ -133,7 +136,9 @@ class _SequenceIndex:
                         whole_prior = (other_priors + sense.prior * element.importance) / (
                             other_mass + element.importance
                         )
-                        score = sequence_support(strength, whole, whole_prior)
+                        score = sequence_support(strength, whole, whole_prior, SemanticFit.combine(
+                            (*others, (actual_fit, element.importance)),
+                        ))
                         old = evidence.matches.get(key)
                         if score and (
                             old is None

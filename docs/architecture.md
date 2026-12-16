@@ -85,10 +85,10 @@ The output marker importance of 0.1 remains provisional.
 
 For each aligned path compute three separate quantities.
 
-- Evaluate observed elements by agreement (one minus mean squared error
+- Evaluate observed elements by agreement (one minus specificity-weighted mean squared error
   on known axes), coverage (known fraction) and specificity (mean specificity
   on those axes). Average agreement over the known mass. Retain coverage
-  separately. Their product is the score. No known axes means no evidence.
+  separately. Their product gates eligibility. Ranking also uses the specificity discount. No known axes means no evidence.
 - Average the element scores and the structural fit of the links using
   their importance. Each in-range ordered link has structural fit one.
   Out-of-range links do not align. Link importance defaults to one.
@@ -122,7 +122,7 @@ Unmatched senses keep unit importance. The CLI trace includes the winning
 occurrence's pattern, zero-based element, score, sense and position.
 
 For feedback, blend a pair's projected affinity with the alignment of its
-retained children using feedback_weight. Compare two binary compositions in
+retained children using feedback_weight and relative information at each resolution. Compare two binary compositions in
 order. A singleton can match either child of a binary composition, counting
 the unmatched child as zero. Recurse to observations and cache matrices per
 level and cluster pair for one hierarchy. This affects the next pass's merge

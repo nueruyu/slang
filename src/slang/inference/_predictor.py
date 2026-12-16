@@ -5,7 +5,7 @@ import numpy as np
 
 from slang.memory import Context, DialogueSymbols
 from slang.possibility import group_candidates
-from slang.scoring import continuation_score, refine
+from slang.scoring import PatternEvidence, continuation_score, refine
 from slang.semantic import (
     CompositionProjection,
     LocalSemanticSpace,
@@ -41,9 +41,8 @@ from ._temporal_feedback import alternative_merge, evaluate_temporal_feedback
 class _RankedGroup:
     members: tuple[str, ...]
     score: float
-    pattern_score: float
     support: float
-    pattern: str | None
+    pattern: PatternEvidence
 
 
 @dataclass(frozen=True)
@@ -132,29 +131,39 @@ class Predictor:
         )
         representatives = tuple(self._projections[group[0]][depth] for group in members)
 
-        winners = [max((sequences.completions.get(key, (0.0, None)) for key in group),
-                       key=lambda pair: pair[0]) for group in members]
-        direct = np.array([w[0] for w in winners])
-        evidence = tuple(w[1] for w in winners)
+        evidence = tuple(
+            max((sequences.completions[key] for key in group), key=lambda item: item.score)
+            for group in members
+        )
         support = context_support(
             clusters, active, position, lexical_positions, depth, self._policy, ancestry, boundaries,
             {key: item.importance for key, item in sequences.matches.items()},
-            self._specificity if depth == 0 else None,
+            self._specificity,
         )
-        grounding = candidate_support(clusters, support, representatives, depth, self._policy)
+        grounding = candidate_support(
+            clusters, support, representatives, depth, self._policy, self._specificity.weights,
+        )
         # Temporal compatibility is required; similar observations refine it.
         ranked = []
-        for group, base, ground, pattern in zip(
-            members, direct, grounding, evidence, strict=True,
+        for group, ground, pattern in zip(
+            members, grounding, evidence, strict=True,
         ):
-            estimate = continuation_score(float(base), float(ground))
+            base = pattern.score
+            estimate = continuation_score(base, float(ground))
             if depth and feedback:
                 # Known descendants are assessed using fine evidence. Unvisited
                 # descendants retain their estimates, so a poor detailed result
                 # can reopen an alternative in the next pass.
-                detailed = max(feedback.get(key, estimate) for key in group)
-                estimate = refine(estimate, detailed, self._policy.feedback_weight)
-            ranked.append(_RankedGroup(group, estimate, float(base), float(ground), pattern))
+                best = max(group, key=lambda key: feedback.get(key, estimate))
+                if best in feedback:
+                    coarse = self._projections[group[0]][depth]
+                    fine = self._projections[best][0]
+                    estimate = refine(
+                        estimate, feedback[best], self._policy.feedback_weight,
+                        self._specificity.information(coarse) * pattern.target.coverage,
+                        self._specificity.information(fine) * sequences.completions[best].target.coverage,
+                    )
+            ranked.append(_RankedGroup(group, estimate, float(ground), pattern))
         ranked.sort(key=lambda group: -group.score)
         retained = ranked[:self._policy.beam_width] if depth else ranked
         return _Level(
@@ -235,7 +244,7 @@ class Predictor:
         sequences = self._sequences.match(context, position, boundaries)
         observed = {s.concept_id for choices in context for s in choices}
         ids = tuple(sorted(sequences.completions, key=lambda key: (
-            key not in observed, -sequences.completions[key][0], key,
+            key not in observed, -sequences.completions[key].score, key,
         ))[:self._policy.retrieval_limit])
         if not ids:
             return Prediction((), OutputDecision("empty"), 0, ())
@@ -250,7 +259,7 @@ class Predictor:
                 context, position, self._space, self._vectors, self._composition,
                 self._patterns, self._policy, temporal_feedback, excluded,
                 {key: item.importance for key, item in sequences.matches.items()}, boundaries,
-                interpretations.strengths,
+                interpretations.strengths, self._specificity.weights,
             )
 
         hierarchy = build()
@@ -313,7 +322,7 @@ class Predictor:
         return tuple(
             ContinuationCandidate(
                 group.members[0], self._vectors[group.members[0]],
-                group.score, group.pattern_score, group.support, group.pattern,
+                group.score, group.pattern.score, group.support, group.pattern.pattern, group.pattern,
             )
             for group in level.retained if group.score > 0
         )
