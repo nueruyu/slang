@@ -96,8 +96,8 @@ cases, the suite contains 324 cases:
 
 Each of the first eight factors crosses six objects with six locations.
 The last three factors vary only the number of distractors for the same
-12 target/destination pairs. Eight distractors can exceed the default
-64-position context limit, including boundary symbols. This is a deliberate
+12 target/destination pairs. Eight distractors can exceed the former
+64-position context limit, including boundary symbols. The default is now 96. This is a deliberate
 stress probe, not evidence that information outside that limit is available.
 
 The report separates the exact output accuracy of all turns, silent

@@ -8,7 +8,7 @@ class InferencePolicy:
     possibility_bins: int = 4
     beam_width: int = 24
     retrieval_limit: int = 256
-    context_limit: int = 64
+    context_limit: int = 96
     window_size: int = 6
     max_output_tokens: int = 12
     min_similarity: float = 0.15
