@@ -218,3 +218,26 @@ def test_refinement_recovers_distant_identity_only_when_support_is_tied() -> Non
     assert 0 not in refine_context(clusters, support, len(words), policy, positions - {0})
     support[2] = 1
     assert 0 not in refine_context(clusters, support, len(words), policy, positions)
+
+
+def test_projected_links_keep_distinct_weights_and_ranges_across_windows() -> None:
+    from slang.inference._temporal import _PairAffinity
+    from slang.semantics import TemporalElement, TemporalLink, TemporalSequence
+
+    names = ("a", "b", "c")
+    space = SemanticSpace([
+        *(Concept(name, _vector()) for name in names),
+        *(Concept(name + "_child", _vector(**{name: 1})) for name in names),
+    ])
+    pattern = TemporalSequence(
+        "path", 1, tuple(TemporalElement(_vector(**{name: 1})) for name in names),
+        (TemporalLink(1, 1, 0.7), TemporalLink(2, 2, 0.4)),
+    )
+    nodes = tuple(
+        _Cluster((i,), (_Possibility(_vector(**{name + "_child": 1}), 1, 1, ((i, name),)),))
+        for i, name in enumerate(("a", "b", "c", "c"))
+    )
+    affinity = _PairAffinity(nodes, space, (pattern,), 0)
+    assert [x.item() for x in affinity.window_scores(1, 2, 4)] == [0, 0.4]
+    assert affinity.scores(0, 1).item() == 0.7
+    assert affinity.scores(1, 3).item() == 0.4
