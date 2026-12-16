@@ -16,27 +16,27 @@ class _Interpretations:
         traces: Sequence[InterpretationTrace],
         policy: InferencePolicy,
     ) -> None:
-        self._options: dict[int, dict[str, InterpretationTrace]] = defaultdict(dict)
+        options_by_position: dict[int, dict[str, InterpretationTrace]] = defaultdict(dict)
         for trace in traces:
             if trace.support <= 0:
                 continue
-            options = self._options[trace.position]
+            options = options_by_position[trace.position]
             old = options.get(trace.concept_id)
             if old is None or (-trace.depth, trace.score) > (-old.depth, old.score):
                 options[trace.concept_id] = trace
 
         self.strengths: dict[tuple[int, str], float] = {}
-        for pos, options in self._options.items():
-            best = max(item.score for item in options.values())
-            if best <= 0 or len(options) == 1:
+        for pos, options in options_by_position.items():
+            support = {
+                key: item.score * item.surroundings.specificity
+                for key, item in options.items() if item.fit.coverage
+            }
+            if len(support) < 2:
                 continue
+            best = max(support.values())
             for sense in context[pos]:
                 key = sense.concept_id
-                if key not in options:
-                    continue
-                item = options[key]
-                if item.fit.agreement is not None:
-                    relative = (1 + item.score) / (1 + best)
-                    self.strengths[pos, key] = sense.prior * (
-                        1 - policy.feedback_weight + policy.feedback_weight * relative
+                if key in support:
+                    self.strengths[pos, key] = policy.revised_strength(
+                        sense.prior, support[key], best,
                     )

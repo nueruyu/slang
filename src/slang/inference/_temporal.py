@@ -83,10 +83,6 @@ class _TemporalFeedback:
     merges: dict[_MergeKey, float] = field(default_factory=dict)
     options: dict[_OptionKey, float] = field(default_factory=dict)
 
-    def update(self, other: "_TemporalFeedback") -> None:
-        self.merges.update(other.merges)
-        self.options.update(other.options)
-
 
 def nearest_clusters(
     clusters: Sequence[_Cluster], position: int, window: int,

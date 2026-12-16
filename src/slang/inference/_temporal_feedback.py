@@ -1,14 +1,15 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 from numpy.typing import NDArray
 
-from slang.semantics import SemanticSpace, TemporalSequence
+from slang.semantics import SemanticSpace, TemporalFit, TemporalSequence
 
 from ._policy import InferencePolicy
 from ._temporal import (
     _Hierarchy,
     _MergeKey,
+    _OptionKey,
     _PairAffinity,
     _Possibility,
     _TemporalFeedback,
@@ -69,12 +70,14 @@ class _Alignment:
 
 def evaluate_temporal_feedback(
     hierarchy: _Hierarchy, space: SemanticSpace, patterns: Sequence[TemporalSequence],
-    policy: InferencePolicy,
+    policy: InferencePolicy, specificity: Mapping[str, float] | None = None,
 ) -> _TemporalFeedback:
     """Evaluate constituent interpretations, not their lossy parent summaries."""
     feedback = _TemporalFeedback()
     alignment = _Alignment(hierarchy, space, patterns, policy.feedback_weight)
-    for depth, clusters in enumerate(hierarchy.levels):
+    inherited: dict[_OptionKey, float] = {}
+    for depth in reversed(range(len(hierarchy.levels))):
+        clusters = hierarchy.levels[depth]
         if not clusters:
             continue
         for merge in hierarchy.merges:
@@ -88,21 +91,28 @@ def evaluate_temporal_feedback(
         for i, node in enumerate(clusters):
             if len(node.options) < 2:
                 continue
-            support = np.zeros(len(node.options))
+            support = [inherited.get(option.key(depth), 0.0) for option in node.options]
             for j in range(max(0, i - policy.window_size), min(len(clusters), i + policy.window_size + 1)):
                 if i == j:
                     continue
-                strengths = np.asarray([option.strength for option in clusters[j].options])
-                local = (alignment.scores(depth, i, j) * strengths[None, :]).max(axis=1)
-                support = np.maximum(support, local)
-            maximum = float(support.max())
-            if maximum <= 0:
+                # Compare against disjoint regions at this resolution. Do not
+                # feed a child's own score or previous strength back into it.
+                for k, option in enumerate(node.options):
+                    for other in clusters[j].options:
+                        fit = TemporalFit.compare(other.vector, option.vector, specificity)
+                        confidence = fit.specificity if specificity is not None else 1.0
+                        evidence = fit.score * confidence * other.prior
+                        support[k] = max(support[k], evidence)
+            best = max(support)
+            if not best:
                 continue
             for option, value in zip(node.options, support, strict=True):
-                strength = option.prior * (
-                    1 - policy.feedback_weight + policy.feedback_weight * float(value) / maximum
-                )
-                feedback.options[option.key(depth)] = strength
+                feedback.options[option.key(depth)] = policy.revised_strength(option.prior, value, best)
+                # A child can occur in several competing parent layouts.
+                # Take the strongest path, never sum repeated observations.
+                for child in option.children:
+                    key = child.key(depth - 1)
+                    inherited[key] = max(inherited.get(key, 0.0), value)
     return feedback
 
 
