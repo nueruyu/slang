@@ -1,0 +1,144 @@
+[
+  {
+    "id": "movable-before-spatial_change",
+    "depth": 0,
+    "elements": [
+      {
+        "vector": {
+          "movable": 1,
+          "nominal": 1
+        }
+      },
+      {
+        "vector": {
+          "spatial_change": 1
+        }
+      }
+    ],
+    "min_distance": 1,
+    "max_distance": 2,
+    "weight": 1
+  },
+  {
+    "id": "destination-before-location",
+    "depth": 0,
+    "elements": [
+      {
+        "vector": {
+          "destination": 1
+        }
+      },
+      {
+        "vector": {
+          "location": 1,
+          "nominal": 1
+        }
+      }
+    ],
+    "min_distance": 1,
+    "max_distance": 2,
+    "weight": 1
+  },
+  {
+    "id": "origin-before-location",
+    "depth": 0,
+    "elements": [
+      {
+        "vector": {
+          "origin": 1
+        }
+      },
+      {
+        "vector": {
+          "location": 1,
+          "nominal": 1
+        }
+      }
+    ],
+    "min_distance": 1,
+    "max_distance": 2,
+    "weight": 1
+  },
+  {
+    "id": "current_location-before-location",
+    "depth": 0,
+    "elements": [
+      {
+        "vector": {
+          "current_location": 1
+        }
+      },
+      {
+        "vector": {
+          "location": 1,
+          "nominal": 1
+        }
+      }
+    ],
+    "min_distance": 1,
+    "max_distance": 2,
+    "weight": 1
+  },
+  {
+    "id": "physical_object-before-current_location",
+    "depth": 0,
+    "elements": [
+      {
+        "vector": {
+          "physical_object": 1
+        }
+      },
+      {
+        "vector": {
+          "current_location": 1
+        }
+      }
+    ],
+    "min_distance": 1,
+    "max_distance": 2,
+    "weight": 1
+  },
+  {
+    "id": "physical_object-before-home_relation",
+    "depth": 0,
+    "elements": [
+      {
+        "vector": {
+          "physical_object": 1
+        }
+      },
+      {
+        "vector": {
+          "home_relation": 1
+        }
+      }
+    ],
+    "min_distance": 1,
+    "max_distance": 2,
+    "weight": 1
+  },
+  {
+    "id": "physical-object-copula-attribute",
+    "depth": 0,
+    "elements": [
+      {
+        "vector": {
+          "physical_object": 1
+        }
+      },
+      {
+        "vector": {
+          "copula": 1
+        }
+      },
+      {
+        "vector": {
+          "adjectival": 1
+        }
+      }
+    ],
+    "min_distance": 1,
+    "max_distance": 2,
+    "weight": 1
+  }
+]

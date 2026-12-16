@@ -1,9 +1,8 @@
 import json
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict, cast
+from typing import NotRequired, TypedDict, cast
 
 from ._knowledge import Knowledge
-from .inference import InputExpectation
 from .language import LexicalSense, Lexicon
 from .memory import DialogueSymbols
 from .semantics import (
@@ -61,17 +60,10 @@ class _VocabularyData(TypedDict):
     lexicon: dict[str, list[_SenseData]]
 
 
-class _ExpectationData(TypedDict):
-    cue: str
-    side: Literal["before", "after"]
-    axes: list[str]
-
-
 class _KnowledgeData(_VocabularyData):
     symbols: _SymbolData
     unknown_response: str
     temporal_patterns: list[_PatternData]
-    input_expectations: NotRequired[list[_ExpectationData]]
     composition_projection: NotRequired[_ProjectionData]
 
 
@@ -126,7 +118,7 @@ def _read_patterns(directory: Path) -> list[object]:
 
 def _read_directory(directory: Path) -> dict[str, object]:
     manifest = _read_object(directory / "knowledge.json")
-    if set(manifest) - {"input_expectations"} != {"symbols", "unknown_response"}:
+    if set(manifest) != {"symbols", "unknown_response"}:
         raise ValueError("Directory manifest must define symbols and unknown_response")
     projection = directory / "composition_projection.json"
     legacy_axes = directory / "axes"
@@ -189,7 +181,7 @@ def load_knowledge(path: str | Path) -> Knowledge:
     raw = _read_directory(path) if path.is_dir() else _read_object(path)
     if set(raw) - {
         "axes", "concepts", "lexicon", "symbols", "unknown_response",
-        "temporal_patterns", "composition_projection", "input_expectations",
+        "temporal_patterns", "composition_projection",
     }:
         raise ValueError("Unsupported knowledge fields")
     if "axes" in raw:
@@ -202,10 +194,6 @@ def load_knowledge(path: str | Path) -> Knowledge:
         symbols=DialogueSymbols(**data["symbols"]),
         unknown_response=data["unknown_response"],
         temporal_patterns=tuple(_pattern(item) for item in data["temporal_patterns"]),
-        input_expectations=tuple(
-            InputExpectation(item["cue"], item["side"], tuple(item["axes"]))
-            for item in data.get("input_expectations", [])
-        ),
         composition_projection=CompositionProjection(
             left={
                 axis: SemanticVector(vector)

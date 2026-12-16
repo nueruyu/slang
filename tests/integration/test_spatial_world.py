@@ -1,10 +1,12 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from slang import Engine, load_knowledge
 from slang.inference import InferencePolicy
+from slang.language import LexicalSense, Lexicon
 
 _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"
@@ -134,3 +136,52 @@ def test_context_can_break_a_tie_between_supported_senses() -> None:
 def test_input_evidence_skips_incomparable_modifiers(phrase: str, expected: str | None) -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     assert engine.interact(phrase).output == expected
+
+
+def test_conflict_is_observable_after_prediction_and_respects_policy() -> None:
+    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
+    result = Engine(knowledge).interact("blue move to kitchen")
+    prediction = result.predictions[0]
+    assert prediction.refinements and prediction.candidates
+    assert prediction.selected is None
+    assert prediction.input_issue == result.input_issue
+    blue = next(t for t in prediction.interpretations if t.concept_id == "blue")
+    assert blue.fit.agreement == -1
+    assert blue.fit.coverage == 0.5
+    assert blue.score == -0.5
+    assert blue.sequence_fit.score == pytest.approx(0.25)
+    policy = InferencePolicy(conflict_threshold=0.5)
+    assert Engine(knowledge, policy=policy).interact("blue move to kitchen").output is None
+
+
+def test_competing_patterns_do_not_veto_a_supported_explanation() -> None:
+    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
+    result = Engine(knowledge).interact("ball move from a to b")
+    traces = result.predictions[0].interpretations
+    assert any(t.concept_id == "from" and t.score < 0 for t in traces)
+    assert any(t.concept_id == "from" and t.score > 0 for t in traces)
+    assert any(t.concept_id == "ball_event" and t.score < 0 for t in traces)
+    assert any(t.concept_id == "ball_sphere" and t.score > 0 for t in traces)
+    assert result.output is None
+
+
+def test_sequence_cannot_reach_across_a_turn_boundary() -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("blue")
+    result = engine.interact("move to kitchen")
+    assert result.input_issue is None
+    assert not any(t.concept_id == "blue" for t in result.predictions[0].interpretations)
+
+
+def test_ratio_can_treat_nearby_interpretations_as_ambiguous() -> None:
+    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
+    entries = dict(knowledge.lexicon.entries)
+    entries["bank"] = (
+        LexicalSense("bank_building", 0.51),
+        LexicalSense("bank_riverside", 0.49),
+    )
+    knowledge = replace(knowledge, lexicon=Lexicon(entries))
+    exact = InferencePolicy(feedback_iterations=0, ambiguity_ratio=1)
+    nearby = replace(exact, ambiguity_ratio=0.95)
+    assert Engine(knowledge, policy=exact).interact("coin at bank").output is None
+    assert Engine(knowledge, policy=nearby).interact("coin at bank").output == "unknown"

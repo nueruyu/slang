@@ -308,15 +308,18 @@ def build_temporal_hierarchy(
     excluded: set[_MergeKey] | None = None,
     importance: Mapping[tuple[int, str], float] | None = None,
     boundaries: tuple[int, ...] = (),
+    strengths: Mapping[tuple[int, str], float] | None = None,
 ) -> _Hierarchy:
     feedback = feedback if feedback is not None else _TemporalFeedback()
     excluded = excluded if excluded is not None else set()
     importance = importance or {}
+    strengths = strengths or {}
     leaves = tuple(
         _Cluster((i,), tuple(
             _apply_feedback(
                 _Possibility(
-                    vectors[s.concept_id], s.prior, s.prior, ((i, s.concept_id),),
+                    vectors[s.concept_id], s.prior, strengths.get((i, s.concept_id), s.prior),
+                    ((i, s.concept_id),),
                     parts=((vectors[s.concept_id], importance.get((i, s.concept_id), 1.0)),),
                 ),
                 0, feedback.options,

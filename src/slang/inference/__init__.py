@@ -1,9 +1,10 @@
-from ._input import InputExpectation, InputIssue, assess_input
 from ._policy import InferencePolicy
 from ._predictor import Predictor
 from ._result import (
     ContinuationCandidate,
     ElementTrace,
+    InputIssue,
+    InterpretationTrace,
     MergeTrace,
     PossibilityTrace,
     Prediction,
@@ -14,10 +15,9 @@ from ._result import (
 __all__ = [
     "ContinuationCandidate",
     "ElementTrace",
-    "InferencePolicy",
-    "InputExpectation",
     "InputIssue",
-    "assess_input",
+    "InterpretationTrace",
+    "InferencePolicy",
     "MergeTrace",
     "PossibilityTrace",
     "Prediction",

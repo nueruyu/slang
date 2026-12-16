@@ -35,12 +35,13 @@ class Memory:
 
     def append_input(
         self, choices: Sequence[tuple[LexicalSense, ...]], symbols: DialogueSymbols,
-        *, eligible: bool = True,
     ) -> None:
-        if not eligible:
-            start = len(self._positions) + 1
-            self._excluded.update(range(start, start + len(choices)))
         self._positions.extend((certain(symbols.input), *choices, certain(symbols.output)))
+
+    def exclude_input(self, length: int) -> None:
+        """Exclude the input immediately before the pending output boundary."""
+        end = len(self._positions) - 1
+        self._excluded.update(range(end - length, end))
 
     def append_output(
         self, concepts: Sequence[str], symbols: DialogueSymbols,

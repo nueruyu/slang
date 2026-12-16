@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ._knowledge import Knowledge
-from .inference import InferencePolicy, InputIssue, Prediction, Predictor, assess_input
+from .inference import InferencePolicy, InputIssue, Prediction, Predictor
 from .language import tokenize
 from .memory import Memory, certain
 
@@ -50,16 +50,10 @@ class Engine:
         words = tokenize(text)
         choices = tuple(self.knowledge.lexicon.lookup(word) for word in words)
         unknown = tuple(word for word, senses in zip(words, choices, strict=True) if not senses)
-        issue = None if unknown else assess_input(
-            self.knowledge.space, choices, self.knowledge.input_expectations,
-        )
-        self.memory.append_input(choices, self.knowledge.symbols, eligible=issue is None)
+        self.memory.append_input(choices, self.knowledge.symbols)
         fallback = (self.knowledge.unknown_response,)
         if unknown:
             return self._finish(fallback, (), "unknown_input", unknown)
-
-        if issue:
-            return self._finish(fallback, (), "abstained", issue=issue)
 
         context = self.memory.inference_context(self.policy.context_limit)
         output: list[str] = []
@@ -68,7 +62,11 @@ class Engine:
             prediction = self._predictor.predict(context)
             predictions.append(prediction)
             if prediction.selected is None:
-                return self._finish(fallback, tuple(predictions), "abstained")
+                if prediction.input_issue:
+                    self.memory.exclude_input(len(choices))
+                return self._finish(
+                    fallback, tuple(predictions), "abstained", issue=prediction.input_issue,
+                )
             concept = prediction.selected.concept_id
             if concept == self.knowledge.symbols.end:
                 return self._finish(tuple(output), tuple(predictions), "end")

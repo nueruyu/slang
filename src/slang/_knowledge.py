@@ -1,7 +1,6 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from .inference import InputExpectation
 from .language import Lexicon
 from .memory import DialogueSymbols
 from .semantics import (
@@ -21,7 +20,6 @@ class Knowledge:
     unknown_response: str
     temporal_patterns: tuple[TemporalPattern | TemporalSequence, ...]
     composition_projection: CompositionProjection = CompositionProjection()
-    input_expectations: tuple[InputExpectation, ...] = ()
 
     @property
     def concepts(self) -> Mapping[str, Concept]:
@@ -39,6 +37,4 @@ class Knowledge:
             raise ValueError("Duplicate temporal pattern IDs")
         for pattern in self.temporal_patterns:
             pattern.validate(self.space)
-        for expectation in self.input_expectations:
-            expectation.validate(self.space)
         self.composition_projection.validate(self.space)
