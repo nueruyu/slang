@@ -80,3 +80,14 @@ def test_broad_coincidence_cannot_override_a_finer_conflict() -> None:
         "right": (SemanticVector({"fine": 0, "other": 1}), SemanticVector({"broad": 1})),
     }, 1)
     assert index.affinity("left", "right") == 0
+
+
+def test_implicit_identity_aligns_with_a_property_at_a_different_depth() -> None:
+    space = SemanticSpace([
+        _axis("cat", 1, animal=1), _axis("animal", 0.5, entity=1), _axis("entity", 0.1),
+    ])
+    index = Specificity(space, {
+        key: (space.concepts[key].vector,) for key in ("cat", "animal")
+    }, 0)
+    assert index.affinity("cat", "animal") == index.affinity("animal", "cat") == 0.5
+    assert index.affinity("cat", "cat") == 1

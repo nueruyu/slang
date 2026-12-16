@@ -80,7 +80,7 @@ class InterpretationTrace:
 
     @property
     def score(self) -> float:
-        # Other elements establish applicability. A contradicted element
+        # Other elements establish applicability. A poorly matching element
         # remains negative even when its surrounding cues match perfectly.
         return self.support * self.fit.score
 
@@ -88,7 +88,7 @@ class InterpretationTrace:
 @dataclass(frozen=True)
 class InputIssue:
     position: int
-    reason: Literal["incompatible", "ambiguous"]
+    reason: Literal["unsupported", "ambiguous"]
     axes: tuple[str, ...]
     alternatives: tuple[str, ...]
 

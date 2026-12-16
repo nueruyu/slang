@@ -29,6 +29,11 @@ class _Interpretations:
         self.strengths: dict[tuple[int, str], float] = {}
         for pos, options in self._options.items():
             best = max(item.score for item in options.values())
+            # A position with no positive explanation cannot ground an answer.
+            # Recompute from the complete observation at each prediction.
+            if self._unsupported(pos, context):
+                for key in options:
+                    self.strengths[pos, key] = 0.0
             if best <= 0 or len(options) == 1:
                 continue
             for sense in context[pos]:
@@ -41,6 +46,12 @@ class _Interpretations:
                     self.strengths[pos, key] = sense.prior * (
                         1 - policy.feedback_weight + policy.feedback_weight * relative
                     )
+
+    def _unsupported(self, pos: int, context: Context) -> bool:
+        options = self._options[pos]
+        return len(options) == len(context[pos]) and all(
+            t.fit.coverage and t.fit.score <= 0 for t in options.values()
+        )
 
     def issues(
         self,
@@ -68,12 +79,8 @@ class _Interpretations:
             if not options:
                 continue
             best = max(options.values(), key=lambda item: item.score)
-            if len(options) == len(context[pos]) and all(
-                t.fit.agreement is not None
-                and (1 + t.fit.agreement) / 2 < policy.minimum_agreement
-                for t in options.values()
-            ):
-                return (InputIssue(pos - first, "incompatible", best.axes, ()),)
+            if self._unsupported(pos, context):
+                return (InputIssue(pos - first, "unsupported", best.axes, ()),)
             if best.score <= 0 or len(options) == 1:
                 continue
             tied = _competing_senses(node, nodes, options, policy.ambiguity_ratio)

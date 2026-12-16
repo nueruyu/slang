@@ -32,10 +32,16 @@ class Specificity:
             else 1 - log(max(1, coverage[name])) / log(size)
             for name, axis in space.concepts.items()
         })
-        self._profiles = {
+        self._properties = {
             key: tuple((v.coordinates, self._peak(v)) for v in vectors[:levels + 1])
             for key, vectors in projections.items()
         }
+        # Identity participates in comparison without a cycle in the stored graph.
+        self._profiles = {}
+        for key, profile in self._properties.items():
+            if key in self.weights and profile[0][0] != {key: 1}:
+                profile = (({key: 1.0}, self.weights[key]), *profile)
+            self._profiles[key] = profile
         self._parents = {
             a: {b for b, w in axis.vector.coordinates.items() if w > 0}
             for a, axis in space.concepts.items()
@@ -49,7 +55,7 @@ class Specificity:
 
     def direct_weight(self, left: str, right: str) -> float:
         """A direct comparison can only be as specific as its shared evidence."""
-        a, b = self._profiles[left][0][0], self._profiles[right][0][0]
+        a, b = self._properties[left][0][0], self._properties[right][0][0]
         return max(
             (self.weights[axis] for axis in a.keys() & b.keys() if a[axis] and b[axis]),
             default=0.0,
@@ -58,9 +64,20 @@ class Specificity:
     def affinity(self, left: str, right: str) -> float:
         """A shared axis contributes at its first comparable resolution only."""
         scores: dict[str, tuple[float, float]] = {}
-        for (a, x), (b, y) in zip(self._profiles[left], self._profiles[right], strict=True):
-            if scores:
-                break
+        first, second = self._profiles[left], self._profiles[right]
+        i = j = 0
+        while i < len(first) and j < len(second) and not scores:
+            a, x = first[i]
+            b, y = second[j]
+            comparable = any(a[k] or b[k] for k in a.keys() & b.keys())
+            if not comparable and x > y and i + 1 < len(first) and abs(first[i + 1][1] - y) < x - y:
+                i += 1
+                continue
+            if not comparable and y > x and j + 1 < len(second) and abs(second[j + 1][1] - x) < y - x:
+                j += 1
+                continue
+            i += 1
+            j += 1
             peak = min(x, y)
             if not peak:
                 continue

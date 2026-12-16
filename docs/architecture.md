@@ -61,6 +61,12 @@ learning, exact joint posterior, or general deduction mechanism is provided.
 See [multiscale inference](multiscale-inference.md) for the actual equations
 and limitations.
 
+Specificity comparison includes a virtual identity level for each concept.
+Use the first comparable properties. When properties are disjoint, advance
+the more specific side alone if this narrows the peak gap. Direct property
+matches retain their observed specificity. The identity level does not
+change pattern depths or corpus counts.
+
 ## Ordered temporal evidence
 
 Every entry has an ordered `elements` array with at least two objects.
@@ -133,13 +139,14 @@ feedback loop can further restrict the resulting strengths. Unobserved
 properties do not make a sense incompatible.
 
 When the first selected response is the end symbol, examine the latest
-input in the selected hierarchy. Abstain if all alternatives at a position
-conflict beyond the configured threshold, or if multiple supported senses
+input in the selected hierarchy. Abstain if every sense of a position
+has observed evidence but none has positive signed fit, or if multiple supported senses
 remain competitive. The ratio compares the competing leaf strength to the
 strongest one. Shared positive coordinates with other words in the same
 input break ties. A nonempty answer can survive an ambiguous input.
-Memory retains the original observations. An incompatible statement is
-masked in later inference. For ambiguous statements the engine records the
+Memory retains all observations. Unsupported positions have zero grounding
+strength for this prediction. Later predictions reassess the complete input.
+For ambiguous statements the engine records the
 competing senses at every unresolved position. Before emitting a content
 token it holds each of those positions to one sense at a time, recomputes
 sequence evidence and reranks the retained fine candidates. Disagreement
@@ -149,9 +156,7 @@ alternative layout cannot be recovered by this check. It does not search
 joint assignments of several ambiguous words.
 
 The CLI exposes `--minimum-agreement` (default 0.7, inclusive) and
-`--ambiguity-ratio` (default 1, exact ties). The former compares observed
-input against the agreement rate on defined coordinates, and completion
-cues against membership including coverage. Use `--trace` to inspect
+`--ambiguity-ratio` (default 1, exact ties). The former gates completion cues only. Use `--trace` to inspect
 individual fits, competing senses and their proposed answers.
 
 See [Three-space design](three-space-design.md) for design decisions and experiments.

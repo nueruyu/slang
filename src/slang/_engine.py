@@ -65,7 +65,7 @@ class Engine:
         if unknown:
             return self._finish(fallback, (), "unknown_input", unknown)
 
-        context = self.memory.inference_context(self.policy.context_limit)
+        context = self.memory.context(self.policy.context_limit)
         output: list[str] = []
         predictions: list[Prediction] = []
         for _ in range(self.policy.max_output_tokens + 1):
@@ -75,14 +75,9 @@ class Engine:
             )
             predictions.append(prediction)
             if prediction.selected is None:
-                if (
-                    prediction.input_issue
-                    and prediction.input_issue.reason == "incompatible"
-                ):
-                    self.memory.exclude_input(len(choices))
-                else:
-                    visible = min(len(choices), len(context) - 1)
-                    for issue in prediction.input_issues:
+                visible = min(len(choices), len(context) - 1)
+                for issue in prediction.input_issues:
+                    if issue.alternatives:
                         self.memory.remember_alternatives(
                             visible, issue.position, issue.alternatives
                         )
