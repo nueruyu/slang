@@ -1,5 +1,6 @@
 from ._composition import CompositionProjection
 from ._concept import Concept
+from ._fit import TemporalFit
 from ._matrix import (
     LocalSemanticSpace,
     matching_errors,
@@ -21,6 +22,7 @@ __all__ = [
     "Specificity",
     "TemporalPattern",
     "TemporalElement",
+    "TemporalFit",
     "TemporalSequence",
     "hierarchy_specificity",
     "matching_errors",

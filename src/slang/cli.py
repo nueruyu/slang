@@ -31,6 +31,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run a contextual semantic experiment")
     parser.add_argument("knowledge", type=Path)
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--ambiguity-ratio", type=float, default=InferencePolicy.ambiguity_ratio)
+    parser.add_argument("--conflict-threshold", type=float, default=InferencePolicy.conflict_threshold)
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--context-limit", type=int, default=InferencePolicy.context_limit)
@@ -42,6 +44,8 @@ def main() -> None:
     try:
         policy = InferencePolicy(
             semantic_levels=args.levels,
+            ambiguity_ratio=args.ambiguity_ratio,
+            conflict_threshold=args.conflict_threshold,
             beam_width=args.beam_width,
             context_limit=args.context_limit,
             window_size=args.window_size,
@@ -65,6 +69,7 @@ def main() -> None:
             # SemanticVector coordinates are immutable mappings. Avoid deep-copying them.
             trace = {
                 "termination": result.termination,
+                "input_issue": asdict(result.input_issue) if result.input_issue else None,
                 "unrecognized_words": result.unrecognized_words,
                 "concepts": result.concepts,
                 "predictions": [
@@ -86,6 +91,9 @@ def main() -> None:
                         ],
                         "levels": [asdict(level) for level in prediction.levels],
                         "selected_iteration": prediction.selected_iteration,
+                        "interpretations": [
+                            {**asdict(item), "score": item.score} for item in prediction.interpretations
+                        ],
                         "element_matches": [asdict(item) for item in prediction.element_matches],
                         "refinements": [asdict(item) for item in prediction.refinements],
                     }

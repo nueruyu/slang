@@ -14,6 +14,7 @@ from slang.semantics import (
 )
 
 from ._grounding import _Ancestry, candidate_support, context_support, refine_context
+from ._input import _Interpretations
 from ._pattern_score import score_patterns
 from ._patterns import _PatternIndex
 from ._policy import InferencePolicy
@@ -273,16 +274,17 @@ class Predictor:
         # The requested location is unobserved, even when replacing an input token.
         if position < len(context):
             context = (*context[:position], (), *context[position + 1:])
-        sequences = self._sequences.match(context, position)
-        ids = self._index.retrieve(context, position, self._policy.retrieval_limit, sequences.completions)
-        if not ids:
-            return Prediction((), None, 0, ())
-        retrieved = len(ids)
         lexical_positions = {
             i for i, choices in enumerate(context)
             if any(s.concept_id not in self._symbols.ids for s in choices)
         }
         boundaries = tuple(i for i, choices in enumerate(context) if choices and i not in lexical_positions)
+        sequences = self._sequences.match(context, position, boundaries)
+        ids = self._index.retrieve(context, position, self._policy.retrieval_limit, sequences.completions)
+        if not ids:
+            return Prediction((), None, 0, ())
+        retrieved = len(ids)
+        interpretations = _Interpretations(context, sequences.interpretations)
         requested = self._requested_axes(context[:position])
         temporal_feedback = _TemporalFeedback()
         candidate_feedback: dict[str, float] = {}
@@ -293,6 +295,7 @@ class Predictor:
                 context, position, self._space, self._vectors, self._composition,
                 self._patterns, self._policy, temporal_feedback, excluded,
                 {key: item.importance for key, item in sequences.matches.items()}, boundaries,
+                interpretations.strengths,
             )
 
         hierarchy = build()
@@ -348,7 +351,19 @@ class Predictor:
         refinements = tuple(
             self._refinement_trace(i, evaluation, start) for i, evaluation in enumerate(evaluations)
         )
+        selected = self._select(candidates)
+        issue = None
+        # Only an empty response depends on accepting the current statement.
+        # An answer shared by different senses can still be selected.
+        if selected and selected.concept_id == self._symbols.end:
+            issue = interpretations.issue(
+                levels[-1].clusters, context, position, self._symbols, self._policy,
+            )
+            if issue:
+                selected = None
         return Prediction(
-            candidates, self._select(candidates), retrieved, tuple(traces), refinements, chosen,
+            candidates, selected, retrieved, tuple(traces), refinements, chosen,
             tuple(replace(item, position=item.position + start) for item in sequences.matches.values()),
+            tuple(replace(item, position=item.position + start) for item in sequences.interpretations),
+            issue,
         )

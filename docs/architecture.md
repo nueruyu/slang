@@ -70,8 +70,8 @@ pair format retains its endpoint sharing semantics. Do not mix the formats.
 
 At the declared depth, each element contributes (coordinate fit × lexical
 prior) raised to its importance, using unit prior for the unobserved candidate.
-Lower importance softens partial mismatches. Missing evidence still contributes
-zero. Multiply the factors and the pattern weight. Compute best prefixes and
+Lower importance softens partial mismatches. A missing required coordinate supplies no positive
+completion evidence. Multiply the factors and the pattern weight. Compute best prefixes and
 suffixes around every possible hole in the sequence using dynamic programming.
 This avoids enumerating combinations of senses or alignments. The highest
 matching member supplies the coarse group estimate. Fine scores use only each
@@ -85,8 +85,8 @@ run, but it transfers support only to neighbors in its own run. Missing
 observations do not create a boundary. Clusters spanning multiple lexical
 runs cannot transfer support at that level.
 
-For each observed position and sense, prefix and suffix scores also identify
-the strongest complete sequence occurrence. Its element importance scales
+For each observed position and sense, prefix and suffix alignments also
+identify competing sequence occurrences. Its element importance scales
 that anchor's contribution after the similarity gate. Ties favor the larger
 importance. Composite anchors use the maximum constituent importance.
 Unmatched senses keep unit importance. The CLI trace includes the winning
@@ -98,3 +98,46 @@ order. A singleton can match either child of a binary composition, counting
 the unmatched child as zero. Recurse to observations and cache matrices per
 level and cluster pair for one hierarchy. This affects the next pass's merge
 and option scores. It does not guarantee higher answer accuracy.
+
+### Signed evidence for observed sequence elements
+
+The same ordered sequence can predict a hole and evaluate an observed
+element. The prefix and suffix must match independently of the element
+being assessed. A sequence cannot silently skip a dialogue control.
+The authored gap bounds still apply. Legacy pair patterns retain their
+positive affinity for clustering and completion.
+
+Within a sequence element the expected coordinates form a conjunction.
+For the known subset use the same worst squared error as endpoint
+membership, mapped to signed agreement by subtracting twice that error
+from one. Coverage is the fraction of required axes defined. With no
+comparable coordinate, agreement is undefined and coverage is zero.
+
+For element importance w, signed agreement s and coverage c, pool known
+mass as sum(w * c), signed mass as sum(w * c * s) and total mass as sum(w).
+Sequence agreement is signed mass divided by known mass and sequence
+coverage is known mass divided by total mass. This distinguishes missing
+evidence from opposing evidence that cancels out. Complete positive matches
+compete for anchor importance using signed mass divided by total mass,
+the pattern weight and the importance-adjusted priors.
+
+For each observed sense, compare its own signed score (s * c) weighted
+by the pattern weight and the independently aligned prefix and suffix
+support. Keep the best explanation per sense. Relative positive support
+scales the lexical prior before hierarchy construction. The temporal
+feedback loop can further restrict the resulting strengths. Unobserved
+properties do not make a sense incompatible.
+
+When the first selected response is the end symbol, examine the latest
+input in the selected hierarchy. Abstain if all alternatives at a position
+conflict beyond the configured threshold, or if multiple supported senses
+remain competitive. The ratio compares the competing leaf strength to the
+strongest one. Shared positive coordinates with other words in the same
+input break ties. A nonempty answer can survive an ambiguous input.
+The raw memory retains rejected text and later inference masks its positions.
+
+The CLI exposes `--conflict-threshold` (default 0, strict negative evidence)
+and `--ambiguity-ratio` (default 1, exact ties). Use `--trace` to inspect
+individual signed fits, sequence fits and the decision. This local search
+retains the best prefix and suffix. It does not enumerate globally
+consistent combinations of every lexical interpretation.

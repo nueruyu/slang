@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from ._knowledge import Knowledge
-from .inference import InferencePolicy, Prediction, Predictor
+from .inference import InferencePolicy, InputIssue, Prediction, Predictor
 from .language import tokenize
 from .memory import Memory, certain
 
@@ -14,6 +14,7 @@ class TurnResult:
     predictions: tuple[Prediction, ...]
     termination: Literal["end", "abstained", "limit", "unknown_input"]
     unrecognized_words: tuple[str, ...] = ()
+    input_issue: InputIssue | None = None
 
 
 class Engine:
@@ -39,10 +40,11 @@ class Engine:
         predictions: tuple[Prediction, ...],
         termination: Literal["end", "abstained", "limit", "unknown_input"],
         unknown: tuple[str, ...] = (),
+        issue: InputIssue | None = None,
     ) -> TurnResult:
         self.memory.append_output(concepts, self.knowledge.symbols)
         output = " ".join(self.knowledge.lexicon.realize(key) for key in concepts)
-        return TurnResult(output or None, concepts, predictions, termination, unknown)
+        return TurnResult(output or None, concepts, predictions, termination, unknown, issue)
 
     def interact(self, text: str) -> TurnResult:
         words = tokenize(text)
@@ -53,14 +55,18 @@ class Engine:
         if unknown:
             return self._finish(fallback, (), "unknown_input", unknown)
 
-        context = self.memory.context(self.policy.context_limit)
+        context = self.memory.inference_context(self.policy.context_limit)
         output: list[str] = []
         predictions: list[Prediction] = []
         for _ in range(self.policy.max_output_tokens + 1):
             prediction = self._predictor.predict(context)
             predictions.append(prediction)
             if prediction.selected is None:
-                return self._finish(fallback, tuple(predictions), "abstained")
+                if prediction.input_issue:
+                    self.memory.exclude_input(len(choices))
+                return self._finish(
+                    fallback, tuple(predictions), "abstained", issue=prediction.input_issue,
+                )
             concept = prediction.selected.concept_id
             if concept == self.knowledge.symbols.end:
                 return self._finish(tuple(output), tuple(predictions), "end")

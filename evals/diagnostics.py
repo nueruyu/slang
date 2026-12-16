@@ -1,6 +1,7 @@
 """Report direction and interpretation failures separately from the frozen suite."""
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from slang import Engine, load_knowledge
@@ -52,6 +53,7 @@ def diagnostics() -> dict:
                         "expected": turn["output"],
                         "actual": result.output,
                         "termination": result.termination,
+                        "input_issue": asdict(result.input_issue) if result.input_issue else None,
                         "candidates": [
                             {
                                 "id": c.concept_id,

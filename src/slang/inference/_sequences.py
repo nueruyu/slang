@@ -1,51 +1,81 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 
 from slang.memory import Context
-from slang.semantics import SemanticVector, TemporalSequence
+from slang.semantics import SemanticVector, TemporalFit, TemporalSequence
 
 from ._patterns import endpoint_strength
-from ._result import ElementTrace
+from ._result import ElementTrace, InterpretationTrace
 
 
 @dataclass(frozen=True)
 class _SequenceEvidence:
     completions: dict[str, tuple[float, str]] = field(default_factory=dict)
     matches: dict[tuple[int, str], ElementTrace] = field(default_factory=dict)
+    interpretations: list[InterpretationTrace] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _Path:
+    support: float = 1.0
+    parts: tuple[tuple[TemporalFit, float], ...] = ()
+    prior: float = 1.0
 
 
 def _side(
-    pattern: TemporalSequence, rows: Sequence[dict[int, float]], hole: int, direction: int,
-) -> list[dict[int, float]]:
-    """Best product preceding each observed or missing element in this direction."""
+    pattern: TemporalSequence, rows: Sequence[dict[int, _Path]], hole: int,
+    direction: int, boundaries: set[int],
+) -> list[dict[int, _Path]]:
+    """Align all other elements independently of the sense under evaluation."""
     scores = []
-    previous: dict[int, float] = {}
+    limit = max((max(row, default=0) for row in rows), default=0)
+    max_gap = min(pattern.max_distance, max(hole, limit))
+    previous: dict[int, _Path] = {}
     for index, row in enumerate(rows):
         incoming = {}
-        for pos in (*row, hole):
-            incoming[pos] = max(
-                (value for prev, value in previous.items()
-                 if pattern.min_distance <= direction * (pos - prev) <= pattern.max_distance),
-                default=0.0 if index else 1.0,
-            )
+        for pos in chain(row, (hole,)):
+            if not index:
+                incoming[pos] = _Path()
+                continue
+            # A control can participate explicitly, but cannot be skipped.
+            for gap in range(1, max_gap + 1):
+                prev = pos - gap * direction
+                if prev in previous and gap >= pattern.min_distance:
+                    path = previous[prev]
+                    if pos not in incoming or path.support > incoming[pos].support:
+                        incoming[pos] = path
+                if prev in boundaries:
+                    break
         scores.append(incoming)
-        previous = {pos: value * incoming[pos] for pos, value in row.items() if incoming[pos]}
+        previous = {
+            pos: _Path(
+                value.support * incoming[pos].support, incoming[pos].parts + value.parts,
+                value.prior * incoming[pos].prior,
+            )
+            for pos, value in row.items() if value.support and pos in incoming
+        }
     return scores
 
 
 class _SequenceIndex:
-    """Match observations at the authored resolution before candidate pruning."""
+    """Score a missing element and observed alternatives using the same alignment."""
 
     def __init__(
         self, patterns: Sequence[TemporalSequence],
         projections: Mapping[str, tuple[SemanticVector, ...]], ids: Sequence[str],
     ) -> None:
         self._patterns = patterns
+        self._fits: dict[tuple[str, int], dict[str, TemporalFit]] = {}
         self._matches: dict[tuple[str, int], dict[str, float]] = {}
         self._outputs: dict[tuple[str, int], dict[str, float]] = {}
         eligible = set(ids)
         for pattern in patterns:
             for i, element in enumerate(pattern.elements):
+                self._fits[pattern.id, i] = {
+                    key: fit for key, levels in projections.items()
+                    if (fit := TemporalFit.compare(levels[pattern.depth], element.vector)).coverage
+                }
                 matches = {
                     key: score ** element.importance
                     for key, levels in projections.items()
@@ -56,42 +86,57 @@ class _SequenceIndex:
                     key: matches[key] for key in sorted(eligible & matches.keys())
                 }
 
-    def match(self, context: Context, hole: int) -> _SequenceEvidence:
+    def match(
+        self, context: Context, hole: int, boundaries: tuple[int, ...] = (),
+    ) -> _SequenceEvidence:
         evidence = _SequenceEvidence()
+        controls = set(boundaries)
+        unknown = TemporalFit(None, 0.0)
         for pattern in self._patterns:
             rows = []
             for i, element in enumerate(pattern.elements):
                 matches = self._matches[pattern.id, i]
-                row = {}
+                fits = self._fits[pattern.id, i]
+                row: dict[int, _Path] = {}
                 for pos, choices in enumerate(context):
                     if pos == hole:
                         continue
                     for sense in choices:
-                        match = matches.get(sense.concept_id, 0.0)
-                        if match:
-                            score = match * sense.prior ** element.importance
-                            row[pos] = max(row.get(pos, 0.0), score)
+                        key = sense.concept_id
+                        fit = fits.get(key, unknown)
+                        if not fit.coverage:
+                            continue
+                        prior = sense.prior ** element.importance
+                        strength = matches.get(key, 0.0) * prior
+                        if pos not in row or strength > row[pos].support:
+                            row[pos] = _Path(strength, ((fit, element.importance),), prior)
                 rows.append(row)
-            left = _side(pattern, rows, hole, 1)
-            right = _side(pattern, rows[::-1], hole, -1)[::-1]
+            left = _side(pattern, rows, hole, 1, controls)
+            right = _side(pattern, rows[::-1], hole, -1, controls)[::-1]
             for i, element in enumerate(pattern.elements):
-                support = pattern.weight * left[i][hole] * right[i][hole]
-                if support:
-                    for key, fit in self._outputs[pattern.id, i].items():
-                        score = support * fit
-                        if score > evidence.completions.get(key, (0.0, ""))[0]:
-                            evidence.completions[key] = score, pattern.id
-
-                # A complete occurrence can also inform contextual alignment.
-                # Attach importance only to senses participating in that match.
-                for pos in rows[i]:
-                    support = pattern.weight * left[i][pos] * right[i][pos]
-                    if not support:
+                for pos in sorted(left[i].keys() & right[i].keys()):
+                    prefix, suffix = left[i][pos], right[i][pos]
+                    support = pattern.weight * prefix.support * suffix.support
+                    if pos == hole:
+                        for key, fit in self._outputs[pattern.id, i].items():
+                            score = support * fit
+                            if score > evidence.completions.get(key, (0.0, ""))[0]:
+                                evidence.completions[key] = score, pattern.id
                         continue
                     for sense in context[pos]:
                         key = pos, sense.concept_id
-                        fit = self._matches[pattern.id, i].get(sense.concept_id, 0.0)
-                        score = support * fit * sense.prior ** element.importance
+                        actual_fit = self._fits[pattern.id, i].get(sense.concept_id, unknown)
+                        whole = TemporalFit.combine((
+                            *prefix.parts, (actual_fit, element.importance), *suffix.parts,
+                        ))
+                        evidence.interpretations.append(InterpretationTrace(
+                            pos, sense.concept_id, pattern.id, i, actual_fit, whole,
+                            support, tuple(element.vector.coordinates),
+                        ))
+                        if actual_fit.score <= 0 or whole.score <= 0:
+                            continue
+                        prior = prefix.prior * suffix.prior * sense.prior ** element.importance
+                        score = pattern.weight * prior * whole.score
                         old = evidence.matches.get(key)
                         if score and (old is None or (score, element.importance) > (old.score, old.importance)):
                             evidence.matches[key] = ElementTrace(

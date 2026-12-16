@@ -18,6 +18,8 @@ class InferencePolicy:
     distance_decay: float = 0.96
     feedback_iterations: int = 1
     feedback_weight: float = 0.5
+    conflict_threshold: float = 0.0
+    ambiguity_ratio: float = 1.0
 
     def __post_init__(self) -> None:
         if (
@@ -38,5 +40,7 @@ class InferencePolicy:
             raise ValueError("Feedback iteration count must be nonnegative")
         if not 0.0 <= self.feedback_weight <= 1.0:
             raise ValueError("Feedback weight must be in [0, 1]")
+        if not 0 <= self.conflict_threshold <= 1 or not 0 < self.ambiguity_ratio <= 1:
+            raise ValueError("Invalid conflict threshold or ambiguity ratio")
         if not isfinite(self.ambiguity_margin) or self.ambiguity_margin < 0.0:
             raise ValueError("Ambiguity margin must be finite and nonnegative")

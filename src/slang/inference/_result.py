@@ -1,6 +1,7 @@
 from dataclasses import dataclass
+from typing import Literal
 
-from slang.semantics import SemanticVector
+from slang.semantics import SemanticVector, TemporalFit
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,32 @@ class ElementTrace:
 
 
 @dataclass(frozen=True)
+class InterpretationTrace:
+    position: int
+    concept_id: str
+    pattern: str
+    element: int
+    fit: TemporalFit
+    sequence_fit: TemporalFit
+    support: float
+    axes: tuple[str, ...]
+
+    @property
+    def score(self) -> float:
+        # Other elements establish applicability. A contradicted element
+        # remains negative even when its surrounding cues match perfectly.
+        return self.support * self.fit.score
+
+
+@dataclass(frozen=True)
+class InputIssue:
+    position: int
+    reason: Literal["incompatible", "ambiguous"]
+    axes: tuple[str, ...]
+    alternatives: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Prediction:
     candidates: tuple[ContinuationCandidate, ...]
     selected: ContinuationCandidate | None
@@ -74,6 +101,8 @@ class Prediction:
     refinements: tuple[RefinementTrace, ...] = ()
     selected_iteration: int = 0
     element_matches: tuple[ElementTrace, ...] = ()
+    interpretations: tuple[InterpretationTrace, ...] = ()
+    input_issue: InputIssue | None = None
 
     @property
     def evaluated_groups(self) -> int:
