@@ -426,7 +426,7 @@
         {
           "min_distance": 1,
           "max_distance": 4,
-          "weight": 1
+          "weight": 0.46
         },
         {
           "min_distance": 1,
@@ -462,7 +462,7 @@
         {
           "min_distance": 1,
           "max_distance": 4,
-          "weight": 1
+          "weight": 0.46
         },
         {
           "min_distance": 1,
@@ -499,7 +499,7 @@
         {
           "min_distance": 1,
           "max_distance": 4,
-          "weight": 1
+          "weight": 0.46
         },
         {
           "min_distance": 1,
@@ -537,7 +537,7 @@
         {
           "min_distance": 1,
           "max_distance": 4,
-          "weight": 1
+          "weight": 0.18
         },
         {
           "min_distance": 1,
@@ -575,7 +575,7 @@
         {
           "min_distance": 1,
           "max_distance": 4,
-          "weight": 1
+          "weight": 0.18
         },
         {
           "min_distance": 1,
@@ -613,7 +613,7 @@
         {
           "min_distance": 1,
           "max_distance": 4,
-          "weight": 1
+          "weight": 0.18
         },
         {
           "min_distance": 1,
@@ -648,7 +648,7 @@
         {
           "min_distance": 1,
           "max_distance": 4,
-          "weight": 1
+          "weight": 0.49
         },
         {
           "min_distance": 1,

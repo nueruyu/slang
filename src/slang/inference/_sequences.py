@@ -1,7 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import chain
-from math import prod
 
 from slang.memory import Context
 from slang.semantics import SemanticVector, TemporalFit, TemporalSequence
@@ -18,9 +17,9 @@ class _SequenceEvidence:
 
 @dataclass(frozen=True)
 class _Path:
-    support: float = 1.0
+    support: float = 0.0
     parts: tuple[tuple[TemporalFit, float], ...] = ()
-    prior: float = 1.0
+    prior_mass: float = 0.0
 
 
 def _side(
@@ -52,12 +51,12 @@ def _side(
         scores.append(incoming)
         previous = {
             pos: _Path(
-                value.support * incoming[pos].support,
+                value.support + incoming[pos].support,
                 incoming[pos].parts + value.parts,
-                value.prior * incoming[pos].prior,
+                incoming[pos].prior_mass + value.prior_mass,
             )
             for pos, value in row.items()
-            if value.support and pos in incoming
+            if pos in incoming
         }
     return scores
 
@@ -71,12 +70,12 @@ class _SequenceIndex:
         projections: Mapping[str, tuple[SemanticVector, ...]],
         ids: Sequence[str],
         minimum_agreement: float,
+        specificity: Mapping[str, float],
     ) -> None:
         self._patterns = patterns
         self._minimum_agreement = minimum_agreement
         self._fits: dict[tuple[str, int], dict[str, TemporalFit]] = {}
-        self._matches: dict[tuple[str, int], dict[str, float]] = {}
-        self._outputs: dict[tuple[str, int], dict[str, float]] = {}
+        self._outputs: dict[tuple[str, int], dict[str, TemporalFit]] = {}
         eligible = set(ids)
         for pattern in patterns:
             for i, element in enumerate(pattern.elements):
@@ -85,18 +84,13 @@ class _SequenceIndex:
                     for key, levels in projections.items()
                     if (
                         fit := TemporalFit.compare(
-                            levels[pattern.depth], element.vector
+                            levels[pattern.depth], element.vector, specificity
                         )
                     ).coverage
                 }
-                matches = {
-                    key: fit.membership**element.importance
-                    for key, fit in self._fits[pattern.id, i].items()
-                    if fit.membership > 0
-                }
-                self._matches[pattern.id, i] = matches
                 self._outputs[pattern.id, i] = {
-                    key: matches[key] for key in sorted(eligible & matches.keys())
+                    key: fit for key, fit in self._fits[pattern.id, i].items()
+                    if key in eligible and fit.score > 0
                 }
 
     def match(
@@ -109,10 +103,13 @@ class _SequenceIndex:
         controls = set(boundaries)
         unknown = TemporalFit(None, 0.0)
         for pattern in self._patterns:
-            path_weight = prod(link.weight for link in pattern.links)
+            # Link strength is a confidence scale. Ordered, in-range edges
+            # contribute unit structural fit at their declared importance.
+            mass = sum(link.importance for link in pattern.links)
+            strength = sum(link.weight * link.importance for link in pattern.links) / mass
+            links = (TemporalFit(1, 1), mass)
             rows = []
             for i, element in enumerate(pattern.elements):
-                matches = self._matches[pattern.id, i]
                 fits = self._fits[pattern.id, i]
                 row: dict[int, _Path] = {}
                 for pos, choices in enumerate(context):
@@ -123,11 +120,10 @@ class _SequenceIndex:
                         fit = fits.get(key, unknown)
                         if not fit.coverage:
                             continue
-                        prior = sense.prior**element.importance
-                        strength = matches.get(key, 0.0) * prior
-                        if pos not in row or strength > row[pos].support:
+                        score = fit.score * sense.prior * element.importance
+                        if pos not in row or score > row[pos].support:
                             row[pos] = _Path(
-                                strength, ((fit, element.importance),), prior
+                                score, ((fit, element.importance),), sense.prior * element.importance,
                             )
                 rows.append(row)
             left = _side(pattern, rows, hole, 1, controls)
@@ -135,13 +131,18 @@ class _SequenceIndex:
             for i, element in enumerate(pattern.elements):
                 for pos in sorted(left[i].keys() & right[i].keys()):
                     prefix, suffix = left[i][pos], right[i][pos]
-                    support = path_weight * prefix.support * suffix.support
+                    others = (*prefix.parts, *suffix.parts)
+                    observed = TemporalFit.combine(others)
+                    context_fit = TemporalFit.combine((*others, links))
+                    other_mass = sum(w for _, w in others)
+                    other_priors = prefix.prior_mass + suffix.prior_mass
+                    prior = other_priors / other_mass
+                    support = strength * context_fit.score * prior
                     if pos == hole:
-                        observed = TemporalFit.combine((*prefix.parts, *suffix.parts))
-                        if observed.membership < self._minimum_agreement:
+                        if not observed.score or observed.score < self._minimum_agreement:
                             continue
                         for key, fit in self._outputs[pattern.id, i].items():
-                            score = support * fit
+                            score = support * fit.score
                             if score > evidence.completions.get(key, (0.0, ""))[0]:
                                 evidence.completions[key] = score, pattern.id
                         continue
@@ -152,6 +153,7 @@ class _SequenceIndex:
                         )
                         whole = TemporalFit.combine(
                             (
+                                links,
                                 *prefix.parts,
                                 (actual_fit, element.importance),
                                 *suffix.parts,
@@ -168,16 +170,15 @@ class _SequenceIndex:
                                 whole,
                                 support,
                                 tuple(element.vector.coordinates),
+                                observed,
                             )
                         )
                         if actual_fit.score <= 0 or whole.score <= 0:
                             continue
-                        prior = (
-                            prefix.prior
-                            * suffix.prior
-                            * sense.prior**element.importance
+                        whole_prior = (other_priors + sense.prior * element.importance) / (
+                            other_mass + element.importance
                         )
-                        score = path_weight * prior * whole.score
+                        score = strength * whole.score * whole_prior
                         old = evidence.matches.get(key)
                         if score and (
                             old is None

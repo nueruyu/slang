@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from math import isfinite
 
@@ -7,44 +7,47 @@ from ._vector import SemanticVector
 
 @dataclass(frozen=True)
 class TemporalFit:
-    """Signed agreement conditional on known evidence, and its coverage."""
+    """Agreement conditional on known evidence, and its coverage."""
 
     agreement: float | None
     coverage: float
+    specificity: float = 0.0
 
     def __post_init__(self) -> None:
+        if not 0 <= self.specificity <= 1:
+            raise ValueError("Specificity must be in [0, 1]")
         if not 0 <= self.coverage <= 1 or (self.agreement is None) != (self.coverage == 0):
             raise ValueError("Agreement requires nonzero coverage in (0, 1]")
-        if self.agreement is not None and not -1 <= self.agreement <= 1:
-            raise ValueError("Temporal agreement must be in [-1, 1]")
+        if self.agreement is not None and not 0 <= self.agreement <= 1:
+            raise ValueError("Temporal agreement must be in [0, 1]")
 
     @property
     def score(self) -> float:
         return (self.agreement or 0.0) * self.coverage
 
-    @property
-    def membership(self) -> float:
-        return (self.coverage + self.score) / 2
-
     @classmethod
-    def compare(cls, actual: SemanticVector, expected: SemanticVector) -> "TemporalFit":
-        # Unknown axes reduce coverage, never the observed agreement.
-        errors = [
-            (actual.coordinates[axis] - value) ** 2
-            for axis, value in expected.coordinates.items() if axis in actual.coordinates
-        ]
-        if not errors:
+    def compare(
+        cls, actual: SemanticVector, expected: SemanticVector,
+        weights: Mapping[str, float] | None = None,
+    ) -> "TemporalFit":
+        known = actual.coordinates.keys() & expected.coordinates.keys()
+        if not known:
             return cls(None, 0.0)
-        return cls(1 - 2 * sum(errors) / len(errors), len(errors) / len(expected.coordinates))
+        errors = sum((actual.coordinates[a] - expected.coordinates[a]) ** 2 for a in sorted(known))
+        specificity = sum(weights[a] for a in sorted(known)) / len(known) if weights else 0.0
+        return cls(1 - errors / len(known), len(known) / len(expected.coordinates), specificity)
 
     @classmethod
     def combine(cls, parts: Iterable[tuple["TemporalFit", float]]) -> "TemporalFit":
         """Pool the defined mass once, including partially observed subgroups."""
-        total = known = signed = 0.0
+        total = known = matched = specific = 0.0
         for fit, weight in parts:
             if not isfinite(weight) or weight <= 0:
                 raise ValueError("Expected positive finite importance")
             total += weight
             known += weight * fit.coverage
-            signed += weight * fit.score
-        return cls(signed / known, known / total) if known else cls(None, 0.0)
+            matched += weight * fit.score
+            specific += weight * fit.coverage * fit.specificity
+        if not known:
+            return cls(None, 0.0)
+        return cls(min(1.0, matched / known), known / total, min(1.0, specific / known))

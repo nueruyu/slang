@@ -94,16 +94,14 @@ def test_relation_evidence_survives_both_observation_orders(
 
 @pytest.mark.parametrize(("event", "answer"), [
     ("ball move to b from a", "b"),
-    ("ball move from a", "unknown"),
+    pytest.param("ball move from a", "unknown", marks=_direction),
 ])
-@_direction
 def test_location_is_constrained_by_the_observed_relation(event: str, answer: str) -> None:
     engine = Engine(load_knowledge(_MINIMAL / "knowledge.json"))
     assert engine.interact(event).output is None
     assert engine.interact("ball where?").output == answer
 
 
-@_direction
 def test_reordering_constituents_does_not_change_destination_support() -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
 
@@ -150,10 +148,11 @@ def test_zero_fit_is_observable_independently_of_completion_threshold() -> None:
     prediction = result.predictions[0]
     assert prediction.refinements and prediction.candidates
     blue = next(t for t in prediction.interpretations if t.concept_id == "blue")
-    assert blue.fit.agreement == -1
+    assert blue.fit.agreement == 0
     assert blue.fit.coverage == 0.5
-    assert blue.score == -0.5
-    assert blue.sequence_fit.score == pytest.approx(0.25)
+    assert blue.score == 0
+    assert blue.sequence_fit.score == pytest.approx(2 / 3)
+    assert blue.surroundings.score == 1
     policy = InferencePolicy(minimum_agreement=0.0)
     other = Engine(knowledge, policy=policy).interact("blue move to kitchen")
     assert any(t.concept_id == "blue" and t.fit == blue.fit
@@ -171,9 +170,9 @@ def test_competing_patterns_do_not_veto_a_supported_explanation() -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     result = Engine(knowledge).interact("ball move from a to b")
     traces = result.predictions[0].interpretations
-    assert any(t.concept_id == "from" and t.score < 0 for t in traces)
+    assert any(t.concept_id == "from" and t.score == 0 for t in traces)
     assert any(t.concept_id == "from" and t.score > 0 for t in traces)
-    assert any(t.concept_id == "ball_event" and t.score < 0 for t in traces)
+    assert any(t.concept_id == "ball_event" and t.fit.score == 0.5 for t in traces)
     assert any(t.concept_id == "ball_sphere" and t.score > 0 for t in traces)
     assert result.output is None
 

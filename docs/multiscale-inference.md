@@ -13,10 +13,9 @@ substitution are used by the predictor.
 All patterns use [ordered elements](architecture.md#ordered-temporal-evidence).
 At the declared semantic depth, each known requested coordinate contributes
 one minus its squared error. Missing coordinates contribute zero membership.
-Average these contributions over all requested coordinates. Raise each
-element's membership times its lexical prior to its importance and multiply
-the factors by the product of link weights. The missing position uses unit prior.
-The best aligned completion supplies the base score.
+Use importance-weighted arithmetic means for the elements and links.
+Keep cue coverage, agreement, specificity and association strength separate.
+See the architecture document for the alignment and completion equations.
 
 For clustering, project the elements to the current depth
 and take the strongest transition between successive sequence elements.
@@ -97,13 +96,6 @@ until the observation they support is known. For each reference and supported
 observation, follow retained parent choices through every coarser level.
 Within one region, both children must belong to the same parent option.
 An interpretation with no surviving path contributes no contextual support.
-
-During response generation, retain the input's unit-valued coordinates
-at the first projected level when all senses at a position agree on them.
-At fine resolution, exclude a path when the immediate parent of the
-target explicitly assigns zero to any such coordinate. An absent axis
-leaves the path eligible. This interpretation of unit values as requirements
-is provisional. It applies to the whole response, including continuations.
 
 For each compatible path, multiply the match by the following factors.
 

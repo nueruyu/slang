@@ -21,8 +21,11 @@ class TemporalLink:
     min_distance: int
     max_distance: int
     weight: float
+    importance: float = 1.0
 
     def __post_init__(self) -> None:
+        if not 0 < self.importance <= 1:
+            raise ValueError("Link importance must be in (0, 1]")
         if not 1 <= self.min_distance <= self.max_distance or not 0 < self.weight <= 1:
             raise ValueError("Invalid temporal distance or weight")
 
