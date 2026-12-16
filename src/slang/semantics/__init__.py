@@ -10,10 +10,12 @@ from ._matrix import (
 )
 from ._space import SemanticSpace
 from ._specificity import Specificity, hierarchy_specificity
+from ._statistics import AxisStatistics, axis_statistics
 from ._temporal_pattern import TemporalElement, TemporalLink, TemporalSequence
 from ._vector import SemanticVector
 
 __all__ = [
+    "AxisStatistics",
     "CompositionProjection",
     "Concept",
     "LocalSemanticSpace",
@@ -24,6 +26,7 @@ __all__ = [
     "TemporalFit",
     "TemporalLink",
     "TemporalSequence",
+    "axis_statistics",
     "hierarchy_specificity",
     "matching_errors",
     "project_vectors",

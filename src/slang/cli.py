@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import Engine, load_knowledge
 from .inference import InferencePolicy
+from .semantics import axis_statistics
 
 
 def _build(arguments: list[str]) -> None:
@@ -94,6 +95,13 @@ def main() -> None:
                             }
                             for candidate in prediction.candidates
                         ],
+                        "output_axis_statistics": {
+                            level.depth: {axis: asdict(stats) for axis, stats in axis_statistics(
+                                (engine.knowledge.space.project(item.vector, level.depth), item.score)
+                                for item in prediction.candidates
+                            ).items()}
+                            for level in prediction.levels
+                        },
                         "levels": [asdict(level) for level in prediction.levels],
                         "selected_iteration": prediction.selected_iteration,
                         "interpretations": [
