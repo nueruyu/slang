@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from slang.semantics import SemanticSpace, TemporalPattern
+from slang.semantics import SemanticSpace, TemporalSequence
 
 from ._policy import InferencePolicy
 from ._temporal import (
@@ -22,7 +22,7 @@ class _Alignment:
 
     def __init__(
         self, hierarchy: _Hierarchy, space: SemanticSpace,
-        patterns: Sequence[TemporalPattern], weight: float,
+        patterns: Sequence[TemporalSequence], weight: float,
     ) -> None:
         self._levels = hierarchy.levels
         self._affinities = [
@@ -68,7 +68,7 @@ class _Alignment:
 
 
 def evaluate_temporal_feedback(
-    hierarchy: _Hierarchy, space: SemanticSpace, patterns: Sequence[TemporalPattern],
+    hierarchy: _Hierarchy, space: SemanticSpace, patterns: Sequence[TemporalSequence],
     policy: InferencePolicy,
 ) -> _TemporalFeedback:
     """Evaluate constituent interpretations, not their lossy parent summaries."""

@@ -7,7 +7,6 @@ from .semantics import (
     CompositionProjection,
     Concept,
     SemanticSpace,
-    TemporalPattern,
     TemporalSequence,
 )
 
@@ -18,7 +17,7 @@ class Knowledge:
     lexicon: Lexicon
     symbols: DialogueSymbols
     unknown_response: str
-    temporal_patterns: tuple[TemporalPattern | TemporalSequence, ...]
+    temporal_patterns: tuple[TemporalSequence, ...]
     composition_projection: CompositionProjection = CompositionProjection()
 
     @property

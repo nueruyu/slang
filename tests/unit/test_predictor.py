@@ -3,7 +3,6 @@ from dataclasses import replace
 import pytest
 
 from slang.inference import InferencePolicy, Predictor
-from slang.inference._sequences import _SequenceEvidence
 from slang.inference._temporal import _Cluster, _Hierarchy, _Possibility
 from slang.language import LexicalSense
 from slang.memory import DialogueSymbols, certain
@@ -13,7 +12,6 @@ from slang.semantics import (
     SemanticSpace,
     SemanticVector,
     TemporalElement,
-    TemporalPattern,
     TemporalSequence,
 )
 
@@ -21,7 +19,7 @@ _SYMBOLS = DialogueSymbols("@input", "@output", "@end")
 
 
 def _predictor(
-    *patterns: TemporalPattern | TemporalSequence, policy: InferencePolicy = InferencePolicy(),
+    *patterns: TemporalSequence, policy: InferencePolicy = InferencePolicy(),
     cue_specificity: float | None = None,
 ) -> Predictor:
     concepts = [
@@ -45,10 +43,10 @@ def _predictor(
 
 def _pattern(
     before: str, after: str, *, depth: int = 1, weight: float = 0.9,
-) -> TemporalPattern:
-    return TemporalPattern(
+) -> TemporalSequence:
+    return TemporalSequence(
         f"{before}-{after}", depth,
-        SemanticVector({before: 1.0}), SemanticVector({after: 1.0}),
+        (TemporalElement(SemanticVector({before: 1.0})), TemporalElement(SemanticVector({after: 1.0}))),
         1, 2, weight,
     )
 
@@ -100,7 +98,7 @@ def test_coarse_groups_retain_distinct_fine_candidates() -> None:
     assert result.retrieved == 2
     assert any(set(group.members) == {"red", "blue"} for group in result.levels[0].retained)
     assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
-    assert result.levels[0].retained[0].fine_score == pytest.approx(0.9)
+    assert result.levels[0].retained[0].fine_score == pytest.approx(0.45)
 
 
 def test_retrieval_limit_and_prior_are_respected() -> None:
@@ -171,7 +169,7 @@ def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
                 parents.append(_Cluster(tuple(i for i, _ in sources), (option,), indices))
             levels.append(tuple(parents))
         result = predictor._evaluate(
-            _Hierarchy(tuple(levels)), ("red", "blue"), len(words), set(range(len(words))), {}, _SequenceEvidence(),
+            _Hierarchy(tuple(levels)), ("red", "blue"), len(words), set(range(len(words))), {}, predictor._sequences.match(tuple(certain(w) for w in words), len(words)),
         )
         return result.fine_scores
 
@@ -238,4 +236,33 @@ def test_specificity_scales_final_context_gain_even_for_exact_repetition(specifi
     result = predictor.predict(tuple(certain(word) for word in ("cue", "red", "@input", "cue")))
     red = next(item for item in result.candidates if item.concept_id == "red")
     assert red.context_support == pytest.approx(specificity)
-    assert red.score == pytest.approx(0.5 + 0.5 * specificity)
+    assert red.score == pytest.approx(red.pattern_score * (1 + specificity) / 2)
+
+
+def test_completion_requires_sufficient_observed_membership() -> None:
+    pattern = _pattern("signal", "answer")
+    cue = TemporalElement(SemanticVector({"signal": 1, "other_kind": 1}))
+    partial = replace(pattern, elements=(cue, pattern.elements[-1]))
+    context = (certain("cue"),)
+    assert not _predictor(partial).predict(context).candidates
+    policy = InferencePolicy(minimum_agreement=0.5)
+    result = _predictor(partial, policy=policy).predict(context)
+    assert result.candidates[0].pattern_score == pytest.approx(pattern.weight / 2)
+
+
+def test_cross_boundary_requires_exactly_one_intervening_control() -> None:
+    pattern = replace(_pattern("signal", "answer"), cross_boundary=True, max_distance=4)
+    predictor = _predictor(pattern)
+    cue = (certain("cue"),)
+    assert not predictor.predict(cue).candidates
+    assert predictor.predict((*cue, certain("@output"))).candidates
+    assert not predictor.predict((*cue, certain("@output"), certain("@end"))).candidates
+
+
+def test_context_cannot_promote_a_weak_pattern_above_its_weight() -> None:
+    weight = 0.001
+    predictor = _predictor(_pattern("signal", "answer", weight=weight))
+    result = predictor.predict(tuple(certain(w) for w in ("cue", "red", "@input", "cue")))
+    assert result.candidates[0].context_support > 0
+    assert result.candidates[0].score <= weight
+    assert result.selected is None

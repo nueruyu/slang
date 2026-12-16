@@ -3,9 +3,23 @@
     "id": "interrogative-copula-nominal",
     "depth": 0,
     "elements": [
-      {"vector": {"interrogative": 1}, "importance": 0.5},
-      {"vector": {"copula": 1}, "importance": 0.25},
-      {"vector": {"nominal": 1}}
+      {
+        "vector": {
+          "interrogative": 1
+        },
+        "importance": 0.5
+      },
+      {
+        "vector": {
+          "copula": 1
+        },
+        "importance": 0.25
+      },
+      {
+        "vector": {
+          "nominal": 1
+        }
+      }
     ],
     "min_distance": 1,
     "max_distance": 2,

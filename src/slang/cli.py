@@ -32,7 +32,7 @@ def main() -> None:
     parser.add_argument("knowledge", type=Path)
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--ambiguity-ratio", type=float, default=InferencePolicy.ambiguity_ratio)
-    parser.add_argument("--conflict-threshold", type=float, default=InferencePolicy.conflict_threshold)
+    parser.add_argument("--minimum-agreement", type=float, default=InferencePolicy.minimum_agreement)
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--context-limit", type=int, default=InferencePolicy.context_limit)
@@ -45,7 +45,7 @@ def main() -> None:
         policy = InferencePolicy(
             semantic_levels=args.levels,
             ambiguity_ratio=args.ambiguity_ratio,
-            conflict_threshold=args.conflict_threshold,
+            minimum_agreement=args.minimum_agreement,
             beam_width=args.beam_width,
             context_limit=args.context_limit,
             window_size=args.window_size,
@@ -75,6 +75,11 @@ def main() -> None:
                 "predictions": [
                     {
                         "retrieved": prediction.retrieved,
+                        "input_issues": [asdict(issue) for issue in prediction.input_issues],
+                        "alternatives": [
+                            {"position": pos, "sense": sense, "answer": answer}
+                            for pos, sense, answer in prediction.alternatives
+                        ],
                         "selected": (
                             prediction.selected.concept_id if prediction.selected else None
                         ),

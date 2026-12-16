@@ -10,37 +10,18 @@ substitution are used by the predictor.
 
 ## Temporal knowledge
 
-A pair pattern is a weighted association between two named semantic
-endpoint vectors at a specified semantic depth. The endpoints are ordered
-in time, but the operator works from either side of an unobserved position.
-The distance interval is expressed in original position units, including
-dialogue control symbols. For example, at semantic depth one, an inquiry
-combines communication and grammatical properties; a related entity can
-supply evidence when it has a shared topic property. This is one generic
-association in the authored dataset, not a movement-specific schema.
+All patterns use [ordered elements](architecture.md#ordered-temporal-evidence).
+At the declared semantic depth, each known requested coordinate contributes
+one minus its squared error. Missing coordinates contribute zero membership.
+Average these contributions over all requested coordinates. Raise each
+element's membership times its lexical prior to its importance and multiply
+the factors by the pattern weight. The missing position uses unit prior.
+The best aligned completion supplies the base score. A declared shared
+topic must occur with positive strength throughout the alignment.
 
-For endpoint vector e and actual vector v, use
-
-```text
-membership(v,e) = min_i(1 - error_i)
-error_i = (v_i - e_i)^2 if known, else 1
-```
-
-For a pair of vectors a and b, the compatibility of an applicable pattern is
-
-```text
-weight * membership(a,before) * membership(b,after) * shared(a,b)
-shared(a,b) = max_i(1 - (a_i - b_i)^2) for positive pairs over specified shared axes, or 1 if none
-```
-
-Unknown shared coordinates supply zero positive support. The earlier and
-later endpoints are chosen from actual time order; either endpoint may be
-the hole. The same formula is used in both cases. At coarser semantic depths
-project both endpoint signatures and shared axes. Distinct patterns can
-collapse into approximate equivalents at a coarse resolution.
-
-Ordered sequences use a separate [element matching procedure](architecture.md#ordered-temporal-evidence)
-with per-element importance. Complete matches can also weight context anchors.
+For clustering, project the elements and shared axes to the current depth
+and take the strongest transition between successive sequence elements.
+This local proposal can be evaluated without aligning a whole sequence.
 
 Dialogue completion and uncertainty are ordinary data-defined associations
 with the dialogue/communication axes. They are provisional tendencies, not
@@ -85,9 +66,8 @@ clustering can lose correlations and its representative choices are not exact.
 
 ## Candidate search and contextual support
 
-Index candidate concepts by positive axes at the patterns' native semantic
-depths. Retrieve opposite endpoints of patterns supported by observed
-positions within their distance ranges. Candidate IDs are drawn from the
+Index candidate memberships at each element’s native semantic depth.
+Align observed prefixes and suffixes around each possible hole. Candidate IDs are drawn from the
 lexicon and completion symbol, not from observed outputs. Candidate retrieval
 is bounded; the observed concepts receive priority under the cap, and other
 eligible concepts are still considered. It is approximate and may omit a
@@ -162,10 +142,14 @@ Apply a higher similarity threshold at fine resolution to distinguish
 specific semantic properties.
 
 ```text
-score = p + (1 - p) * g if p > 0 else 0
+score = p * (1 + g) / 2
 ```
 
-All quantities are bounded in [0, 1]. A nonzero abstract association is
+The score is the mean of pattern evidence alone and its product with
+context support. It ranges continuously from p/2 to p. The default
+selection floor is 0.15 on this normalized scale. Direct support from
+distinct senses of one lexical occurrence can accumulate for a common
+target. Repeated observations compete by maximum. A nonzero abstract association is
 required; contextual recurrence modulates its strength rather than replacing
 the association with unrelated evidence. In particular, the engine does
 not copy a specific location by concept ID or maintain a current-location

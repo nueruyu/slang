@@ -3,20 +3,17 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from slang.memory import Context, DialogueSymbols
+from slang.memory import Context, DialogueSymbols, certain
 from slang.semantics import (
     CompositionProjection,
     LocalSemanticSpace,
     SemanticSpace,
     Specificity,
-    TemporalPattern,
     TemporalSequence,
 )
 
 from ._grounding import _Ancestry, candidate_support, context_support, refine_context
 from ._input import _Interpretations
-from ._pattern_score import score_patterns
-from ._patterns import _PatternIndex
 from ._policy import InferencePolicy
 from ._result import (
     ContinuationCandidate,
@@ -83,7 +80,7 @@ class Predictor:
     def __init__(
         self,
         space: SemanticSpace,
-        patterns: Sequence[TemporalPattern | TemporalSequence],
+        patterns: Sequence[TemporalSequence],
         candidate_ids: Sequence[str],
         symbols: DialogueSymbols,
         projection: CompositionProjection,
@@ -92,7 +89,7 @@ class Predictor:
         self._space = space
         self._policy = policy
         self._composition = projection
-        self._patterns = tuple(p for p in patterns if isinstance(p, TemporalPattern))
+        self._patterns = tuple(patterns)
         self._symbols = symbols
         # Only observable concepts enter retrieval and the specificity population.
         # Other concepts remain reachable through their coordinate references.
@@ -104,11 +101,7 @@ class Predictor:
             for key, vector in self._vectors.items()
         }
         self._specificity = Specificity(space, self._projections, policy.semantic_levels)
-        self._index = _PatternIndex(self._patterns, self._projections, candidate_ids)
-        self._sequences = _SequenceIndex(
-            tuple(p for p in patterns if isinstance(p, TemporalSequence)),
-            self._projections, candidate_ids,
-        )
+        self._sequences = _SequenceIndex(self._patterns, self._projections, candidate_ids, policy.minimum_agreement)
 
     def _requested_axes(self, context: Context) -> frozenset[str]:
         """Keep the input's unambiguous requirements throughout its response."""
@@ -156,18 +149,10 @@ class Predictor:
         members = tuple(tuple(group) for group in groups.values())
         representatives = tuple(self._projections[group[0]][depth] for group in members)
 
-        direct, evidence = score_patterns(
-            self._space, self._patterns, clusters, position, representatives,
-            depth, self._policy.window_size,
-        )
-        completions = sequences.completions
-        if completions:
-            sources = list(evidence)
-            for i, group in enumerate(members):
-                for key in group:
-                    if key in completions and completions[key][0] > direct[i]:
-                        direct[i], sources[i] = completions[key]
-            evidence = tuple(sources)
+        winners = [max((sequences.completions.get(key, (0.0, None)) for key in group),
+                       key=lambda pair: pair[0]) for group in members]
+        direct = np.array([w[0] for w in winners])
+        evidence = tuple(w[1] for w in winners)
         support = context_support(
             clusters, active, position, lexical_positions, depth, self._policy, ancestry, boundaries,
             {key: item.importance for key, item in sequences.matches.items()},
@@ -175,7 +160,7 @@ class Predictor:
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.
-        scores = direct + np.where(direct > 0, (1 - direct) * grounding, 0)
+        scores = direct * (1 + grounding) / 2
         ranked = []
         for group, score, base, ground, pattern in zip(
             members, scores, direct, grounding, evidence, strict=True,
@@ -262,7 +247,8 @@ class Predictor:
             len(evaluation.feedback.options),
         )
 
-    def predict(self, context: Context, position: int | None = None) -> Prediction:
+    def predict(self, context: Context, position: int | None = None, *,
+                alternatives: Mapping[int, tuple[str, ...]] | None = None) -> Prediction:
         if position is None:
             position = len(context)
         if not 0 <= position <= len(context):
@@ -280,11 +266,14 @@ class Predictor:
         }
         boundaries = tuple(i for i, choices in enumerate(context) if choices and i not in lexical_positions)
         sequences = self._sequences.match(context, position, boundaries)
-        ids = self._index.retrieve(context, position, self._policy.retrieval_limit, sequences.completions)
+        observed = {s.concept_id for choices in context for s in choices}
+        ids = tuple(sorted(sequences.completions, key=lambda key: (
+            key not in observed, -sequences.completions[key][0], key,
+        ))[:self._policy.retrieval_limit])
         if not ids:
             return Prediction((), None, 0, ())
         retrieved = len(ids)
-        interpretations = _Interpretations(context, sequences.interpretations)
+        interpretations = _Interpretations(context, sequences.interpretations, self._policy)
         requested = self._requested_axes(context[:position])
         temporal_feedback = _TemporalFeedback()
         candidate_feedback: dict[str, float] = {}
@@ -325,13 +314,7 @@ class Predictor:
         chosen = max(range(len(evaluations)), key=lambda i: evaluations[i].quality)
         levels = evaluations[chosen].levels
 
-        candidates = tuple(
-            ContinuationCandidate(
-                group.members[0], self._vectors[group.members[0]],
-                group.score, group.pattern_score, group.support, group.pattern,
-            )
-            for group in levels[-1].retained if group.score > 0
-        )
+        candidates = self._candidates(levels[-1])
         fine_scores = {candidate.concept_id: candidate.score for candidate in candidates}
         traces = []
         for level in levels:
@@ -352,18 +335,66 @@ class Predictor:
             self._refinement_trace(i, evaluation, start) for i, evaluation in enumerate(evaluations)
         )
         selected = self._select(candidates)
-        issue = None
+        issues = ()
         # Only an empty response depends on accepting the current statement.
         # An answer shared by different senses can still be selected.
         if selected and selected.concept_id == self._symbols.end:
-            issue = interpretations.issue(
+            issues = interpretations.issues(
                 levels[-1].clusters, context, position, self._symbols, self._policy,
             )
-            if issue:
+            if issues:
+                selected = None
+        paths = ()
+        if alternatives and selected and selected.concept_id != self._symbols.end:
+            paths = self._alternative_answers(
+                alternatives, levels, context, start, position, lexical_positions,
+                boundaries, requested,
+            )
+            if any(answer != selected.concept_id for _, _, answer in paths):
                 selected = None
         return Prediction(
             candidates, selected, retrieved, tuple(traces), refinements, chosen,
             tuple(replace(item, position=item.position + start) for item in sequences.matches.values()),
             tuple(replace(item, position=item.position + start) for item in sequences.interpretations),
-            issue,
+            issues, paths,
         )
+
+    def _candidates(self, level: _Level) -> tuple[ContinuationCandidate, ...]:
+        return tuple(
+            ContinuationCandidate(
+                group.members[0], self._vectors[group.members[0]],
+                group.score, group.pattern_score, group.support, group.pattern,
+            )
+            for group in level.retained if group.score > 0
+        )
+
+    def _alternative_answers(
+        self, alternatives: Mapping[int, tuple[str, ...]], levels: tuple[_Level, ...],
+        context: Context, start: int, position: int, lexical_positions: set[int],
+        boundaries: tuple[int, ...], requested: frozenset[str],
+    ) -> tuple[tuple[int, str, str | None], ...]:
+        """Test each unresolved sense on the retained frontier, reusing coarse search."""
+        ancestry = None
+        for level in levels[:-1]:
+            ancestry = _Ancestry.descend(level.clusters, ancestry)
+        fine = levels[-1]
+        ids = tuple(group.members[0] for group in fine.retained)
+        paths = []
+        for absolute, senses in alternatives.items():
+            offset = absolute - start
+            if not 0 <= offset < len(context) or offset == position:
+                continue
+            for sense in senses:
+                branch = (*context[:offset], certain(sense), *context[offset + 1:])
+                evidence = self._sequences.match(branch, position, boundaries)
+                leaves = tuple(
+                    replace(node, options=tuple(o for o in node.options if o.sources[0][1] == sense))
+                    if node.positions == (offset,) else node for node in fine.clusters
+                )
+                ranking = self._rank(
+                    ids, leaves, set(fine.active), position, lexical_positions, 0,
+                    {}, ancestry, evidence, boundaries, requested,
+                )
+                choice = self._select(self._candidates(ranking))
+                paths.append((absolute, sense, choice.concept_id if choice else None))
+        return tuple(paths)
