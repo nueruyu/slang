@@ -1,9 +1,12 @@
+from dataclasses import dataclass
+
 import numpy as np
 from numpy.typing import NDArray
 
 from slang.semantics import (
     LocalSemanticSpace,
     SemanticVector,
+    TemporalLink,
     TemporalSequence,
 )
 
@@ -22,20 +25,34 @@ def _endpoint_rows(
     return 1.0 - errors.mean(axis=1)
 
 
-def pattern_affinities(
-    pattern: TemporalSequence,
-    index: int,
-    local: LocalSemanticSpace,
-    before: _FloatArray,
-    after: _FloatArray,
-) -> _FloatArray:
-    """A directed association, used identically on either side of a hole."""
-    left, right = pattern.elements[index:index + 2]
-    return pattern.links[index].weight * np.outer(
-        _endpoint_rows(before, local, left.vector) ** left.importance,
-        _endpoint_rows(after, local, right.vector) ** right.importance,
+@dataclass(frozen=True)
+class _Transition:
+    link: TemporalLink
+    before: _FloatArray
+    after: _FloatArray
+
+    def apply(
+        self, result: _FloatArray, left: slice, right: slice, distances: _FloatArray,
+    ) -> None:
+        before = self.before[left]
+        if not before.any():
+            return
+        valid = (distances >= self.link.min_distance) & (distances <= self.link.max_distance)
+        if valid.any():
+            scores = self.link.weight * np.outer(before, self.after[right][valid])
+            result[:, valid] = np.maximum(result[:, valid], scores)
+
+
+def transitions(
+    pattern: TemporalSequence, local: LocalSemanticSpace, rows: _FloatArray,
+) -> tuple[_Transition, ...]:
+    """Fit each element once per option. Pair matrices remain window-local."""
+    fits = [
+        _endpoint_rows(rows, local, element.vector) ** element.importance
+        for element in pattern.elements
+    ]
+    return tuple(
+        _Transition(link, fits[i], fits[i + 1])
+        for i, link in enumerate(pattern.links)
+        if fits[i].any() and fits[i + 1].any()
     )
-
-
-def pattern_vectors(pattern: TemporalSequence) -> tuple[SemanticVector, ...]:
-    return tuple(e.vector for e in pattern.elements)

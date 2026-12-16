@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from itertools import product
+from itertools import accumulate, product
 
 import numpy as np
 from numpy.typing import NDArray
@@ -16,7 +16,7 @@ from slang.semantics import (
     semantic_affinities,
 )
 
-from ._patterns import pattern_affinities, pattern_vectors
+from ._patterns import _Transition, transitions
 from ._policy import InferencePolicy
 
 _FloatMatrix = NDArray[np.float64]
@@ -104,23 +104,21 @@ class _PairAffinity:
         patterns: Sequence[TemporalSequence], depth: int,
     ) -> None:
         self._clusters = clusters
-        self._patterns = tuple(p.at_depth(space, max(depth, p.depth)) for p in patterns)
-        self._depth = depth
-        self._matrices: dict[int, tuple[LocalSemanticSpace, tuple[_FloatMatrix, ...]]] = {}
-        for target in sorted({depth, *(p.depth for p in self._patterns)}):
-            flat = tuple(o.vector for node in clusters for o in node.options)
+        paths = tuple(p.at_depth(space, max(depth, p.depth)) for p in patterns)
+        self._offsets = tuple(accumulate((len(c.options) for c in clusters), initial=0))
+        self._transitions: list[_Transition] = []
+        flat = tuple(o.vector for node in clusters for o in node.options)
+        for target in sorted({depth, *(p.depth for p in paths)}):
             projected = project_vectors(space, flat, target - depth) if target > depth else flat
-            vectors = []
-            offset = 0
-            for node in clusters:
-                stop = offset + len(node.options)
-                vectors.append(projected[offset:stop])
-                offset = stop
+            patterns_at_depth = [p for p in paths if p.depth == target]
             local = LocalSemanticSpace.from_vectors((
-                *(v for group in vectors for v in group),
-                *(v for p in self._patterns if p.depth == target for v in pattern_vectors(p)),
+                *projected, *(e.vector for p in patterns_at_depth for e in p.elements),
             ))
-            self._matrices[target] = local, tuple(local.encode(group) for group in vectors)
+            rows = local.encode(projected)
+            if target == depth:
+                self._rows = rows
+            for pattern in patterns_at_depth:
+                self._transitions.extend(transitions(pattern, local, rows))
 
     def scores(self, i: int, j: int) -> _FloatMatrix:
         return self.window_scores(i, j, j + 1)[0]
@@ -129,21 +127,17 @@ class _PairAffinity:
         """Batch only the right neighbors in this window, preserving option boundaries."""
         if start >= stop:
             return ()
-        _, rows = self._matrices[self._depth]
-        sizes = [len(row) for row in rows[start:stop]]
-        result = semantic_affinities(rows[i], np.concatenate(rows[start:stop]))
+        offsets = self._offsets
+        left = slice(offsets[i], offsets[i + 1])
+        right = slice(offsets[start], offsets[stop])
+        sizes = [len(node.options) for node in self._clusters[start:stop]]
+        result = semantic_affinities(self._rows[left], self._rows[right])
         distances = np.repeat(
             [abs(self._clusters[i].center - node.center) for node in self._clusters[start:stop]],
             sizes,
         )
-        for pattern in self._patterns:
-            local, projected = self._matrices[pattern.depth]
-            for index, link in enumerate(pattern.links):
-                valid = (distances >= link.min_distance) & (distances <= link.max_distance)
-                if valid.any():
-                    right = np.concatenate(projected[start:stop])[valid]
-                    scores = pattern_affinities(pattern, index, local, projected[i], right)
-                    result[:, valid] = np.maximum(result[:, valid], scores)
+        for transition in self._transitions:
+            transition.apply(result, left, right, distances)
         return tuple(np.split(result, np.cumsum(sizes[:-1], dtype=int), axis=1))
 
 
