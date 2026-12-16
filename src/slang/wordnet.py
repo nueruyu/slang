@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from .semantics import hierarchy_specificity
+from slang.semantic import hierarchy_specificity
 
 __all__ = ["build_wordnet"]
 

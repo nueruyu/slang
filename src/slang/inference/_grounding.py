@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from slang.semantics import (
+from slang.semantic import (
     LocalSemanticSpace,
     SemanticVector,
     Specificity,

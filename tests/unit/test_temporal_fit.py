@@ -47,3 +47,14 @@ def test_specificity_is_independent_of_agreement_and_coverage() -> None:
     ]
     assert broad.score == fine.score == 0.5
     assert TemporalFit.combine([(broad, 1), (fine, 3)]).specificity == pytest.approx(0.7)
+
+
+def test_batch_and_single_pattern_matches_agree() -> None:
+    from slang.semantic import LocalSemanticSpace, SemanticFit, match_rows
+
+    target = SemanticVector({"a": 1, "b": 0.5})
+    rows = (target, SemanticVector({"a": 0}), SemanticVector({"b": 1}), SemanticVector({"c": 1}))
+    local = LocalSemanticSpace.from_vectors(rows)
+    assert match_rows(local.encode(rows), local, target) == pytest.approx(
+        [SemanticFit.compare(row, target).score for row in rows]
+    )

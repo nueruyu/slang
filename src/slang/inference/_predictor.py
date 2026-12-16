@@ -4,13 +4,15 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from slang.memory import Context, DialogueSymbols
-from slang.semantics import (
+from slang.possibility import group_candidates
+from slang.scoring import continuation_score, refine
+from slang.semantic import (
     CompositionProjection,
     LocalSemanticSpace,
     SemanticSpace,
     Specificity,
-    TemporalSequence,
 )
+from slang.temporal import TemporalSequence
 
 from ._grounding import _Ancestry, candidate_support, context_support, refine_context
 from ._input import _Interpretations
@@ -124,11 +126,10 @@ class Predictor:
         local = LocalSemanticSpace.from_vectors((
             *vectors, *(o.vector for node in clusters for o in node.options),
         ))
-        groups: dict[tuple[object, ...], list[str]] = {}
-        for key, row in zip(ids, local.encode(vectors), strict=True):
-            cell = local.quantized_key(row, self._policy.possibility_bins) if depth else (key,)
-            groups.setdefault(cell, []).append(key)
-        members = tuple(tuple(group) for group in groups.values())
+        members = group_candidates(
+            (local.quantized_key(row, self._policy.possibility_bins) if depth else (key,), key)
+            for key, row in zip(ids, local.encode(vectors), strict=True)
+        )
         representatives = tuple(self._projections[group[0]][depth] for group in members)
 
         winners = [max((sequences.completions.get(key, (0.0, None)) for key in group),
@@ -142,21 +143,17 @@ class Predictor:
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.
-        scores = direct * (1 + grounding) / 2
         ranked = []
-        for group, score, base, ground, pattern in zip(
-            members, scores, direct, grounding, evidence, strict=True,
+        for group, base, ground, pattern in zip(
+            members, direct, grounding, evidence, strict=True,
         ):
-            estimate = float(score)
+            estimate = continuation_score(float(base), float(ground))
             if depth and feedback:
                 # Known descendants are assessed using fine evidence. Unvisited
                 # descendants retain their estimates, so a poor detailed result
                 # can reopen an alternative in the next pass.
                 detailed = max(feedback.get(key, estimate) for key in group)
-                estimate = (
-                    (1 - self._policy.feedback_weight) * estimate
-                    + self._policy.feedback_weight * detailed
-                )
+                estimate = refine(estimate, detailed, self._policy.feedback_weight)
             ranked.append(_RankedGroup(group, estimate, float(base), float(ground), pattern))
         ranked.sort(key=lambda group: -group.score)
         retained = ranked[:self._policy.beam_width] if depth else ranked

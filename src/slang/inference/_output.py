@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from math import isfinite
 
-from slang.semantics import SemanticVector, axis_statistics
+from slang.semantic import SemanticVector, axis_statistics
 
 from ._result import ContinuationCandidate, OutputDecision, OutputLevel
 

@@ -4,9 +4,10 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from slang.semantic import axis_statistics
+
 from . import Engine, load_knowledge
 from .inference import InferencePolicy, OutputPolicy
-from .semantics import axis_statistics
 
 
 def _build(arguments: list[str]) -> None:

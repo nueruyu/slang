@@ -6,23 +6,26 @@ import numpy as np
 from numpy.typing import NDArray
 
 from slang.memory import Context
-from slang.semantics import (
+from slang.possibility import diverse_frontier
+from slang.scoring import refine
+from slang.semantic import (
     CompositionProjection,
     LocalSemanticSpace,
     SemanticSpace,
     SemanticVector,
-    TemporalSequence,
     project_vectors,
     semantic_affinities,
 )
+from slang.temporal import Merge as _Merge
+from slang.temporal import MergeKey as _MergeKey
+from slang.temporal import TemporalSequence, Transition, transitions
+from slang.temporal import select_layout as _layout
 
-from ._patterns import _Transition, transitions
 from ._policy import InferencePolicy
 
 _FloatMatrix = NDArray[np.float64]
 _Source = tuple[tuple[int, str], ...]
 _OptionKey = tuple[int, _Source, tuple[tuple[str, float], ...]]
-_MergeKey = tuple[int, tuple[int, ...], tuple[int, ...]]
 
 
 @dataclass(frozen=True)
@@ -56,15 +59,6 @@ class _Cluster:
 
     def distance(self, position: int) -> int:
         return min(abs(i - position) for i in self.positions)
-
-
-@dataclass(frozen=True)
-class _Merge:
-    key: _MergeKey
-    left: int
-    right: int
-    estimate: float
-    score: float
 
 
 @dataclass(frozen=True)
@@ -102,7 +96,7 @@ class _PairAffinity:
         self._clusters = clusters
         paths = tuple(p.at_depth(space, max(depth, p.depth)) for p in patterns)
         self._offsets = tuple(accumulate((len(c.options) for c in clusters), initial=0))
-        self._transitions: list[_Transition] = []
+        self._transitions: list[Transition] = []
         flat = tuple(o.vector for node in clusters for o in node.options)
         for target in sorted({depth, *(p.depth for p in paths)}):
             projected = project_vectors(space, flat, target - depth) if target > depth else flat
@@ -143,17 +137,12 @@ def _group(
     # Preserve different underlying choices even when the projected vectors coincide.
     # Prefer distinct cells before filling the remaining bounded frontier.
     ordered = sorted(options, key=lambda option: -option.strength)
-    groups: dict[tuple[int, ...], list[_Possibility]] = {}
-    for option, row in zip(
-        ordered, local.encode(tuple(option.vector for option in ordered)), strict=True,
-    ):
-        groups.setdefault(local.quantized_key(row, policy.possibility_bins), []).append(option)
-    representatives = [members[0] for members in groups.values()]
-    others = sorted(
-        (option for members in groups.values() for option in members[1:]),
-        key=lambda option: -option.strength,
+    rows = local.encode(tuple(option.vector for option in ordered))
+    return diverse_frontier(
+        ((local.quantized_key(row, policy.possibility_bins), option)
+         for option, row in zip(ordered, rows, strict=True)),
+        policy.beam_width,
     )
-    return tuple((*representatives, *others)[:policy.beam_width])
 
 
 def _apply_feedback(
@@ -186,38 +175,6 @@ def _merge(
         tuple(sorted((*left.positions, *right.positions))),
         _group(options, local, policy), children,
     )
-
-
-def _layout(
-    size: int, candidates: Sequence[_Merge],
-) -> list[_Merge]:
-    """Optimize disjoint adjacent pairs over prefixes, then fill isolated gaps."""
-    adjacent = {p.right: p for p in candidates if p.left + 1 == p.right}
-    totals = [0.0] * (size + 1)
-    chosen = set()
-    for end in range(1, size + 1):
-        totals[end] = totals[end - 1]
-        pair = adjacent.get(end - 1)
-        if pair and totals[pair.left] + pair.score > totals[end]:
-            totals[end] = totals[pair.left] + pair.score
-            chosen.add(end)
-    selected = []
-    end = size
-    while end:
-        if end in chosen:
-            selected.append(adjacent[end - 1])
-            end -= 2
-        else:
-            end -= 1
-    # A nonlocal association may span unused observations. It must never
-    # cross another accepted association or displace a contiguous layout.
-    occupied = {i for p in selected for i in (p.left, p.right)}
-    for p in sorted(candidates, key=lambda p: -p.score):
-        span = range(p.left, p.right + 1)
-        if occupied.isdisjoint(span):
-            selected.append(p)
-            occupied.update(span)
-    return sorted(selected, key=lambda p: p.left)
 
 
 def _coarsen(
@@ -265,9 +222,7 @@ def _coarsen(
             key = depth, left.positions, right.positions
             score = estimate
             if key in feedback.merges:
-                score = (1 - policy.feedback_weight) * estimate + (
-                    policy.feedback_weight * feedback.merges[key]
-                )
+                score = refine(estimate, feedback.merges[key], policy.feedback_weight)
             if estimate >= policy.cluster_threshold or score >= policy.cluster_threshold:
                 proposals.append(_Merge(key, i, j, estimate, score))
 

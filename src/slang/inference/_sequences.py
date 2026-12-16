@@ -1,9 +1,10 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from itertools import chain
 
 from slang.memory import Context
-from slang.semantics import SemanticVector, TemporalFit, TemporalSequence
+from slang.scoring import sequence_support
+from slang.semantic import SemanticFit, SemanticVector
+from slang.temporal import AlignmentPath, TemporalSequence, align_side
 
 from ._result import ElementTrace, InterpretationTrace
 
@@ -13,52 +14,6 @@ class _SequenceEvidence:
     completions: dict[str, tuple[float, str]] = field(default_factory=dict)
     matches: dict[tuple[int, str], ElementTrace] = field(default_factory=dict)
     interpretations: list[InterpretationTrace] = field(default_factory=list)
-
-
-@dataclass(frozen=True)
-class _Path:
-    support: float = 0.0
-    parts: tuple[tuple[TemporalFit, float], ...] = ()
-    prior_mass: float = 0.0
-
-
-def _side(
-    pattern: TemporalSequence,
-    rows: Sequence[dict[int, _Path]],
-    hole: int,
-    direction: int,
-    boundaries: set[int],
-) -> list[dict[int, _Path]]:
-    """Align all other elements independently of the sense under evaluation."""
-    scores = []
-    limit = max((max(row, default=0) for row in rows), default=0)
-    previous: dict[int, _Path] = {}
-    for index, row in enumerate(rows):
-        incoming = {}
-        for pos in chain(row, (hole,)):
-            if not index:
-                incoming[pos] = _Path()
-                continue
-            link = pattern.links[index - 1 if direction == 1 else -index]
-            for gap in range(1, min(link.max_distance, max(hole, limit)) + 1):
-                prev = pos - gap * direction
-                if prev in previous and gap >= link.min_distance:
-                    path = previous[prev]
-                    if pos not in incoming or path.support > incoming[pos].support:
-                        incoming[pos] = path
-                if prev in boundaries:
-                    break
-        scores.append(incoming)
-        previous = {
-            pos: _Path(
-                value.support + incoming[pos].support,
-                incoming[pos].parts + value.parts,
-                incoming[pos].prior_mass + value.prior_mass,
-            )
-            for pos, value in row.items()
-            if pos in incoming
-        }
-    return scores
 
 
 class _SequenceIndex:
@@ -74,8 +29,8 @@ class _SequenceIndex:
     ) -> None:
         self._patterns = patterns
         self._minimum_agreement = minimum_agreement
-        self._fits: dict[tuple[str, int], dict[str, TemporalFit]] = {}
-        self._outputs: dict[tuple[str, int], dict[str, TemporalFit]] = {}
+        self._fits: dict[tuple[str, int], dict[str, SemanticFit]] = {}
+        self._outputs: dict[tuple[str, int], dict[str, SemanticFit]] = {}
         eligible = set(ids)
         for pattern in patterns:
             for i, element in enumerate(pattern.elements):
@@ -83,7 +38,7 @@ class _SequenceIndex:
                     key: fit
                     for key, levels in projections.items()
                     if (
-                        fit := TemporalFit.compare(
+                        fit := SemanticFit.compare(
                             levels[pattern.depth], element.vector, specificity
                         )
                     ).coverage
@@ -101,17 +56,17 @@ class _SequenceIndex:
     ) -> _SequenceEvidence:
         evidence = _SequenceEvidence()
         controls = set(boundaries)
-        unknown = TemporalFit(None, 0.0)
+        unknown = SemanticFit(None, 0.0)
         for pattern in self._patterns:
             # Link strength is a confidence scale. Ordered, in-range edges
             # contribute unit structural fit at their declared importance.
             mass = sum(link.importance for link in pattern.links)
             strength = sum(link.weight * link.importance for link in pattern.links) / mass
-            links = (TemporalFit(1, 1), mass)
+            links = (SemanticFit(1, 1), mass)
             rows = []
             for i, element in enumerate(pattern.elements):
                 fits = self._fits[pattern.id, i]
-                row: dict[int, _Path] = {}
+                row: dict[int, AlignmentPath] = {}
                 for pos, choices in enumerate(context):
                     if pos == hole:
                         continue
@@ -122,22 +77,22 @@ class _SequenceIndex:
                             continue
                         score = fit.score * sense.prior * element.importance
                         if pos not in row or score > row[pos].support:
-                            row[pos] = _Path(
+                            row[pos] = AlignmentPath(
                                 score, ((fit, element.importance),), sense.prior * element.importance,
                             )
                 rows.append(row)
-            left = _side(pattern, rows, hole, 1, controls)
-            right = _side(pattern, rows[::-1], hole, -1, controls)[::-1]
+            left = align_side(pattern, rows, hole, 1, controls)
+            right = align_side(pattern, rows[::-1], hole, -1, controls)[::-1]
             for i, element in enumerate(pattern.elements):
                 for pos in sorted(left[i].keys() & right[i].keys()):
                     prefix, suffix = left[i][pos], right[i][pos]
                     others = (*prefix.parts, *suffix.parts)
-                    observed = TemporalFit.combine(others)
-                    context_fit = TemporalFit.combine((*others, links))
+                    observed = SemanticFit.combine(others)
+                    context_fit = SemanticFit.combine((*others, links))
                     other_mass = sum(w for _, w in others)
                     other_priors = prefix.prior_mass + suffix.prior_mass
                     prior = other_priors / other_mass
-                    support = strength * context_fit.score * prior
+                    support = sequence_support(strength, context_fit, prior)
                     if pos == hole:
                         if not observed.score or observed.score < self._minimum_agreement:
                             continue
@@ -151,7 +106,7 @@ class _SequenceIndex:
                         actual_fit = self._fits[pattern.id, i].get(
                             sense.concept_id, unknown
                         )
-                        whole = TemporalFit.combine(
+                        whole = SemanticFit.combine(
                             (
                                 links,
                                 *prefix.parts,
@@ -178,7 +133,7 @@ class _SequenceIndex:
                         whole_prior = (other_priors + sense.prior * element.importance) / (
                             other_mass + element.importance
                         )
-                        score = strength * whole.score * whole_prior
+                        score = sequence_support(strength, whole, whole_prior)
                         old = evidence.matches.get(key)
                         if score and (
                             old is None

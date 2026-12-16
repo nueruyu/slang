@@ -1,14 +1,11 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from .language import Lexicon
-from .memory import DialogueSymbols
-from .semantics import (
-    CompositionProjection,
-    Concept,
-    SemanticSpace,
-    TemporalSequence,
-)
+from slang.language import Lexicon
+from slang.semantic import CompositionProjection, Concept, SemanticSpace
+from slang.temporal import TemporalSequence
+
+from ._observation import DialogueSymbols
 
 
 @dataclass(frozen=True)

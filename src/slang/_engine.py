@@ -1,10 +1,9 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from ._knowledge import Knowledge
 from .inference import InferencePolicy, Prediction, Predictor
 from .language import tokenize
-from .memory import Memory, certain
+from .memory import Knowledge, Memory, certain
 
 
 @dataclass(frozen=True)

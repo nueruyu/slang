@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from slang.semantics import SemanticVector, TemporalFit
+from slang.semantic import SemanticFit, SemanticVector
 
 
 @dataclass(frozen=True)
@@ -71,12 +71,12 @@ class InterpretationTrace:
     concept_id: str
     pattern: str
     element: int
-    fit: TemporalFit
+    fit: SemanticFit
     depth: int
-    sequence_fit: TemporalFit
+    sequence_fit: SemanticFit
     support: float
     axes: tuple[str, ...]
-    surroundings: TemporalFit
+    surroundings: SemanticFit
 
     @property
     def score(self) -> float:

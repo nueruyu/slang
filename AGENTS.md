@@ -14,9 +14,10 @@
 - Preserve explicit, editable semantic axes, observations and score contributions.
   Do not introduce fixed sentence schemas, special world operations, or
   hand-written answer rules, even as model data. Test general scoring first.
-- Keep numeric operations in semantics, language mappings in language,
-  candidate search in inference, memory operations in memory, and wiring in the
-  engine. Use ordinary functions for stateless computations.
+- Keep vector comparisons in semantic, ordered relations in temporal,
+  candidate grouping in possibility and evidence integration in scoring.
+  Keep search control in inference, mappings in language, knowledge and
+  observations in memory, and wiring in the engine.
 - Distinguish missing coordinates from zero. Do not label uncalibrated scores as
   probabilities or conflate semantic similarity with logical equivalence.
 - Use unit tests for individual operations and integration tests for behavior
