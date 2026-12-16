@@ -1,8 +1,6 @@
 from collections.abc import Sequence
 from types import MappingProxyType
 
-import numpy as np
-
 from ._concept import Concept
 from ._vector import SemanticVector
 
@@ -23,24 +21,22 @@ class SemanticSpace:
             raise ValueError(f"Unknown concept references: {sorted(unknown)}")
 
     def abstract(self, vector: SemanticVector) -> SemanticVector:
-        """Project one hop through positive axis associations using max-product."""
+        """Average defined coordinates using positive parent associations."""
         self.validate(vector)
-        source = tuple(vector.coordinates)
-        parents = sorted({
-            parent
-            for axis in source
-            for parent, strength in self.concepts[axis].vector.coordinates.items()
-            if strength > 0.0
-        })
-        if not parents:
-            return SemanticVector({})
-        weights = np.array([
-            [self.concepts[axis].vector.coordinates.get(parent, 0.0) for axis in source]
-            for parent in parents
-        ])
-        values = np.array([vector.coordinates[axis] for axis in source])
-        projected = np.max(weights * values, axis=1)
-        return SemanticVector(dict(zip(parents, projected.tolist(), strict=True)))
+        return self._project_once(vector, retain_terminal=False)
+
+    def _project_once(self, vector: SemanticVector, *, retain_terminal: bool) -> SemanticVector:
+        totals: dict[str, float] = {}
+        masses: dict[str, float] = {}
+        for axis, value in vector.coordinates.items():
+            links = self.concepts[axis].vector.coordinates
+            if retain_terminal and not any(links.values()):
+                links = {axis: 1.0}
+            for parent, weight in links.items():
+                if weight > 0:
+                    totals[parent] = totals.get(parent, 0.0) + value * weight
+                    masses[parent] = masses.get(parent, 0.0) + weight
+        return SemanticVector({k: total / masses[k] for k, total in totals.items()})
 
     def project_concept(self, concept_id: str, depth: int = 0) -> SemanticVector:
         """Start at the concept itself and follow its properties one hop per level."""
@@ -52,11 +48,7 @@ class SemanticSpace:
             raise ValueError("Projection depth must be nonnegative")
         self.validate(vector)
         for _ in range(depth):
-            coordinates = dict(self.abstract(vector).coordinates)
-            for axis, value in vector.coordinates.items():
-                if not any(self.concepts[axis].vector.coordinates.values()):
-                    coordinates[axis] = max(coordinates.get(axis, 0.0), value)
-            projected = SemanticVector(coordinates)
+            projected = self._project_once(vector, retain_terminal=True)
             if projected == vector:
                 break
             vector = projected

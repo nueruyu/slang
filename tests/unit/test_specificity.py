@@ -71,3 +71,12 @@ def test_generic_reference_only_shares_a_broad_property_with_a_specific_noun() -
     assert index.affinity("it", "cat") == pytest.approx(0.1)
     assert index.direct_weight("it", "cat") == 0.1
     assert index.direct_weight("cat", "cat") == 0.9
+
+
+def test_broad_coincidence_cannot_override_a_finer_conflict() -> None:
+    space = SemanticSpace([_axis("fine", 1), _axis("broad", 0.5), _axis("other", 1)])
+    index = Specificity(space, {
+        "left": (SemanticVector({"fine": 1}), SemanticVector({"broad": 1})),
+        "right": (SemanticVector({"fine": 0, "other": 1}), SemanticVector({"broad": 1})),
+    }, 1)
+    assert index.affinity("left", "right") == 0

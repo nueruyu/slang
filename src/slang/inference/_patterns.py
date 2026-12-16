@@ -40,7 +40,8 @@ def pattern_affinities(
         columns = local.columns(pattern.shared_axes)
         left = np.nan_to_num(before[:, columns], nan=0.0)
         right = np.nan_to_num(after[:, columns], nan=0.0)
-        shared = (left[:, None, :] * right[None, :, :]).max(axis=2)
+        a, b = left[:, None, :], right[None, :, :]
+        shared = np.where((a > 0) & (b > 0), 1 - (a - b) ** 2, 0.0).max(axis=2)
         scores *= shared
     return scores
 

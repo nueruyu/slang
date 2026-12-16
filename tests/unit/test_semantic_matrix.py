@@ -67,3 +67,17 @@ def test_matching_and_relation_errors_preserve_unknowns() -> None:
     np.testing.assert_allclose(matching_errors(rows, target)[:, 0], (0.0, 1.0, 1.0))
     np.testing.assert_allclose(symmetric_errors(rows, rows[:1])[:, 0], (0.0, 0.5, 0.5))
     assert local.quantized_key(rows[0], 4) != local.quantized_key(rows[1], 4)
+
+
+def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
+    space = SemanticSpace([
+        Concept("broad", SemanticVector({})),
+        Concept("low", SemanticVector({"broad": 0.25})),
+        Concept("high", SemanticVector({"broad": 0.75})),
+    ])
+    vectors = (SemanticVector({"low": 1}), SemanticVector({"low": 1, "high": 0}),
+               SemanticVector({}))
+    expected = (SemanticVector({"broad": 1}), SemanticVector({"broad": 0.25}),
+                SemanticVector({}))
+    assert tuple(space.project(v, 1) for v in vectors) == expected
+    assert project_vectors(space, vectors, 1) == expected

@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from slang import load_knowledge
+from slang.semantics import SemanticVector
 
 
 def _write(path: Path, data: object) -> None:
@@ -101,9 +102,9 @@ def test_lexical_concept_can_also_be_a_coordinate(tmp_path: Path) -> None:
     assert "toy" in knowledge.lexicon.concept_ids
     assert "toy_box" not in knowledge.lexicon.concept_ids
     toy = knowledge.concepts["toy"]
-    assert knowledge.space.abstract(knowledge.concepts["toy_box"].vector) == toy.vector
+    assert knowledge.space.abstract(knowledge.concepts["toy_box"].vector) == SemanticVector({"ball": 1.0})
     assert knowledge.space.abstract(toy.vector).coordinates == {
-        key: 0.75 * value for key, value in knowledge.concepts["ball"].vector.coordinates.items()
+        key: 0.75 for key, value in knowledge.concepts["ball"].vector.coordinates.items()
         if value > 0
     }
 

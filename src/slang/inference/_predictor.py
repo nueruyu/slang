@@ -152,9 +152,7 @@ class Predictor:
         )
         grounding = candidate_support(clusters, support, representatives, depth, self._policy)
         # Temporal compatibility is required; similar observations refine it.
-        # Grounding modulates the association's own strength; a weak
-        # temporal tendency must not become strong merely through repetition.
-        scores = direct + (1 - direct) * direct * self._policy.grounding_weight * grounding
+        scores = direct + np.where(direct > 0, (1 - direct) * grounding, 0)
         ranked = []
         for group, score, base, ground, pattern in zip(
             members, scores, direct, grounding, evidence, strict=True,

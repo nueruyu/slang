@@ -15,8 +15,8 @@ def test_abstraction_follows_multiple_axes_and_recurses() -> None:
     levels = space.abstraction_levels(SemanticVector({"object": 0.8, "location": 0.0}))
 
     assert len(levels) == 3
-    assert levels[1].coordinates == {"physical": 0.8, "spatial": 0.4}
-    assert levels[2].coordinates == {"root": 0.8}
+    assert levels[1].coordinates == {"physical": 0.8, "spatial": pytest.approx(0.4 / 1.5)}
+    assert levels[2].coordinates == {"root": pytest.approx((0.8 + 0.5 * 0.4 / 1.5) / 1.5)}
 
 
 def test_unknown_coordinate_is_not_zero() -> None:
@@ -68,6 +68,6 @@ def test_project_preserves_terminal_axes_at_mixed_depths() -> None:
     vector = SemanticVector({"child": 0.8, "other": 0.2})
 
     assert space.project(vector, 0) == vector
-    assert space.project(vector, 1).coordinates == {"parent": 0.8, "other": 0.4}
-    assert space.project(vector, 2).coordinates == {"root": 0.4, "other": 0.4}
+    assert space.project(vector, 1).coordinates == {"parent": 0.8, "other": pytest.approx(0.4)}
+    assert space.project(vector, 2).coordinates == {"root": 0.8, "other": pytest.approx(0.4)}
     assert space.project(vector, 8) == space.project(vector, 2)

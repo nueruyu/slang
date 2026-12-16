@@ -15,7 +15,6 @@ class InferencePolicy:
     ambiguity_margin: float = 1e-9
     cluster_threshold: float = 0.25
     grounding_threshold: float = 0.8
-    grounding_weight: float = 0.85
     distance_decay: float = 0.96
     feedback_iterations: int = 1
     feedback_weight: float = 0.5
@@ -39,7 +38,5 @@ class InferencePolicy:
             raise ValueError("Feedback iteration count must be nonnegative")
         if not 0.0 <= self.feedback_weight <= 1.0:
             raise ValueError("Feedback weight must be in [0, 1]")
-        if not 0.0 <= self.grounding_weight <= 1.0:
-            raise ValueError("Grounding weight must be in [0, 1]")
         if not isfinite(self.ambiguity_margin) or self.ambiguity_margin < 0.0:
             raise ValueError("Ambiguity margin must be finite and nonnegative")
