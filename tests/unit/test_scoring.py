@@ -53,3 +53,26 @@ def test_resolution_blend_respects_information_and_policy_endpoints() -> None:
     assert refine(1, 0, 0.3, 0, 0) == pytest.approx(0.7)
     assert refine(1, 0, 0, 0, 1) == 1
     assert refine(1, 0, 1, 1, 0) == 0
+
+
+def test_unique_properties_reduce_shared_coverage_without_becoming_zero() -> None:
+    chair = SemanticVector({"furniture": 1, "chair": 1})
+    table = SemanticVector({"furniture": 1, "table": 1})
+    weights = {"furniture": 0.2, "chair": 1, "table": 1}
+    local = LocalSemanticSpace.from_vectors([chair, table])
+    rows = local.encode([chair, table])
+    similarity = semantic_affinities(rows, rows, local.relevance(weights))
+    assert similarity[0, 1] == pytest.approx(0.2 / 2.2)
+    assert similarity[1, 0] == similarity[0, 1]
+    assert similarity[0, 0] == pytest.approx(1)
+    assert SemanticFit.compare(chair, table, weights).agreement == 1
+
+
+def test_unary_batch_support_has_the_same_discount_as_scalar_matching() -> None:
+    target = SemanticVector({"property": 0.5})
+    rows = (target, SemanticVector({"property": 0}), SemanticVector({}))
+    local = LocalSemanticSpace.from_vectors(rows)
+    weights = {"property": 0.2}
+    assert match_rows(local.encode(rows), local, target, weights) == pytest.approx(
+        [SemanticFit.compare(row, target, weights).support for row in rows]
+    )

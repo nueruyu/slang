@@ -48,8 +48,12 @@ Projection uses a weighted mean over known coordinates. The local dense NumPy ma
 only relevant vectors and reachable composition/pattern coordinates. Missing
 is NaN, distinct from known zero. Semantic affinity multiplies three terms. On the intersection
 of known axes, compute specificity-weighted positive Jaccard and one minus the
-specificity-weighted mean squared error. Scale their product by the number of comparable axes divided by the
-number known on either side. No positive overlap yields zero. Missing axes
+specificity-weighted mean squared error. Scale their product by the sum of specificity on comparable axes divided by
+the sum on the union of defined axes. This symmetric coverage distinguishes
+two objects with different unique properties even if every shared axis agrees.
+In Spatial World, chair and table share 13 of 15 axes. Their fine affinity
+falls from 0.867 to 0.730. Both still project to identical coarse vectors.
+Directional pattern coverage remains the fraction of requested axes known. No positive overlap yields zero. Missing axes
 reduce coverage. Explicit zero participates in the error and overlap terms.
 Pattern endpoints retain their explicit required-coordinate constraints.
 

@@ -179,10 +179,13 @@ def semantic_affinities(
     mass = np.nansum(np.maximum(a, b) * relevance, axis=2)
     positive = np.divide(common, mass, out=np.zeros_like(common), where=mass > 0)
     known = ~np.isnan(shared)
-    overlap = known.sum(axis=2)
-    union = (~np.isnan(left)).sum(axis=1)[:, None] + (~np.isnan(right)).sum(axis=1) - overlap
+    # A property known on one side only reduces shared evidence in proportion
+    # to its specificity. Never assign a zero coordinate to the other side.
+    overlap = (known * relevance).sum(axis=2)
+    union = ((~np.isnan(left)) @ relevance)[:, None] + (~np.isnan(right)) @ relevance - overlap
+    coverage = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
     agreement = _agreement(a - b, known, relevance)
-    return positive * agreement * overlap / np.maximum(union, 1)
+    return positive * agreement * np.minimum(coverage, 1.0)
 
 
 def _agreement(delta: _FloatMatrix, known: _FloatMatrix, weights: _FloatMatrix) -> _FloatMatrix:
