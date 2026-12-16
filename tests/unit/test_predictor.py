@@ -12,6 +12,7 @@ from slang.semantics import (
     SemanticSpace,
     SemanticVector,
     TemporalElement,
+    TemporalLink,
     TemporalSequence,
 )
 
@@ -32,7 +33,9 @@ def _predictor(
         Concept("cue_kind", SemanticVector({"signal": 1.0}), specificity=cue_specificity),
         *(Concept(name, SemanticVector({f"{name}_kind": 1.0}))
           for name in ("red", "blue", "cue", "other")),
-        *(Concept(name, SemanticVector({})) for name in _SYMBOLS.ids),
+        Concept("boundary", SemanticVector({})),
+        Concept("@output", SemanticVector({"boundary": 1})),
+        *(Concept(name, SemanticVector({})) for name in ("@end", "@input")),
     ]
     return Predictor(
         SemanticSpace(concepts), patterns,
@@ -47,7 +50,7 @@ def _pattern(
     return TemporalSequence(
         f"{before}-{after}", depth,
         (TemporalElement(SemanticVector({before: 1.0})), TemporalElement(SemanticVector({after: 1.0}))),
-        1, 2, weight,
+        (TemporalLink(1, 2, weight),),
     )
 
 
@@ -115,7 +118,7 @@ def test_retrieval_limit_and_prior_are_respected() -> None:
 
 def test_pattern_distance_is_a_data_parameter() -> None:
     with pytest.raises(ValueError, match="Invalid temporal distance"):
-        replace(_pattern("signal", "answer"), min_distance=3)
+        TemporalLink(3, 2, 1)
     predictor = _predictor(_pattern("signal", "answer"))
     assert predictor.predict((certain("cue"), (), ()), position=3).selected is None
 
@@ -187,7 +190,7 @@ def _sequence(importance: float = 1.0) -> TemporalSequence:
             TemporalElement(SemanticVector({"red_kind": 1})),
             TemporalElement(SemanticVector({"blue_kind": 1})),
         ),
-        1, 2, 0.8,
+        (TemporalLink(1, 2, 1), TemporalLink(1, 2, 0.8)),
     )
 
 
@@ -247,15 +250,24 @@ def test_completion_requires_sufficient_observed_membership() -> None:
     assert not _predictor(partial).predict(context).candidates
     policy = InferencePolicy(minimum_agreement=0.5)
     result = _predictor(partial, policy=policy).predict(context)
-    assert result.candidates[0].pattern_score == pytest.approx(pattern.weight / 2)
+    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight / 2)
 
 
-def test_cross_boundary_requires_exactly_one_intervening_control() -> None:
-    pattern = replace(_pattern("signal", "answer"), cross_boundary=True, max_distance=4)
+def test_control_as_an_explicit_element_with_distinct_links() -> None:
+    pattern = TemporalSequence(
+        "dialogue", 0,
+        tuple(TemporalElement(SemanticVector({axis: 1}))
+              for axis in ("cue_kind", "boundary", "red_kind")),
+        (TemporalLink(1, 2, 0.5), TemporalLink(1, 1, 0.8)),
+    )
+    with pytest.raises(ValueError, match="one link"):
+        replace(pattern, links=pattern.links[:1])
     predictor = _predictor(pattern)
     cue = (certain("cue"),)
     assert not predictor.predict(cue).candidates
-    assert predictor.predict((*cue, certain("@output"))).candidates
+    result = predictor.predict((*cue, certain("other"), certain("@output")))
+    assert result.candidates[0].pattern_score == pytest.approx(0.4)
+    assert not predictor.predict((*cue, certain("@output"), certain("other"))).candidates
     assert not predictor.predict((*cue, certain("@output"), certain("@end"))).candidates
 
 

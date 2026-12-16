@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import chain
+from math import prod
 
 from slang.memory import Context
 from slang.semantics import SemanticVector, TemporalFit, TemporalSequence
@@ -20,7 +21,6 @@ class _Path:
     support: float = 1.0
     parts: tuple[tuple[TemporalFit, float], ...] = ()
     prior: float = 1.0
-    keys: tuple[str, ...] = ()
 
 
 def _side(
@@ -33,7 +33,6 @@ def _side(
     """Align all other elements independently of the sense under evaluation."""
     scores = []
     limit = max((max(row, default=0) for row in rows), default=0)
-    max_gap = min(pattern.max_distance, max(hole, limit))
     previous: dict[int, _Path] = {}
     for index, row in enumerate(rows):
         incoming = {}
@@ -41,29 +40,21 @@ def _side(
             if not index:
                 incoming[pos] = _Path()
                 continue
-            # A gap skips exactly one control if requested, otherwise none.
-            crossed = False
-            for gap in range(1, max_gap + 1):
+            link = pattern.links[index - 1 if direction == 1 else -index]
+            for gap in range(1, min(link.max_distance, max(hole, limit)) + 1):
                 prev = pos - gap * direction
-                if (
-                    prev in previous
-                    and gap >= pattern.min_distance
-                    and crossed == pattern.cross_boundary
-                ):
+                if prev in previous and gap >= link.min_distance:
                     path = previous[prev]
                     if pos not in incoming or path.support > incoming[pos].support:
                         incoming[pos] = path
                 if prev in boundaries:
-                    if crossed or not pattern.cross_boundary:
-                        break
-                    crossed = True
+                    break
         scores.append(incoming)
         previous = {
             pos: _Path(
                 value.support * incoming[pos].support,
                 incoming[pos].parts + value.parts,
                 value.prior * incoming[pos].prior,
-                value.keys + incoming[pos].keys,
             )
             for pos, value in row.items()
             if value.support and pos in incoming
@@ -83,7 +74,6 @@ class _SequenceIndex:
     ) -> None:
         self._patterns = patterns
         self._minimum_agreement = minimum_agreement
-        self._projections = projections
         self._fits: dict[tuple[str, int], dict[str, TemporalFit]] = {}
         self._matches: dict[tuple[str, int], dict[str, float]] = {}
         self._outputs: dict[tuple[str, int], dict[str, float]] = {}
@@ -119,6 +109,7 @@ class _SequenceIndex:
         controls = set(boundaries)
         unknown = TemporalFit(None, 0.0)
         for pattern in self._patterns:
+            path_weight = prod(link.weight for link in pattern.links)
             rows = []
             for i, element in enumerate(pattern.elements):
                 matches = self._matches[pattern.id, i]
@@ -136,7 +127,7 @@ class _SequenceIndex:
                         strength = matches.get(key, 0.0) * prior
                         if pos not in row or strength > row[pos].support:
                             row[pos] = _Path(
-                                strength, ((fit, element.importance),), prior, (key,)
+                                strength, ((fit, element.importance),), prior
                             )
                 rows.append(row)
             left = _side(pattern, rows, hole, 1, controls)
@@ -144,27 +135,18 @@ class _SequenceIndex:
             for i, element in enumerate(pattern.elements):
                 for pos in sorted(left[i].keys() & right[i].keys()):
                     prefix, suffix = left[i][pos], right[i][pos]
-                    support = pattern.weight * prefix.support * suffix.support
+                    support = path_weight * prefix.support * suffix.support
                     if pos == hole:
                         observed = TemporalFit.combine((*prefix.parts, *suffix.parts))
                         if observed.membership < self._minimum_agreement:
                             continue
                         for key, fit in self._outputs[pattern.id, i].items():
-                            score = (
-                                support
-                                * fit
-                                * self._shared(
-                                    pattern, (*prefix.keys, key, *suffix.keys)
-                                )
-                            )
+                            score = support * fit
                             if score > evidence.completions.get(key, (0.0, ""))[0]:
                                 evidence.completions[key] = score, pattern.id
                         continue
                     for sense in context[pos]:
                         key = pos, sense.concept_id
-                        shared = self._shared(
-                            pattern, (*prefix.keys, sense.concept_id, *suffix.keys)
-                        )
                         actual_fit = self._fits[pattern.id, i].get(
                             sense.concept_id, unknown
                         )
@@ -184,7 +166,7 @@ class _SequenceIndex:
                                 actual_fit,
                                 pattern.depth,
                                 whole,
-                                support * shared,
+                                support,
                                 tuple(element.vector.coordinates),
                             )
                         )
@@ -195,7 +177,7 @@ class _SequenceIndex:
                             * suffix.prior
                             * sense.prior**element.importance
                         )
-                        score = pattern.weight * prior * whole.score * shared
+                        score = path_weight * prior * whole.score
                         old = evidence.matches.get(key)
                         if score and (
                             old is None
@@ -210,17 +192,3 @@ class _SequenceIndex:
                                 element.importance,
                             )
         return evidence
-
-    def _shared(self, pattern: TemporalSequence, keys: tuple[str, ...]) -> float:
-        """A shared topic requires presence, regardless of coordinate magnitude."""
-        if not pattern.shared_axes:
-            return 1.0
-        return float(
-            any(
-                all(
-                    self._projections[k][pattern.depth].coordinates.get(axis, 0) > 0
-                    for k in keys
-                )
-                for axis in pattern.shared_axes
-            )
-        )

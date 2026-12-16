@@ -21,8 +21,17 @@
         }
       }
     ],
-    "min_distance": 1,
-    "max_distance": 2,
-    "weight": 0.4
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 1
+      },
+      {
+        "min_distance": 1,
+        "max_distance": 2,
+        "weight": 0.4
+      }
+    ]
   }
 ]

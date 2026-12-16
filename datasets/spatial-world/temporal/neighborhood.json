@@ -2,9 +2,6 @@
   {
     "id": "entity-change",
     "depth": 1,
-    "min_distance": 1,
-    "max_distance": 1,
-    "weight": 0.6,
     "elements": [
       {
         "vector": {
@@ -15,15 +12,19 @@
         "vector": {
           "change": 1
         }
+      }
+    ],
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 1,
+        "weight": 0.6
       }
     ]
   },
   {
     "id": "change-relation",
     "depth": 1,
-    "min_distance": 1,
-    "max_distance": 1,
-    "weight": 0.6,
     "elements": [
       {
         "vector": {
@@ -35,14 +36,18 @@
           "relation": 1
         }
       }
+    ],
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 1,
+        "weight": 0.6
+      }
     ]
   },
   {
     "id": "relation-entity",
     "depth": 1,
-    "min_distance": 1,
-    "max_distance": 1,
-    "weight": 0.6,
     "elements": [
       {
         "vector": {
@@ -53,6 +58,13 @@
         "vector": {
           "entity": 1
         }
+      }
+    ],
+    "links": [
+      {
+        "min_distance": 1,
+        "max_distance": 1,
+        "weight": 0.6
       }
     ]
   }

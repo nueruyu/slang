@@ -15,11 +15,10 @@ At the declared semantic depth, each known requested coordinate contributes
 one minus its squared error. Missing coordinates contribute zero membership.
 Average these contributions over all requested coordinates. Raise each
 element's membership times its lexical prior to its importance and multiply
-the factors by the pattern weight. The missing position uses unit prior.
-The best aligned completion supplies the base score. A declared shared
-topic must occur with positive strength throughout the alignment.
+the factors by the product of link weights. The missing position uses unit prior.
+The best aligned completion supplies the base score.
 
-For clustering, project the elements and shared axes to the current depth
+For clustering, project the elements to the current depth
 and take the strongest transition between successive sequence elements.
 This local proposal can be evaluated without aligning a whole sequence.
 

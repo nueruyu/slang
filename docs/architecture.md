@@ -71,18 +71,19 @@ change pattern depths or corpus counts.
 
 Every entry has an ordered `elements` array with at least two objects.
 Each has a `vector` and optional `importance` in (0, 1], defaulting to 1.
-Migrate legacy `before` and `after` vectors to the first and second elements.
-The loader rejects legacy fields. Consecutive gaps use inclusive distance
-bounds and skip no dialogue controls by default. Set `cross_boundary` to
-true for associations across exactly one intervening control per gap.
-A nonempty `shared_axes` list requires at least one listed axis with a
-positive coordinate in every participating concept. The shared topic can
-have different strengths in the two concepts.
+Each adjacent pair has one directed entry in `links` with inclusive
+`min_distance`, `max_distance` and a `weight` in (0, 1]. Gaps cannot skip
+dialogue controls. A path may explicitly match a control as an element.
+For migration, assign the earlier sequence weight to the last link and
+unit strength to preceding links. The authored output marker importance
+of 0.1 is provisional. Its two gaps are independently bounded, so the
+allowed total span can differ from that of the former single gap.
+Topic variants are separate paths with ordinary graded coordinates.
 
 At the declared depth, each element contributes (coordinate fit × lexical
 prior) raised to its importance, using unit prior for the unobserved candidate.
 Lower importance softens partial mismatches. A missing required coordinate supplies no positive
-completion evidence. Multiply the factors and the pattern weight. Compute best prefixes and
+completion evidence. Multiply the factors and the product of link weights. Compute best prefixes and
 suffixes around every possible hole in the sequence using dynamic programming.
 This avoids enumerating combinations of senses or alignments. The highest
 matching member supplies the coarse group estimate. Fine scores use only each
@@ -129,10 +130,10 @@ Sequence agreement is signed mass divided by known mass and sequence
 coverage is known mass divided by total mass. This distinguishes missing
 evidence from opposing evidence that cancels out. Complete positive matches
 compete for anchor importance using signed mass divided by total mass,
-the pattern weight and the importance-adjusted priors.
+the product of link weights and the importance-adjusted priors.
 
 For each observed sense, compare its own signed score (s * c) weighted
-by the pattern weight and the independently aligned prefix and suffix
+by the product of link weights and the independently aligned prefix and suffix
 support. Prefer the finest applicable depth, then the best explanation per sense. Relative positive support
 scales the lexical prior before hierarchy construction. The temporal
 feedback loop can further restrict the resulting strengths. Unobserved

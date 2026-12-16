@@ -36,8 +36,8 @@ distinct IDs with lexical entries under `lexical_concepts`. This replaces
 the earlier split counts of concepts and axes. SpatialWorld has 244 total
 concepts, 102 with lexical entries and three dialogue symbols.
 
-A temporal pattern defines ordered element vectors, semantic depth, minimum
-and maximum distance, weight, and optionally shared_axes. All values are
+A temporal pattern defines ordered element vectors, semantic depth and a link
+with distance bounds and weight per adjacent pair. All values are
 authored provisional coefficients, not learned statistics. Each pattern
 uses the same numerical evaluation and can be edited independently of code.
 The three-space representation is not a fixed sentence template.

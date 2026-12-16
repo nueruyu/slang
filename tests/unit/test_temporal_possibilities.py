@@ -103,10 +103,10 @@ def test_support_requires_one_consistent_parent_interpretation() -> None:
 
 def test_window_preserves_distance_masks_and_unequal_option_counts() -> None:
     from slang.inference._temporal import _PairAffinity
-    from slang.semantics import TemporalElement, TemporalSequence
+    from slang.semantics import TemporalElement, TemporalLink, TemporalSequence
 
     space = SemanticSpace([Concept(name, _vector()) for name in ("a", "b")])
-    pattern = TemporalSequence("near", 0, (TemporalElement(_vector(a=1)), TemporalElement(_vector(b=1))), 1, 1, 0.7)
+    pattern = TemporalSequence("near", 0, (TemporalElement(_vector(a=1)), TemporalElement(_vector(b=1))), (TemporalLink(1, 1, 0.7),))
     a = _Possibility(_vector(a=1), 1, 1, ((0, "a"),))
     b = _Possibility(_vector(b=1), 1, 1, ((1, "b"),))
     nodes = (_Cluster((0,), (a,)), _Cluster((1,), (a, b)), _Cluster((3,), (b,)))
