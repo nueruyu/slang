@@ -131,3 +131,18 @@ interpretation regressions after removing those gates. The original expected
 outputs remain the evaluation targets.
 
 See [Three-space design](three-space-design.md) for design decisions and experiments.
+
+## Output decisions and rendering
+
+`InferencePolicy.output` contains the `OutputPolicy` thresholds, including
+the former top-level `min_similarity` and `ambiguity_margin`. Assess the
+retained fine candidates once per generated position after refinement.
+Keep the full ranking on abstention. The decision exposes the score gap,
+coverage and variance by depth and a rejection reason when applicable.
+
+`Engine.infer` advances memory and returns concepts without rendering.
+`Engine.render` realizes them and can format abstention without changing
+history. `Engine.interact` composes both operations. A predicted uncertainty
+concept remains ordinary vocabulary. A fallback for missing input, an
+abstention or a generation limit contributes only the output boundary to
+memory and never fabricates a lexical observation.

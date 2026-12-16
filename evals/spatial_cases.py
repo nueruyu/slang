@@ -184,3 +184,19 @@ def direction_cases() -> tuple[Case, ...]:
                     ],
                 })
     return tuple(cases)
+
+
+def departure_cases() -> tuple[Case, ...]:
+    """An earlier arrival cannot establish the current location after departure."""
+    return tuple(
+        {
+            "id": f"arrival-departure/{entity}/{place}",
+            "tags": ["arrival-departure"],
+            "turns": [
+                {"text": f"{entity} move to {place}", "output": None},
+                {"text": f"{entity} move from {place}", "output": None},
+                {"text": f"{entity} where?", "output": "unknown"},
+            ],
+        }
+        for entity, place in product(_OBJECTS, _PLACES)
+    )

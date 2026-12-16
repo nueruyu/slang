@@ -209,3 +209,24 @@ def test_output_depends_on_agreement_across_retained_senses(
     engine.interact("mouse is white")
     result = engine.interact(question)
     assert result.output == answer
+
+
+def test_rendering_fallback_does_not_inject_a_predicted_concept() -> None:
+    knowledge = load_knowledge(_MINIMAL / "knowledge.json")
+    engine = Engine(knowledge)
+    result = engine.infer("unrecognized ball")
+    history = engine.memory.context(32)
+    assert result.output is None and result.concepts == ()
+    assert engine.render(result) == "unknown"
+    assert engine.render(result, fallback="Please clarify") == "Please clarify"
+    assert engine.memory.context(32) == history
+    assert all(s.concept_id != knowledge.unknown_response for choices in history for s in choices)
+
+
+def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
+    knowledge = load_knowledge(_MINIMAL / "knowledge.json")
+    engine = Engine(knowledge)
+    result = engine.infer("ball where?")
+    assert result.termination == "end"
+    assert result.concepts == (knowledge.unknown_response,)
+    assert engine.render(result, fallback="Please clarify") == "unknown"

@@ -1,3 +1,4 @@
+from ._output import OutputPolicy
 from ._policy import InferencePolicy
 from ._predictor import Predictor
 from ._result import (
@@ -5,6 +6,8 @@ from ._result import (
     ElementTrace,
     InterpretationTrace,
     MergeTrace,
+    OutputDecision,
+    OutputLevel,
     PossibilityTrace,
     Prediction,
     RefinementTrace,
@@ -17,6 +20,9 @@ __all__ = [
     "InterpretationTrace",
     "InferencePolicy",
     "MergeTrace",
+    "OutputDecision",
+    "OutputLevel",
+    "OutputPolicy",
     "PossibilityTrace",
     "Prediction",
     "Predictor",

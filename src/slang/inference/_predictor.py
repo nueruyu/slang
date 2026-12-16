@@ -18,6 +18,7 @@ from ._policy import InferencePolicy
 from ._result import (
     ContinuationCandidate,
     MergeTrace,
+    OutputDecision,
     PossibilityTrace,
     Prediction,
     RefinementTrace,
@@ -164,18 +165,6 @@ class Predictor:
             tuple(float(weights.max()) for weights in support), len(ranked), tuple(retained),
         )
 
-    def _select(
-        self, candidates: tuple[ContinuationCandidate, ...]
-    ) -> ContinuationCandidate | None:
-        if not candidates or candidates[0].score < self._policy.min_similarity:
-            return None
-        if (
-            len(candidates) > 1
-            and candidates[0].score - candidates[1].score <= self._policy.ambiguity_margin
-        ):
-            return None
-        return candidates[0]
-
     def _evaluate(
         self, hierarchy: _Hierarchy, ids: tuple[str, ...], position: int,
         lexical_positions: set[int], feedback: Mapping[str, float],
@@ -252,7 +241,7 @@ class Predictor:
             key not in observed, -sequences.completions[key][0], key,
         ))[:self._policy.retrieval_limit])
         if not ids:
-            return Prediction((), None, 0, ())
+            return Prediction((), OutputDecision("empty"), 0, ())
         retrieved = len(ids)
         interpretations = _Interpretations(context, sequences.interpretations, self._policy)
         temporal_feedback = _TemporalFeedback()
@@ -314,9 +303,11 @@ class Predictor:
         refinements = tuple(
             self._refinement_trace(i, evaluation, start) for i, evaluation in enumerate(evaluations)
         )
-        selected = self._select(candidates)
+        decision = self._policy.output.assess(
+            candidates, self._projections, self._policy.semantic_levels,
+        )
         return Prediction(
-            candidates, selected, retrieved, tuple(traces), refinements, chosen,
+            candidates, decision, retrieved, tuple(traces), refinements, chosen,
             tuple(replace(item, position=item.position + start) for item in sequences.matches.values()),
             tuple(replace(item, position=item.position + start) for item in sequences.interpretations),
         )
