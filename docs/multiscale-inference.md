@@ -11,8 +11,25 @@ substitution are used by the predictor.
 ## Temporal knowledge
 
 All patterns use [ordered elements](architecture.md#ordered-temporal-evidence).
-At the declared semantic depth, each known requested coordinate contributes
-one minus its squared error. Missing coordinates contribute zero membership.
+For requested axes R and known overlap K, agreement is one minus the
+specificity-weighted mean squared error on K. Coverage is |K| / |R|.
+An empty overlap has undefined agreement and no support. A nonempty
+overlap with zero total specificity uses uniform error weights and reports
+zero specificity. An explicit zero remains an observation.
+
+The threshold uses agreement times coverage. For ranking, scale that
+product by F(s) = 1 - 0.1 (1 - s), where s is the mean specificity on K.
+The endpoint batch uses the same rule. The discount is provisional.
+A 0.5 discount on both the cues and the target let highly specific end
+markers outrank correct answers in the spatial experiment (0/37 correct
+values). Bounding each discount at 0.1 retained 37/37. These experiments
+used the same targets and thresholds. They do not establish an optimum.
+
+An aligned pattern retains the cue fit, target fit, fit including structural
+links, average strength and prior through ranking and output tracing. The
+score is strength times prior times covered fit including links times
+F(cue specificity) times target support. Structural links never determine
+semantic specificity. The same cue and focal factors apply to input senses.
 Use importance-weighted arithmetic means for the elements and links.
 Keep cue coverage, agreement, specificity and association strength separate.
 See the architecture document for the alignment and completion equations.
@@ -30,8 +47,8 @@ universal language laws. There is no fixed response length in the engine.
 Projection uses a weighted mean over known coordinates. The local dense NumPy matrix contains
 only relevant vectors and reachable composition/pattern coordinates. Missing
 is NaN, distinct from known zero. Semantic affinity multiplies three terms. On the intersection
-of known axes, compute positive weighted Jaccard and one minus mean squared
-error. Scale their product by the number of comparable axes divided by the
+of known axes, compute specificity-weighted positive Jaccard and one minus the
+specificity-weighted mean squared error. Scale their product by the number of comparable axes divided by the
 number known on either side. No positive overlap yields zero. Missing axes
 reduce coverage. Explicit zero participates in the error and overlap terms.
 Pattern endpoints retain their explicit required-coordinate constraints.
@@ -102,8 +119,8 @@ For each compatible path, multiply the match by the following factors.
 - distance decay raised to the difference in nonempty lexical run indices
   from the nearest anchor run. Every word in an observation shares this
   factor. Empty runs and consecutive control symbols add no extra penalty.
-- distance decay once per separation
-  across coarser levels (zero within a shared region)
+- one distance penalty if the interpretations occupy separate regions.
+  Repeated projections of that separation do not compound the penalty
 - the weaker root strength divided by the weaker starting strength, so
   inherited strength is not multiplied again at each level
 
@@ -206,9 +223,17 @@ semantic affinity and temporal association operator, preserving their
 native pattern depths. Re-rank evaluated merge proposals with
 
 ```text
-new_estimate = (1 - feedback_weight) * coarse_estimate
-             + feedback_weight * detailed_compatibility
+c = (1 - feedback_weight) * coarse_information
+d = feedback_weight * detailed_information
+new_estimate = (c * coarse_estimate + d * detailed_compatibility) / (c + d)
 ```
+
+Use the original policy interpolation when both masses vanish.
+Vector information is the activation-weighted mean specificity of its
+positive coordinates. Coarse anchor pairs use the weaker vector's
+information. For merge proposals use the weaker side's best available
+information. For output groups use the representative and the best
+visited descendant, each scaled by the corresponding target coverage.
 
 An unevaluated proposal keeps its original estimate. If the next
 configuration repeats one already evaluated, revisit the most overestimated

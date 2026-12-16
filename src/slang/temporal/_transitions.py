@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -37,10 +38,11 @@ class Transition:
 
 def transitions(
     pattern: TemporalSequence, local: LocalSemanticSpace, rows: _FloatArray,
+    weights: Mapping[str, float] | None = None,
 ) -> tuple[Transition, ...]:
     """Fit each element once per option. Pair matrices remain window-local."""
     fits = [
-        match_rows(rows, local, element.vector)
+        match_rows(rows, local, element.vector, weights)
         for element in pattern.elements
     ]
     return tuple(

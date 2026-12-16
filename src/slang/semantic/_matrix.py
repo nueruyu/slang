@@ -4,6 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ._composition import CompositionProjection
+from ._fit import specificity_factor
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
@@ -25,6 +26,9 @@ class LocalSemanticSpace:
     ) -> "LocalSemanticSpace":
         axes = {axis for vector in vectors for axis in vector.coordinates}
         return cls(tuple(projection.expand_axes(axes)))
+
+    def relevance(self, weights: Mapping[str, float] | None) -> _FloatMatrix | None:
+        return None if weights is None else np.array([weights[a] for a in self.axes])
 
     def encode(self, vectors: Sequence[SemanticVector]) -> _FloatMatrix:
         rows = np.full((len(vectors), len(self.axes)), np.nan)
@@ -162,26 +166,53 @@ def fixed_axis_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
     return np.clip((squared + dimensions - overlap) / dimensions, 0.0, 1.0)
 
 
-def semantic_affinities(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
+def semantic_affinities(
+    left: _FloatMatrix, right: _FloatMatrix,
+    relevance: _FloatMatrix | None = None,
+) -> _FloatMatrix:
     """Scale positive agreement on comparable axes by their coverage."""
     a, b = left[:, None, :], right[None, :, :]
-    common = np.nansum(np.minimum(a, b), axis=2)
-    mass = np.nansum(np.maximum(a, b), axis=2)
+    shared = np.minimum(a, b)
+    if relevance is None:
+        relevance = np.ones(left.shape[1])
+    common = np.nansum(shared * relevance, axis=2)
+    mass = np.nansum(np.maximum(a, b) * relevance, axis=2)
     positive = np.divide(common, mass, out=np.zeros_like(common), where=mass > 0)
-    squared, overlap, requested = _distance_terms(left, right)
-    union = (~np.isnan(left)).sum(axis=1)[:, None] + requested[None, :] - overlap
-    # (1 - squared / overlap) * (overlap / union), including empty comparisons.
-    covered_fit = np.maximum(overlap - squared, 0.0) / np.maximum(union, 1.0)
-    return positive * covered_fit
+    known = ~np.isnan(shared)
+    overlap = known.sum(axis=2)
+    union = (~np.isnan(left)).sum(axis=1)[:, None] + (~np.isnan(right)).sum(axis=1) - overlap
+    agreement = _agreement(a - b, known, relevance)
+    return positive * agreement * overlap / np.maximum(union, 1)
+
+
+def _agreement(delta: _FloatMatrix, known: _FloatMatrix, weights: _FloatMatrix) -> _FloatMatrix:
+    mass = (known * weights).sum(axis=-1)
+    errors = np.where(known, np.square(delta), 0.0)
+    uniform = errors.sum(axis=-1) / np.maximum(known.sum(axis=-1), 1)
+    error = np.divide((errors * weights).sum(axis=-1), mass, out=uniform, where=mass > 0)
+    return np.clip(1 - error, 0, 1)
 
 
 def match_rows(
     rows: _FloatMatrix,
     local: LocalSemanticSpace,
     endpoint: SemanticVector,
+    weights: Mapping[str, float] | None = None,
 ) -> _FloatMatrix:
-    target = local.encode((endpoint,))[0]
-    requested = ~np.isnan(target)
-    actual = rows[:, requested]
-    errors = np.where(np.isnan(actual), 1.0, np.square(actual - target[requested]))
-    return 1.0 - errors.mean(axis=1)
+    """Batched SemanticFit.support for a directional pattern endpoint."""
+    axes = tuple(endpoint.coordinates)
+    columns = local.columns(axes)
+    # Most temporal endpoints are unary. The known fraction is either zero or one.
+    if len(axes) == 1:
+        axis = axes[0]
+        actual = rows[:, columns[0]]
+        agreement = 1 - np.square(actual - endpoint.coordinates[axis])
+        factor = specificity_factor(weights[axis]) if weights is not None else 1.0
+        return np.where(np.isnan(actual), 0.0, agreement * factor)
+    actual = rows[:, columns]
+    known = ~np.isnan(actual)
+    target = np.array([endpoint.coordinates[a] for a in axes])
+    relevance = np.array([weights[a] if weights is not None else 1.0 for a in axes])
+    agreement = _agreement(actual - target, known, relevance)
+    # coverage * mean specificity factor, including empty overlaps
+    return agreement * (known * specificity_factor(relevance)).sum(axis=1) / max(1, len(relevance))
