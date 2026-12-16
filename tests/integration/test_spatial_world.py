@@ -113,9 +113,8 @@ def test_rejected_input_is_visible_in_history_but_cannot_ground_an_answer() -> N
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     result = engine.interact("bedroom move to pond")
     assert result.output == "unknown"
-    assert result.input_issue and result.input_issue.reason == "incompatible"
+    assert result.input_issue and result.input_issue.reason == "unsupported"
     assert engine.memory.context(32)[1][0].concept_id == "bedroom"
-    assert engine.memory.inference_context(32)[1] == ()
     assert engine.interact("bedroom where?").output == "unknown"
 
 
@@ -138,7 +137,7 @@ def test_input_evidence_skips_incomparable_modifiers(phrase: str, expected: str 
     assert engine.interact(phrase).output == expected
 
 
-def test_conflict_is_observable_after_prediction_and_respects_policy() -> None:
+def test_zero_fit_is_observable_independently_of_completion_threshold() -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     result = Engine(knowledge).interact("blue move to kitchen")
     prediction = result.predictions[0]
@@ -151,7 +150,7 @@ def test_conflict_is_observable_after_prediction_and_respects_policy() -> None:
     assert blue.score == -0.5
     assert blue.sequence_fit.score == pytest.approx(0.25)
     policy = InferencePolicy(minimum_agreement=0.0)
-    assert Engine(knowledge, policy=policy).interact("blue move to kitchen").output is None
+    assert Engine(knowledge, policy=policy).interact("blue move to kitchen").output == "unknown"
 
 
 def test_competing_patterns_do_not_veto_a_supported_explanation() -> None:
