@@ -178,3 +178,13 @@ with all importances set to one and the authored weights.
 - Ask “where is A?” and check for the single concept X.
 
 These probes exercise distractor resistance within one phrasing family.
+
+## Semantic diagnostics
+
+Run `uv run python -m evals.diagnostics` to record 81 target turns separately
+from the frozen generalization suite. Cross the six entities with the six
+origins in the extended minimal vocabulary. Ask about a move with the
+destination first and about a move stating only the origin. Replay the
+spatial-world challenge histories for five incompatible and four ambiguous
+inputs. The artifact includes first-step scores and termination to distinguish
+a fallback from an explicit uncertainty prediction. Counts are diagnostic.

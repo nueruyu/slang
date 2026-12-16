@@ -75,3 +75,19 @@ def test_scaling_subset_uses_only_the_shared_vocabulary() -> None:
             for word in tokenize(turn["text"]):
                 assert small.lexicon.lookup(word)
                 assert small.lexicon.lookup(word) == large.lexicon.lookup(word)
+
+
+def test_direction_probes_balance_the_same_objects_and_origins():
+    from evals.spatial_cases import direction_cases
+
+    cases = direction_cases()
+    assert len(cases) == len({c["id"] for c in cases}) == 72
+    for reversed_case, partial in zip(cases[::2], cases[1::2], strict=True):
+        statement, question = reversed_case["turns"]
+        entity, _, _, destination, _, origin = statement["text"].split()
+        assert origin != destination
+        assert question["output"] == destination
+        assert partial["turns"] == [
+            {"text": f"{entity} move from {origin}", "output": None},
+            {"text": question["text"], "output": "unknown"},
+        ]
