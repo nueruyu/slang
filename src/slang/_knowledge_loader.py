@@ -42,6 +42,7 @@ class _LinkData(TypedDict):
     min_distance: int
     max_distance: int
     weight: float
+    importance: NotRequired[float]
 
 
 class _PatternData(TypedDict):

@@ -76,11 +76,10 @@ class InterpretationTrace:
     sequence_fit: TemporalFit
     support: float
     axes: tuple[str, ...]
+    surroundings: TemporalFit
 
     @property
     def score(self) -> float:
-        # Other elements establish applicability. A poorly matching element
-        # remains negative even when its surrounding cues match perfectly.
         return self.support * self.fit.score
 
 

@@ -101,7 +101,10 @@ class Predictor:
             for key, vector in self._vectors.items()
         }
         self._specificity = Specificity(space, self._projections, policy.semantic_levels)
-        self._sequences = _SequenceIndex(self._patterns, self._projections, candidate_ids, policy.minimum_agreement)
+        self._sequences = _SequenceIndex(
+            self._patterns, self._projections, candidate_ids, policy.minimum_agreement,
+            self._specificity.weights,
+        )
 
     def _rank(
         self,

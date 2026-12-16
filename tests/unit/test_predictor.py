@@ -201,15 +201,15 @@ def test_sequence_scores_any_missing_position(position: int) -> None:
     result = _predictor(_sequence()).predict(context, position)
     assert result.selected is not None
     assert result.selected.concept_id == words[position]
-    assert result.selected.pattern_score == pytest.approx(0.8)
+    assert result.selected.pattern_score == pytest.approx(0.9)
     assert result.selected.evidence == "sequence"
 
 
 def test_importance_discounts_uncertainty_only_within_its_pattern() -> None:
     context = ((LexicalSense("cue", 0.25), LexicalSense("other", 0.75)), (), certain("red"))
     result = _predictor(_sequence(0.5)).predict(context)
-    assert result.candidates[0].pattern_score == pytest.approx(0.4)
-    assert _predictor(_sequence()).predict(context).candidates[0].pattern_score == pytest.approx(0.2)
+    assert result.candidates[0].pattern_score == pytest.approx(0.9 * (0.25 * 0.5 + 1) / 1.5)
+    assert _predictor(_sequence()).predict(context).candidates[0].pattern_score == pytest.approx(0.9 * 0.625)
     assert not _predictor(_sequence()).predict((certain("cue"), (), (), certain("red"))).candidates
     assert not _predictor(_sequence()).predict((certain("red"), certain("cue"))).candidates
 
@@ -250,7 +250,7 @@ def test_completion_requires_sufficient_observed_membership() -> None:
     assert not _predictor(partial).predict(context).candidates
     policy = InferencePolicy(minimum_agreement=0.5)
     result = _predictor(partial, policy=policy).predict(context)
-    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight / 2)
+    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight * 0.75)
 
 
 def test_control_as_an_explicit_element_with_distinct_links() -> None:
@@ -258,7 +258,7 @@ def test_control_as_an_explicit_element_with_distinct_links() -> None:
         "dialogue", 0,
         tuple(TemporalElement(SemanticVector({axis: 1}))
               for axis in ("cue_kind", "boundary", "red_kind")),
-        (TemporalLink(1, 2, 0.5), TemporalLink(1, 1, 0.8)),
+        (TemporalLink(1, 2, 0.5, importance=0.5), TemporalLink(1, 1, 0.8)),
     )
     with pytest.raises(ValueError, match="one link"):
         replace(pattern, links=pattern.links[:1])
@@ -266,7 +266,7 @@ def test_control_as_an_explicit_element_with_distinct_links() -> None:
     cue = (certain("cue"),)
     assert not predictor.predict(cue).candidates
     result = predictor.predict((*cue, certain("other"), certain("@output")))
-    assert result.candidates[0].pattern_score == pytest.approx(0.4)
+    assert result.candidates[0].pattern_score == pytest.approx((0.5 * 0.5 + 0.8) / 1.5)
     assert not predictor.predict((*cue, certain("@output"), certain("other"))).candidates
     assert not predictor.predict((*cue, certain("@output"), certain("@end"))).candidates
 
@@ -278,3 +278,14 @@ def test_context_cannot_promote_a_weak_pattern_above_its_weight() -> None:
     assert result.candidates[0].context_support > 0
     assert result.candidates[0].score <= weight
     assert result.selected is None
+
+
+def test_surrounding_evidence_is_independent_of_the_focal_sense() -> None:
+    predictor = _predictor(_sequence())
+    alternatives = (LexicalSense("red", 0.2), LexicalSense("other", 0.8))
+    result = predictor.predict((certain("cue"), alternatives, certain("blue")))
+    traces = [t for t in result.interpretations if t.position == 1 and t.element == 1]
+    assert len(traces) == 2
+    assert traces[0].surroundings == traces[1].surroundings
+    assert traces[0].support == traces[1].support == pytest.approx(0.9)
+    assert traces[0].fit != traces[1].fit
