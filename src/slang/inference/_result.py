@@ -84,15 +84,33 @@ class InterpretationTrace:
 
 
 @dataclass(frozen=True)
+class OutputLevel:
+    depth: int
+    coverage: float
+    variance: float
+
+
+@dataclass(frozen=True)
+class OutputDecision:
+    rejection: str | None
+    margin: float | None = None
+    levels: tuple[OutputLevel, ...] = ()
+
+
+@dataclass(frozen=True)
 class Prediction:
     candidates: tuple[ContinuationCandidate, ...]
-    selected: ContinuationCandidate | None
+    decision: OutputDecision
     retrieved: int
     levels: tuple[ResolutionTrace, ...]
     refinements: tuple[RefinementTrace, ...] = ()
     selected_iteration: int = 0
     element_matches: tuple[ElementTrace, ...] = ()
     interpretations: tuple[InterpretationTrace, ...] = ()
+
+    @property
+    def selected(self) -> ContinuationCandidate | None:
+        return self.candidates[0] if self.candidates and self.decision.rejection is None else None
 
     @property
     def evaluated_groups(self) -> int:

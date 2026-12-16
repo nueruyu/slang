@@ -5,7 +5,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import Engine, load_knowledge
-from .inference import InferencePolicy
+from .inference import InferencePolicy, OutputPolicy
 from .semantics import axis_statistics
 
 
@@ -32,6 +32,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run a contextual semantic experiment")
     parser.add_argument("knowledge", type=Path)
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--minimum-coverage", type=float)
+    parser.add_argument("--maximum-variance", type=float)
     parser.add_argument("--minimum-agreement", type=float, default=InferencePolicy.minimum_agreement)
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
@@ -44,6 +46,9 @@ def main() -> None:
     try:
         policy = InferencePolicy(
             semantic_levels=args.levels,
+            output=OutputPolicy(
+                minimum_coverage=args.minimum_coverage, maximum_variance=args.maximum_variance,
+            ),
             minimum_agreement=args.minimum_agreement,
             beam_width=args.beam_width,
             context_limit=args.context_limit,
@@ -73,6 +78,7 @@ def main() -> None:
                 "predictions": [
                     {
                         "retrieved": prediction.retrieved,
+                        "decision": asdict(prediction.decision),
                         "selected": (
                             prediction.selected.concept_id if prediction.selected else None
                         ),

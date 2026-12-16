@@ -202,4 +202,16 @@ For example, two equally weighted candidates with values 0 and 1 have
 mean 0.5, variance 0.25 and full coverage. If the first value is missing,
 mean becomes 1 and variance becomes zero, with coverage 0.5. A small
 variance alone does not establish certainty. These diagnostics describe
-the retained output distribution only. They do not affect selection.
+the retained output distribution only. Output policy can use them at the final selection step.
+
+The `decision` trace records the best score margin and the rejection
+reason. At each depth, report mean coverage across the leading candidate's
+defined axes and the largest conditional variance across all output axes.
+`--minimum-coverage` and `--maximum-variance` optionally reject a continuation
+if any depth fails the limit. Both checks are disabled by default pending
+calibration. These measures do not estimate a joint distribution of input
+interpretations. Low variance on a pruned frontier may be misleading.
+
+The diagnostic suite also reports 36 arrival-departure histories separately.
+The final question should yield uncertainty when a later departure has no
+destination. These histories are outside the frozen 321-dialogue suite.

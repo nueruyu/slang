@@ -1,5 +1,6 @@
 from dataclasses import dataclass
-from math import isfinite
+
+from ._output import OutputPolicy
 
 
 @dataclass(frozen=True)
@@ -11,8 +12,7 @@ class InferencePolicy:
     context_limit: int = 96
     window_size: int = 6
     max_output_tokens: int = 12
-    min_similarity: float = 0.15
-    ambiguity_margin: float = 1e-9
+    output: OutputPolicy = OutputPolicy()
     cluster_threshold: float = 0.25
     grounding_threshold: float = 0.8
     distance_decay: float = 0.96
@@ -34,7 +34,7 @@ class InferencePolicy:
         ):
             raise ValueError("Invalid inference resolution or limits")
         for value in (
-            self.min_similarity, self.cluster_threshold,
+            self.cluster_threshold,
             self.grounding_threshold, self.distance_decay,
         ):
             if not 0.0 < value <= 1.0:
@@ -45,5 +45,3 @@ class InferencePolicy:
             raise ValueError("Feedback weight must be in [0, 1]")
         if not 0 <= self.minimum_agreement <= 1:
             raise ValueError("Invalid minimum agreement")
-        if not isfinite(self.ambiguity_margin) or self.ambiguity_margin < 0.0:
-            raise ValueError("Ambiguity margin must be finite and nonnegative")

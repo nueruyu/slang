@@ -1,12 +1,13 @@
 """Report direction and interpretation failures separately from the frozen suite."""
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from slang import Engine, load_knowledge
 
 from .evaluation import load_cases
-from .spatial_cases import direction_cases, extend_vocabulary
+from .spatial_cases import departure_cases, direction_cases, extend_vocabulary
 
 _SPATIAL = Path("datasets/spatial-world")
 _PROBES = {
@@ -25,7 +26,7 @@ def diagnostics() -> dict:
     cases = [c for c in load_cases(_SPATIAL, "challenge") if c["id"] in _PROBES]
     records = []
     for knowledge, suite in (
-        (extend_vocabulary(base), direction_cases()),
+        (extend_vocabulary(base), direction_cases() + departure_cases()),
         (spatial, cases),
     ):
         for case in suite:
@@ -39,7 +40,7 @@ def diagnostics() -> dict:
                     if turn["output"] != "unknown":
                         raise ValueError(f"Expected rejection probe in {case['id']}")
                 else:
-                    if not i:
+                    if i != len(case["turns"]) - 1:
                         continue
                     group = case["tags"][0]
                 first = result.predictions[0] if result.predictions else None
@@ -52,6 +53,7 @@ def diagnostics() -> dict:
                         "expected": turn["output"],
                         "actual": result.output,
                         "termination": result.termination,
+                        "decision": asdict(first.decision) if first else None,
                         "candidates": [
                             {
                                 "id": c.concept_id,
@@ -73,8 +75,8 @@ def diagnostics() -> dict:
             "correct": sum(r["actual"] == r["expected"] for r in rows),
             "total": len(rows),
         }
-    if len(records) != 81:
-        raise ValueError("Expected 72 direction and nine interpretation probes")
+    if len(records) != 117:
+        raise ValueError("Expected 72 direction, 36 departure and nine interpretation probes")
     return {"summary": summary, "records": records}
 
 

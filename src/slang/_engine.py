@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from ._knowledge import Knowledge
@@ -47,21 +47,30 @@ class Engine:
         unknown: tuple[str, ...] = (),
     ) -> TurnResult:
         self.memory.append_output(concepts, self.knowledge.symbols)
-        output = " ".join(self.knowledge.lexicon.realize(key) for key in concepts)
-        return TurnResult(
-            output or None, concepts, predictions, termination, unknown
-        )
+        return TurnResult(None, concepts, predictions, termination, unknown)
+
+    def render(self, result: TurnResult, *, fallback: str | None = None) -> str | None:
+        """Realize the chosen concepts or supply presentation text for abstention."""
+        if result.termination != "end":
+            if fallback is not None:
+                return fallback
+            return self.knowledge.lexicon.realize(self.knowledge.unknown_response)
+        return " ".join(self.knowledge.lexicon.realize(key) for key in result.concepts) or None
 
     def interact(self, text: str) -> TurnResult:
+        result = self.infer(text)
+        return replace(result, output=self.render(result))
+
+    def infer(self, text: str) -> TurnResult:
+        """Advance the dialogue without injecting fallback text into the observations."""
         words = tokenize(text)
         choices = tuple(self.knowledge.lexicon.lookup(word) for word in words)
         unknown = tuple(
             word for word, senses in zip(words, choices, strict=True) if not senses
         )
         self.memory.append_input(choices, self.knowledge.symbols)
-        fallback = (self.knowledge.unknown_response,)
         if unknown:
-            return self._finish(fallback, (), "unknown_input", unknown)
+            return self._finish((), (), "unknown_input", unknown)
 
         context = self.memory.context(self.policy.context_limit)
         output: list[str] = []
@@ -71,7 +80,7 @@ class Engine:
             predictions.append(prediction)
             if prediction.selected is None:
                 return self._finish(
-                    fallback,
+                    (),
                     tuple(predictions),
                     "abstained",
                 )
@@ -83,4 +92,4 @@ class Engine:
             output.append(concept)
             context = (*context, certain(concept))[-self.policy.context_limit :]
 
-        return self._finish(fallback, tuple(predictions), "limit")
+        return self._finish((), tuple(predictions), "limit")
