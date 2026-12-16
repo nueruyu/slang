@@ -153,3 +153,5 @@ The CLI exposes `--minimum-agreement` (default 0.7, inclusive) and
 input against the agreement rate on defined coordinates, and completion
 cues against membership including coverage. Use `--trace` to inspect
 individual fits, competing senses and their proposed answers.
+
+See [Three-space design](three-space-design.md) for design decisions and experiments.
