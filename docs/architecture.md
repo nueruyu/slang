@@ -139,25 +139,11 @@ scales the lexical prior before hierarchy construction. The temporal
 feedback loop can further restrict the resulting strengths. Unobserved
 properties do not make a sense incompatible.
 
-When the first selected response is the end symbol, examine the latest
-input in the selected hierarchy. Abstain if every sense of a position
-has observed evidence but none has positive signed fit, or if multiple supported senses
-remain competitive. The ratio compares the competing leaf strength to the
-strongest one. Shared positive coordinates with other words in the same
-input break ties. A nonempty answer can survive an ambiguous input.
-Memory retains all observations. Unsupported positions have zero grounding
-strength for this prediction. Later predictions reassess the complete input.
-For ambiguous statements the engine records the
-competing senses at every unresolved position. Before emitting a content
-token it holds each of those positions to one sense at a time, recomputes
-sequence evidence and reranks the retained fine candidates. Disagreement
-or abstention in a branch causes abstention. This reuses the selected
-hierarchy, active regions and candidate frontier. A pruned candidate or
-alternative layout cannot be recovered by this check. It does not search
-joint assignments of several ambiguous words.
-
-The CLI exposes `--minimum-agreement` (default 0.7, inclusive) and
-`--ambiguity-ratio` (default 1, exact ties). The former gates completion cues only. Use `--trace` to inspect
-individual fits, competing senses and their proposed answers.
+All response positions use the same candidate ranking, including the end symbol.
+There is no requested-axis veto, forced zero for weak input, special rejection
+of empty responses, or replay of unresolved senses. Preserve the complete
+observations in memory. Run `python -m evals.diagnostics` for direction and
+interpretation regressions after removing those gates. The original expected
+outputs remain the evaluation targets.
 
 See [Three-space design](three-space-design.md) for design decisions and experiments.

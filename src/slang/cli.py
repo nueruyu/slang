@@ -32,7 +32,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run a contextual semantic experiment")
     parser.add_argument("knowledge", type=Path)
     parser.add_argument("--trace", action="store_true")
-    parser.add_argument("--ambiguity-ratio", type=float, default=InferencePolicy.ambiguity_ratio)
     parser.add_argument("--minimum-agreement", type=float, default=InferencePolicy.minimum_agreement)
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
@@ -45,7 +44,6 @@ def main() -> None:
     try:
         policy = InferencePolicy(
             semantic_levels=args.levels,
-            ambiguity_ratio=args.ambiguity_ratio,
             minimum_agreement=args.minimum_agreement,
             beam_width=args.beam_width,
             context_limit=args.context_limit,
@@ -70,17 +68,11 @@ def main() -> None:
             # SemanticVector coordinates are immutable mappings. Avoid deep-copying them.
             trace = {
                 "termination": result.termination,
-                "input_issue": asdict(result.input_issue) if result.input_issue else None,
                 "unrecognized_words": result.unrecognized_words,
                 "concepts": result.concepts,
                 "predictions": [
                     {
                         "retrieved": prediction.retrieved,
-                        "input_issues": [asdict(issue) for issue in prediction.input_issues],
-                        "alternatives": [
-                            {"position": pos, "sense": sense, "answer": answer}
-                            for pos, sense, answer in prediction.alternatives
-                        ],
                         "selected": (
                             prediction.selected.concept_id if prediction.selected else None
                         ),

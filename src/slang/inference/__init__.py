@@ -3,7 +3,6 @@ from ._predictor import Predictor
 from ._result import (
     ContinuationCandidate,
     ElementTrace,
-    InputIssue,
     InterpretationTrace,
     MergeTrace,
     PossibilityTrace,
@@ -15,7 +14,6 @@ from ._result import (
 __all__ = [
     "ContinuationCandidate",
     "ElementTrace",
-    "InputIssue",
     "InterpretationTrace",
     "InferencePolicy",
     "MergeTrace",
