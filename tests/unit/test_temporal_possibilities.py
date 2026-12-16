@@ -178,3 +178,24 @@ def test_temporal_mean_tracks_each_leaf_and_ignores_absent_coordinates():
     )
     group, = hierarchy.levels[2]
     assert group.options[0].vector.coordinates == {"kind": 1, "detail": 0.25}
+
+
+def test_joint_layout_preserves_local_pairs_against_crossing_similarity():
+    from slang.inference._temporal import _layout, _Merge
+
+    def proposal(i, j, score):
+        return _Merge((1, (i,), (j,)), i, j, score, score)
+
+    outer = [proposal(0, 1, 0.6), proposal(2, 3, 0.6)]
+    competing = [proposal(1, 2, 0.9), proposal(0, 2, 1), proposal(1, 3, 1)]
+    assert _layout(4, [*outer, *competing]) == outer
+
+
+def test_explicit_boundary_blocks_even_identical_cluster_matches():
+    space = SemanticSpace([Concept("axis", _vector())])
+    hierarchy = build_temporal_hierarchy(
+        (certain("x"), certain("boundary"), certain("x")), 3, space,
+        {"x": _vector(axis=1), "boundary": _vector(axis=1)},
+        CompositionProjection(), (), InferencePolicy(), boundaries=(1,),
+    )
+    assert all(len(level) == 3 for level in hierarchy.levels)

@@ -268,7 +268,7 @@ class Predictor:
             return build_temporal_hierarchy(
                 context, position, self._space, self._vectors, self._composition,
                 self._patterns, self._policy, temporal_feedback, excluded,
-                {key: item.importance for key, item in sequences.matches.items()},
+                {key: item.importance for key, item in sequences.matches.items()}, boundaries,
             )
 
         hierarchy = build()

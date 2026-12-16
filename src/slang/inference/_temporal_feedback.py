@@ -81,7 +81,7 @@ def evaluate_temporal_feedback(
             if merge.key[0] != depth + 1:
                 continue
             i, j = merge.left, merge.right
-            detail = float(alignment.scores(depth, i, j).max()) / (1 + (j - i - 1) / policy.window_size)
+            detail = float(alignment.scores(depth, i, j).max())
             feedback.merges[merge.key] = detail
 
         # The same evaluation applies to lexical senses and composed alternatives.
