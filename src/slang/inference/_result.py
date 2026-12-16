@@ -73,6 +73,7 @@ class InterpretationTrace:
     pattern: str
     element: int
     fit: TemporalFit
+    depth: int
     sequence_fit: TemporalFit
     support: float
     axes: tuple[str, ...]
@@ -102,7 +103,12 @@ class Prediction:
     selected_iteration: int = 0
     element_matches: tuple[ElementTrace, ...] = ()
     interpretations: tuple[InterpretationTrace, ...] = ()
-    input_issue: InputIssue | None = None
+    input_issues: tuple[InputIssue, ...] = ()
+    alternatives: tuple[tuple[int, str, str | None], ...] = ()
+
+    @property
+    def input_issue(self) -> InputIssue | None:
+        return self.input_issues[0] if self.input_issues else None
 
     @property
     def evaluated_groups(self) -> int:

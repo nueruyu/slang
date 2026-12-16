@@ -11,7 +11,7 @@ from slang.semantics import (
     LocalSemanticSpace,
     SemanticSpace,
     SemanticVector,
-    TemporalPattern,
+    TemporalSequence,
     project_vectors,
     semantic_affinities,
 )
@@ -101,7 +101,7 @@ class _PairAffinity:
 
     def __init__(
         self, clusters: Sequence[_Cluster], space: SemanticSpace,
-        patterns: Sequence[TemporalPattern], depth: int,
+        patterns: Sequence[TemporalSequence], depth: int,
     ) -> None:
         self._clusters = clusters
         self._patterns = tuple(p.at_depth(space, max(depth, p.depth)) for p in patterns)
@@ -234,7 +234,7 @@ def _coarsen(
     clusters: tuple[_Cluster, ...],
     space: SemanticSpace,
     projection: CompositionProjection,
-    patterns: Sequence[TemporalPattern],
+    patterns: Sequence[TemporalSequence],
     policy: InferencePolicy,
     depth: int,
     feedback: _TemporalFeedback,
@@ -268,7 +268,10 @@ def _coarsen(
             right = nodes[j]
             if any(left.positions[0] <= p <= right.positions[-1] for p in barriers):
                 continue
-            estimate = float(scores.max())
+            available = np.minimum.outer(
+                [o.strength for o in left.options], [o.strength for o in right.options],
+            )
+            estimate = float((scores * available).max())
             key = depth, left.positions, right.positions
             score = estimate
             if key in feedback.merges:
@@ -302,7 +305,7 @@ def build_temporal_hierarchy(
     space: SemanticSpace,
     vectors: Mapping[str, SemanticVector],
     projection: CompositionProjection,
-    patterns: Sequence[TemporalPattern],
+    patterns: Sequence[TemporalSequence],
     policy: InferencePolicy,
     feedback: _TemporalFeedback | None = None,
     excluded: set[_MergeKey] | None = None,

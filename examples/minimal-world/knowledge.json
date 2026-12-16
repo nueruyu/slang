@@ -332,52 +332,63 @@
     {
       "id": "empty-output",
       "depth": 0,
-      "before": {
-        "boundary_output": 1
-      },
-      "after": {
-        "boundary_end": 1
-      },
       "min_distance": 1,
       "max_distance": 1,
-      "weight": 0.44
+      "weight": 0.44,
+      "elements": [
+        {
+          "vector": {
+            "boundary_output": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_end": 1
+          }
+        }
+      ]
     },
     {
       "id": "entity-completion",
       "depth": 1,
-      "before": {
-        "entity": 1
-      },
-      "after": {
-        "boundary_end": 1
-      },
       "min_distance": 1,
       "max_distance": 1,
-      "weight": 0.99
+      "weight": 0.99,
+      "elements": [
+        {
+          "vector": {
+            "entity": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_end": 1
+          }
+        }
+      ]
     },
     {
       "id": "uncertainty-completion",
       "depth": 1,
-      "before": {
-        "uncertainty": 1
-      },
-      "after": {
-        "boundary_end": 1
-      },
       "min_distance": 1,
       "max_distance": 1,
-      "weight": 0.99
+      "weight": 0.99,
+      "elements": [
+        {
+          "vector": {
+            "uncertainty": 1
+          }
+        },
+        {
+          "vector": {
+            "boundary_end": 1
+          }
+        }
+      ]
     },
     {
       "id": "inquiry-entity",
       "depth": 1,
-      "before": {
-        "speech_act": 1,
-        "grammar": 1
-      },
-      "after": {
-        "entity": 1
-      },
       "min_distance": 2,
       "max_distance": 5,
       "weight": 0.46,
@@ -385,19 +396,25 @@
         "spatial",
         "entity",
         "change"
-      ]
+      ],
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1
+          }
+        },
+        {
+          "vector": {
+            "entity": 1
+          }
+        }
+      ],
+      "cross_boundary": true
     },
     {
       "id": "inquiry-elaboration",
       "depth": 1,
-      "before": {
-        "speech_act": 1,
-        "grammar": 1
-      },
-      "after": {
-        "speech_act": 1,
-        "grammar": 1
-      },
       "min_distance": 2,
       "max_distance": 5,
       "weight": 0.18,
@@ -405,60 +422,100 @@
         "spatial",
         "entity",
         "change"
-      ]
+      ],
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1
+          }
+        },
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1
+          }
+        }
+      ],
+      "cross_boundary": true
     },
     {
       "id": "inquiry-uncertainty",
       "depth": 1,
-      "before": {
-        "speech_act": 1,
-        "grammar": 1
-      },
-      "after": {
-        "uncertainty": 1
-      },
       "min_distance": 2,
       "max_distance": 5,
-      "weight": 0.49
+      "weight": 0.49,
+      "elements": [
+        {
+          "vector": {
+            "speech_act": 1,
+            "grammar": 1
+          }
+        },
+        {
+          "vector": {
+            "uncertainty": 1
+          }
+        }
+      ],
+      "cross_boundary": true
     },
     {
       "id": "entity-change",
       "depth": 1,
-      "before": {
-        "entity": 1
-      },
-      "after": {
-        "change": 1
-      },
       "min_distance": 1,
       "max_distance": 1,
-      "weight": 0.6
+      "weight": 0.6,
+      "elements": [
+        {
+          "vector": {
+            "entity": 1
+          }
+        },
+        {
+          "vector": {
+            "change": 1
+          }
+        }
+      ]
     },
     {
       "id": "change-relation",
       "depth": 1,
-      "before": {
-        "change": 1
-      },
-      "after": {
-        "relation": 1
-      },
       "min_distance": 1,
       "max_distance": 1,
-      "weight": 0.6
+      "weight": 0.6,
+      "elements": [
+        {
+          "vector": {
+            "change": 1
+          }
+        },
+        {
+          "vector": {
+            "relation": 1
+          }
+        }
+      ]
     },
     {
       "id": "relation-entity",
       "depth": 1,
-      "before": {
-        "relation": 1
-      },
-      "after": {
-        "entity": 1
-      },
       "min_distance": 1,
       "max_distance": 1,
-      "weight": 0.6
+      "weight": 0.6,
+      "elements": [
+        {
+          "vector": {
+            "relation": 1
+          }
+        },
+        {
+          "vector": {
+            "entity": 1
+          }
+        }
+      ]
     }
   ]
 }

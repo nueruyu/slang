@@ -11,7 +11,6 @@ from .semantics import (
     SemanticSpace,
     SemanticVector,
     TemporalElement,
-    TemporalPattern,
     TemporalSequence,
 )
 
@@ -41,9 +40,8 @@ class _ElementData(TypedDict):
 class _PatternData(TypedDict):
     id: str
     depth: int
-    before: NotRequired[dict[str, float]]
-    after: NotRequired[dict[str, float]]
-    elements: NotRequired[list[_ElementData]]
+    elements: list[_ElementData]
+    cross_boundary: NotRequired[bool]
     min_distance: int
     max_distance: int
     weight: float
@@ -207,18 +205,13 @@ def load_knowledge(path: str | Path) -> Knowledge:
     )
 
 
-def _pattern(item: _PatternData) -> TemporalPattern | TemporalSequence:
-    if "elements" in item:
-        if {"before", "after", "shared_axes"} & item.keys():
-            raise ValueError("Cannot mix sequence and pair fields")
-        return TemporalSequence(
-            item["id"], item["depth"],
-            tuple(TemporalElement(SemanticVector(e["vector"]), e.get("importance", 1.0))
-                  for e in item["elements"]),
-            item["min_distance"], item["max_distance"], item["weight"],
-        )
-    return TemporalPattern(
-        item["id"], item["depth"], SemanticVector(item["before"]),
-        SemanticVector(item["after"]), item["min_distance"],
-        item["max_distance"], item["weight"], tuple(item.get("shared_axes", ())),
+def _pattern(item: _PatternData) -> TemporalSequence:
+    if {"before", "after"} & item.keys() or "elements" not in item:
+        raise ValueError("Cannot mix sequence and pair fields")
+    return TemporalSequence(
+        item["id"], item["depth"],
+        tuple(TemporalElement(SemanticVector(e["vector"]), e.get("importance", 1.0))
+              for e in item["elements"]),
+        item["min_distance"], item["max_distance"], item["weight"],
+        tuple(item.get("shared_axes", ())), item.get("cross_boundary", False),
     )

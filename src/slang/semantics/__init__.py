@@ -10,7 +10,7 @@ from ._matrix import (
 )
 from ._space import SemanticSpace
 from ._specificity import Specificity, hierarchy_specificity
-from ._temporal_pattern import TemporalElement, TemporalPattern, TemporalSequence
+from ._temporal_pattern import TemporalElement, TemporalSequence
 from ._vector import SemanticVector
 
 __all__ = [
@@ -20,7 +20,6 @@ __all__ = [
     "SemanticSpace",
     "SemanticVector",
     "Specificity",
-    "TemporalPattern",
     "TemporalElement",
     "TemporalFit",
     "TemporalSequence",

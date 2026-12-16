@@ -11,6 +11,19 @@ plays when its ID appears as a coordinate of a vector. Each coordinate in
 [0, 1] gives the strength of that property. Missing values remain distinct
 from known zeros. Several properties can hold at once.
 
+Give each concept one coherent interpretation. Split a lexical entry when
+properties belong to independently selectable readings. For example, a bank
+can approve a loan as an institution, have a roof as a building, or border
+a river as a landform. Assign separate concept IDs to these readings and
+link the same spelling to them as alternatives in possibility space. This
+keeps evidence for a roof from silently becoming evidence about an organization.
+
+Keep properties that can hold together on the same concept. A dog can be
+both a mammal and a pet. Axis count alone gives no reason to split it.
+Apply the same test to imported concepts before merging by spelling or
+combining property lists. Choosing which properties matter in context is
+a separate scoring question. Dynamic grouping of axes remains open.
+
 For example, the following fragment uses `mammal` both as a property of
 `dog` and as a concept that can be lexicalized in its own right.
 
@@ -51,7 +64,7 @@ links when forming a more abstract element. A cluster has multiple semantic
 properties simultaneously, just as a lexical concept does.
 
 Temporal patterns are explicit information about relationships in time, not
-commands. A pattern relates two semantic endpoint vectors at a semantic depth,
+commands. A pattern relates two or more ordered element vectors at a semantic depth,
 a distance interval, a weight and optionally shared semantic axes. Project
 the pattern as its semantic resolution becomes coarser. Temporal order is
 represented by the association; the inference operator is not restricted to

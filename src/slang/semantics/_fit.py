@@ -22,9 +22,12 @@ class TemporalFit:
     def score(self) -> float:
         return (self.agreement or 0.0) * self.coverage
 
+    @property
+    def membership(self) -> float:
+        return (self.coverage + self.score) / 2
+
     @classmethod
     def compare(cls, actual: SemanticVector, expected: SemanticVector) -> "TemporalFit":
-        # As in endpoint membership, required axes form a conjunction.
         # Unknown axes reduce coverage, never the observed agreement.
         errors = [
             (actual.coordinates[axis] - value) ** 2
@@ -32,7 +35,7 @@ class TemporalFit:
         ]
         if not errors:
             return cls(None, 0.0)
-        return cls(1 - 2 * max(errors), len(errors) / len(expected.coordinates))
+        return cls(1 - 2 * sum(errors) / len(errors), len(errors) / len(expected.coordinates))
 
     @classmethod
     def combine(cls, parts: Iterable[tuple["TemporalFit", float]]) -> "TemporalFit":

@@ -174,6 +174,9 @@ def context_support(
     grounded = [np.zeros(len(node.options), dtype=bool) for node in clusters]
     columns = iter(zip(matches.T, direct.T, strict=True))
     for reference in eligible:
+        # Mutually exclusive senses at a single lexical observation can
+        # support the same target. Never sum multiple observations or LODs.
+        pooled = {}
         for source in clusters[reference].options:
             scores, detailed = next(columns)
             if not scores.any():
@@ -200,7 +203,12 @@ def context_support(
                     )
                     if weight:
                         grounded[j][k] |= (detailed & aligned).any()
-                        contributions[j][k] = np.maximum(contributions[j][k], match * weight)
+                        value = match * weight
+                        if depth == 0 and len(clusters[reference].options) > 1:
+                            common = pooled.setdefault((j, k), np.zeros_like(value))
+                            common += value * detailed
+                            value = np.maximum(common, value)
+                        contributions[j][k] = np.maximum(contributions[j][k], value)
     return _aggregate(anchors, contributions, grounded, weights)
 
 

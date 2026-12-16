@@ -150,7 +150,7 @@ def test_conflict_is_observable_after_prediction_and_respects_policy() -> None:
     assert blue.fit.coverage == 0.5
     assert blue.score == -0.5
     assert blue.sequence_fit.score == pytest.approx(0.25)
-    policy = InferencePolicy(conflict_threshold=0.5)
+    policy = InferencePolicy(minimum_agreement=0.0)
     assert Engine(knowledge, policy=policy).interact("blue move to kitchen").output is None
 
 
@@ -185,3 +185,20 @@ def test_ratio_can_treat_nearby_interpretations_as_ambiguous() -> None:
     nearby = replace(exact, ambiguity_ratio=0.95)
     assert Engine(knowledge, policy=exact).interact("coin at bank").output is None
     assert Engine(knowledge, policy=nearby).interact("coin at bank").output == "unknown"
+
+
+@pytest.mark.parametrize(("question", "answer", "animal_answer"), [
+    ("mouse what-color?", "white", "white"),
+    ("computer-mouse what-color?", "unknown", "unknown"),
+])
+def test_output_depends_on_agreement_across_retained_senses(
+    question: str, answer: str, animal_answer: str,
+) -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    initial = engine.interact("mouse is white")
+    assert initial.input_issue and initial.input_issue.reason == "ambiguous"
+    result = engine.interact(question)
+    assert result.output == answer
+    assert {sense: value for _, sense, value in result.predictions[0].alternatives} == {
+        "mouse_animal": animal_answer, "mouse_device": "white",
+    }

@@ -17,6 +17,22 @@ class Memory:
     def __init__(self) -> None:
         self._positions: list[tuple[LexicalSense, ...]] = []
         self._excluded: set[int] = set()
+        self._uncertain: dict[int, tuple[str, ...]] = {}
+
+    def remember_alternatives(
+        self, length: int, offset: int, alternatives: tuple[str, ...]
+    ) -> None:
+        self._uncertain[len(self._positions) - 1 - length + offset] = alternatives
+
+    def alternatives(
+        self, context_length: int, generated: int
+    ) -> dict[int, tuple[str, ...]]:
+        start = len(self._positions) + generated - context_length
+        return {
+            i - start: self._uncertain[i]
+            for i in range(start, len(self._positions))
+            if i in self._uncertain
+        }
 
     def inference_context(self, limit: int) -> Context:
         """Mask rejected input without shifting observations or erasing history."""
@@ -34,9 +50,13 @@ class Memory:
         return tuple(self._positions[-limit:])
 
     def append_input(
-        self, choices: Sequence[tuple[LexicalSense, ...]], symbols: DialogueSymbols,
+        self,
+        choices: Sequence[tuple[LexicalSense, ...]],
+        symbols: DialogueSymbols,
     ) -> None:
-        self._positions.extend((certain(symbols.input), *choices, certain(symbols.output)))
+        self._positions.extend(
+            (certain(symbols.input), *choices, certain(symbols.output))
+        )
 
     def exclude_input(self, length: int) -> None:
         """Exclude the input immediately before the pending output boundary."""
@@ -44,6 +64,8 @@ class Memory:
         self._excluded.update(range(end - length, end))
 
     def append_output(
-        self, concepts: Sequence[str], symbols: DialogueSymbols,
+        self,
+        concepts: Sequence[str],
+        symbols: DialogueSymbols,
     ) -> None:
         self._positions.extend(certain(concept) for concept in (*concepts, symbols.end))

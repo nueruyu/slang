@@ -38,13 +38,13 @@ elements may refer to noncontiguous original positions. Exact memberships
 and child links survive abstraction. The window can cover a larger original
 time extent as the active element count falls.
 
-Temporal knowledge defines graded before/after associations between semantic
+Temporal knowledge defines ordered associations between semantic
 axes, with distance ranges and optional shared properties. It is not a
-collection of concrete continuations. Query an inverted index of eligible
+collection of concrete continuations. Query the sequence index of eligible
 concepts, including concepts that have never occurred as output.
 
 The predictor evaluates retained possibility groups from coarse to fine.
-A pair association supplies base support for a candidate at the hole.
+An ordered sequence supplies base support for a candidate at the hole.
 Recurring semantic neighborhoods supply contextual support. The same
 position-relative computation can use observed positions on either side.
 Coarse support guides the refinement of context regions and output groups.
@@ -63,10 +63,15 @@ and limitations.
 
 ## Ordered temporal evidence
 
-A temporal entry can instead have an ordered `elements` array of two or more
-objects with a `vector` and optional `importance` in (0, 1] (default 1).
-Each consecutive gap uses the entry's inclusive distance bounds. The original
-pair format retains its endpoint sharing semantics. Do not mix the formats.
+Every entry has an ordered `elements` array with at least two objects.
+Each has a `vector` and optional `importance` in (0, 1], defaulting to 1.
+Migrate legacy `before` and `after` vectors to the first and second elements.
+The loader rejects legacy fields. Consecutive gaps use inclusive distance
+bounds and skip no dialogue controls by default. Set `cross_boundary` to
+true for associations across exactly one intervening control per gap.
+A nonempty `shared_axes` list requires at least one listed axis with a
+positive coordinate in every participating concept. The shared topic can
+have different strengths in the two concepts.
 
 At the declared depth, each element contributes (coordinate fit × lexical
 prior) raised to its importance, using unit prior for the unobserved candidate.
@@ -75,7 +80,7 @@ completion evidence. Multiply the factors and the pattern weight. Compute best p
 suffixes around every possible hole in the sequence using dynamic programming.
 This avoids enumerating combinations of senses or alignments. The highest
 matching member supplies the coarse group estimate. Fine scores use only each
-candidate's own evidence. Pair proposals still determine the initial hierarchy.
+candidate's own evidence. Neighboring sequence elements supply binary merge proposals.
 
 ## Context and recursive feedback
 
@@ -103,15 +108,14 @@ and option scores. It does not guarantee higher answer accuracy.
 
 The same ordered sequence can predict a hole and evaluate an observed
 element. The prefix and suffix must match independently of the element
-being assessed. A sequence cannot silently skip a dialogue control.
-The authored gap bounds still apply. Legacy pair patterns retain their
-positive affinity for clustering and completion.
-
-Within a sequence element the expected coordinates form a conjunction.
-For the known subset use the same worst squared error as endpoint
-membership, mapped to signed agreement by subtracting twice that error
-from one. Coverage is the fraction of required axes defined. With no
-comparable coordinate, agreement is undefined and coverage is zero.
+being assessed. Average the squared errors on known expected coordinates. Signed agreement
+is one minus twice this mean. Coverage is the fraction of expected axes
+defined. With no comparable coordinate, agreement is undefined and
+coverage is zero. Membership is coverage times (1 + agreement) / 2.
+A prospective completion requires the importance-weighted membership of
+the observed elements to meet `minimum_agreement`. This prevents a single
+generic property from activating a response when the rest is missing.
+Missing evidence alone cannot establish a contradiction in observed input.
 
 For element importance w, signed agreement s and coverage c, pool known
 mass as sum(w * c), signed mass as sum(w * c * s) and total mass as sum(w).
@@ -123,7 +127,7 @@ the pattern weight and the importance-adjusted priors.
 
 For each observed sense, compare its own signed score (s * c) weighted
 by the pattern weight and the independently aligned prefix and suffix
-support. Keep the best explanation per sense. Relative positive support
+support. Prefer the finest applicable depth, then the best explanation per sense. Relative positive support
 scales the lexical prior before hierarchy construction. The temporal
 feedback loop can further restrict the resulting strengths. Unobserved
 properties do not make a sense incompatible.
@@ -134,10 +138,18 @@ conflict beyond the configured threshold, or if multiple supported senses
 remain competitive. The ratio compares the competing leaf strength to the
 strongest one. Shared positive coordinates with other words in the same
 input break ties. A nonempty answer can survive an ambiguous input.
-The raw memory retains rejected text and later inference masks its positions.
+Memory retains the original observations. An incompatible statement is
+masked in later inference. For ambiguous statements the engine records the
+competing senses at every unresolved position. Before emitting a content
+token it holds each of those positions to one sense at a time, recomputes
+sequence evidence and reranks the retained fine candidates. Disagreement
+or abstention in a branch causes abstention. This reuses the selected
+hierarchy, active regions and candidate frontier. A pruned candidate or
+alternative layout cannot be recovered by this check. It does not search
+joint assignments of several ambiguous words.
 
-The CLI exposes `--conflict-threshold` (default 0, strict negative evidence)
-and `--ambiguity-ratio` (default 1, exact ties). Use `--trace` to inspect
-individual signed fits, sequence fits and the decision. This local search
-retains the best prefix and suffix. It does not enumerate globally
-consistent combinations of every lexical interpretation.
+The CLI exposes `--minimum-agreement` (default 0.7, inclusive) and
+`--ambiguity-ratio` (default 1, exact ties). The former compares observed
+input against the agreement rate on defined coordinates, and completion
+cues against membership including coverage. Use `--trace` to inspect
+individual fits, competing senses and their proposed answers.

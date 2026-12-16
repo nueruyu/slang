@@ -2,32 +2,31 @@
   {
     "id": "inquiry-value",
     "depth": 1,
-    "before": {
-      "speech_act": 1,
-      "grammar": 1
-    },
-    "after": {
-      "value": 1
-    },
     "min_distance": 2,
     "max_distance": 5,
     "weight": 0.46,
     "shared_axes": [
       "spatial",
       "chromatic"
-    ]
+    ],
+    "elements": [
+      {
+        "vector": {
+          "speech_act": 1,
+          "grammar": 1
+        }
+      },
+      {
+        "vector": {
+          "value": 1
+        }
+      }
+    ],
+    "cross_boundary": true
   },
   {
     "id": "inquiry-elaboration",
     "depth": 1,
-    "before": {
-      "speech_act": 1,
-      "grammar": 1
-    },
-    "after": {
-      "speech_act": 1,
-      "grammar": 1
-    },
     "min_distance": 2,
     "max_distance": 5,
     "weight": 0.18,
@@ -36,20 +35,42 @@
       "entity",
       "change",
       "attribute"
-    ]
+    ],
+    "elements": [
+      {
+        "vector": {
+          "speech_act": 1,
+          "grammar": 1
+        }
+      },
+      {
+        "vector": {
+          "speech_act": 1,
+          "grammar": 1
+        }
+      }
+    ],
+    "cross_boundary": true
   },
   {
     "id": "inquiry-uncertainty",
     "depth": 1,
-    "before": {
-      "speech_act": 1,
-      "grammar": 1
-    },
-    "after": {
-      "uncertainty": 1
-    },
     "min_distance": 2,
     "max_distance": 5,
-    "weight": 0.49
+    "weight": 0.49,
+    "elements": [
+      {
+        "vector": {
+          "speech_act": 1,
+          "grammar": 1
+        }
+      },
+      {
+        "vector": {
+          "uncertainty": 1
+        }
+      }
+    ],
+    "cross_boundary": true
   }
 ]
