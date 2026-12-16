@@ -161,11 +161,15 @@ def fixed_axis_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
     dimensions = left.shape[1]
     return np.clip((squared + dimensions - overlap) / dimensions, 0.0, 1.0)
 
+
 def semantic_affinities(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
-    """Similarity with positive evidence, not agreement on many known zeros."""
-    a = np.nan_to_num(left, nan=0.0)
-    b = np.nan_to_num(right, nan=0.0)
-    common = np.minimum(a[:, None, :], b[None, :, :]).sum(axis=2)
-    union = np.maximum(a[:, None, :], b[None, :, :]).sum(axis=2)
-    positive = np.divide(common, union, out=np.zeros_like(common), where=union > 0)
-    return np.minimum(positive, 1.0 - symmetric_errors(left, right))
+    """Scale positive agreement on comparable axes by their coverage."""
+    a, b = left[:, None, :], right[None, :, :]
+    common = np.nansum(np.minimum(a, b), axis=2)
+    mass = np.nansum(np.maximum(a, b), axis=2)
+    positive = np.divide(common, mass, out=np.zeros_like(common), where=mass > 0)
+    squared, overlap, requested = _distance_terms(left, right)
+    union = (~np.isnan(left)).sum(axis=1)[:, None] + requested[None, :] - overlap
+    # (1 - squared / overlap) * (overlap / union), including empty comparisons.
+    covered_fit = np.maximum(overlap - squared, 0.0) / np.maximum(union, 1.0)
+    return positive * covered_fit

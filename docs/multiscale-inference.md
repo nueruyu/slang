@@ -50,10 +50,12 @@ universal language laws. There is no fixed response length in the engine.
 
 Projection uses a weighted mean over known coordinates. The local dense NumPy matrix contains
 only relevant vectors and reachable composition/pattern coordinates. Missing
-is NaN, distinct from known zero. Semantic affinity is the smaller of the
-positive weighted-Jaccard overlap (sum of coordinatewise minima divided by
-sum of maxima) and one minus symmetric mean squared error. Shared zeros
-alone cannot establish positive affinity.
+is NaN, distinct from known zero. Semantic affinity multiplies three terms. On the intersection
+of known axes, compute positive weighted Jaccard and one minus mean squared
+error. Scale their product by the number of comparable axes divided by the
+number known on either side. No positive overlap yields zero. Missing axes
+reduce coverage. Explicit zero participates in the error and overlap terms.
+Pattern endpoints retain their explicit required-coordinate constraints.
 
 At depth zero each observed position retains its lexical alternatives.
 At each higher depth:
