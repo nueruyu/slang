@@ -4,20 +4,23 @@
       "relational": 1,
       "origin": 1,
       "destination": 0
-    }
+    },
+    "slot_count": 2
   },
   "to": {
     "vector": {
       "relational": 1,
       "origin": 0,
       "destination": 1
-    }
+    },
+    "slot_count": 2
   },
   "at": {
     "vector": {
       "relational": 1,
       "current_location": 1
-    }
+    },
+    "slot_count": 2
   },
   "where": {
     "vector": {
@@ -40,7 +43,8 @@
     "vector": {
       "relational": 1,
       "current_location": 0.5
-    }
+    },
+    "slot_count": 2
   },
   "home_where": {
     "vector": {
@@ -58,7 +62,8 @@
     "vector": {
       "relational": 1,
       "color_relation": 1
-    }
+    },
+    "slot_count": 2
   },
   "the": {
     "vector": {

@@ -86,6 +86,7 @@ class InterpretationTrace:
     importance: float = 1.0
     cue_positions: tuple[int, ...] = ()
     completeness: float = 1.0
+    connects: bool = False
 
     @property
     def score(self) -> float:
