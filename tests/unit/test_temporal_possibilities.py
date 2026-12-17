@@ -252,3 +252,65 @@ def test_discrete_assignments_keep_priors_and_bound_expansion() -> None:
     row = (("a", 0.8), ("b", 0.2))
     assert assignments([row, row], 4) == (("a", "a"), ("a", "b"), ("b", "a"), ("b", "b"))
     assert assignments([row] * 50, 1) == (("a",) * 50,)
+
+
+def test_reuse_follows_the_full_layout_and_rechecks_exclusions() -> None:
+    space = SemanticSpace([Concept("kind", _vector())])
+    context = (certain("item"),) * 4
+    args = (
+        context, len(context), space, {"item": _vector(kind=1)}, CompositionProjection(),
+        (), InferencePolicy(),
+    )
+    cache = {}
+    first = build_temporal_hierarchy(*args, cache=cache)
+    excluded = {first.merges[0].key}
+    changed = build_temporal_hierarchy(*args, excluded=excluded, cache=cache)
+    assert changed.signature != first.signature
+    assert changed == build_temporal_hierarchy(*args, excluded=excluded)
+    assert first == build_temporal_hierarchy(*args, cache=cache)
+
+
+def test_pair_batches_keep_option_boundaries_and_direction() -> None:
+    from slang.inference._temporal import _PairAffinity
+    from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
+
+    space = SemanticSpace([Concept(name, _vector()) for name in ("a", "b")])
+    pattern = TemporalSequence(
+        "directed", 0, (TemporalElement(_vector(a=1)), TemporalElement(_vector(b=1))),
+        (TemporalLink(1, 1, 0.7),),
+    )
+    a = _Possibility(_vector(a=1), 1, ((0, "a"),))
+    b = _Possibility(_vector(b=1), 1, ((1, "b"),))
+    for options in ((b,), (a, b)):
+        nodes = (_Cluster((0,), (a,)), _Cluster((1,), options), _Cluster((3,), (b,)))
+        affinity = _PairAffinity(nodes, space, (pattern,), 0)
+        pairs = [(0, 1), (1, 0), (0, 2)]
+        for (i, j), scores in zip(pairs, affinity.pair_scores(pairs), strict=True):
+            assert scores.tolist() == affinity.scores(i, j).tolist()
+
+
+def test_shared_endpoints_preserve_ties_and_explicit_zero_evidence() -> None:
+    from slang.inference._sequences import _SequenceIndex
+    from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
+
+    cue = _vector(cue=1, contrast=0)
+    value = _vector(value=1)
+    projections = {
+        "input": (cue,), "output": (value,), "zero": (_vector(contrast=0),),
+        "absent": (_vector(unrelated=1),),
+    }
+    patterns = tuple(
+        TemporalSequence(
+            name, 0, (TemporalElement(cue), TemporalElement(value)),
+            (TemporalLink(1, 1, weight),),
+        )
+        for name, weight in (("weak", 0.5), ("strong", 1.0), ("tie", 1.0))
+    )
+    weights = {"cue": 1, "contrast": 1, "value": 1, "unrelated": 1}
+    index = _SequenceIndex(patterns, projections, ("output",), 0.7, weights)
+    result = index.match((certain("input"),), 1)
+    assert result.completions["output"].pattern == "strong"
+    matches = index.match((certain("zero"), certain("output")), 2)
+    assert (0, "zero") in matches.matches
+    missing = index.match((certain("absent"), certain("output")), 2)
+    assert (0, "absent") not in missing.matches

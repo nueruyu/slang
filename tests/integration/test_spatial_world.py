@@ -255,3 +255,21 @@ def test_unmatched_question_cue_remains_visible_in_context_coverage() -> None:
     assert fine.raw_support == pytest.approx(river.context_fit.agreement)
     assert candidates["unknown"].context_fit.agreement is None
     assert candidates["unknown"].context_fit.coverage == 0
+
+
+@pytest.mark.parametrize(("history", "answer"), [
+    (("dog at garden", "dog at forest"), "forest"),
+    (("dog at forest", "dog at garden"), "garden"),
+    pytest.param(("dog at garden", "dog at forest", "dog at garden"), "garden", marks=_direction),
+    (("the dog moved to the garden from the forest",), "garden"),
+    pytest.param(("the dog moved from the forest to the garden",), "garden", marks=_direction),
+    pytest.param(("dog move from forest",), "unknown", marks=_direction),
+    pytest.param(("dog at forest", "dog move from forest"), "unknown", marks=_direction),
+])
+def test_order_controls_current_location(history: tuple[str, ...], answer: str) -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    for observation in history:
+        result = engine.interact(observation)
+        if result.output is not None or result.termination != "end":
+            pytest.fail(f"Unexpected observation result for {observation}")
+    assert engine.interact("dog where?").output == answer

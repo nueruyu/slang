@@ -37,6 +37,7 @@ from ._sequences import _SequenceEvidence, _SequenceIndex
 from ._temporal import (
     _Cluster,
     _Hierarchy,
+    _LevelCache,
     _MergeKey,
     _TemporalFeedback,
     build_temporal_hierarchy,
@@ -298,12 +299,14 @@ class Predictor:
         candidate_feedback: dict[str, float] = {}
         excluded: set[_MergeKey] = set()
 
+        projected: _LevelCache = {}
+
         def build() -> _Hierarchy:
             return build_temporal_hierarchy(
                 context, position, self._space, self._vectors, self._composition,
                 self._patterns, self._policy, temporal_feedback, excluded,
                 {key: item.importance for key, item in sequences.matches.items()}, boundaries,
-                self._specificity.weights,
+                self._specificity.weights, cache=projected,
             )
 
         hierarchy = build()

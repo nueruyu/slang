@@ -1,4 +1,6 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from itertools import product
+from typing import TypeVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -19,6 +21,15 @@ from ._temporal import (
 _FloatMatrix = NDArray[np.float64]
 
 
+_T = TypeVar("_T")
+
+
+def _aligned(left: tuple[_T, ...], right: tuple[_T, ...]) -> Iterator[tuple[_T, _T]]:
+    if len(left) == len(right):
+        return zip(left, right, strict=True)
+    return product(left, right)
+
+
 class _Alignment:
     """Refine pair affinities using the actual children of each retained option."""
 
@@ -29,10 +40,10 @@ class _Alignment:
     ) -> None:
         self._levels = hierarchy.levels
         self._specificity = specificity
-        self._affinities = [
-            _PairAffinity(nodes, space, patterns, depth, specificity)
-            for depth, nodes in enumerate(self._levels)
-        ]
+        self._space = space
+        self._patterns = patterns
+        self._affinities: dict[int, _PairAffinity] = {}
+        self._raw: dict[tuple[int, int, int], _FloatMatrix] = {}
         self._indices = [
             {option.sources: (i, k) for i, node in enumerate(nodes)
              for k, option in enumerate(node.options)}
@@ -41,12 +52,38 @@ class _Alignment:
         self._weight = weight
         self._cache: dict[tuple[int, int, int], _FloatMatrix] = {}
 
+    def _affinity(self, depth: int) -> _PairAffinity:
+        if depth not in self._affinities:
+            self._affinities[depth] = _PairAffinity(
+                self._levels[depth], self._space, self._patterns, depth, self._specificity,
+            )
+        return self._affinities[depth]
+
+    def prepare(self, hierarchy: _Hierarchy) -> None:
+        """Collect dependencies top down before recursively refining the same pairs."""
+        required: list[set[tuple[int, int]]] = [set() for _ in self._levels]
+        for merge in hierarchy.merges:
+            required[merge.key[0] - 1].add((merge.left, merge.right))
+        for depth in reversed(range(len(required))):
+            if not required[depth]:
+                continue
+            nodes = self._levels[depth]
+            pairs = sorted(required[depth])
+            scores = self._affinity(depth).pair_scores(pairs)
+            for (i, j), matrix in zip(pairs, scores, strict=True):
+                self._raw[depth, i, j] = matrix
+                if depth and self._weight:
+                    for a, b in _aligned(nodes[i].children, nodes[j].children):
+                        required[depth - 1].add((a, b) if a < b else (b, a))
+
     def scores(self, depth: int, i: int, j: int) -> _FloatMatrix:
         if i > j:
             return self.scores(depth, j, i).T
         key = depth, i, j
         if key not in self._cache:
-            scores = self._affinities[depth].scores(i, j)
+            scores = self._raw.pop(key, None)
+            if scores is None:
+                scores = self._affinity(depth).scores(i, j)
             if depth and self._weight:
                 nodes = self._levels[depth]
                 for a, left in enumerate(nodes[i].options):
@@ -64,9 +101,7 @@ class _Alignment:
         self, depth: int, left: tuple[_Possibility, ...], right: tuple[_Possibility, ...],
     ) -> tuple[float, float]:
         # Align ordered children. A singleton has only one child slot to cover.
-        pairs = zip(left, right, strict=True) if len(left) == len(right) else (
-            (a, b) for a in left for b in right
-        )
+        pairs = _aligned(left, right)
         evidence = []
         for a, b in pairs:
             i, k = self._indices[depth][a.sources]
@@ -88,6 +123,7 @@ def evaluate_temporal_feedback(
     """Evaluate constituent interpretations, not their lossy parent summaries."""
     feedback = _TemporalFeedback()
     alignment = _Alignment(hierarchy, space, patterns, policy.feedback_weight, specificity)
+    alignment.prepare(hierarchy)
     for merge in hierarchy.merges:
         depth = merge.key[0] - 1
         detail = alignment.scores(depth, merge.left, merge.right)
