@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from slang import Engine, load_knowledge
-from slang.inference.slots import slot_bindings
+from slang.inference.slots import slot_interpretations
 from slang.semantic import SemanticVector
 from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
 
@@ -30,9 +30,14 @@ def with_modifier(world):
     return replace(world, temporal_patterns=(*world.temporal_patterns, modifier))
 
 
-def _bindings(world, text):
+def _interpretations(world, text):
     prediction = Engine(world).interact(text).predictions[0]
-    return slot_bindings(world, prediction)
+    return tuple(slot_interpretations(world, prediction))
+
+
+def _bindings(world, text):
+    (bindings,) = _interpretations(world, text)
+    return bindings
 
 
 def _effects(world, binding):
@@ -68,11 +73,23 @@ def test_missing_endpoint_is_unresolved(world):
     assert not _effects(world, binding)
 
 
-def test_surplus_matches_leave_only_the_ambiguous_source_unresolved(with_modifier):
-    modifier, relation = _bindings(with_modifier, "red cup at kitchen")
-    assert [x.concept.id for x in modifier.candidates] == ["cup", "kitchen"]
-    assert not _effects(with_modifier, modifier)
-    assert _effects(with_modifier, relation)[0].axis == "current_location"
+def test_modifier_alternatives_retain_their_own_evidence_and_share_the_relation(
+    with_modifier,
+):
+    rows = _interpretations(with_modifier, "red cup at kitchen")
+    assert len(rows) == 2
+    scores = {}
+    for modifier, relation in rows:
+        (target,) = modifier.targets
+        (match,) = modifier.matches
+        assert match.position == target.position
+        assert match.cue_positions == (modifier.source.position,)
+        scores[target.concept.id] = match.score
+        assert target in relation.targets
+        assert [t.concept.id for t in relation.targets] == ["cup", "kitchen"]
+        assert len(relation.matches) == 3
+        assert _effects(with_modifier, modifier)[0].axis == "color_value"
+    assert scores["cup"] > scores["kitchen"] > 0
 
 
 def test_competing_relations_do_not_silently_overwrite_each_other(world):
@@ -89,10 +106,16 @@ def test_competing_relations_do_not_silently_overwrite_each_other(world):
         ("to kitchen from garden", "to", "from", "garden"),
     ],
 )
-def test_motion_preserves_the_unresolved_branch_in_both_orders(
-    world, phrase, first, second, place
-):
-    motion, earlier, later = _bindings(world, f"cup move {phrase}")
-    assert [x.concept.id for x in motion.targets] == ["cup", first, second]
-    assert earlier.targets is None
-    assert [x.concept.id for x in later.targets] == ["move", place]
+def test_motion_joins_paths_in_observation_order(world, phrase, first, second, place):
+    rows = _interpretations(world, f"cup move {phrase}")
+    joint = [row for row in rows if all(b.targets for b in row)]
+    assert len(joint) == 2
+    for motion, earlier, later in joint:
+        assert [x.concept.id for x in motion.targets] == ["cup", first, second]
+        assert earlier.targets[0] == motion.source
+        assert [x.concept.id for x in later.targets] == ["move", place]
+    assert {row[1].targets[1].concept.id for row in joint} == {"garden", "kitchen"}
+    for motion, earlier, _ in rows:
+        assert (earlier.source in motion.candidates) == (
+            motion.source in earlier.candidates
+        )

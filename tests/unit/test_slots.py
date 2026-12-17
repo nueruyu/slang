@@ -1,6 +1,7 @@
 import pytest
 
 from slang.inference.slots import Occurrence, SlotBinding
+from slang.possibility import compatible_attachments
 from slang.semantic import Concept, SemanticSpace, SemanticVector
 
 
@@ -20,3 +21,20 @@ def test_zero_is_explicit_and_repeated_occurrences_remain_distinct():
     (effect,) = binding.contributions(space, exclude_roots=frozenset())
     assert effect.targets == targets
     assert (effect.axis, effect.weight) == ("property", 0)
+
+
+def test_indivisible_matches_cannot_exchange_endpoints():
+    first = frozenset({(2, 0), (2, 4)})
+    second = frozenset({(2, 1), (2, 3)})
+    for paths in [(first, second), (second, first, second)]:
+        rows = list(compatible_attachments(paths, {2: 2}))
+        assert len(rows) == 2
+        assert set(rows) == {first, second}
+
+
+def test_shared_match_requires_both_sources_to_accept_it():
+    shared = frozenset({(1, 2), (2, 1)})
+    left = frozenset({(1, 0)})
+    right = frozenset({(2, 3)})
+    rows = compatible_attachments((shared, left, right), {1: 1, 2: 1})
+    assert set(rows) == {shared, left | right}

@@ -1,15 +1,15 @@
 """Experimental, read-only composition for one lexical interpretation."""
 
-from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 
 from slang.memory import Knowledge
+from slang.possibility import compatible_attachments
 from slang.semantic import Concept, SemanticSpace
 
-from ._result import Prediction
+from ._result import InterpretationTrace, Prediction
 
-__all__ = ["AxisContribution", "Occurrence", "SlotBinding", "slot_bindings"]
+__all__ = ["AxisContribution", "Occurrence", "SlotBinding", "slot_interpretations"]
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,7 @@ class SlotBinding:
 
     source: Occurrence
     candidates: tuple[Occurrence, ...]
+    matches: tuple[InterpretationTrace, ...] = ()
 
     @property
     def targets(self) -> tuple[Occurrence, ...] | None:
@@ -52,9 +53,9 @@ class SlotBinding:
             yield AxisContribution(targets, axis, self.source, weight)
 
 
-def slot_bindings(
+def slot_interpretations(
     knowledge: Knowledge, prediction: Prediction
-) -> tuple[SlotBinding, ...]:
+) -> Iterator[tuple[SlotBinding, ...]]:
     """Reuse complete temporal matches. Never join different assignments."""
     lexical = knowledge.lexicon.concept_ids
     observed = {
@@ -62,18 +63,40 @@ def slot_bindings(
         for item in prediction.interpretations
         if item.concept_id in lexical
     }
-    neighbors: dict[int, set[int]] = defaultdict(set)
+    capacities = {
+        pos: occurrence.concept.slot_count
+        for pos, occurrence in observed.items()
+        if occurrence.concept.slot_count
+    }
+    if not capacities:
+        return
+
+    matches = []
     for item in prediction.interpretations:
         if not item.connects:
             continue
         path = (*item.cue_positions, item.position)
-        for left, right in zip(path, path[1:]):
-            if left in observed and right in observed:
-                neighbors[left].add(right)
-                neighbors[right].add(left)
+        attachments = frozenset(
+            (source, target)
+            for left, right in zip(path, path[1:])
+            for source, target in ((left, right), (right, left))
+            if source in capacities and target in observed
+        )
+        if attachments:
+            matches.append((item, attachments))
 
-    return tuple(
-        SlotBinding(source, tuple(observed[i] for i in sorted(neighbors[pos])))
-        for pos, source in sorted(observed.items())
-        if source.concept.slot_count
-    )
+    groups = tuple(group for _, group in matches)
+    for edges in compatible_attachments(groups, capacities):
+        ordered = sorted(edges)
+        yield tuple(
+            SlotBinding(
+                observed[pos],
+                tuple(observed[t] for s, t in ordered if s == pos),
+                tuple(
+                    item
+                    for item, group in matches
+                    if group <= edges and any(s == pos for s, _ in group)
+                ),
+            )
+            for pos in sorted(capacities)
+        )
