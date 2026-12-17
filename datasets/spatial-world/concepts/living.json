@@ -15,7 +15,7 @@
       "context_household": 1,
       "context_garden": 1
     },
-    "parent": "person"
+    "shape": "noun"
   },
   "teacher": {
     "vector": {
@@ -33,7 +33,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "person"
+    "shape": "noun"
   },
   "alice": {
     "vector": {
@@ -51,7 +51,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "person"
+    "shape": "noun"
   },
   "bob": {
     "vector": {
@@ -69,7 +69,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "person"
+    "shape": "noun"
   },
   "dog": {
     "vector": {
@@ -87,7 +87,7 @@
       "context_household": 1,
       "context_garden": 1
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "cat": {
     "vector": {
@@ -105,7 +105,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "horse": {
     "vector": {
@@ -123,7 +123,7 @@
       "context_household": 0,
       "context_garden": 1
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "bird": {
     "vector": {
@@ -141,7 +141,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "fish": {
     "vector": {
@@ -159,7 +159,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "bear": {
     "vector": {
@@ -177,7 +177,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "bat_animal": {
     "vector": {
@@ -195,7 +195,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "crane_bird": {
     "vector": {
@@ -213,7 +213,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "bass_fish": {
     "vector": {
@@ -231,7 +231,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "mouse_animal": {
     "vector": {
@@ -249,7 +249,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "seal_animal": {
     "vector": {
@@ -267,7 +267,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "plant_organism": {
     "vector": {
@@ -285,7 +285,7 @@
       "context_household": 0,
       "context_garden": 1
     },
-    "parent": "plant_life"
+    "shape": "noun"
   },
   "rose_flower": {
     "vector": {
@@ -303,7 +303,7 @@
       "context_household": 0,
       "context_garden": 1
     },
-    "parent": "plant_life"
+    "shape": "noun"
   },
   "frog": {
     "vector": {
@@ -321,7 +321,7 @@
       "context_household": 0,
       "context_garden": 1
     },
-    "parent": "animal"
+    "shape": "noun"
   },
   "rabbit": {
     "vector": {
@@ -339,6 +339,6 @@
       "context_household": 0,
       "context_garden": 1
     },
-    "parent": "animal"
+    "shape": "noun"
   }
 }

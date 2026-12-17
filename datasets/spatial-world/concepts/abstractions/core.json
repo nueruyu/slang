@@ -40,32 +40,27 @@
     "description": "Nominal usage",
     "vector": {
       "grammar": 1
-    },
-    "parent": "grammar"
+    }
   },
   "verbal": {
     "description": "Verbal usage",
     "vector": {
       "grammar": 1
-    },
-    "parent": "grammar"
+    }
   },
   "relational": {
     "description": "Relational word usage",
     "vector": {
       "grammar": 1,
       "relation": 1
-    },
-    "parent": "grammar",
-    "slot_count": 2
+    }
   },
   "interrogative": {
     "description": "Interrogative usage",
     "vector": {
       "grammar": 1,
       "speech_act": 1
-    },
-    "parent": "grammar"
+    }
   },
   "unknown_response": {
     "description": "Response indicating lack of knowledge",
@@ -78,23 +73,19 @@
     "description": "copula usage",
     "vector": {
       "grammar": 1
-    },
-    "parent": "verbal"
+    }
   },
   "adjectival": {
     "description": "adjectival usage",
     "vector": {
       "grammar": 1
-    },
-    "parent": "grammar",
-    "slot_count": 1
+    }
   },
   "determiner": {
     "description": "determiner usage",
     "vector": {
       "grammar": 1
-    },
-    "parent": "grammar"
+    }
   },
   "uncertainty": {
     "description": "Expression of uncertainty or lack of support",

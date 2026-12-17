@@ -34,12 +34,11 @@ class SlotBinding:
 
     source: Occurrence
     candidates: tuple[Occurrence, ...]
-    capacity: int
     matches: tuple[InterpretationTrace, ...] = ()
 
     @property
     def targets(self) -> tuple[Occurrence, ...] | None:
-        if len(self.candidates) != self.capacity:
+        if len(self.candidates) != self.source.concept.shape.slot_count:
             return None
         return self.candidates
 
@@ -67,7 +66,7 @@ def slot_interpretations(
     capacities = {
         pos: count
         for pos, occurrence in observed.items()
-        if (count := knowledge.space.slot_counts[occurrence.concept.id])
+        if (count := occurrence.concept.shape.slot_count)
     }
     if not capacities:
         return
@@ -93,7 +92,6 @@ def slot_interpretations(
             SlotBinding(
                 observed[pos],
                 tuple(observed[t] for s, t in ordered if s == pos),
-                capacities[pos],
                 tuple(
                     item
                     for item, group in matches

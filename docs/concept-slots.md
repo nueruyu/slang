@@ -46,28 +46,33 @@ shared by two bindings is still one observation. Enumeration order has no
 ranking meaning. No combined score is defined here. Exhausting the iterator
 can require exponentially many alternatives and visited states.
 
-## Single inheritance
+## Shape and meaning
 
-A lexical form may refer to several independent concepts. Each concept has
-at most one structural `parent`. Missing parents place concepts at the root
-of the hierarchy, including legacy entries. Named parents must exist. Loading
-rejects multiple parents and cycles independently of semantic projection.
+Each lexical sense references one shared, immutable shape. For example,
+red and blue share the adjective shape. The two senses of key use noun and
+adjective respectively. Their lexical identities remain distinct.
 
-`Concept.slot_count` is the local declaration. `SemanticSpace.slot_counts`
-resolves the nearest declaration once in parent-first order. A local zero
-overrides inheritance. An undeclared root supplies zero. A binding carries
-this effective capacity, even when the semantic projection changes.
+Directory vocabularies define shapes in `shapes.json`. Single-file knowledge
+uses a top-level `shapes` object with the same format.
 
-The spatial vocabulary declares one slot on adjectival, two on relational
-and home_relation, and three on spatial_change. The last two specialize
-verbal. Each lexical sense names one parent. For example, the two senses
-of key now inherit different counts. The previously unannotated adjective
-key_importance gains a slot along with the other adjectives.
+```json
+{
+  "modifier": {"slot_count": 1},
+  "adjective": {"parent": "modifier"},
+  "noun": {}
+}
+```
 
-Weighted coordinates stay explicit for existing semantic comparisons. The
-parent never enters a vector implicitly. A coordinate with the same ID can
-carry separate evidence, including zero, without changing structural ancestry.
-The experiment makes no automatic choice of a surviving target or operation.
+A concept selects a shape with a single ID such as `"shape": "adjective"`.
+Only shapes declare parents and slot counts. Loading validates references
+and cycles, then resolves each count once in parent-first order. A local zero
+overrides inheritance. Roots without a count and legacy concepts without a
+shape use zero slots. Bindings read capacity from the source shape.
+
+Weighted coordinates such as adjectival stay explicit for existing temporal
+matches. They do not select shapes. Semantic projection leaves shape and
+slot capacity unchanged. The experiment does not define a surviving target
+or composition operator.
 
 ## Sharing work
 

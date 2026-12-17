@@ -4,32 +4,32 @@
       "verbal": 1,
       "spatial_change": 1
     },
-    "parent": "spatial_change"
+    "shape": "motion_verb"
   },
   "belong": {
     "vector": {
       "verbal": 1,
       "home_relation": 1
     },
-    "parent": "home_relation"
+    "shape": "relational_verb"
   },
   "park_action": {
     "vector": {
       "verbal": 1,
       "spatial_change": 1
     },
-    "parent": "spatial_change"
+    "shape": "motion_verb"
   },
   "book_reserve": {
     "vector": {
       "verbal": 1
     },
-    "parent": "verbal"
+    "shape": "verb"
   },
   "box_action": {
     "vector": {
       "verbal": 1
     },
-    "parent": "verbal"
+    "shape": "verb"
   }
 }

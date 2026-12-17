@@ -3,8 +3,7 @@
     "description": "Physical object",
     "vector": {
       "entity": 1
-    },
-    "parent": "nominal"
+    }
   },
   "left_object": {
     "description": "Physical object contributed by the left constituent",
@@ -23,56 +22,48 @@
     "description": "Living entity",
     "vector": {
       "physical_object": 1
-    },
-    "parent": "physical_object"
+    }
   },
   "animal": {
     "description": "Nonhuman animal",
     "vector": {
       "living": 1
-    },
-    "parent": "living"
+    }
   },
   "person": {
     "description": "Human person",
     "vector": {
       "living": 1
-    },
-    "parent": "living"
+    }
   },
   "artifact": {
     "description": "Manufactured object",
     "vector": {
       "physical_object": 1
-    },
-    "parent": "physical_object"
+    }
   },
   "plant_life": {
     "description": "Living plant",
     "vector": {
       "living": 1
-    },
-    "parent": "living"
+    }
   },
   "food": {
     "description": "Edible physical entity",
     "vector": {
       "physical_object": 1
-    },
-    "parent": "physical_object"
+    }
   },
   "event": {
     "description": "Occurrence or event",
     "vector": {
       "world": 1
-    },
-    "parent": "nominal"
+    }
   },
   "institution": {
     "description": "Social institution",
     "vector": {
       "world": 1
-    },
-    "parent": "nominal"
+    }
   }
 }

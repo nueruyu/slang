@@ -5,7 +5,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "blue": {
     "vector": {
@@ -13,7 +13,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "green": {
     "vector": {
@@ -21,7 +21,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "yellow": {
     "vector": {
@@ -29,7 +29,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "black": {
     "vector": {
@@ -37,7 +37,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "white": {
     "vector": {
@@ -45,7 +45,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "orange_color": {
     "vector": {
@@ -53,7 +53,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "rose_color": {
     "vector": {
@@ -61,7 +61,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "gold_color": {
     "vector": {
@@ -69,34 +69,34 @@
       "color_value": 1,
       "nominal": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "light_weight": {
     "vector": {
       "adjectival": 1,
       "weight": 0
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "light_brightness": {
     "vector": {
       "adjectival": 1,
       "brightness": 1
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "hard_solid": {
     "vector": {
       "adjectival": 1,
       "material": 1
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   },
   "hard_difficult": {
     "vector": {
       "adjectival": 1,
       "attribute": 1
     },
-    "parent": "adjectival"
+    "shape": "adjective"
   }
 }

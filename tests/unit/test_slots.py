@@ -1,25 +1,28 @@
+import json
+
 import pytest
 
+from slang import load_vocabulary
 from slang.inference.slots import Occurrence, SlotBinding
 from slang.possibility import compatible_attachments
-from slang.semantic import Concept, SemanticSpace, SemanticVector
+from slang.semantic import Concept, SemanticSpace, SemanticVector, Shape
 
 
 @pytest.mark.parametrize("invalid", [True, -1, 1.5, "1"])
 def test_slot_count_is_a_nonnegative_integer(invalid):
     with pytest.raises(ValueError, match="Slot count"):
-        Concept("x", SemanticVector({}), slot_count=invalid)
+        Shape("operator", declared_slots=invalid)
 
 
 def test_zero_is_explicit_and_repeated_occurrences_remain_distinct():
     noun = Concept("n", SemanticVector({}))
     axis = Concept("property", SemanticVector({}))
-    operator = Concept("r", SemanticVector({"property": 0}), slot_count=2)
+    operator = Concept(
+        "r", SemanticVector({"property": 0}), shape=Shape("binary", declared_slots=2)
+    )
     space = SemanticSpace([noun, axis, operator])
     targets = (Occurrence(0, noun), Occurrence(2, noun))
-    binding = SlotBinding(
-        Occurrence(1, operator), targets, capacity=space.slot_counts["r"]
-    )
+    binding = SlotBinding(Occurrence(1, operator), targets)
     (effect,) = binding.contributions(space, exclude_roots=frozenset())
     assert effect.targets == targets
     assert (effect.axis, effect.weight) == ("property", 0)
@@ -42,28 +45,41 @@ def test_shared_match_requires_both_sources_to_accept_it():
     assert set(rows) == {shared, left | right}
 
 
-def test_single_inheritance_ignores_weighted_neighbors_and_respects_explicit_zero():
-    empty = SemanticVector({})
-    base = Concept("base", empty, slot_count=1)
-    other = Concept("other", empty, slot_count=3)
-    intermediate = Concept("subtype", empty, parent=base.id)
-    leaf = Concept("leaf", SemanticVector({"other": 1}), parent=intermediate.id)
-    blocked = Concept("blocked", empty, slot_count=0, parent=base.id)
-    space = SemanticSpace([leaf, blocked, intermediate, other, base])
-    assert space.slot_counts[leaf.id] == 1
-    assert space.slot_counts[blocked.id] == 0
-    assert space.project_concept(leaf.id, 1) == SemanticVector({"other": 1})
+def test_structural_inheritance_is_independent_of_semantic_projection():
+    base = Shape("base", declared_slots=1)
+    intermediate = Shape("subtype", parent=base)
+    inherited = Shape("leaf", parent=intermediate)
+    blocked = Shape("blocked", parent=base, declared_slots=0)
+    axis = Concept("axis", SemanticVector({}), shape=Shape("other", declared_slots=3))
+    vector = SemanticVector({"axis": 1})
+    a = Concept("a", vector, shape=inherited)
+    b = Concept("b", vector, shape=blocked)
+    space = SemanticSpace([a, b, axis])
+    assert a.shape.slot_count == 1
+    assert b.shape.slot_count == 0
+    assert space.project_concept("a", 1) == space.project_concept("b", 1) == vector
 
 
-def test_invalid_structural_hierarchies_are_rejected():
-    empty = SemanticVector({})
-    with pytest.raises(ValueError, match="single parent"):
-        Concept("leaf", empty, parent=["a", "b"])
-    child = Concept("a", empty, parent="b")
-    with pytest.raises(ValueError, match="Unknown parent"):
-        SemanticSpace([child])
-    with pytest.raises(ValueError, match="cycle"):
-        SemanticSpace([child, Concept("b", empty, parent="a")])
+@pytest.mark.parametrize(
+    ("shapes", "reference", "error"),
+    [
+        ({"a": {"parent": ["b", "c"]}}, "a", "single known parent"),
+        ({"a": {"parent": "b"}}, "a", "single known parent"),
+        ({"a": {"parent": "b"}, "b": {"parent": "a"}}, "a", "cycle"),
+        ({"a": {}}, "missing", "single known shape"),
+        ({"a": {}, "b": {}}, ["a", "b"], "single known shape"),
+    ],
+)
+def test_invalid_shape_references_are_rejected(tmp_path, shapes, reference, error):
+    (tmp_path / "shapes.json").write_text(json.dumps(shapes))
+    for section, data in [
+        ("concepts", {"x": {"vector": {}, "shape": reference}}),
+        ("lexicon", {}),
+    ]:
+        (tmp_path / section).mkdir()
+        (tmp_path / section / "entries.json").write_text(json.dumps(data))
+    with pytest.raises(ValueError, match=error):
+        load_vocabulary(tmp_path)
 
 
 def test_independent_choices_and_coupled_matches_agree_with_exhaustive_search():

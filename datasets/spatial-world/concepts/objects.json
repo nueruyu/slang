@@ -15,7 +15,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "box_object": {
     "vector": {
@@ -33,7 +33,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "book_object": {
     "vector": {
@@ -51,7 +51,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "cup": {
     "vector": {
@@ -69,7 +69,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "key_lock": {
     "vector": {
@@ -87,7 +87,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "rock": {
     "vector": {
@@ -104,7 +104,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "physical_object"
+    "shape": "noun"
   },
   "bat_equipment": {
     "vector": {
@@ -122,7 +122,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "crane_machine": {
     "vector": {
@@ -140,7 +140,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "bass_instrument": {
     "vector": {
@@ -158,7 +158,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "mouse_device": {
     "vector": {
@@ -176,7 +176,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "seal_stamp": {
     "vector": {
@@ -194,7 +194,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "glass_vessel": {
     "vector": {
@@ -212,7 +212,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "apple": {
     "vector": {
@@ -230,7 +230,7 @@
       "context_household": 1,
       "context_garden": 1
     },
-    "parent": "food"
+    "shape": "noun"
   },
   "orange_fruit": {
     "vector": {
@@ -248,7 +248,7 @@
       "context_household": 1,
       "context_garden": 1
     },
-    "parent": "food"
+    "shape": "noun"
   },
   "phone": {
     "vector": {
@@ -266,7 +266,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "lamp": {
     "vector": {
@@ -284,7 +284,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "drum": {
     "vector": {
@@ -302,7 +302,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "guitar": {
     "vector": {
@@ -320,7 +320,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "hammer": {
     "vector": {
@@ -338,7 +338,7 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "bottle": {
     "vector": {
@@ -356,7 +356,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "chair": {
     "vector": {
@@ -374,7 +374,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "table": {
     "vector": {
@@ -392,7 +392,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "coin": {
     "vector": {
@@ -410,7 +410,7 @@
       "context_household": 1,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   },
   "notebook": {
     "vector": {
@@ -428,6 +428,6 @@
       "context_household": 0,
       "context_garden": 0
     },
-    "parent": "artifact"
+    "shape": "noun"
   }
 }

@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from graphlib import TopologicalSorter
 from types import MappingProxyType
 
 from ._concept import Concept
@@ -15,27 +14,6 @@ class SemanticSpace:
         for concept in concepts:
             self.validate(concept.vector)
         self._validate_abstraction_graph()
-        self.slot_counts = MappingProxyType(self._resolve_slots())
-
-    def _resolve_slots(self) -> dict[str, int]:
-        """Only the structural parent supplies defaults. Zero is an explicit override."""
-        hierarchy = TopologicalSorter()
-        for key, concept in self.concepts.items():
-            if concept.parent is None:
-                hierarchy.add(key)
-            elif concept.parent in self.concepts:
-                hierarchy.add(key, concept.parent)
-            else:
-                raise ValueError(f"Unknown parent {concept.parent} for {key}")
-
-        counts: dict[str, int] = {}
-        for key in hierarchy.static_order():
-            concept = self.concepts[key]
-            if concept.slot_count is not None:
-                counts[key] = concept.slot_count
-            else:
-                counts[key] = counts[concept.parent] if concept.parent else 0
-        return counts
 
     def validate(self, vector: SemanticVector) -> None:
         unknown = {axis for axis in vector.coordinates if axis not in self.concepts}
