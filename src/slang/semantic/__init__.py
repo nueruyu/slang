@@ -1,3 +1,4 @@
+from ._comparisons import compare_vectors
 from ._composition import CompositionProjection
 from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
@@ -15,7 +16,7 @@ from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
 
 __all__ = [
-    "comparison_specificity",
+    "compare_vectors", "comparison_specificity",
     "vector_information",
     "AxisStatistics",
     "CompositionProjection",

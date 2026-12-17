@@ -46,6 +46,21 @@ the sum on the union of defined axes. This symmetric coverage distinguishes
 two objects with different unique properties even if every shared axis agrees.
 Directional coverage measures the fraction of requested coordinates known.
 
+### Selecting resolutions
+
+`semantic_levels` is the greatest lexical projection depth, starting at zero.
+`temporal_projections` lists the semantic depth used at each temporal merge
+step. The default advances by one until the maximum. An empty tuple
+disables temporal merges while retaining multiscale lexical matching.
+The schedule can repeat depths or skip ahead. It cannot undo a projection.
+
+For example, `--levels 2 --temporal-projections 0 1 1 2` gives four merge
+steps. The first retains the initial features and the third retains depth
+one. Composition, feedback, candidate projection and trace use the same
+schedule. Trace `depth` indexes temporal steps and `semantic_depth` names
+the candidate projection. The lexical step compares anchor profiles at
+all configured semantic depths. Each composite uses its scheduled depth.
+
 ## Discrete interpretations
 
 Expand the ambiguous lexical positions inside the context window before
@@ -61,7 +76,7 @@ Such a focal position never participates in the alignment of a neighbor.
 A temporal composition carries the product of the children's fixed priors.
 The combined vector describes constituents of the same interpretation.
 
-1. Project each constituent by one semantic hop.
+1. Project each constituent by the scheduled number of semantic hops.
 2. Enumerate pairs within the active window, excluding spans that touch
    the hole or a dialogue boundary before scoring. Batch independent
    single-option comparisons and preserve full matrices for multiple options.
@@ -97,10 +112,18 @@ Members of a retained cell advance together, even when they share a vector.
 Use distinct positions for anchor, reference and target. Follow the unique
 chain of parents for this assignment. Charge a separation once and apply
 run distance decay. Exact lexical matches use identity information.
-Below the direct threshold, compare the first compatible projected axes.
-Shared activation and specificity must support the abstract comparison.
-An abstract match contributes independently, even when the target has
-no direct match. The same transfer rules apply to both kinds of evidence.
+Compare each pair of lexical anchors and references at matching semantic
+depths. At each level use symmetric affinity including union coverage as
+defined above. Weight it by comparison specificity. Return the weighted
+mean affinity and mean specificity over measured levels. Their product
+is the mean support, with explicit disagreement contributing zero and
+missing comparisons omitted. Exact lexical identity uses the concept's
+own specificity. Anchor comparison has no fallback threshold. Candidate
+retrieval and acceptance keep their existing thresholds.
+
+Only requested pairs are evaluated. Each predictor reuses symmetric
+comparisons through a bounded least-recently-used cache (32,768 pairs).
+Cache misses with common columns are batched for each projection.
 
 When selecting regions for refinement, rank by support first. Break ties by
 the rarest lexical concept shared with a nearby anchor, then distance and
@@ -109,8 +132,9 @@ This preserves evidence that coarse projection can erase.
 
 For each target keep the strongest recurrence of each individual anchor.
 Sum each transferred match times its specificity and anchor importance.
-Divide by the sum of anchor importances over comparable anchors, excluding
-the target. A cue measured elsewhere but absent here contributes zero.
+Divide by the sum of importances of all requested anchors except the
+target, including those with no match anywhere. Dropping a match cannot
+increase support for a fixed set of requested anchors.
 An isolated perfect match with specificity 0.4 therefore contributes 0.4
 before decay. Report agreement separately as a specificity-weighted mean
 and coverage against all requested anchors. Within a resolution, pool observations
@@ -138,7 +162,7 @@ Use 1 - log(count) / log(max(2, concept count)). Multiple inheritance
 does not multiply a descendant. Reachability from the lexicon and the
 number of search levels do not affect this computation.
 
-At each level compute each vector's highest specificity among positive
+For the separate first-overlap diagnostic, compute each vector's highest specificity among positive
 coordinates to align otherwise disjoint levels. When advancing just one
 side brings the two peaks closer, move the more specific side first.
 Use the first comparable level and exclude redundant ancestors.

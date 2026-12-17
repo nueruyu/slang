@@ -25,6 +25,7 @@ class ResolutionTrace:
     possibility_counts: tuple[int, ...]
     evaluated_groups: int
     retained: tuple[PossibilityTrace, ...]
+    semantic_depth: int
 
 
 @dataclass(frozen=True)

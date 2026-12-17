@@ -37,6 +37,10 @@ def main() -> None:
     parser.add_argument("--maximum-variance", type=float)
     parser.add_argument("--minimum-agreement", type=float, default=InferencePolicy.minimum_agreement)
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
+    parser.add_argument(
+        "--temporal-projections", type=int, nargs="*",
+        help="Semantic depths for successive temporal merges, e.g. 0 1 1 2",
+    )
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--context-limit", type=int, default=InferencePolicy.context_limit)
     parser.add_argument("--window-size", type=int, default=InferencePolicy.window_size)
@@ -47,6 +51,9 @@ def main() -> None:
     try:
         policy = InferencePolicy(
             semantic_levels=args.levels,
+            temporal_projections=(
+                tuple(args.temporal_projections) if args.temporal_projections is not None else None
+            ),
             output=OutputPolicy(
                 minimum_coverage=args.minimum_coverage, maximum_variance=args.maximum_variance,
             ),
@@ -98,7 +105,7 @@ def main() -> None:
                         ],
                         "output_axis_statistics": {
                             level.depth: {axis: asdict(stats) for axis, stats in axis_statistics(
-                                (engine.knowledge.space.project(item.vector, level.depth), item.score)
+                                (engine.knowledge.space.project(item.vector, level.semantic_depth), item.score)
                                 for item in prediction.candidates
                             ).items()}
                             for level in prediction.levels

@@ -27,7 +27,7 @@ class LocalSemanticSpace:
         return cls(tuple(projection.expand_axes(axes)))
 
     def relevance(self, weights: Mapping[str, float] | None) -> _FloatMatrix | None:
-        return None if weights is None else np.array([weights[a] for a in self.axes])
+        return None if weights is None else np.array([weights[a] for a in self.axes], dtype=np.float64)
 
     def encode(self, vectors: Sequence[SemanticVector]) -> _FloatMatrix:
         rows = np.full((len(vectors), len(self.axes)), np.nan)
