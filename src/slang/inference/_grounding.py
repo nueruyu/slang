@@ -16,7 +16,7 @@ from slang.semantic import (
     LocalSemanticSpace,
     SemanticVector,
     Specificity,
-    comparison_specificity,
+    compare_vectors,
     semantic_affinities,
 )
 
@@ -62,8 +62,6 @@ def _anchor_matches(
     clusters: Sequence[_Cluster],
     anchors: tuple[int, ...],
     eligible: tuple[int, ...],
-    threshold: float,
-    abstract_threshold: float,
     specificity: Specificity | None,
     importance: Mapping[tuple[int, str], float],
     depth: int,
@@ -71,32 +69,18 @@ def _anchor_matches(
     """Within one assignment, retain agreement and information separately."""
     left = [(i, option) for i in anchors for option in clusters[i].options]
     right = [(i, option) for i in eligible for option in clusters[i].options]
-    local = LocalSemanticSpace.from_vectors(tuple(o.vector for _, o in (*left, *right)))
-    affinity = semantic_affinities(
-        local.encode(tuple(o.vector for _, o in left)),
-        local.encode(tuple(o.vector for _, o in right)),
-        local.relevance(specificity.weights if specificity else None),
-    )
-    distinct = np.not_equal.outer([i for i, _ in left], [i for i, _ in right])
-    direct = (affinity >= threshold) & distinct
-    affinity[~direct] = 0.0
-    information = np.ones_like(affinity)
-    if specificity is not None:
-        for row, col in zip(*np.nonzero(direct), strict=True):
-            if not depth and left[row][1].sources[0][1] == right[col][1].sources[0][1]:
-                information[row, col] = specificity.weights[left[row][1].sources[0][1]]
-                continue
-            information[row, col] = comparison_specificity(
-                left[row][1].vector, right[col][1].vector, specificity.weights,
-            )
-        if not depth:
-            for row, col in zip(*np.nonzero(distinct & ~direct), strict=True):
-                score, detail = specificity.shared_evidence(
-                    left[row][1].sources[0][1], right[col][1].sources[0][1],
-                )
-                if detail >= abstract_threshold and score >= abstract_threshold:
-                    affinity[row, col] = score
-                    information[row, col] = detail
+    if depth == 0 and specificity is not None:
+        affinity, information = specificity.compare_profiles(
+            [option.sources[0][1] for _, option in left],
+            [option.sources[0][1] for _, option in right],
+        )
+    else:
+        affinity, information = compare_vectors(
+            [option.vector for _, option in left], [option.vector for _, option in right],
+            specificity.weights if specificity is not None else None,
+        )
+    same_position = np.equal.outer([i for i, _ in left], [i for i, _ in right])
+    affinity[same_position] = 0.0
 
     weights = np.array([
         sum(importance.get(source, 1.0) for source in o.sources) / len(o.sources) for _, o in left
@@ -140,9 +124,8 @@ def context_support(
             for node in clusters
         )
 
-    threshold = policy.cluster_threshold if depth else policy.grounding_threshold
     matches, weights, information = _anchor_matches(
-        clusters, anchors, eligible, threshold, policy.cluster_threshold,
+        clusters, anchors, eligible,
         specificity, importance or {}, depth,
     )
     indices = np.asarray(anchors)

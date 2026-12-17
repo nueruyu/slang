@@ -229,8 +229,10 @@ def _project_level(
     patterns: Sequence[TemporalSequence], policy: InferencePolicy, depth: int,
     barriers: frozenset[int], specificity: Mapping[str, float] | None,
 ) -> _ProjectedLevel:
+    depths = policy.projection_depths
     vectors = project_vectors(
-        space, tuple(v for node in clusters for option in node.options for v, _ in option.parts), 1,
+        space, tuple(v for node in clusters for option in node.options for v, _ in option.parts),
+        depths[depth] - depths[depth - 1],
     )
     local = LocalSemanticSpace.from_vectors(vectors, projection)
     projected = iter(vectors)
@@ -248,7 +250,7 @@ def _project_level(
     pairs = tuple(_neighbors(nodes, policy.window_size, barriers))
     estimates = []
     if pairs:
-        affinity = _PairAffinity(nodes, space, patterns, depth, specificity)
+        affinity = _PairAffinity(nodes, space, patterns, depths[depth], specificity)
         for (i, j), scores in zip(pairs, affinity.pair_scores(pairs), strict=True):
             if scores.size == 1 and nodes[i].options[0].prior == nodes[j].options[0].prior == 1:
                 estimate = scores.item()
@@ -335,7 +337,7 @@ def build_temporal_hierarchy(
     cache = {} if cache is None else cache
     path: _LayoutPath = ()
     barriers = frozenset((*boundaries, position))
-    for depth in range(1, policy.semantic_levels + 1):
+    for depth in range(1, len(policy.projection_depths)):
         if path not in cache:
             cache[path] = _project_level(
                 levels[-1], space, projection, patterns, policy, depth, barriers, specificity,

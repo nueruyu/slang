@@ -36,8 +36,11 @@ alone instead of passing a second concept table. Automatic specificity uses the 
 concept hierarchy, counting each descendant once, including the concept itself.
 Retrieval considers lexical meanings and the end symbol.
 
-Each observed position has a set of possible vectors. At each temporal LOD,
-project these vectors, compare nearby elements and merge compatible groups.
+Each observed position has a set of possible vectors. Lexical context comparisons
+use all semantic resolutions while the words are still separate. Temporal
+composition has its own schedule of semantic projection depths. At each
+step project the constituents to the requested depth, compare nearby
+elements and merge compatible groups.
 A fixed number of neighboring active elements defines the window; merged
 elements may refer to noncontiguous original positions. Exact memberships
 and child links survive abstraction. The window can cover a larger original
@@ -66,11 +69,13 @@ learning, exact joint posterior, or general deduction mechanism is provided.
 See [multiscale inference](multiscale-inference.md) for the actual equations
 and limitations.
 
-Specificity comparison includes a virtual identity level for each concept.
+The diagnostic `Specificity.compare` includes a virtual identity level for each concept.
 Use the first comparable properties. When properties are disjoint, advance
 the more specific side alone if this narrows the peak gap. Direct property
 matches retain their observed specificity. The identity level does not
-change pattern depths or corpus counts.
+change pattern depths or corpus counts. Context scoring uses
+`compare_profiles` instead. It retains the full union of axes at each
+level, including axes known on only one side.
 
 ## Ordered temporal evidence
 

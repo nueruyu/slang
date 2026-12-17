@@ -131,7 +131,8 @@ class Predictor:
         sequences: _SequenceEvidence,
         boundaries: tuple[int, ...] = (),
     ) -> _Level:
-        vectors = tuple(self._projections[key][depth] for key in ids)
+        semantic_depth = self._policy.projection_depths[depth]
+        vectors = tuple(self._projections[key][semantic_depth] for key in ids)
         local = LocalSemanticSpace.from_vectors((
             *vectors, *(o.vector for node in clusters for o in node.options),
         ))
@@ -147,7 +148,7 @@ class Predictor:
             self._specificity,
         )
         grounding = candidate_support(
-            clusters, support, vectors, depth, self._policy, self._specificity.weights,
+            clusters, support, vectors, semantic_depth, self._policy, self._specificity.weights,
         )
         # Temporal compatibility is required; similar observations refine it.
         ranked = []
@@ -177,7 +178,7 @@ class Predictor:
         levels: list[_Level] = []
         ancestry = None
         active = set(range(len(hierarchy.levels[-1])))
-        for depth in range(self._policy.semantic_levels, -1, -1):
+        for depth in reversed(range(len(hierarchy.levels))):
             level = self._rank(
                 ids, hierarchy.levels[depth], active, position, lexical_positions,
                 depth, feedback, ancestry, sequences, boundaries,
@@ -353,7 +354,7 @@ class Predictor:
                 tuple(tuple(p + start for p in node.positions) for node in level.clusters),
                 level.support, level.active,
                 tuple(len(node.options) for node in level.clusters),
-                level.evaluated, tuple(groups),
+                level.evaluated, tuple(groups), self._policy.projection_depths[level.depth],
             ))
         refinements = tuple(
             self._refinement_trace(i, evaluation, start) for i, evaluation in enumerate(evaluations)

@@ -384,3 +384,15 @@ def test_omitted_weight_enters_completeness_once() -> None:
     path = Alignment(index=2, position=1, observations=(observed,), missing=0.5, noise=0)
     fit = assess(_sequence(importance=0.5), path)
     assert fit.completeness == pytest.approx(1 / (1 + path.missing))
+
+
+@pytest.mark.parametrize("schedule", [(), (0, 1, 1, 2), (2,)])
+def test_semantic_projection_is_independent_of_temporal_merge_count(schedule) -> None:
+    predictor = _predictor(
+        _pattern("signal", "answer"),
+        policy=InferencePolicy(semantic_levels=2, temporal_projections=schedule),
+    )
+    result = predictor.predict((certain("cue"), certain("cue")))
+    assert tuple(level.semantic_depth for level in reversed(result.levels)) == (0, *schedule)
+    assert tuple(level.depth for level in reversed(result.levels)) == tuple(range(len(schedule) + 1))
+    assert {c.concept_id for c in result.candidates} == {"red", "blue"}

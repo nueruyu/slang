@@ -148,7 +148,8 @@ def test_explicit_boundaries_block_transfer_but_missing_positions_do_not() -> No
             for i, name in zip(positions, ("cue", "value", "cue"), strict=True)
         )
         args = nodes, set(range(3)), hole, set(positions), 0, policy, None
-        assert context_support(*args)[1].support.item() == 1
+        # Two cues are requested after excluding the target. Only one can transfer.
+        assert context_support(*args)[1].support.item() == 0.5
         assert context_support(*args, (boundary,))[1].support.item() == 0
 
 

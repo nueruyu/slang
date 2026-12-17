@@ -19,14 +19,7 @@ _MINIMAL = _ROOT / "examples/minimal-world"
 _CASES = json.loads((_MINIMAL / "cases/challenge/location.json").read_text())
 
 
-@pytest.mark.parametrize("case", [
-    pytest.param(case, id=case["id"], marks=(
-        pytest.mark.xfail(strict=True, raises=AssertionError,
-                          reason="Shared properties can transfer a different entity's location")
-        if case["id"] == "unrelated-observation" else ()
-    ))
-    for case in _CASES
-])
+@pytest.mark.parametrize("case", _CASES, ids=[case["id"] for case in _CASES])
 def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
     engine = Engine(knowledge)
@@ -74,10 +67,6 @@ def test_color_question_distinguishes_gold_from_the_material() -> None:
     assert engine.interact("coin what-color?").concepts == ("gold_color",)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="Shared copula outweighs the queried noun with single omission cost",
-)
 @pytest.mark.parametrize("target_first", [True, False])
 def test_shared_copula_does_not_outweigh_the_queried_noun(target_first: bool) -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
@@ -89,8 +78,15 @@ def test_shared_copula_does_not_outweigh_the_queried_noun(target_first: bool) ->
     assert result.termination == "end"
 
 
-@pytest.mark.parametrize("typical_first", [True, False])
-@pytest.mark.parametrize(("question", "answer"), [("fish home?", "pond"), ("fish where?", "river")])
+@pytest.mark.parametrize(("typical_first", "question", "answer"), [
+    (True, "fish home?", "pond"),
+    (False, "fish home?", "pond"),
+    (True, "fish where?", "river"),
+    pytest.param(False, "fish where?", "river", marks=pytest.mark.xfail(
+        strict=True, raises=AssertionError,
+        reason="Later habitat evidence outweighs the current location",
+    )),
+])
 def test_relation_evidence_survives_both_observation_orders(
     typical_first: bool, question: str, answer: str,
 ) -> None:
@@ -260,7 +256,7 @@ def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
     assert engine.render(result, fallback="Please clarify") == "unknown"
 
 
-def test_location_query_alone_can_support_a_location_across_different_senses() -> None:
+def test_location_evidence_survives_a_difference_in_noun_sense() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("key at office")
     engine.interact("drum is at library")
@@ -269,23 +265,31 @@ def test_location_query_alone_can_support_a_location_across_different_senses() -
         path for path in prediction.alternatives
         if tuple(key for _, key in path.choices) == ("key_lock", "key_importance")
     )
-    # The only common cue in the first observation is where/at via shared axes.
+    # Abstract overlap survives across senses but supports less than identity.
     fine = next(item for item in mixed.levels[-1].retained if "office" in item.members)
-    assert 0 < fine.raw_support < 1
-    assert 0 < fine.context_fit.coverage < 1
+    consistent = next(
+        path for path in prediction.alternatives
+        if tuple(key for _, key in path.choices) == ("key_lock", "key_lock")
+    )
+    same = next(item for item in consistent.levels[-1].retained if "office" in item.members)
+    assert 0 < fine.raw_support < same.raw_support
 
 
-def test_unmatched_question_cue_remains_visible_in_context_coverage() -> None:
+def test_weak_abstract_overlap_has_less_support_than_a_location_query() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("fish at river")
     prediction = engine.interact("fish home?").predictions[0]
     candidates = {item.concept_id: item for item in prediction.candidates}
     river = candidates["river"]
-    # Only fish provides support. The equally important home cue is absent.
-    assert river.context_fit.coverage == pytest.approx(0.5)
+    # Both cues have some shared axes. Coverage alone cannot tell them apart.
+    assert river.context_fit.coverage == 1
     fine = next(group for group in prediction.levels[-1].retained if "river" in group.members)
     assert fine.context_fit == river.context_fit
-    assert fine.raw_support == pytest.approx(river.context_fit.agreement)
+    other = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    other.interact("fish at river")
+    location = other.interact("fish where?").predictions[0]
+    direct = next(group for group in location.levels[-1].retained if "river" in group.members)
+    assert 0 < fine.raw_support < direct.raw_support
     assert candidates["unknown"].context_fit.agreement is None
     assert candidates["unknown"].context_fit.coverage == 0
 

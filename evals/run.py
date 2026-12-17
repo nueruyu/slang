@@ -15,6 +15,7 @@ def main() -> None:
     parser.add_argument("dataset", type=Path, nargs="?", default=Path("datasets/spatial-world"))
     parser.add_argument("--split", choices=("all", "development", "challenge"), default="all")
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
+    parser.add_argument("--temporal-projections", type=int, nargs="*")
     parser.add_argument("--beam-width", type=int, default=InferencePolicy.beam_width)
     parser.add_argument("--retrieval-limit", type=int, default=InferencePolicy.retrieval_limit)
     parser.add_argument("--window-size", type=int, default=InferencePolicy.window_size)
@@ -26,6 +27,9 @@ def main() -> None:
     directory = args.dataset if args.dataset.is_dir() else args.dataset.parent
     policy = InferencePolicy(
         semantic_levels=args.levels,
+        temporal_projections=(
+            tuple(args.temporal_projections) if args.temporal_projections is not None else None
+        ),
         beam_width=args.beam_width,
         retrieval_limit=args.retrieval_limit,
         window_size=args.window_size,

@@ -37,7 +37,9 @@ class _Alignment:
         self, hierarchy: _Hierarchy, space: SemanticSpace,
         patterns: Sequence[TemporalSequence], weight: float,
         specificity: Mapping[str, float] | None = None,
+        projections: tuple[int, ...] | None = None,
     ) -> None:
+        self._projections = projections or tuple(range(len(hierarchy.levels)))
         self._levels = hierarchy.levels
         self._specificity = specificity
         self._space = space
@@ -55,7 +57,7 @@ class _Alignment:
     def _affinity(self, depth: int) -> _PairAffinity:
         if depth not in self._affinities:
             self._affinities[depth] = _PairAffinity(
-                self._levels[depth], self._space, self._patterns, depth, self._specificity,
+                self._levels[depth], self._space, self._patterns, self._projections[depth], self._specificity,
             )
         return self._affinities[depth]
 
@@ -122,7 +124,8 @@ def evaluate_temporal_feedback(
 ) -> _TemporalFeedback:
     """Evaluate constituent interpretations, not their lossy parent summaries."""
     feedback = _TemporalFeedback()
-    alignment = _Alignment(hierarchy, space, patterns, policy.feedback_weight, specificity)
+    alignment = _Alignment(hierarchy, space, patterns, policy.feedback_weight, specificity,
+                           policy.projection_depths)
     alignment.prepare(hierarchy)
     for merge in hierarchy.merges:
         depth = merge.key[0] - 1

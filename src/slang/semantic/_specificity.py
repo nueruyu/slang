@@ -1,8 +1,10 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from graphlib import TopologicalSorter
 from math import log
 from types import MappingProxyType
 
+from ._comparison_cache import _ComparisonCache
+from ._comparisons import _Matrix
 from ._fit import SemanticFit
 from ._space import SemanticSpace
 from ._vector import SemanticVector
@@ -26,6 +28,9 @@ class Specificity:
             name: axis.specificity if axis.specificity is not None else automatic[name]
             for name, axis in space.concepts.items()
         })
+        self._comparisons = _ComparisonCache(
+            {key: vectors[:levels + 1] for key, vectors in projections.items()}, self.weights,
+        )
         self._properties = {
             key: tuple((v.coordinates, self._peak(v)) for v in vectors[:levels + 1])
             for key, vectors in projections.items()
@@ -86,18 +91,21 @@ class Specificity:
         a, b = self._overlap(left, right)
         return SemanticFit.compare(a, b, self.weights)
 
+    def compare_profiles(
+        self, left: Sequence[str], right: Sequence[str],
+    ) -> tuple[_Matrix, _Matrix]:
+        """Compare lexical observations across semantic levels before temporal grouping."""
+        scores, details = self._comparisons.compare(left, right)
+        # Exact identity retains the concept's own specificity at lexical resolution.
+        for i, key in enumerate(left):
+            for j, other in enumerate(right):
+                if key == other and key in self.weights:
+                    details[i, j] = self.weights[key]
+        return scores, details
+
     def shared_evidence(self, left: str, right: str) -> tuple[float, float]:
-        """Preserve the activation of common properties separately from their specificity."""
-        a, b = self._overlap(left, right)
-        fit = SemanticFit.compare(a, b, self.weights)
-        axes = a.coordinates
-        mass = sum(self.weights[k] for k in axes)
-        if not mass:
-            return 0.0, fit.specificity
-        strength = sum(
-            min(a.coordinates[k], b.coordinates[k]) * self.weights[k] for k in axes
-        ) / mass
-        return fit.score * strength, fit.specificity
+        score, detail = self.compare_profiles((left,), (right,))
+        return score.item(), detail.item()
 
     def affinity(self, left: str, right: str) -> float:
         return self.compare(left, right).score

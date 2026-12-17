@@ -19,10 +19,24 @@ class InferencePolicy:
     feedback_iterations: int = 1
     feedback_weight: float = 0.5
     minimum_agreement: float = 0.7
+    # Semantic depth at each successive temporal merge, excluding lexical leaves.
+    temporal_projections: tuple[int, ...] | None = None
+
+    @property
+    def projection_depths(self) -> tuple[int, ...]:
+        if self.temporal_projections is None:
+            return tuple(range(self.semantic_levels + 1))
+        return (0, *self.temporal_projections)
 
     def __post_init__(self) -> None:
+        depths = self.projection_depths
+        if any(
+            not isinstance(b, int) or a > b or b > self.semantic_levels
+            for a, b in zip(depths, depths[1:])
+        ):
+            raise ValueError("Temporal projections must be nondecreasing semantic depths")
         if (
-            self.semantic_levels < 1 or self.possibility_bins < 2
+            self.semantic_levels < 0 or self.possibility_bins < 2
             or min(
                 self.beam_width, self.retrieval_limit, self.context_limit,
                 self.window_size, self.max_output_tokens,
