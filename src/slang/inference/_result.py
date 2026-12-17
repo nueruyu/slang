@@ -1,15 +1,8 @@
 from dataclasses import dataclass
 
+from slang.scoring import ContextFit as ContextFit
 from slang.scoring import PatternEvidence, ResolutionEvidence
 from slang.semantic import SemanticFit, SemanticVector
-
-
-@dataclass(frozen=True)
-class ContextFit:
-    """Agreement on supporting anchors and their share of the requested weight."""
-
-    agreement: float | None = None
-    coverage: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -19,6 +12,7 @@ class PossibilityTrace:
     score: float
     fine_score: float | None
     context_fit: ContextFit = ContextFit()
+    raw_support: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -129,6 +123,9 @@ class Prediction:
     element_matches: tuple[ElementTrace, ...] = ()
     interpretations: tuple[InterpretationTrace, ...] = ()
     senses: tuple[SenseTrace, ...] = ()
+    interpretation_support: float = 0.0
+    choices: tuple[tuple[int, str], ...] = ()
+    alternatives: tuple["Prediction", ...] = ()
 
     @property
     def selected(self) -> ContinuationCandidate | None:
@@ -136,6 +133,8 @@ class Prediction:
 
     @property
     def evaluated_groups(self) -> int:
+        if self.alternatives:
+            return sum(item.evaluated_groups for item in self.alternatives)
         if self.refinements:
             return sum(item.evaluated_groups for item in self.refinements)
         return sum(level.evaluated_groups for level in self.levels)

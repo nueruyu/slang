@@ -19,7 +19,8 @@ def test_weighted_disagreement_is_distinct_from_low_information() -> None:
     exact = SemanticFit.compare(cat, cat, weights)
     assert broad.agreement == exact.agreement == 1
     assert broad.coverage == exact.coverage == 1
-    assert broad.support < exact.support
+    assert broad.support == exact.support == 1
+    assert broad.specificity < exact.specificity
     assert SemanticFit.compare(other, cat, weights).agreement == pytest.approx(0.1)
     local = LocalSemanticSpace.from_vectors([cat])
     scores = semantic_affinities(local.encode([cat]), local.encode([other]), local.relevance(weights))
@@ -44,7 +45,7 @@ def test_pattern_retains_cues_and_target_without_counting_link_specificity() -> 
         return PatternEvidence("pattern", cue, target, structural, 0.8, 0.5).score
 
     assert score(specific, specific) == pytest.approx(0.4)
-    assert score(broad, specific) == score(specific, broad) < score(specific, specific)
+    assert score(broad, specific) == score(specific, broad) == score(specific, specific)
 
 
 def test_resolution_blend_respects_information_and_policy_endpoints() -> None:
@@ -68,7 +69,7 @@ def test_unique_properties_reduce_shared_coverage_without_becoming_zero() -> Non
     assert SemanticFit.compare(chair, table, weights).agreement == 1
 
 
-def test_unary_batch_support_has_the_same_discount_as_scalar_matching() -> None:
+def test_unary_batch_support_has_the_same_agreement_as_scalar_matching() -> None:
     target = SemanticVector({"property": 0.5})
     rows = (target, SemanticVector({"property": 0}), SemanticVector({}))
     local = LocalSemanticSpace.from_vectors(rows)
@@ -76,3 +77,25 @@ def test_unary_batch_support_has_the_same_discount_as_scalar_matching() -> None:
     assert match_rows(local.encode(rows), local, target, weights) == pytest.approx(
         [SemanticFit.compare(row, target, weights).support for row in rows]
     )
+
+
+def test_comparison_specificity_tracks_activation_symmetrically() -> None:
+    left = SemanticVector({"a": 0.2, "b": 1, "missing": 1})
+    right = SemanticVector({"a": 0, "b": 0.8})
+    weights = {"a": 0.9, "b": 0.2, "missing": 1}
+    for a, b in ((left, right), (right, left)):
+        fit = SemanticFit.compare(a, b, weights)
+        assert fit.specificity == pytest.approx(0.27)
+        assert fit.agreement == pytest.approx(0.96)
+
+
+def test_context_integration_weights_measured_levels_once() -> None:
+    from slang.scoring import ContextFit, context_score
+
+    broad = ContextFit(0.3, 1, 0.2)
+    fine = ContextFit(0.9, 1, 0.9)
+    missing = ContextFit()
+    zero = ContextFit(0, 1, 0.9)
+    assert context_score([(0.3, broad), (0.9, fine)]) == pytest.approx(0.87 / 1.1)
+    assert context_score([(0.3, broad), (0, missing)]) == pytest.approx(0.3)
+    assert context_score([(0.3, broad), (0, zero)]) == pytest.approx(0.06 / 1.1)

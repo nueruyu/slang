@@ -102,7 +102,7 @@ def test_location_is_constrained_by_the_observed_relation(event: str, answer: st
     assert engine.interact("ball where?").output == answer
 
 
-def test_reordering_constituents_does_not_change_destination_support() -> None:
+def test_reordering_preserves_fine_support_and_blends_each_layout_once() -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
 
     def support(event: str) -> float:
@@ -110,7 +110,14 @@ def test_reordering_constituents_does_not_change_destination_support() -> None:
         engine.interact(event)
         answer = engine.interact("ball where?")
         assert answer.output == "b"
-        return answer.predictions[0].candidates[0].context_support
+        prediction = answer.predictions[0]
+        # Coarse clusters can differ when constituents change places.
+        groups = [g for level in prediction.levels for g in level.retained
+                  if "b" in g.members and g.context_fit.agreement is not None]
+        mass = sum(g.context_fit.specificity for g in groups)
+        expected = sum(g.raw_support * g.context_fit.specificity for g in groups) / mass
+        assert prediction.candidates[0].context_support == pytest.approx(expected)
+        return groups[-1].raw_support
 
     assert support("ball move from a to b") == support("ball move to b from a")
 
@@ -169,7 +176,7 @@ def test_unexplained_input_should_abstain_even_with_permissive_completion() -> N
 def test_competing_patterns_do_not_veto_a_supported_explanation() -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     result = Engine(knowledge).interact("ball move from a to b")
-    traces = result.predictions[0].interpretations
+    traces = [t for path in result.predictions[0].alternatives for t in path.interpretations]
     assert any(t.concept_id == "from" and t.score == 0 for t in traces)
     assert any(t.concept_id == "from" and t.score > 0 for t in traces)
     # The broad nominal match carries less weight than the movable mismatch.
@@ -243,8 +250,8 @@ def test_unmatched_question_cue_remains_visible_in_context_coverage() -> None:
     river = candidates["river"]
     # Only fish provides support. The equally important home cue is absent.
     assert river.context_fit.coverage == pytest.approx(0.5)
-    assert river.context_fit.agreement == pytest.approx(river.context_support)
     fine = next(group for group in prediction.levels[-1].retained if "river" in group.members)
     assert fine.context_fit == river.context_fit
+    assert fine.raw_support == pytest.approx(river.context_fit.agreement)
     assert candidates["unknown"].context_fit.agreement is None
     assert candidates["unknown"].context_fit.coverage == 0

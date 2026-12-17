@@ -1,5 +1,4 @@
 from dataclasses import replace
-from math import log
 
 import pytest
 
@@ -55,17 +54,13 @@ def _pattern(
     )
 
 
-# Two of seven observable concepts share the answer property. The cue is unique.
-_ANSWER_FACTOR = 1 - 0.1 * log(2) / log(7)
-
-
 def test_unobserved_lexical_concepts_are_candidates() -> None:
     predictor = _predictor(_pattern("signal", "answer"))
     result = predictor.predict((certain("cue"),))
 
     assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
     assert result.selected is None
-    assert all(candidate.pattern_score == pytest.approx(0.9 * _ANSWER_FACTOR) for candidate in result.candidates)
+    assert all(candidate.pattern_score == pytest.approx(0.9) for candidate in result.candidates)
     assert all(candidate.context_support == 0.0 for candidate in result.candidates)
 
 
@@ -104,9 +99,9 @@ def test_coarse_groups_retain_distinct_fine_candidates() -> None:
     result = predictor.predict((certain("cue"),))
 
     assert result.retrieved == 2
-    assert any(set(group.members) == {"red", "blue"} for group in result.levels[0].retained)
+    assert {g.members for g in result.levels[0].retained} == {("red",), ("blue",)}
     assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
-    assert result.levels[0].retained[0].fine_score == pytest.approx(0.45 * _ANSWER_FACTOR)
+    assert result.levels[0].retained[0].fine_score == pytest.approx(0.45)
 
 
 def test_retrieval_limit_and_prior_are_respected() -> None:
@@ -118,7 +113,7 @@ def test_retrieval_limit_and_prior_are_respected() -> None:
 
     assert result.retrieved == 1
     assert result.selected is not None
-    assert result.selected.pattern_score == pytest.approx(0.45 * _ANSWER_FACTOR)
+    assert result.selected.pattern_score == pytest.approx(0.45)
 
 
 def test_pattern_distance_is_a_data_parameter() -> None:
@@ -161,7 +156,7 @@ def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
     )
     words = ("cue", "red", "blue", "other", "cue")
     leaves = tuple(
-        _Cluster((i,), (_Possibility(SemanticVector({f"{word}_kind": 1}), 1, 1, ((i, word),)),))
+        _Cluster((i,), (_Possibility(SemanticVector({f"{word}_kind": 1}), 1, ((i, word),)),))
         for i, word in enumerate(words)
     )
 
@@ -173,7 +168,7 @@ def test_parent_composition_changes_the_winner_with_identical_leaves() -> None:
             for indices in partitions:
                 children = tuple(levels[-1][i].options[0] for i in indices)
                 sources = tuple(s for child in children for s in child.sources)
-                option = _Possibility(SemanticVector({"root": 1}), 1, 1, sources, children)
+                option = _Possibility(SemanticVector({"root": 1}), 1, sources, children)
                 parents.append(_Cluster(tuple(i for i, _ in sources), (option,), indices))
             levels.append(tuple(parents))
         result = predictor._evaluate(
@@ -236,15 +231,15 @@ def test_only_participating_senses_receive_local_importance() -> None:
 
 
 @pytest.mark.parametrize("specificity", [0.1, 0.5, 1.0])
-def test_specificity_scales_final_context_gain_even_for_exact_repetition(specificity: float) -> None:
+def test_specificity_does_not_discount_exact_repetition(specificity: float) -> None:
     policy = InferencePolicy(distance_decay=1.0, feedback_iterations=0)
     predictor = _predictor(
         _pattern("signal", "answer", weight=0.5), policy=policy, cue_specificity=specificity,
     )
     result = predictor.predict(tuple(certain(word) for word in ("cue", "red", "@input", "cue")))
     red = next(item for item in result.candidates if item.concept_id == "red")
-    assert red.context_support == pytest.approx(specificity)
-    assert red.score == pytest.approx(red.pattern_score * (1 + specificity) / 2)
+    assert red.context_support == pytest.approx(1)
+    assert red.score == pytest.approx(red.pattern_score)
 
 
 def test_completion_requires_sufficient_observed_membership() -> None:
@@ -255,7 +250,7 @@ def test_completion_requires_sufficient_observed_membership() -> None:
     assert not _predictor(partial).predict(context).candidates
     policy = InferencePolicy(minimum_agreement=0.5)
     result = _predictor(partial, policy=policy).predict(context)
-    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight * 0.75 * _ANSWER_FACTOR)
+    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight * 0.75)
 
 
 def test_control_as_an_explicit_element_with_distinct_links() -> None:
@@ -289,8 +284,26 @@ def test_surrounding_evidence_is_independent_of_the_focal_sense() -> None:
     predictor = _predictor(_sequence())
     alternatives = (LexicalSense("red", 0.2), LexicalSense("other", 0.8))
     result = predictor.predict((certain("cue"), alternatives, certain("blue")))
-    traces = [t for t in result.interpretations if t.position == 1 and t.element == 1]
+    traces = [t for path in result.alternatives for t in path.interpretations
+              if t.position == 1 and t.element == 1]
     assert len(traces) == 2
     assert traces[0].surroundings == traces[1].surroundings
     assert traces[0].support == traces[1].support == pytest.approx(0.9)
     assert traces[0].fit != traces[1].fit
+
+
+def test_each_ambiguous_assignment_matches_its_standalone_prediction() -> None:
+    predictor = _predictor(_pattern("signal", "answer"))
+    row = (LexicalSense("cue", 0.6), LexicalSense("other", 0.4))
+    result = predictor.predict((row, certain("red"), certain("@input"), row))
+    assert len(result.alternatives) == 4
+    by_id = {s.concept_id: s for s in row}
+    for path in result.alternatives:
+        (i, left), (j, right) = path.choices
+        assert (i, j) == (0, 3)
+        fixed = ((by_id[left],), certain("red"), certain("@input"), (by_id[right],))
+        alone = predictor.predict(fixed)
+        assert path.candidates == alone.candidates
+        assert path.levels == alone.levels
+        assert path.senses == alone.senses
+    assert result.candidates in [path.candidates for path in result.alternatives]

@@ -4,8 +4,14 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from slang.memory import Context, DialogueSymbols
-from slang.possibility import group_candidates
-from slang.scoring import PatternEvidence, continuation_score, refine
+from slang.possibility import assignments, group_candidates
+from slang.scoring import (
+    PatternEvidence,
+    assignment_support,
+    context_score,
+    continuation_score,
+    refine,
+)
 from slang.semantic import (
     CompositionProjection,
     LocalSemanticSpace,
@@ -39,12 +45,13 @@ from ._temporal_feedback import alternative_merge, evaluate_temporal_feedback
 
 
 @dataclass(frozen=True)
-class _RankedGroup:
-    members: tuple[str, ...]
+class _RankedCandidate:
+    key: str
     score: float
     support: float
     pattern: PatternEvidence
     context_fit: ContextFit
+    raw_support: float
 
 
 @dataclass(frozen=True)
@@ -55,7 +62,7 @@ class _Level:
     active: tuple[int, ...]
     support: tuple[float, ...]
     evaluated: int
-    retained: tuple[_RankedGroup, ...]
+    retained: tuple[_RankedCandidate, ...]
 
 
 @dataclass(frozen=True)
@@ -66,7 +73,7 @@ class _Evaluation:
 
     @property
     def fine_scores(self) -> dict[str, float]:
-        return {group.members[0]: group.score for group in self.levels[-1].retained}
+        return {group.key: group.score for group in self.levels[-1].retained}
 
     @property
     def quality(self) -> tuple[float, float]:
@@ -95,7 +102,7 @@ class Predictor:
         self._composition = projection
         self._patterns = tuple(patterns)
         self._symbols = symbols
-        # Only observable concepts enter retrieval and the specificity population.
+        # Only observable concepts enter retrieval.
         # Other concepts remain reachable through their coordinate references.
         observable = set(candidate_ids) | symbols.ids
         self._vectors = {key: space.concepts[key].vector for key in sorted(observable)}
@@ -127,50 +134,37 @@ class Predictor:
         local = LocalSemanticSpace.from_vectors((
             *vectors, *(o.vector for node in clusters for o in node.options),
         ))
-        members = group_candidates(
-            (local.quantized_key(row, self._policy.possibility_bins) if depth else (key,), key)
+        # A search cell controls diversity only. Score each member against
+        # its own vector and pattern even when their quantized keys coincide.
+        cells = {
+            key: local.quantized_key(row, self._policy.possibility_bins)
             for key, row in zip(ids, local.encode(vectors), strict=True)
-        )
-        representatives = tuple(self._projections[group[0]][depth] for group in members)
-
-        evidence = tuple(
-            max((sequences.completions[key] for key in group), key=lambda item: item.score)
-            for group in members
-        )
+        } if depth else {}
         support = context_support(
             clusters, active, position, lexical_positions, depth, self._policy, ancestry, boundaries,
             {key: item.importance for key, item in sequences.matches.items()},
             self._specificity,
         )
         grounding = candidate_support(
-            clusters, support, representatives, depth, self._policy, self._specificity.weights,
+            clusters, support, vectors, depth, self._policy, self._specificity.weights,
         )
         # Temporal compatibility is required; similar observations refine it.
         ranked = []
-        for group, (ground, context_fit), pattern in zip(
-            members, grounding, evidence, strict=True,
-        ):
-            base = pattern.score
-            estimate = continuation_score(base, ground)
-            if depth and feedback:
-                # Known descendants are assessed using fine evidence. Unvisited
-                # descendants retain their estimates, so a poor detailed result
-                # can reopen an alternative in the next pass.
-                best = max(group, key=lambda key: feedback.get(key, estimate))
-                if best in feedback:
-                    coarse = self._projections[group[0]][depth]
-                    fine = self._projections[best][0]
-                    estimate = refine(
-                        estimate, feedback[best], self._policy.feedback_weight,
-                        self._specificity.information(coarse) * pattern.target.coverage,
-                        self._specificity.information(fine) * sequences.completions[best].target.coverage,
-                    )
-            ranked.append(_RankedGroup(group, estimate, ground, pattern, context_fit))
+        for key, (ground, context_fit) in zip(ids, grounding, strict=True):
+            pattern = sequences.completions[key]
+            estimate = continuation_score(pattern.score, ground)
+            if depth and key in feedback:
+                estimate = refine(estimate, feedback[key], self._policy.feedback_weight)
+            ranked.append(_RankedCandidate(key, estimate, ground, pattern, context_fit, ground))
         ranked.sort(key=lambda group: -group.score)
-        retained = ranked[:self._policy.beam_width] if depth else ranked
+        if depth:
+            groups = group_candidates((cells[item.key], item) for item in ranked)
+            retained = [item for group in groups[:self._policy.beam_width] for item in group]
+        else:
+            retained = ranked
         return _Level(
             depth, local.axes, clusters, tuple(sorted(active)),
-            tuple(float(item.support.max()) for item in support), len(ranked), tuple(retained),
+            tuple(float(item.support.item()) for item in support), len(ranked), tuple(retained),
         )
 
     def _evaluate(
@@ -188,7 +182,7 @@ class Predictor:
                 depth, feedback, ancestry, sequences, boundaries,
             )
             levels.append(level)
-            ids = tuple(key for group in level.retained for key in group.members)
+            ids = tuple(group.key for group in level.retained)
             if depth:
                 ancestry = _Ancestry.descend(level.clusters, ancestry)
                 active = refine_context(
@@ -197,6 +191,19 @@ class Predictor:
         temporal = evaluate_temporal_feedback(
             hierarchy, self._space, self._patterns, self._policy, self._specificity.weights,
         )
+        # Each depth supplies its raw observation once, without feedback scores.
+        observations: dict[str, list[_RankedCandidate]] = {}
+        for level in levels:
+            for item in level.retained:
+                observations.setdefault(item.key, []).append(item)
+        integrated = []
+        for item in levels[-1].retained:
+            evidence = observations.get(item.key, [])
+            ground = context_score([(g.raw_support, g.context_fit) for g in evidence])
+            integrated.append(replace(
+                item, support=ground, score=continuation_score(item.pattern.score, ground),
+            ))
+        levels[-1] = replace(levels[-1], retained=tuple(sorted(integrated, key=lambda g: -g.score)))
         return _Evaluation(tuple(levels), hierarchy, temporal)
 
     @staticmethod
@@ -223,7 +230,7 @@ class Predictor:
             ),
             best_score, structure,
             sum(level.evaluated for level in evaluation.levels),
-            len(evaluation.feedback.options),
+            0,
         )
 
     def predict(self, context: Context, position: int | None = None) -> Prediction:
@@ -238,20 +245,55 @@ class Predictor:
         # The requested location is unobserved, even when replacing an input token.
         if position < len(context):
             context = (*context[:position], (), *context[position + 1:])
+        ambiguous = [i for i, row in enumerate(context) if len(row) > 1]
+        if not ambiguous:
+            return self._predict_assignment(context, position, start)
+        paths = assignments(
+            ([(sense, sense.prior) for sense in sorted(context[i], key=lambda s: s.concept_id)]
+             for i in ambiguous), self._policy.beam_width,
+        )
+        results = []
+        for path in paths:
+            fixed = list(context)
+            choices = []
+            for i, sense in zip(ambiguous, path, strict=True):
+                fixed[i] = (sense,)
+                choices.append((start + i, sense.concept_id))
+            result = self._predict_assignment(tuple(fixed), position, start, context)
+            support = assignment_support([
+                sense.score for sense in result.senses
+                if (sense.position, sense.concept_id) in choices
+            ], len(choices), result.candidates[0].score if result.candidates else 0.0)
+            results.append(replace(result, choices=tuple(choices), interpretation_support=support))
+        return self._policy.output.choose_assignment(tuple(results))
+
+    def _predict_assignment(
+        self, context: Context, position: int, start: int, alternatives: Context = (),
+    ) -> Prediction:
         lexical_positions = {
             i for i, choices in enumerate(context)
             if any(s.concept_id not in self._symbols.ids for s in choices)
         }
         boundaries = tuple(i for i, choices in enumerate(context) if choices and i not in lexical_positions)
-        sequences = self._sequences.match(context, position, boundaries)
+        sequences = self._sequences.match(context, position, boundaries, alternatives)
         observed = {s.concept_id for choices in context for s in choices}
         ids = tuple(sorted(sequences.completions, key=lambda key: (
             key not in observed, -sequences.completions[key].score, key,
         ))[:self._policy.retrieval_limit])
+        interpretations = _Interpretations(sequences.interpretations)
+        observed_fits = tuple(
+            replace(item, position=item.position + start) for item in sequences.interpretations
+        )
+        senses = tuple(replace(item, position=item.position + start) for item in interpretations.senses)
+        matches = tuple(
+            replace(item, position=item.position + start) for item in sequences.matches.values()
+        )
         if not ids:
-            return Prediction((), OutputDecision("empty"), 0, ())
+            return Prediction(
+                (), OutputDecision("empty"), 0, (),
+                element_matches=matches, interpretations=observed_fits, senses=senses,
+            )
         retrieved = len(ids)
-        interpretations = _Interpretations(context, sequences.interpretations, self._policy)
         temporal_feedback = _TemporalFeedback()
         candidate_feedback: dict[str, float] = {}
         excluded: set[_MergeKey] = set()
@@ -261,7 +303,7 @@ class Predictor:
                 context, position, self._space, self._vectors, self._composition,
                 self._patterns, self._policy, temporal_feedback, excluded,
                 {key: item.importance for key, item in sequences.matches.items()}, boundaries,
-                interpretations.strengths, self._specificity.weights,
+                self._specificity.weights,
             )
 
         hierarchy = build()
@@ -297,10 +339,9 @@ class Predictor:
         for level in levels:
             groups = []
             for group in level.retained:
-                scores = [fine_scores[key] for key in group.members if key in fine_scores]
                 groups.append(PossibilityTrace(
-                    group.members, group.members[0], group.score, max(scores) if scores else None,
-                    group.context_fit,
+                    (group.key,), group.key, group.score, fine_scores.get(group.key),
+                    group.context_fit, group.raw_support,
                 ))
             traces.append(ResolutionTrace(
                 level.depth, level.axes,
@@ -317,15 +358,13 @@ class Predictor:
         )
         return Prediction(
             candidates, decision, retrieved, tuple(traces), refinements, chosen,
-            tuple(replace(item, position=item.position + start) for item in sequences.matches.values()),
-            tuple(replace(item, position=item.position + start) for item in sequences.interpretations),
-            tuple(replace(item, position=item.position + start) for item in interpretations.senses),
+            matches, observed_fits, senses,
         )
 
     def _candidates(self, level: _Level) -> tuple[ContinuationCandidate, ...]:
         return tuple(
             ContinuationCandidate(
-                group.members[0], self._vectors[group.members[0]],
+                group.key, self._vectors[group.key],
                 group.score, group.pattern.score, group.support, group.pattern.pattern, group.pattern,
                 group.context_fit,
             )

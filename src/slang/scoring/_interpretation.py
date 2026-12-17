@@ -4,6 +4,8 @@ from math import fsum
 
 from slang.semantic import SemanticFit
 
+from ._support import weighted_mean
+
 
 @dataclass(frozen=True)
 class ResolutionEvidence:
@@ -25,7 +27,9 @@ class ResolutionEvidence:
 
 def interpretation_score(levels: Sequence[ResolutionEvidence]) -> float:
     """Weight each resolution by its information, independent of pattern count."""
-    mass = fsum(level.fit.specificity for level in levels)
-    if not mass:
-        return fsum(level.score for level in levels) / len(levels)
-    return fsum(level.score * level.fit.specificity for level in levels) / mass
+    return weighted_mean([(level.score, level.fit.specificity) for level in levels])
+
+
+def assignment_support(scores: Sequence[float], positions: int, continuation: float) -> float:
+    """Compare complete paths at the decision boundary, preserving individual scores."""
+    return continuation * fsum(scores) / positions if positions else continuation

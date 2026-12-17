@@ -53,6 +53,7 @@ class _SequenceIndex:
         context: Context,
         hole: int,
         boundaries: tuple[int, ...] = (),
+        alternatives: Context = (),
     ) -> _SequenceEvidence:
         evidence = _SequenceEvidence()
         controls = set(boundaries)
@@ -64,6 +65,7 @@ class _SequenceIndex:
             strength = sum(link.weight * link.importance for link in pattern.links) / mass
             links = (SemanticFit(1, 1), mass)
             rows = []
+            focal_positions = []
             for i, element in enumerate(pattern.elements):
                 fits = self._fits[pattern.id, i]
                 row: dict[int, AlignmentPath] = {}
@@ -81,8 +83,12 @@ class _SequenceIndex:
                                 score, ((fit, element.importance),), sense.prior * element.importance,
                             )
                 rows.append(row)
-            left = align_side(pattern, rows, hole, 1, controls)
-            right = align_side(pattern, rows[::-1], hole, -1, controls)[::-1]
+                focal_positions.append([
+                    pos for pos, senses in enumerate(alternatives)
+                    if len(senses) > 1 and pos not in row and any(s.concept_id in fits for s in senses)
+                ])
+            left = align_side(pattern, rows, hole, 1, controls, focal_positions)
+            right = align_side(pattern, rows[::-1], hole, -1, controls, focal_positions[::-1])[::-1]
             for i, element in enumerate(pattern.elements):
                 for pos in sorted(left[i].keys() & right[i].keys()):
                     prefix, suffix = left[i][pos], right[i][pos]
@@ -92,7 +98,7 @@ class _SequenceIndex:
                     other_mass = sum(w for _, w in others)
                     other_priors = prefix.prior_mass + suffix.prior_mass
                     prior = other_priors / other_mass
-                    support = sequence_support(strength, context_fit, prior, observed)
+                    support = sequence_support(strength, context_fit, prior)
                     if pos == hole:
                         if not observed.score or observed.score < self._minimum_agreement:
                             continue
@@ -137,9 +143,7 @@ class _SequenceIndex:
                         whole_prior = (other_priors + sense.prior * element.importance) / (
                             other_mass + element.importance
                         )
-                        score = sequence_support(strength, whole, whole_prior, SemanticFit.combine(
-                            (*others, (actual_fit, element.importance)),
-                        ))
+                        score = sequence_support(strength, whole, whole_prior)
                         old = evidence.matches.get(key)
                         if score and (
                             old is None

@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from itertools import accumulate, product
 
 import numpy as np
@@ -13,9 +13,9 @@ from slang.semantic import (
     LocalSemanticSpace,
     SemanticSpace,
     SemanticVector,
+    comparison_specificity,
     project_vectors,
     semantic_affinities,
-    vector_information,
 )
 from slang.temporal import Merge as _Merge
 from slang.temporal import MergeKey as _MergeKey
@@ -26,7 +26,6 @@ from ._policy import InferencePolicy
 
 _FloatMatrix = NDArray[np.float64]
 _Source = tuple[tuple[int, str], ...]
-_OptionKey = tuple[int, _Source, tuple[tuple[str, float], ...]]
 
 
 @dataclass(frozen=True)
@@ -35,16 +34,12 @@ class _Possibility:
 
     vector: SemanticVector
     prior: float
-    strength: float
     sources: _Source
     children: tuple["_Possibility", ...] = ()
 
     # Keep leaf contributions separate across levels. A subgroup may define
     # only a subset of its parent's axes.
     parts: tuple[tuple[SemanticVector, float], ...] = ()
-
-    def key(self, depth: int) -> _OptionKey:
-        return depth, self.sources, tuple(sorted(self.vector.coordinates.items()))
 
 
 @dataclass(frozen=True)
@@ -76,7 +71,6 @@ class _Hierarchy:
 @dataclass
 class _TemporalFeedback:
     merges: dict[_MergeKey, float] = field(default_factory=dict)
-    options: dict[_OptionKey, float] = field(default_factory=dict)
 
 
 def nearest_clusters(
@@ -88,10 +82,10 @@ def nearest_clusters(
 
 
 def pair_information(left: _Cluster, right: _Cluster, weights: Mapping[str, float] | None) -> float:
-    return min(
-        max(vector_information(o.vector, weights) for o in node.options)
-        for node in (left, right)
-    )
+    if weights is None:
+        return 1.0
+    pairs = list(product(left.options, right.options))
+    return sum(comparison_specificity(a.vector, b.vector, weights) for a, b in pairs) / len(pairs)
 
 
 class _PairAffinity:
@@ -146,7 +140,7 @@ def _group(
 ) -> tuple[_Possibility, ...]:
     # Preserve different underlying choices even when the projected vectors coincide.
     # Prefer distinct cells before filling the remaining bounded frontier.
-    ordered = sorted(options, key=lambda option: -option.strength)
+    ordered = sorted(options, key=lambda option: -option.prior)
     rows = local.encode(tuple(option.vector for option in ordered))
     return diverse_frontier(
         ((local.quantized_key(row, policy.possibility_bins), option)
@@ -155,17 +149,10 @@ def _group(
     )
 
 
-def _apply_feedback(
-    option: _Possibility, depth: int, scores: Mapping[_OptionKey, float],
-) -> _Possibility:
-    strength = min(option.strength, scores.get(option.key(depth), option.prior))
-    return replace(option, strength=strength)
-
-
 def _merge(
     left: _Cluster, right: _Cluster, local: LocalSemanticSpace,
     projection: CompositionProjection, policy: InferencePolicy,
-    children: tuple[int, int], depth: int, feedback: _TemporalFeedback,
+    children: tuple[int, int],
 ) -> _Cluster:
     def mapped(option: _Possibility, mapping: Mapping[str, SemanticVector]):
         if not mapping:
@@ -175,10 +162,10 @@ def _merge(
 
     def combine(a: _Possibility, b: _Possibility) -> _Possibility:
         parts = mapped(a, projection.left) + mapped(b, projection.right)
-        return _apply_feedback(_Possibility(
-            SemanticVector.weighted_mean(parts), min(a.prior, b.prior), min(a.strength, b.strength),
+        return _Possibility(
+            SemanticVector.weighted_mean(parts), a.prior * b.prior,
             tuple(sorted((*a.sources, *b.sources))), (*a.children, *b.children), parts,
-        ), depth, feedback.options)
+        )
 
     options = tuple(combine(a, b) for a, b in product(left.options, right.options))
     return _Cluster(
@@ -212,10 +199,9 @@ def _coarsen(
         for old in node.options:
             parts = tuple((next(projected), weight) for _, weight in old.parts)
             vector = parts[0][0] if len(parts) == 1 else SemanticVector.weighted_mean(parts)
-            options.append(_apply_feedback(
-                _Possibility(vector, old.prior, old.strength, old.sources, (old,), parts),
-                depth, feedback.options,
-            ))
+            options.append(
+                _Possibility(vector, old.prior, old.sources, (old,), parts),
+            )
         nodes.append(_Cluster(node.positions, _group(tuple(options), local, policy), (i,)))
 
     affinity = _PairAffinity(nodes, space, patterns, depth, specificity)
@@ -226,10 +212,10 @@ def _coarsen(
             right = nodes[j]
             if any(left.positions[0] <= p <= right.positions[-1] for p in barriers):
                 continue
-            available = np.minimum.outer(
-                [o.strength for o in left.options], [o.strength for o in right.options],
+            available = np.multiply.outer(
+                [o.prior for o in left.options], [o.prior for o in right.options],
             )
-            estimate = float((scores * available).max())
+            estimate = float((scores * available).sum() / available.sum()) if available.sum() else 0.0
             key = depth, left.positions, right.positions
             score = estimate
             if key in feedback.merges:
@@ -248,7 +234,7 @@ def _coarsen(
     ])
     for proposal in selected:
         i, j = proposal.left, proposal.right
-        following.append(_merge(nodes[i], nodes[j], local, projection, policy, (i, j), depth, feedback))
+        following.append(_merge(nodes[i], nodes[j], local, projection, policy, (i, j)))
         used.update((i, j))
     # Leaving an element unmerged is also a possible composition.
     following.extend(node for i, node in enumerate(nodes) if i not in used)
@@ -271,22 +257,16 @@ def build_temporal_hierarchy(
     excluded: set[_MergeKey] | None = None,
     importance: Mapping[tuple[int, str], float] | None = None,
     boundaries: tuple[int, ...] = (),
-    strengths: Mapping[tuple[int, str], float] | None = None,
     specificity: Mapping[str, float] | None = None,
 ) -> _Hierarchy:
     feedback = feedback if feedback is not None else _TemporalFeedback()
     excluded = excluded if excluded is not None else set()
     importance = importance or {}
-    strengths = strengths or {}
     leaves = tuple(
         _Cluster((i,), tuple(
-            _apply_feedback(
-                _Possibility(
-                    vectors[s.concept_id], s.prior, strengths.get((i, s.concept_id), s.prior),
-                    ((i, s.concept_id),),
-                    parts=((vectors[s.concept_id], importance.get((i, s.concept_id), 1.0)),),
-                ),
-                0, feedback.options,
+            _Possibility(
+                vectors[s.concept_id], s.prior, ((i, s.concept_id),),
+                parts=((vectors[s.concept_id], importance.get((i, s.concept_id), 1.0)),),
             )
             for s in senses
         ))

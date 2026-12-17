@@ -16,7 +16,7 @@ binding, fact assignment/query operation, or lookup of concrete stored answers.
 - `temporal` owns ordered patterns, link windows, path alignment and layout.
 - `possibility` groups alternatives and bounds the frontier without knowing
   the meaning of a cell or how its members were scored.
-- `scoring` combines evidence, compares support against the prior and
+- `scoring` combines evidence within an assignment and
   blends resolutions. Scores are relative weights, not probabilities.
 - `memory` holds Knowledge and ordered observations. `language` maps forms
   to senses and back.
@@ -32,8 +32,8 @@ Keep the scalar and batched versions of each comparison under parity tests.
 The Python API uses `Concept(id, vector, description="", specificity=None)`
 for both lexical meanings and properties. `Knowledge.concepts` exposes the
 same read-only mapping. Construct `Knowledge` and `Predictor` with the space
-alone instead of passing a second concept table. Only lexical meanings and
-dialogue symbols form the observation population for specificity estimates.
+alone instead of passing a second concept table. Automatic specificity uses the complete positive-edge
+concept hierarchy, counting each descendant once, including the concept itself.
 Retrieval considers lexical meanings and the end symbol.
 
 Each observed position has a set of possible vectors. At each temporal LOD,
@@ -53,8 +53,8 @@ An ordered sequence supplies base support for a candidate at the hole.
 Recurring semantic neighborhoods supply contextual support. The same
 position-relative computation can use observed positions on either side.
 Coarse support guides the refinement of context regions and output groups.
-Fine evaluation feeds back into temporal merge choices, lexical/composite
-possibility strengths, and the next pass's coarse group ranking. Retain
+Fine evaluation feeds back into temporal merge choices and the next
+pass's coarse candidate ranking within one assignment. Retain
 alternative compositions within a bounded search and choose by the same
 fine scoring objective. Priors and raw observations remain unchanged.
 
@@ -86,9 +86,9 @@ The output marker importance of 0.1 remains provisional.
 For each aligned path compute three separate quantities.
 
 - Evaluate observed elements by agreement (one minus specificity-weighted mean squared error
-  on known axes), coverage (known fraction) and specificity (mean specificity
-  on those axes). Average agreement over the known mass. Retain coverage
-  separately. Their product gates eligibility. Ranking also uses the specificity discount. No known axes means no evidence.
+  on known axes), coverage (known fraction) and specificity (specificity weighted by the mean activation of
+  both sides on those axes). Average agreement over the known mass. Retain coverage
+  separately. Their product gates eligibility. No known axes means no evidence.
 - Average the element scores and the structural fit of the links using
   their importance. Each in-range ordered link has structural fit one.
   Out-of-range links do not align. Link importance defaults to one.
@@ -117,7 +117,7 @@ runs cannot transfer support at that level.
 For each observed position and sense, prefix and suffix alignments also
 identify competing sequence occurrences. Its element importance scales
 that anchor's contribution after the similarity gate. Ties favor the larger
-importance. Composite anchors use the maximum constituent importance.
+importance. Composite anchors use mean constituent importance.
 Unmatched senses keep unit importance. The CLI trace includes the winning
 occurrence's pattern, zero-based element, score, sense and position.
 
@@ -135,10 +135,10 @@ output completions retain their previous rules.
 
 For feedback, blend a pair's projected affinity with the alignment of its
 retained children using feedback_weight and relative information at each resolution. Compare two binary compositions in
-order. A singleton can match either child of a binary composition, counting
-the unmatched child as zero. Recurse to observations and cache matrices per
+order. A singleton compares with both children of a binary composition,
+with half coverage. Recurse to observations and cache matrices per
 level and cluster pair for one hierarchy. This affects the next pass's merge
-and option scores. It does not guarantee higher answer accuracy.
+scores. It does not guarantee higher answer accuracy.
 
 All response positions use the same candidate ranking, including the end symbol.
 There is no requested-axis veto, forced zero for weak input, special rejection
@@ -166,15 +166,20 @@ memory and never fabricates a lexical observation.
 
 ## Context agreement and coverage
 
-Each retained group and final candidate exposes the winning observation's
-`context_fit`. Agreement is the weighted mean of contextual contributions
-over anchors supplying positive evidence for that observation. Coverage is
-their share of all eligible anchor weight, including anchors unsupported
-everywhere. Exclude the target itself from both quantities. No support
-gives null agreement and zero coverage. A missing cue can therefore lower
-coverage without lowering agreement.
+Each lexical assignment has its own alignment, temporal hierarchy, feedback,
+and output ranking. A quantized cell can retain several individual candidates.
+It never supplies one member's pattern to another member. The assignment
+beam uses fixed input priors. Lexical and composite strengths are never
+rewritten. The legacy option update count is always zero.
 
-Ranking still uses `context_support`, which averages over anchors supported
-somewhere and accounts for observation strength and candidate affinity.
-The two contextual measurements remain available separately in the trace.
-They are distinct from dispersion and axis coverage across output candidates.
+Keep semantic comparisons in `semantic`. Keep the weighting, pooling and
+normalization of evidence in `scoring`. Inference selects comparable inputs
+and controls search. Put scalar and batch equivalence tests alongside the
+comparison tests, and test scoring rules independently of search.
+
+The candidate's `context_fit` reports fine agreement, coverage and comparison
+specificity. Coverage includes unsupported anchors and excludes the target.
+Each resolution trace has `raw_support`. The candidate's `context_support`
+integrates those measurements across resolutions. A fine score and the
+integrated score can differ. See [the equations](multiscale-inference.md)
+for the treatment of missing evidence and the provisional assignment ranking.

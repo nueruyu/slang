@@ -3,15 +3,14 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from slang.scoring import option_support, refine, revised_strength
-from slang.semantic import SemanticFit, SemanticSpace, vector_information
+from slang.scoring import refine, weighted_mean
+from slang.semantic import SemanticSpace, comparison_specificity
 from slang.temporal import TemporalSequence
 
 from ._policy import InferencePolicy
 from ._temporal import (
     _Hierarchy,
     _MergeKey,
-    _OptionKey,
     _PairAffinity,
     _Possibility,
     _TemporalFeedback,
@@ -52,31 +51,34 @@ class _Alignment:
                 nodes = self._levels[depth]
                 for a, left in enumerate(nodes[i].options):
                     for b, right in enumerate(nodes[j].options):
-                        detail = self._children(depth - 1, left.children, right.children)
+                        detail, information = self._children(depth - 1, left.children, right.children)
                         scores[a, b] = refine(
                             scores[a, b], detail, self._weight,
-                            min(vector_information(o.vector, self._specificity) for o in (left, right)),
-                            min(
-                                max(vector_information(c.vector, self._specificity) for c in o.children)
-                                for o in (left, right)
-                            ),
+                            comparison_specificity(left.vector, right.vector, self._specificity) if self._specificity else 1.0,
+                            information,
                         )
             self._cache[key] = scores
         return self._cache[key]
 
     def _children(
         self, depth: int, left: tuple[_Possibility, ...], right: tuple[_Possibility, ...],
-    ) -> float:
-        # Binary merges or singleton projections. Preserve temporal order and
-        # charge unmatched children instead of reusing the same matching child.
-        def pair(a: _Possibility, b: _Possibility) -> float:
+    ) -> tuple[float, float]:
+        # Align ordered children. A singleton has only one child slot to cover.
+        pairs = zip(left, right, strict=True) if len(left) == len(right) else (
+            (a, b) for a in left for b in right
+        )
+        evidence = []
+        for a, b in pairs:
             i, k = self._indices[depth][a.sources]
             j, m = self._indices[depth][b.sources]
-            return float(self.scores(depth, i, j)[k, m])
-
-        if len(left) == len(right):
-            return sum(pair(a, b) for a, b in zip(left, right, strict=True)) / len(left)
-        return max(pair(a, b) for a in left for b in right) / max(len(left), len(right))
+            score = float(self.scores(depth, i, j)[k, m])
+            information = (
+                comparison_specificity(a.vector, b.vector, self._specificity)
+                if self._specificity is not None else 1.0
+            )
+            evidence.append((score, information))
+        coverage = min(len(left), len(right)) / max(len(left), len(right))
+        return weighted_mean(evidence) * coverage, sum(w for _, w in evidence) / len(evidence)
 
 
 def evaluate_temporal_feedback(
@@ -86,43 +88,10 @@ def evaluate_temporal_feedback(
     """Evaluate constituent interpretations, not their lossy parent summaries."""
     feedback = _TemporalFeedback()
     alignment = _Alignment(hierarchy, space, patterns, policy.feedback_weight, specificity)
-    inherited: dict[_OptionKey, float] = {}
-    for depth in reversed(range(len(hierarchy.levels))):
-        clusters = hierarchy.levels[depth]
-        if not clusters:
-            continue
-        for merge in hierarchy.merges:
-            if merge.key[0] != depth + 1:
-                continue
-            i, j = merge.left, merge.right
-            detail = float(alignment.scores(depth, i, j).max())
-            feedback.merges[merge.key] = detail
-
-        # The same evaluation applies to lexical senses and composed alternatives.
-        for i, node in enumerate(clusters):
-            if len(node.options) < 2:
-                continue
-            support = [inherited.get(option.key(depth), 0.0) for option in node.options]
-            for j in range(max(0, i - policy.window_size), min(len(clusters), i + policy.window_size + 1)):
-                if i == j:
-                    continue
-                # Compare against disjoint regions at this resolution. Do not
-                # feed a child's own score or previous strength back into it.
-                for k, option in enumerate(node.options):
-                    for other in clusters[j].options:
-                        fit = SemanticFit.compare(other.vector, option.vector, specificity)
-                        evidence = option_support(fit, other.prior, weighted=specificity is not None)
-                        support[k] = max(support[k], evidence)
-            best = max(support)
-            if not best:
-                continue
-            for option, value in zip(node.options, support, strict=True):
-                feedback.options[option.key(depth)] = revised_strength(option.prior, value, best, policy.feedback_weight)
-                # A child can occur in several competing parent layouts.
-                # Take the strongest path, never sum repeated observations.
-                for child in option.children:
-                    key = child.key(depth - 1)
-                    inherited[key] = max(inherited.get(key, 0.0), value)
+    for merge in hierarchy.merges:
+        depth = merge.key[0] - 1
+        detail = alignment.scores(depth, merge.left, merge.right)
+        feedback.merges[merge.key] = float(detail.mean())
     return feedback
 
 
