@@ -1,4 +1,5 @@
-from collections.abc import Mapping, Sequence
+from bisect import bisect_left
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import accumulate, product
 
@@ -114,6 +115,25 @@ class _PairAffinity:
             for pattern in patterns_at_depth:
                 self._transitions.extend(transitions(pattern, local, rows, specificity))
 
+    def pair_scores(self, pairs: Sequence[tuple[int, int]]) -> Iterator[_FloatMatrix]:
+        """Score only requested edges, preserving option matrices for ambiguous nodes."""
+        if any(len(node.options) != 1 for node in self._clusters):
+            for i, j in pairs:
+                yield self.scores(i, j)
+            return
+        centers = np.array([node.center for node in self._clusters])
+        # Bound temporary edge-by-axis arrays even for unusually long contexts.
+        batch_size = 1024
+        for start in range(0, len(pairs), batch_size):
+            left, right = np.asarray(pairs[start:start + batch_size], dtype=np.intp).T
+            distances = np.abs(centers[left] - centers[right])
+            scores = semantic_affinities(
+                self._rows[left, None], self._rows[right, None], self._relevance,
+            )
+            for transition in self._transitions:
+                transition.apply_pairs(scores[:, 0, 0], left, right, distances)
+            yield from scores
+
     def scores(self, i: int, j: int) -> _FloatMatrix:
         return self.window_scores(i, j, j + 1)[0]
 
@@ -140,6 +160,8 @@ def _group(
 ) -> tuple[_Possibility, ...]:
     # Preserve different underlying choices even when the projected vectors coincide.
     # Prefer distinct cells before filling the remaining bounded frontier.
+    if len(options) == 1:
+        return tuple(options)
     ordered = sorted(options, key=lambda option: -option.prior)
     rows = local.encode(tuple(option.vector for option in ordered))
     return diverse_frontier(
@@ -174,20 +196,36 @@ def _merge(
     )
 
 
-def _coarsen(
-    clusters: tuple[_Cluster, ...],
-    space: SemanticSpace,
-    projection: CompositionProjection,
-    patterns: Sequence[TemporalSequence],
-    policy: InferencePolicy,
-    depth: int,
-    feedback: _TemporalFeedback,
-    excluded: set[_MergeKey],
-    barriers: frozenset[int],
-    specificity: Mapping[str, float] | None,
-) -> tuple[tuple[_Cluster, ...], tuple[_Merge, ...], tuple[_Merge, ...]]:
-    if not clusters:
-        return (), (), ()
+@dataclass(frozen=True)
+class _ProjectedLevel:
+    nodes: tuple[_Cluster, ...]
+    local: LocalSemanticSpace
+    estimates: tuple[tuple[int, int, float], ...]
+
+
+# Scoped to one fixed lexical assignment. Earlier layouts determine the complete
+# composition tree, including projections of noncontiguous children.
+_LayoutPath = tuple[tuple[tuple[int, int], ...], ...]
+_LevelCache = dict[_LayoutPath, _ProjectedLevel]
+
+
+def _neighbors(
+    nodes: Sequence[_Cluster], window: int, barriers: frozenset[int],
+) -> Iterator[tuple[int, int]]:
+    cuts = sorted(barriers)
+    for i, left in enumerate(nodes):
+        cut = bisect_left(cuts, left.positions[0])
+        for j in range(i + 1, min(len(nodes), i + window + 1)):
+            # Centers are ordered, but the rightmost members need not be.
+            if cut == len(cuts) or nodes[j].positions[-1] < cuts[cut]:
+                yield i, j
+
+
+def _project_level(
+    clusters: tuple[_Cluster, ...], space: SemanticSpace, projection: CompositionProjection,
+    patterns: Sequence[TemporalSequence], policy: InferencePolicy, depth: int,
+    barriers: frozenset[int], specificity: Mapping[str, float] | None,
+) -> _ProjectedLevel:
     vectors = project_vectors(
         space, tuple(v for node in clusters for option in node.options for v, _ in option.parts), 1,
     )
@@ -204,29 +242,43 @@ def _coarsen(
             )
         nodes.append(_Cluster(node.positions, _group(tuple(options), local, policy), (i,)))
 
-    affinity = _PairAffinity(nodes, space, patterns, depth, specificity)
-    proposals = []
-    for i, left in enumerate(nodes):
-        stop = min(len(nodes), i + policy.window_size + 1)
-        for j, scores in enumerate(affinity.window_scores(i, i + 1, stop), i + 1):
-            right = nodes[j]
-            if any(left.positions[0] <= p <= right.positions[-1] for p in barriers):
-                continue
-            available = np.multiply.outer(
-                [o.prior for o in left.options], [o.prior for o in right.options],
-            )
-            estimate = float((scores * available).sum() / available.sum()) if available.sum() else 0.0
-            key = depth, left.positions, right.positions
-            score = estimate
-            if key in feedback.merges:
-                score = refine(
-                    estimate, feedback.merges[key], policy.feedback_weight,
-                    pair_information(left, right, specificity),
-                    pair_information(clusters[i], clusters[j], specificity),
+    pairs = tuple(_neighbors(nodes, policy.window_size, barriers))
+    estimates = []
+    if pairs:
+        affinity = _PairAffinity(nodes, space, patterns, depth, specificity)
+        for (i, j), scores in zip(pairs, affinity.pair_scores(pairs), strict=True):
+            if scores.size == 1 and nodes[i].options[0].prior == nodes[j].options[0].prior == 1:
+                estimate = scores.item()
+            else:
+                available = np.multiply.outer(
+                    [o.prior for o in nodes[i].options], [o.prior for o in nodes[j].options],
                 )
-            if estimate >= policy.cluster_threshold or score >= policy.cluster_threshold:
-                proposals.append(_Merge(key, i, j, estimate, score))
+                mass = available.sum()
+                estimate = float((scores * available).sum() / mass) if mass else 0.0
+            estimates.append((i, j, estimate))
+    return _ProjectedLevel(tuple(nodes), local, tuple(estimates))
 
+
+def _coarsen(
+    clusters: tuple[_Cluster, ...], level: _ProjectedLevel,
+    projection: CompositionProjection, policy: InferencePolicy, depth: int,
+    feedback: _TemporalFeedback, excluded: set[_MergeKey],
+    specificity: Mapping[str, float] | None,
+) -> tuple[tuple[_Cluster, ...], tuple[_Merge, ...], tuple[_Merge, ...]]:
+    nodes, local = level.nodes, level.local
+    proposals = []
+    for i, j, estimate in level.estimates:
+        left, right = nodes[i], nodes[j]
+        key = depth, left.positions, right.positions
+        score = estimate
+        if key in feedback.merges:
+            score = refine(
+                estimate, feedback.merges[key], policy.feedback_weight,
+                pair_information(left, right, specificity),
+                pair_information(clusters[i], clusters[j], specificity),
+            )
+        if estimate >= policy.cluster_threshold or score >= policy.cluster_threshold:
+            proposals.append(_Merge(key, i, j, estimate, score))
     used: set[int] = set()
     following: list[_Cluster] = []
     selected = _layout(len(nodes), [
@@ -258,6 +310,7 @@ def build_temporal_hierarchy(
     importance: Mapping[tuple[int, str], float] | None = None,
     boundaries: tuple[int, ...] = (),
     specificity: Mapping[str, float] | None = None,
+    *, cache: _LevelCache | None = None,
 ) -> _Hierarchy:
     feedback = feedback if feedback is not None else _TemporalFeedback()
     excluded = excluded if excluded is not None else set()
@@ -276,11 +329,18 @@ def build_temporal_hierarchy(
     levels = [leaves]
     proposals: list[_Merge] = []
     selected: list[_Merge] = []
+    cache = {} if cache is None else cache
+    path: _LayoutPath = ()
+    barriers = frozenset((*boundaries, position))
     for depth in range(1, policy.semantic_levels + 1):
+        if path not in cache:
+            cache[path] = _project_level(
+                levels[-1], space, projection, patterns, policy, depth, barriers, specificity,
+            )
         following, candidates, merges = _coarsen(
-            levels[-1], space, projection, patterns, policy, depth, feedback, excluded,
-            frozenset((*boundaries, position)), specificity,
+            levels[-1], cache[path], projection, policy, depth, feedback, excluded, specificity,
         )
+        path += (tuple((merge.left, merge.right) for merge in merges),)
         levels.append(following)
         proposals.extend(candidates)
         selected.extend(merges)

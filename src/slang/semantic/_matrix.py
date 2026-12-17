@@ -170,18 +170,21 @@ def semantic_affinities(
     relevance: _FloatMatrix | None = None,
 ) -> _FloatMatrix:
     """Scale positive agreement on comparable axes by their coverage."""
-    a, b = left[:, None, :], right[None, :, :]
+    # Leading dimensions batch independent comparisons without crossing pairs.
+    a, b = left[..., :, None, :], right[..., None, :, :]
     shared = np.minimum(a, b)
     if relevance is None:
-        relevance = np.ones(left.shape[1])
-    common = np.nansum(shared * relevance, axis=2)
-    mass = np.nansum(np.maximum(a, b) * relevance, axis=2)
+        relevance = np.ones(left.shape[-1])
+    common = np.nansum(shared * relevance, axis=-1)
+    mass = np.nansum(np.maximum(a, b) * relevance, axis=-1)
     positive = np.divide(common, mass, out=np.zeros_like(common), where=mass > 0)
     known = ~np.isnan(shared)
     # A property known on one side only reduces shared evidence in proportion
     # to its specificity. Never assign a zero coordinate to the other side.
-    overlap = (known * relevance).sum(axis=2)
-    union = ((~np.isnan(left)) @ relevance)[:, None] + (~np.isnan(right)) @ relevance - overlap
+    overlap = (known * relevance).sum(axis=-1)
+    left_mass = (~np.isnan(left)) @ relevance
+    right_mass = (~np.isnan(right)) @ relevance
+    union = left_mass[..., :, None] + right_mass[..., None, :] - overlap
     coverage = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
     agreement = _agreement(a - b, known, relevance)
     return positive * agreement * np.minimum(coverage, 1.0)

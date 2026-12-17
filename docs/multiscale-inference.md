@@ -64,7 +64,9 @@ A temporal composition carries the product of the children's fixed priors.
 The combined vector describes constituents of the same interpretation.
 
 1. Project each constituent by one semantic hop.
-2. Evaluate pairs within the active window.
+2. Enumerate pairs within the active window, excluding spans that touch
+   the hole or a dialogue boundary before scoring. Batch independent
+   single-option comparisons and preserve full matrices for multiple options.
    Use the maximum of semantic affinity and applicable temporal-pattern
    compatibility. The window limits search only. Exclude the prediction hole
    and dialogue control symbols as merge boundaries.
@@ -190,12 +192,15 @@ For N observed positions, L abstraction steps, at most K alternatives per
 coarse cluster, window size W and local dimension D, clustering examines at
 most O(L N W) cluster pairs, each with up to K^2 vector comparisons.
 Context support compares at most W near-hole elements with the retained
-context regions, and examines bounded local neighborhoods. Candidate
-matching additionally depends on the number of retrieved candidates and
-matching also depends on retrieved candidates and patterns.
+context regions, and examines bounded local neighborhoods. Candidate matching also depends
+on the number of retrieved candidates and patterns.
 The same beam width bounds lexical assignments and output cells.
-Each additional refinement pass repeats hierarchy construction and scoring,
-and evaluates detailed compatibility of selected pairs and ambiguous options.
+Within one lexical assignment, refinement reuses projected nodes and raw
+pair estimates for an identical sequence of lower-level layouts. Feedback,
+exclusions and layout selection are reapplied on every pass. A changed
+layout invalidates reuse above that step. Detailed evaluation follows only
+the selected pairs and their aligned child pairs. No hierarchy is shared
+between predictions or competing lexical assignments.
 Sorting, coordinate materialization and the trace also cost time. A shrinking
 hierarchy may reduce the number of evaluations, but neither geometric
 shrinkage nor linear whole-inference time is guaranteed.
@@ -203,8 +208,10 @@ shrinkage nor linear whole-inference time is guaranteed.
 This first experiment does not learn temporal patterns, handle arbitrary
 unknown spellings, model distributions over whole sequences, or optimize
 for exact global interpretation. It uses a bounded context window and
-heuristic output selection. The pattern index is built over the lexicon;
-broad endpoints and many patterns may need more efficient postings later.
+heuristic output selection. The pattern index looks up concepts by depth and known axis, including
+explicit zeros. Identical endpoints share fit tables. A later completion
+with the same endpoint and no stronger support cannot improve any target,
+so its expansion is skipped. Broad endpoints can still cover the full lexicon.
 Recency compares lexical runs symmetrically across the hole. The
 current associations support short answers; long natural language
 generation remains unverified.

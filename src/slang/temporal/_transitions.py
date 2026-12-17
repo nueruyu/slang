@@ -21,19 +21,23 @@ class Transition:
     def apply(
         self, result: _FloatArray, left: slice, right: slice, distances: _FloatArray,
     ) -> None:
-        before = self.before[left]
-        if not before.any():
-            return
+        self._apply(result, self.before[left, None], self.after[None, right], distances)
+
+    def apply_pairs(
+        self, result: _FloatArray, left: NDArray[np.intp], right: NDArray[np.intp],
+        distances: _FloatArray,
+    ) -> None:
+        self._apply(result, self.before[left], self.after[right], distances)
+
+    def _apply(
+        self, result: _FloatArray, before: _FloatArray, after: _FloatArray, distances: _FloatArray,
+    ) -> None:
         valid = (distances >= self.link.min_distance) & (distances <= self.link.max_distance)
+        valid = valid & (before > 0) & (after > 0)
         if valid.any():
-            after = self.after[right][valid]
             a, b = self.importance
-            scores = (
-                before[:, None] * a + after[None, :] * b + self.link.importance
-            ) / (a + b + self.link.importance)
-            scores *= self.link.weight
-            scores *= np.logical_and.outer(before > 0, after > 0)
-            result[:, valid] = np.maximum(result[:, valid], scores)
+            scores = (before * a + after * b + self.link.importance) / (a + b + self.link.importance)
+            np.maximum(result, scores * self.link.weight, out=result, where=valid)
 
 
 def transitions(

@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -16,6 +17,14 @@ class _SequenceEvidence:
     interpretations: list[InterpretationTrace] = field(default_factory=list)
 
 
+@dataclass(frozen=True, eq=False)
+class _Endpoint:
+    """Shared by pattern elements with identical projection depth and coordinates."""
+
+    fits: dict[str, SemanticFit]
+    outputs: dict[str, SemanticFit]
+
+
 class _SequenceIndex:
     """Score a missing element and observed alternatives using the same alignment."""
 
@@ -29,24 +38,36 @@ class _SequenceIndex:
     ) -> None:
         self._patterns = patterns
         self._minimum_agreement = minimum_agreement
-        self._fits: dict[tuple[str, int], dict[str, SemanticFit]] = {}
-        self._outputs: dict[tuple[str, int], dict[str, SemanticFit]] = {}
+        self._endpoints: dict[tuple[str, int], _Endpoint] = {}
         eligible = set(ids)
+        # Explicit zero coordinates are evidence too. Only disjoint axes can
+        # safely be omitted before computing coverage.
+        postings: dict[tuple[int, str], set[str]] = defaultdict(set)
+        depths = {pattern.depth for pattern in patterns}
+        for key, levels in projections.items():
+            for depth in depths:
+                for axis in levels[depth].coordinates:
+                    postings[depth, axis].add(key)
+
+        shared: dict[tuple[int, tuple[tuple[str, float], ...]], _Endpoint] = {}
         for pattern in patterns:
+            depth = pattern.depth
             for i, element in enumerate(pattern.elements):
-                self._fits[pattern.id, i] = {
-                    key: fit
-                    for key, levels in projections.items()
-                    if (
-                        fit := SemanticFit.compare(
-                            levels[pattern.depth], element.vector, specificity
-                        )
-                    ).coverage
+                slot = pattern.id, i
+                coordinates = element.vector.coordinates
+                signature = depth, tuple(sorted(coordinates.items()))
+                if signature in shared:
+                    self._endpoints[slot] = shared[signature]
+                    continue
+                keys = set().union(*(postings[depth, axis] for axis in coordinates))
+                fits = {
+                    key: SemanticFit.compare(projections[key][depth], element.vector, specificity)
+                    for key in sorted(keys)
                 }
-                self._outputs[pattern.id, i] = {
-                    key: fit for key, fit in self._fits[pattern.id, i].items()
-                    if key in eligible and fit.score > 0
+                outputs = {
+                    key: fit for key, fit in fits.items() if key in eligible and fit.score > 0
                 }
+                self._endpoints[slot] = shared[signature] = _Endpoint(fits, outputs)
 
     def match(
         self,
@@ -56,6 +77,7 @@ class _SequenceIndex:
         alternatives: Context = (),
     ) -> _SequenceEvidence:
         evidence = _SequenceEvidence()
+        expanded: dict[_Endpoint, float] = {}
         controls = set(boundaries)
         unknown = SemanticFit(None, 0.0)
         for pattern in self._patterns:
@@ -67,7 +89,7 @@ class _SequenceIndex:
             rows = []
             focal_positions = []
             for i, element in enumerate(pattern.elements):
-                fits = self._fits[pattern.id, i]
+                fits = self._endpoints[pattern.id, i].fits
                 row: dict[int, AlignmentPath] = {}
                 for pos, choices in enumerate(context):
                     if pos == hole:
@@ -102,7 +124,14 @@ class _SequenceIndex:
                     if pos == hole:
                         if not observed.score or observed.score < self._minimum_agreement:
                             continue
-                        for key, fit in self._outputs[pattern.id, i].items():
+                        endpoint = self._endpoints[pattern.id, i]
+                        # Every target has the same nonnegative multiplier as on
+                        # the earlier visit. A weaker path cannot improve any
+                        # completion. Keep encounter order for equal scores.
+                        if support <= expanded.get(endpoint, 0.0):
+                            continue
+                        expanded[endpoint] = support
+                        for key, fit in endpoint.outputs.items():
                             candidate = PatternEvidence(
                                 pattern.id, observed, fit, context_fit, strength, prior,
                             )
@@ -112,7 +141,7 @@ class _SequenceIndex:
                         continue
                     for sense in context[pos]:
                         key = pos, sense.concept_id
-                        actual_fit = self._fits[pattern.id, i].get(
+                        actual_fit = self._endpoints[pattern.id, i].fits.get(
                             sense.concept_id, unknown
                         )
                         whole = SemanticFit.combine(
