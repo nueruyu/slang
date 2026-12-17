@@ -19,7 +19,9 @@ def compare_vectors(
 ) -> tuple[_Matrix, _Matrix]:
     """Return covered agreement and specificity on the same axes."""
     space = LocalSemanticSpace.from_vectors((*left, *right))
-    scores = semantic_affinities(space.encode(left), space.encode(right), space.relevance(weights))
+    scores = semantic_affinities(
+        space.encode(left), space.encode(right), space.relevance(weights), space.ancestor_pairs(weights),
+    )
     if weights is None:
         return scores, np.ones_like(scores)
     details = np.array([[comparison_specificity(a, b, weights) for b in right] for a in left])

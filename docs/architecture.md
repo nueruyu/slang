@@ -74,8 +74,9 @@ Use the first comparable properties. When properties are disjoint, advance
 the more specific side alone if this narrows the peak gap. Direct property
 matches retain their observed specificity. The identity level does not
 change pattern depths or corpus counts. Context scoring uses
-`compare_profiles` instead. It retains the full union of axes at each
-level, including axes known on only one side.
+`compare_profiles` instead. At each level it retains the union of axes, including one-sided
+properties, after excluding duplicate shared ancestors. Lexical comparisons
+include implicit identity at the finest level only.
 
 ## Ordered temporal evidence
 

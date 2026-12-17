@@ -1,5 +1,12 @@
 import pytest
 
+from slang.semantic import (
+    LocalSemanticSpace,
+    SemanticFit,
+    compare_vectors,
+    hierarchy_specificity,
+    match_rows,
+)
 from slang.semantics import Concept, SemanticSpace, SemanticVector, Specificity
 
 
@@ -57,7 +64,7 @@ def test_automatic_specificity_counts_concepts_once_and_ignores_zero() -> None:
     vectors = {"leaf": (SemanticVector({"leaf": 1}),) * 3}
     for levels in (0, 2):
         assert Specificity(space, vectors, levels).weights == {
-            "root": 0, "left": 0.5, "right": 0.5, "leaf": 1,
+            "root": 0, "left": 0.5, "right": 0.5, "leaf": 0.75,
         }
 
 
@@ -96,3 +103,56 @@ def test_implicit_identity_aligns_with_a_property_at_a_different_depth() -> None
     }, 0)
     assert index.compare("cat", "animal").specificity == index.compare("animal", "cat").specificity == 0.5
     assert index.affinity("cat", "cat") == 1
+
+
+def test_specificity_is_invariant_to_proportional_growth() -> None:
+    graph = {"a": set(), "b": set(), "child": {"a"}}
+    expanded = {**graph, **{f"instance_{key}": {key} for key in graph}}
+    initial = hierarchy_specificity(graph)
+    grown = hierarchy_specificity(expanded)
+    assert initial["a"] == pytest.approx(1 / 3)
+    assert all(grown[key] == initial[key] for key in graph)
+    assert hierarchy_specificity({"only": set()}) == {"only": 0}
+
+
+def test_implicit_identity_distinguishes_siblings_without_changing_projection() -> None:
+    space = SemanticSpace([
+        _axis("parent", 0.3), _axis("a", None, parent=1), _axis("b", None, parent=1),
+    ])
+    profiles = {key: (space.concepts[key].vector,) for key in ("a", "b")}
+    index = Specificity(space, profiles, 0)
+    affinity, detail = index.compare_lexical(["a"], ["a", "b"])
+    assert affinity[0, 0] == 1
+    assert 0 < affinity[0, 1] < 1
+    assert detail[0, 0] == pytest.approx(2 / 3)
+    assert detail[0, 1] == pytest.approx(0.3)
+    assert index.shared_evidence("a", "b") == (affinity[0, 1], detail[0, 1])
+    assert space.project_concept("a", 1).coordinates == {"parent": 1}
+
+
+def test_shared_descendants_only_remove_matching_ancestors_per_pair() -> None:
+    space = SemanticSpace([
+        _axis("root", 0.2), _axis("middle", 0.4, root=1),
+        _axis("child", 0.8, middle=1), _axis("other", 0.6, root=1),
+    ])
+    index = Specificity(space, {}, 0)
+    full = SemanticVector({"root": 1, "child": 1})
+    parent = SemanticVector({"root": 1})
+    conflict = SemanticVector({"root": 0, "child": 1})
+    rows = [full, parent, conflict, SemanticVector({"root": 1, "other": 1})]
+    scores, details = compare_vectors(rows, [full], index.weights)
+    assert index.information(full) == pytest.approx(0.8)
+    assert details[:, 0] == pytest.approx([0.8, 0.2, 0.6, 0.2])
+    assert scores[0, 0] == 1
+    assert scores[1, 0] == pytest.approx(0.2)
+    assert 0 < scores[2, 0] < 1
+    assert scores[3, 0] == pytest.approx(0.2 / 1.6)
+
+    # A second descendant can imply the same ancestor. Missing properties
+    # still count in the denominator after removing the redundant request.
+    expected = SemanticVector({"root": 1, "other": 1, "child": 1})
+    local = LocalSemanticSpace.from_vectors(rows)
+    batch = match_rows(local.encode(rows), local, expected, index.weights)
+    scalar = [SemanticFit.compare(row, expected, index.weights).score for row in rows]
+    assert scalar[0] == 0.5
+    assert batch == pytest.approx(scalar)

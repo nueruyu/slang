@@ -2,8 +2,7 @@
   "move": {
     "vector": {
       "verbal": 1,
-      "spatial_change": 1,
-      "detail_move": 1
+      "spatial_change": 1
     }
   },
   "belong": {
@@ -15,20 +14,17 @@
   "park_action": {
     "vector": {
       "verbal": 1,
-      "spatial_change": 1,
-      "detail_park_action": 1
+      "spatial_change": 1
     }
   },
   "book_reserve": {
     "vector": {
-      "verbal": 1,
-      "detail_book_reserve": 1
+      "verbal": 1
     }
   },
   "box_action": {
     "vector": {
-      "verbal": 1,
-      "detail_box_action": 1
+      "verbal": 1
     }
   }
 }

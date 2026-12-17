@@ -10,8 +10,7 @@
   "key_importance": {
     "vector": {
       "adjectival": 1,
-      "attribute": 1,
-      "detail_key_importance": 1
+      "attribute": 1
     }
   },
   "glass_material": {
@@ -19,8 +18,7 @@
       "nominal": 1,
       "material": 1,
       "movable": 0,
-      "location": 0,
-      "detail_glass_material": 1
+      "location": 0
     }
   },
   "bank_institution": {
@@ -36,8 +34,7 @@
       "nominal": 1,
       "material": 1,
       "movable": 0,
-      "location": 0,
-      "detail_gold_metal": 1
+      "location": 0
     }
   },
   "light_radiation": {

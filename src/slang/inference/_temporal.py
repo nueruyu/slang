@@ -117,6 +117,7 @@ class _PairAffinity:
             if target == depth:
                 self._rows = rows
                 self._relevance = local.relevance(specificity)
+                self._ancestors = local.ancestor_pairs(specificity)
             for pattern in patterns_at_depth:
                 self._transitions.extend(transitions(pattern, local, rows, specificity))
 
@@ -133,7 +134,7 @@ class _PairAffinity:
             left, right = np.asarray(pairs[start:start + batch_size], dtype=np.intp).T
             distances = np.abs(centers[left] - centers[right])
             scores = semantic_affinities(
-                self._rows[left, None], self._rows[right, None], self._relevance,
+                self._rows[left, None], self._rows[right, None], self._relevance, self._ancestors,
             )
             combine_transitions(scores[:, 0, 0], self._transitions, left, right, distances)
             yield from scores
@@ -149,7 +150,9 @@ class _PairAffinity:
         left = slice(offsets[i], offsets[i + 1])
         right = slice(offsets[start], offsets[stop])
         sizes = [len(node.options) for node in self._clusters[start:stop]]
-        result = semantic_affinities(self._rows[left], self._rows[right], self._relevance)
+        result = semantic_affinities(
+            self._rows[left], self._rows[right], self._relevance, self._ancestors,
+        )
         distances = np.repeat(
             [abs(self._clusters[i].center - node.center) for node in self._clusters[start:stop]],
             sizes,

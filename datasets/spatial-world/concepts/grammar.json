@@ -16,8 +16,7 @@
   "at": {
     "vector": {
       "relational": 1,
-      "current_location": 1,
-      "detail_at": 1
+      "current_location": 1
     }
   },
   "where": {
@@ -40,8 +39,7 @@
   "in": {
     "vector": {
       "relational": 1,
-      "current_location": 0.5,
-      "detail_in": 1
+      "current_location": 0.5
     }
   },
   "home_where": {

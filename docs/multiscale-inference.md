@@ -158,7 +158,8 @@ The selection floor and ambiguity margin remain configurable.
 
 For an axis without an explicit value, count all distinct descendants
 including itself over positive edges of the entire concept graph.
-Use 1 - log(count) / log(max(2, concept count)). Multiple inheritance
+Use 1 - count / concept count. A leaf covers one concept, so its
+specificity is 1 - 1/N. Multiple inheritance
 does not multiply a descendant. Reachability from the lexicon and the
 number of search levels do not affect this computation.
 
@@ -166,6 +167,17 @@ For the separate first-overlap diagnostic, compute each vector's highest specifi
 coordinates to align otherwise disjoint levels. When advancing just one
 side brings the two peaks closer, move the more specific side first.
 Use the first comparable level and exclude redundant ancestors.
+
+For lexical comparisons only, add the concept itself with activation 1
+to its finest properties. Use this for both anchors and candidate matching.
+Do not store identity edges or project them into higher levels.
+Two names with identical properties can still represent different observations.
+
+Within a comparison, omit an equally activated positive ancestor when
+both sides activate a shared descendant. Retain explicit conflicts,
+one-sided axes and the common parent of distinct siblings. Apply the same
+rule to vector information by comparing the vector with itself.
+This exclusion is local to one resolution. Pool levels as before.
 
 For comparison specificity, weight the shared axes by the arithmetic
 mean of both activations. A known zero facing a positive value carries

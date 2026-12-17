@@ -13,8 +13,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_ball_sphere": 1
+      "context_garden": 0
     }
   },
   "box_object": {
@@ -48,8 +47,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_book_object": 1
+      "context_garden": 0
     }
   },
   "cup": {
@@ -66,8 +64,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_cup": 1
+      "context_garden": 0
     }
   },
   "key_lock": {
@@ -84,8 +81,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_key_lock": 1
+      "context_garden": 0
     }
   },
   "rock": {
@@ -118,8 +114,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_bat_equipment": 1
+      "context_garden": 0
     }
   },
   "crane_machine": {
@@ -136,8 +131,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_crane_machine": 1
+      "context_garden": 0
     }
   },
   "bass_instrument": {
@@ -154,8 +148,7 @@
       "context_music": 1,
       "context_office": 0,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_bass_instrument": 1
+      "context_garden": 0
     }
   },
   "mouse_device": {
@@ -172,8 +165,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_mouse_device": 1
+      "context_garden": 0
     }
   },
   "seal_stamp": {
@@ -190,8 +182,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_seal_stamp": 1
+      "context_garden": 0
     }
   },
   "glass_vessel": {
@@ -208,8 +199,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_glass_vessel": 1
+      "context_garden": 0
     }
   },
   "apple": {
@@ -226,8 +216,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 1,
-      "context_garden": 1,
-      "detail_apple": 1
+      "context_garden": 1
     }
   },
   "orange_fruit": {
@@ -244,8 +233,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 1,
-      "context_garden": 1,
-      "detail_orange_fruit": 1
+      "context_garden": 1
     }
   },
   "phone": {
@@ -262,8 +250,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_phone": 1
+      "context_garden": 0
     }
   },
   "lamp": {
@@ -280,8 +267,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_lamp": 1
+      "context_garden": 0
     }
   },
   "drum": {
@@ -298,8 +284,7 @@
       "context_music": 1,
       "context_office": 0,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_drum": 1
+      "context_garden": 0
     }
   },
   "guitar": {
@@ -316,8 +301,7 @@
       "context_music": 1,
       "context_office": 0,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_guitar": 1
+      "context_garden": 0
     }
   },
   "hammer": {
@@ -334,8 +318,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_hammer": 1
+      "context_garden": 0
     }
   },
   "bottle": {
@@ -352,8 +335,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_bottle": 1
+      "context_garden": 0
     }
   },
   "chair": {
@@ -370,8 +352,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_chair": 1
+      "context_garden": 0
     }
   },
   "table": {
@@ -388,8 +369,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_table": 1
+      "context_garden": 0
     }
   },
   "coin": {
@@ -406,8 +386,7 @@
       "context_music": 0,
       "context_office": 0,
       "context_household": 1,
-      "context_garden": 0,
-      "detail_coin": 1
+      "context_garden": 0
     }
   },
   "notebook": {
@@ -424,8 +403,7 @@
       "context_music": 0,
       "context_office": 1,
       "context_household": 0,
-      "context_garden": 0,
-      "detail_notebook": 1
+      "context_garden": 0
     }
   }
 }

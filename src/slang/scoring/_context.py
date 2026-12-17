@@ -1,10 +1,8 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-
-from slang.semantic import SemanticVector, comparison_specificity
 
 from ._support import weighted_mean
 
@@ -52,18 +50,17 @@ def aggregate_context(
 
 
 def candidate_evidence(
-    observations: Sequence[SemanticVector], vectors: Sequence[SemanticVector],
     weights: _FloatArray, fits: Sequence[ContextFit], affinity: _FloatArray,
-    threshold: float, specificity: Mapping[str, float] | None,
+    threshold: float, specificity: _FloatArray,
 ) -> tuple[tuple[float, ContextFit], ...]:
     """Match observations within one assignment and retain measured rejections."""
     results = []
-    for vector, column in zip(vectors, affinity.T, strict=True):
+    for information, column in zip(specificity.T, affinity.T, strict=True):
         matches = np.flatnonzero(column >= threshold)
         if not len(matches):
             # A below-threshold positive overlap is a measured rejection.
             known = [
-                comparison_specificity(observations[i], vector, specificity)
+                float(information[i])
                 for i in np.flatnonzero(column > 0)
             ]
             fit = ContextFit(0.0, 0.0, sum(known) / len(known)) if known else ContextFit()
@@ -72,7 +69,7 @@ def candidate_evidence(
         # Repeated observations in this assignment can support one candidate.
         # Use identical coefficients for the score and its diagnostic measurements.
         details = [
-            (fits[i].specificity + comparison_specificity(observations[i], vector, specificity)) / 2
+            (fits[i].specificity + float(information[i])) / 2
             for i in matches
         ]
         def pool(values: Sequence[float]) -> float:

@@ -2,6 +2,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from math import isfinite
 
+from ._hierarchy import redundant_axes
 from ._vector import SemanticVector
 
 
@@ -31,6 +32,8 @@ class SemanticFit:
         weights: Mapping[str, float] | None = None,
     ) -> "SemanticFit":
         known = actual.coordinates.keys() & expected.coordinates.keys()
+        redundant = redundant_axes(actual.coordinates, expected.coordinates, weights)
+        known -= redundant
         if not known:
             return cls(None, 0.0)
         axes = sorted(known)
@@ -44,7 +47,7 @@ class SemanticFit:
         specificity = comparison_specificity(actual, expected, weights)
         return cls(
             1 - errors / (mass or len(axes)),
-            len(axes) / len(expected.coordinates),
+            len(axes) / (len(expected.coordinates) - len(redundant)),
             specificity,
         )
 
@@ -76,8 +79,9 @@ def comparison_specificity(
     if weights is None:
         return 0.0
     a, b = actual.coordinates, expected.coordinates
+    redundant = redundant_axes(a, b, weights)
     total = mass = 0.0
-    for axis in sorted(a.keys() & b.keys()):
+    for axis in sorted((a.keys() & b.keys()) - redundant):
         strength = a[axis] + b[axis]
         total += weights[axis] * strength
         mass += strength

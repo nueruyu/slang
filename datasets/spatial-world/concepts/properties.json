@@ -3,72 +3,63 @@
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_red": 1
+      "nominal": 0
     }
   },
   "blue": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_blue": 1
+      "nominal": 0
     }
   },
   "green": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_green": 1
+      "nominal": 0
     }
   },
   "yellow": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_yellow": 1
+      "nominal": 0
     }
   },
   "black": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_black": 1
+      "nominal": 0
     }
   },
   "white": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_white": 1
+      "nominal": 0
     }
   },
   "orange_color": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_orange_color": 1
+      "nominal": 0
     }
   },
   "rose_color": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_rose_color": 1
+      "nominal": 0
     }
   },
   "gold_color": {
     "vector": {
       "adjectival": 1,
       "color_value": 1,
-      "nominal": 0,
-      "detail_gold_color": 1
+      "nominal": 0
     }
   },
   "light_weight": {
@@ -92,8 +83,7 @@
   "hard_difficult": {
     "vector": {
       "adjectival": 1,
-      "attribute": 1,
-      "detail_hard_difficult": 1
+      "attribute": 1
     }
   }
 }
