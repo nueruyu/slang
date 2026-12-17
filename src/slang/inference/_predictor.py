@@ -316,6 +316,7 @@ class Predictor:
             candidates, decision, retrieved, tuple(traces), refinements, chosen,
             tuple(replace(item, position=item.position + start) for item in sequences.matches.values()),
             tuple(replace(item, position=item.position + start) for item in sequences.interpretations),
+            tuple(replace(item, position=item.position + start) for item in interpretations.senses),
         )
 
     def _candidates(self, level: _Level) -> tuple[ContinuationCandidate, ...]:

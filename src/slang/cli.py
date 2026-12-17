@@ -104,6 +104,7 @@ def main() -> None:
                         },
                         "levels": [asdict(level) for level in prediction.levels],
                         "selected_iteration": prediction.selected_iteration,
+                        "senses": [asdict(item) for item in prediction.senses],
                         "interpretations": [
                             {**asdict(item), "score": item.score} for item in prediction.interpretations
                         ],

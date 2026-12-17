@@ -12,6 +12,7 @@ from ._result import (
     Prediction,
     RefinementTrace,
     ResolutionTrace,
+    SenseTrace,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "Predictor",
     "RefinementTrace",
     "ResolutionTrace",
+    "SenseTrace",
 ]

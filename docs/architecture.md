@@ -121,6 +121,18 @@ importance. Composite anchors use the maximum constituent importance.
 Unmatched senses keep unit importance. The CLI trace includes the winning
 occurrence's pattern, zero-based element, score, sense and position.
 
+For observed sense feedback, group the pattern matches by position, sense
+and depth. Skip absent focal coordinates and unsupported surroundings.
+An explicit mismatch contributes zero with its original importance.
+Within one depth, average the existing pattern scores by element importance.
+Each score already includes surrounding support. Report the aggregate fit
+with weights equal to surrounding support times element importance.
+Average the depth scores by the resulting specificity, using equal weights
+if all specificities are zero. Each depth contributes once regardless of its
+pattern count. The CLI trace exposes these levels and their combined score
+in `senses`. The separate choice of anchor importance and the ranking of
+output completions retain their previous rules.
+
 For feedback, blend a pair's projected affinity with the alignment of its
 retained children using feedback_weight and relative information at each resolution. Compare two binary compositions in
 order. A singleton can match either child of a binary composition, counting

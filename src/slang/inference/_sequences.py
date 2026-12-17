@@ -129,6 +129,7 @@ class _SequenceIndex:
                                 support,
                                 tuple(element.vector.coordinates),
                                 observed,
+                                element.importance,
                             )
                         )
                         if actual_fit.score <= 0 or whole.score <= 0:
