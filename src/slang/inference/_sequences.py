@@ -60,11 +60,10 @@ class _SequenceIndex:
         ids: Sequence[str],
         minimum_agreement: float,
         specificity: Mapping[str, float],
-        controls: frozenset[str] = frozenset(),
     ) -> None:
         self._minimum_agreement = minimum_agreement
         self._index = _EndpointIndex(
-            distinct_patterns(tuple(patterns)), projections, ids, specificity, controls
+            distinct_patterns(tuple(patterns)), projections, ids, specificity
         )
 
     def match(
@@ -79,13 +78,10 @@ class _SequenceIndex:
         graph = Connections()
         pending = []
         evidence = _SequenceEvidence()
-        controls = set(boundaries)
         for pattern, path, actual in self._index.alignments(
-            context, hole, controls, alternatives
+            context, hole, set(boundaries), alternatives
         ):
             pos, index = path.position, path.index
-            if path.missing and all(o.position in controls for o in path.observations):
-                continue
             fit = assess(pattern, path)
             if pos == hole:
                 if fit.cues.score >= self._minimum_agreement and fit.matched:

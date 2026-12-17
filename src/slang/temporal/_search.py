@@ -12,7 +12,6 @@ def _prefixes(
     positions: range,
     boundaries: set[int],
     reverse: bool,
-    required: set[int],
 ) -> list[dict[int, AlignmentPath]]:
     """One edit frontier per node. Never skip a dialogue control or the prediction hole."""
     indices = range(len(rows))
@@ -24,15 +23,13 @@ def _prefixes(
         following = {}
         carry = None
         for pos in positions:
-            if i not in required and pos in frontier:
-                following[pos] = frontier[pos].omit(pattern.elements[i].importance)
-            omitted = following.get(pos)
-            if carry and (
-                not omitted or not omitted.observations or carry.merit >= omitted.merit
-            ):
+            omitted = frontier[pos].omit(pattern.elements[i].importance)
+            if carry and (not omitted.observations or carry.merit >= omitted.merit):
                 following[pos] = carry
+            else:
+                following[pos] = omitted
             carry = carry.skip() if carry and pos not in boundaries else None
-            if pos in rows[i] and pos in frontier:
+            if pos in rows[i]:
                 matched = frontier[pos].match(rows[i][pos])
                 if carry is None or matched.merit >= carry.merit:
                     carry = matched
@@ -47,16 +44,13 @@ def align(
     size: int,
     boundaries: set[int],
     alternatives: Sequence[set[int]],
-    required: set[int],
 ) -> Iterator[Alignment]:
     positions = range(max(size, hole + 1))
     cuts = boundaries | {hole}
-    left = _prefixes(pattern, rows, positions, cuts, False, required)
-    right = _prefixes(pattern, rows, positions[::-1], cuts, True, required)
+    left = _prefixes(pattern, rows, positions, cuts, False)
+    right = _prefixes(pattern, rows, positions[::-1], cuts, True)
     for index, row in enumerate(rows):
         for pos in sorted(row.keys() | {hole} | alternatives[index]):
-            if pos not in left[index] or pos not in right[index]:
-                continue
             before, after = left[index][pos], right[index][pos]
             observations = before.observations + after.observations[::-1]
             if observations:

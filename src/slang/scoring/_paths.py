@@ -36,7 +36,6 @@ def assess(pattern: TemporalSequence, alignment: Alignment) -> PathFit:
     # Extra observations and omitted nodes have no measured semantic fit.
     # The actual evidence carries their cost through reduced coverage.
     coverage = mass / (mass + alignment.missing + NOISE_COST * alignment.noise)
-    coverage *= mass / (mass + alignment.missing)
     links = SemanticFit(1, len(observed) / len(pattern.links))
     structure = SemanticFit.combine(((cues, mass), (links, len(pattern.links))))
     structure = replace(structure, coverage=structure.coverage * coverage)

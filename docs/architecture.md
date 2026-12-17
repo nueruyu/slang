@@ -100,8 +100,9 @@ Endpoint indexing and reuse live in inference/_endpoints.py.
 Scoring lives in scoring/_paths.py and scoring/_support.py. Let m be the
 observed cue weight, u the omitted weight and n the extra observations.
 Combine weighted cue fit with link coverage (observed cues per edge).
-Scale coverage by m/(m+u) times m/(m+u+0.05n). Omission affects both
-completeness and alignment quality. Noise affects only the latter.
+Scale coverage once by m/(m+u+0.05n). All pattern nodes can be omitted.
+An observed boundary limits traversal but can supply evidence like any
+other observation, including when it is the only cue.
 
 Average support on shared observed edges. Each branch adds its support
 times one plus its continuation length. Average sibling branches. Count

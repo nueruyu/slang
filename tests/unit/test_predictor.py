@@ -6,6 +6,8 @@ from slang.inference import InferencePolicy, Predictor
 from slang.inference._temporal import _Cluster, _Hierarchy, _Possibility
 from slang.language import LexicalSense
 from slang.memory import DialogueSymbols, certain
+from slang.scoring import assess
+from slang.semantic import SemanticFit
 from slang.semantics import (
     CompositionProjection,
     Concept,
@@ -15,6 +17,7 @@ from slang.semantics import (
     TemporalLink,
     TemporalSequence,
 )
+from slang.temporal import Alignment, Observation
 
 _SYMBOLS = DialogueSymbols("@input", "@output", "@end")
 
@@ -279,9 +282,15 @@ def test_control_as_an_explicit_element_with_distinct_links() -> None:
         replace(pattern, links=pattern.links[:1])
     predictor = _predictor(pattern)
     cue = (certain("cue"),)
-    assert not predictor.predict(cue).candidates
+    # Either cue alone supplies the same partial evidence, regardless of its role.
+    missing_boundary = predictor.predict(cue).candidates[0]
+    boundary_only = predictor.predict((certain("@output"),)).candidates[0]
+    assert missing_boundary.concept_id == boundary_only.concept_id == "red"
+    assert missing_boundary.pattern_score == pytest.approx(boundary_only.pattern_score)
+    assert missing_boundary.pattern_fit.contributions[0].missing == 1
     result = predictor.predict((*cue, certain("other"), certain("@output")))
     evidence = result.candidates[0].pattern_fit.contributions[0]
+    assert 0 < missing_boundary.pattern_score < evidence.score
     assert evidence.strength == pytest.approx((0.5 + 0.8) / 2)
     assert evidence.noise == 1
     after = predictor.predict((*cue, certain("@output"), certain("other")))
@@ -368,3 +377,10 @@ def test_missing_nodes_lower_support_without_penalizing_the_hole() -> None:
     assert 0 < partial.candidates[0].pattern_score < full.selected.pattern_score
     assert full.selected.pattern_fit.contributions[0].missing == 0
     assert partial.candidates[0].pattern_fit.contributions[0].missing == 1
+
+
+def test_omitted_weight_enters_completeness_once() -> None:
+    observed = Observation(position=0, fit=SemanticFit(1, 1), prior=1, weight=1)
+    path = Alignment(index=2, position=1, observations=(observed,), missing=0.5, noise=0)
+    fit = assess(_sequence(importance=0.5), path)
+    assert fit.completeness == pytest.approx(1 / (1 + path.missing))

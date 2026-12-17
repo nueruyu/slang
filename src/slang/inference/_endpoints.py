@@ -24,11 +24,9 @@ class _EndpointIndex:
         projections: Mapping[str, tuple[SemanticVector, ...]],
         ids: Sequence[str],
         specificity: Mapping[str, float],
-        controls: frozenset[str],
     ) -> None:
         self._endpoints: dict[tuple[str, int], _Endpoint] = {}
         self._patterns = patterns
-        self._required: dict[str, set[int]] = defaultdict(set)
         eligible = set(ids)
         # Explicit zero coordinates are evidence too. Only disjoint axes can
         # safely be omitted before computing coverage.
@@ -63,15 +61,8 @@ class _EndpointIndex:
                 }
                 self._endpoints[slot] = shared[signature] = _Endpoint(fits, outputs)
 
-        for (name, i), endpoint in self._endpoints.items():
-            if any(
-                key in endpoint.fits and endpoint.fits[key].score == 1
-                for key in controls
-            ):
-                self._required[name].add(i)
-
     def alignments(
-        self, context: Context, hole: int, controls: set[int], alternatives: Context
+        self, context: Context, hole: int, boundaries: set[int], alternatives: Context
     ):
         """Different edge weights can reuse the same ordered node alignment."""
         cache = {}
@@ -88,9 +79,8 @@ class _EndpointIndex:
                     rows,
                     hole,
                     len(context),
-                    controls,
+                    boundaries,
                     focal,
-                    self._required.get(pattern.id, set()),
                 )
                 cache[key] = tuple((p, rows[p.index].get(p.position)) for p in paths)
             for path, actual in cache[key]:

@@ -14,6 +14,10 @@
 - Preserve explicit, editable semantic axes, observations and score contributions.
   Do not introduce fixed sentence schemas, special world operations, or
   hand-written answer rules, even as model data. Test general scoring first.
+- Do not add special cases for particular words, control symbols, patterns,
+  examples or expected outputs in code or data. Never add compensating score
+  terms to recover a test result. Preserve the target and report the failure.
+  Express model changes as general rules and test them on contrasting inputs.
 - Keep vector comparisons in semantic, ordered relations in temporal,
   candidate grouping in possibility and evidence integration in scoring.
   Keep search control in inference, mappings in language, knowledge and
