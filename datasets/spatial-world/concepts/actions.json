@@ -4,30 +4,32 @@
       "verbal": 1,
       "spatial_change": 1
     },
-    "slot_count": 3
+    "parent": "spatial_change"
   },
   "belong": {
     "vector": {
       "verbal": 1,
       "home_relation": 1
     },
-    "slot_count": 2
+    "parent": "home_relation"
   },
   "park_action": {
     "vector": {
       "verbal": 1,
       "spatial_change": 1
     },
-    "slot_count": 3
+    "parent": "spatial_change"
   },
   "book_reserve": {
     "vector": {
       "verbal": 1
-    }
+    },
+    "parent": "verbal"
   },
   "box_action": {
     "vector": {
       "verbal": 1
-    }
+    },
+    "parent": "verbal"
   }
 }

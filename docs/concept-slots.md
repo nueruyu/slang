@@ -46,11 +46,44 @@ shared by two bindings is still one observation. Enumeration order has no
 ranking meaning. No combined score is defined here. Exhausting the iterator
 can require exponentially many alternatives and visited states.
 
+## Single inheritance
+
+A lexical form may refer to several independent concepts. Each concept has
+at most one structural `parent`. Missing parents place concepts at the root
+of the hierarchy, including legacy entries. Named parents must exist. Loading
+rejects multiple parents and cycles independently of semantic projection.
+
+`Concept.slot_count` is the local declaration. `SemanticSpace.slot_counts`
+resolves the nearest declaration once in parent-first order. A local zero
+overrides inheritance. An undeclared root supplies zero. A binding carries
+this effective capacity, even when the semantic projection changes.
+
+The spatial vocabulary declares one slot on adjectival, two on relational
+and home_relation, and three on spatial_change. The last two specialize
+verbal. Each lexical sense names one parent. For example, the two senses
+of key now inherit different counts. The previously unannotated adjective
+key_importance gains a slot along with the other adjectives.
+
+Weighted coordinates stay explicit for existing semantic comparisons. The
+parent never enters a vector implicitly. A coordinate with the same ID can
+carry separate evidence, including zero, without changing structural ancestry.
+The experiment makes no automatic choice of a surviving target or operation.
+
+## Sharing work
+
+At each resolution an endpoint comparison can be shared across exactly equal
+coordinate maps. This includes the distinction between absent and zero values.
+Every concept ID retains its own result entry and its own prior. Semantic
+equivalence alone does not establish structural equivalence.
+
+An attachment source present only in single-link groups can be solved
+independently. Its choices are expanded lazily alongside the remaining
+coupled matches. This reduces repeated constraint checks. Exhaustive output
+still scales with the number of interpretations. Coarse semantic matches
+do not prune fine alternatives.
+
 ## Trial assumptions
 
-- The only new lexical field is an optional nonnegative integer, slot_count.
-  Omission means zero. Only a subset of the spatial vocabulary is annotated.
-  Counts are provisional, particularly the three slots for motion.
 - Use the same complete matches as the temporal connection graph for a single
   prediction. Deduplicate neighbors by position. Preserve observation order.
   Separate lexical assignments must be inspected separately.

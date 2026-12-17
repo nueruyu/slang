@@ -11,7 +11,8 @@
       "entity": 1,
       "spatial": 1,
       "value": 1
-    }
+    },
+    "parent": "nominal"
   },
   "spatial_change": {
     "description": "Change of location",
@@ -19,7 +20,9 @@
       "spatial": 1,
       "change": 1,
       "current_spatial": 1
-    }
+    },
+    "parent": "verbal",
+    "slot_count": 3
   },
   "origin": {
     "description": "Origin of change",
@@ -76,7 +79,9 @@
       "spatial": 1,
       "relation": 1,
       "typical_spatial": 1
-    }
+    },
+    "parent": "verbal",
+    "slot_count": 2
   },
   "home_query": {
     "description": "Request for typical location",

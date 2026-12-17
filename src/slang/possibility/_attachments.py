@@ -12,6 +12,43 @@ def compatible_attachments(
 ) -> Iterator[_Attachments]:
     """Yield maximal compatible unions, without scoring or mixing alternatives."""
     groups = tuple(dict.fromkeys(groups))
+    coupled = {s for group in groups if len(group) > 1 for s, _ in group}
+    independent: dict[int, set[int]] = defaultdict(set)
+    remaining = []
+    for group in groups:
+        if len(group) == 1:
+            ((source, target),) = group
+            if source not in coupled:
+                independent[source].add(target)
+                continue
+        remaining.append(group)
+
+    # A source touched only by singleton matches cannot constrain other rows.
+    # Keep their choices factored until the caller requests a concrete graph.
+    fixed = set()
+    rows = []
+    for source, targets in sorted(independent.items()):
+        if len(targets) <= capacities[source]:
+            fixed.update((source, target) for target in targets)
+        else:
+            rows.append((source, sorted(targets)))
+
+    def attach(index: int, edges: _Attachments) -> Iterator[_Attachments]:
+        if index == len(rows):
+            yield edges
+            return
+        source, targets = rows[index]
+        for choice in combinations(targets, capacities[source]):
+            yield from attach(index + 1, edges.union((source, t) for t in choice))
+
+    for edges in _coupled_unions(tuple(remaining), capacities):
+        yield from attach(0, edges.union(fixed))
+
+
+def _coupled_unions(
+    groups: tuple[_Attachments, ...], capacities: Mapping[int, int]
+) -> Iterator[_Attachments]:
+    """Keep every match whole when sources share structural constraints."""
 
     def neighbors(edges: _Attachments) -> dict[int, set[int]]:
         result: dict[int, set[int]] = defaultdict(set)

@@ -14,7 +14,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "bedroom": {
     "vector": {
@@ -31,7 +32,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "garden": {
     "vector": {
@@ -48,7 +50,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 1
-    }
+    },
+    "parent": "location"
   },
   "cave": {
     "vector": {
@@ -65,7 +68,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "stadium": {
     "vector": {
@@ -82,7 +86,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "workshop": {
     "vector": {
@@ -99,7 +104,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "river": {
     "vector": {
@@ -116,7 +122,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "pond": {
     "vector": {
@@ -133,7 +140,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "office": {
     "vector": {
@@ -150,7 +158,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "library": {
     "vector": {
@@ -167,7 +176,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "harbor": {
     "vector": {
@@ -184,7 +194,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "garage": {
     "vector": {
@@ -201,7 +212,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "field": {
     "vector": {
@@ -218,7 +230,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 1
-    }
+    },
+    "parent": "location"
   },
   "forest": {
     "vector": {
@@ -235,7 +248,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "wetland": {
     "vector": {
@@ -252,7 +266,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "bank_riverside": {
     "vector": {
@@ -269,7 +284,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "bank_building": {
     "vector": {
@@ -286,7 +302,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "factory": {
     "vector": {
@@ -303,7 +320,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "school": {
     "vector": {
@@ -320,7 +338,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "studio": {
     "vector": {
@@ -337,7 +356,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "park_place": {
     "vector": {
@@ -354,7 +374,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 1
-    }
+    },
+    "parent": "location"
   },
   "room": {
     "vector": {
@@ -371,7 +392,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "a": {
     "vector": {
@@ -388,7 +410,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   },
   "b": {
     "vector": {
@@ -405,6 +428,7 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "location"
   }
 }

@@ -5,7 +5,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "blue": {
     "vector": {
@@ -13,7 +13,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "green": {
     "vector": {
@@ -21,7 +21,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "yellow": {
     "vector": {
@@ -29,7 +29,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "black": {
     "vector": {
@@ -37,7 +37,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "white": {
     "vector": {
@@ -45,7 +45,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "orange_color": {
     "vector": {
@@ -53,7 +53,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "rose_color": {
     "vector": {
@@ -61,7 +61,7 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "gold_color": {
     "vector": {
@@ -69,34 +69,34 @@
       "color_value": 1,
       "nominal": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "light_weight": {
     "vector": {
       "adjectival": 1,
       "weight": 0
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "light_brightness": {
     "vector": {
       "adjectival": 1,
       "brightness": 1
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "hard_solid": {
     "vector": {
       "adjectival": 1,
       "material": 1
     },
-    "slot_count": 1
+    "parent": "adjectival"
   },
   "hard_difficult": {
     "vector": {
       "adjectival": 1,
       "attribute": 1
     },
-    "slot_count": 1
+    "parent": "adjectival"
   }
 }

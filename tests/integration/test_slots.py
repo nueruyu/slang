@@ -48,7 +48,7 @@ def _effects(world, binding):
 
 def test_same_axis_keeps_distinct_values_on_an_unmodified_noun(with_modifier):
     cup = with_modifier.concepts["cup"]
-    assert cup.slot_count == 0
+    assert with_modifier.space.slot_counts[cup.id] == 0
     for color in ("red", "blue"):
         (binding,) = _bindings(with_modifier, f"{color} cup")
         (effect,) = _effects(with_modifier, binding)
@@ -119,3 +119,14 @@ def test_motion_joins_paths_in_observation_order(world, phrase, first, second, p
         assert (earlier.source in motion.candidates) == (
             motion.source in earlier.candidates
         )
+
+
+def test_all_lexical_senses_have_a_single_structural_parent(world):
+    assert all(world.concepts[k].parent for k in world.lexicon.concept_ids)
+    senses = {s.concept_id for s in world.lexicon.lookup("key")}
+    assert {world.space.slot_counts[k] for k in senses} == {0, 1}
+    assert world.concepts["key_importance"].parent == "adjectival"
+    assert world.concepts["red"].slot_count is None
+    assert world.space.slot_counts["red"] == 1
+    assert world.space.slot_counts["at"] == 2
+    assert world.space.slot_counts["move"] == 3

@@ -5,13 +5,15 @@
       "event": 1,
       "movable": 0,
       "location": 0
-    }
+    },
+    "parent": "event"
   },
   "key_importance": {
     "vector": {
       "adjectival": 1,
       "attribute": 1
-    }
+    },
+    "parent": "adjectival"
   },
   "glass_material": {
     "vector": {
@@ -19,7 +21,8 @@
       "material": 1,
       "movable": 0,
       "location": 0
-    }
+    },
+    "parent": "nominal"
   },
   "bank_institution": {
     "vector": {
@@ -27,7 +30,8 @@
       "institution": 1,
       "movable": 0,
       "location": 0
-    }
+    },
+    "parent": "institution"
   },
   "gold_metal": {
     "vector": {
@@ -35,7 +39,8 @@
       "material": 1,
       "movable": 0,
       "location": 0
-    }
+    },
+    "parent": "nominal"
   },
   "light_radiation": {
     "vector": {
@@ -43,6 +48,7 @@
       "brightness": 1,
       "movable": 0,
       "location": 0
-    }
+    },
+    "parent": "nominal"
   }
 }

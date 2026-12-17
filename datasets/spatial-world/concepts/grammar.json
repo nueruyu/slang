@@ -5,7 +5,7 @@
       "origin": 1,
       "destination": 0
     },
-    "slot_count": 2
+    "parent": "relational"
   },
   "to": {
     "vector": {
@@ -13,61 +13,67 @@
       "origin": 0,
       "destination": 1
     },
-    "slot_count": 2
+    "parent": "relational"
   },
   "at": {
     "vector": {
       "relational": 1,
       "current_location": 1
     },
-    "slot_count": 2
+    "parent": "relational"
   },
   "where": {
     "vector": {
       "interrogative": 1,
       "location_query": 1
-    }
+    },
+    "parent": "interrogative"
   },
   "unknown": {
     "vector": {
       "unknown_response": 1
-    }
+    },
+    "parent": "unknown_response"
   },
   "is": {
     "vector": {
       "verbal": 1,
       "copula": 1
-    }
+    },
+    "parent": "copula"
   },
   "in": {
     "vector": {
       "relational": 1,
       "current_location": 0.5
     },
-    "slot_count": 2
+    "parent": "relational"
   },
   "home_where": {
     "vector": {
       "interrogative": 1,
       "home_query": 1
-    }
+    },
+    "parent": "interrogative"
   },
   "color_where": {
     "vector": {
       "interrogative": 1,
       "color_query": 1
-    }
+    },
+    "parent": "interrogative"
   },
   "color_predicate": {
     "vector": {
       "relational": 1,
       "color_relation": 1
     },
-    "slot_count": 2
+    "parent": "relational"
   },
   "the": {
     "vector": {
       "determiner": 1
-    }
+    },
+    "parent": "determiner"
   }
 }

@@ -14,7 +14,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "box_object": {
     "vector": {
@@ -31,7 +32,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "book_object": {
     "vector": {
@@ -48,7 +50,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "cup": {
     "vector": {
@@ -65,7 +68,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "key_lock": {
     "vector": {
@@ -82,7 +86,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "rock": {
     "vector": {
@@ -98,7 +103,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "physical_object"
   },
   "bat_equipment": {
     "vector": {
@@ -115,7 +121,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "crane_machine": {
     "vector": {
@@ -132,7 +139,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "bass_instrument": {
     "vector": {
@@ -149,7 +157,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "mouse_device": {
     "vector": {
@@ -166,7 +175,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "seal_stamp": {
     "vector": {
@@ -183,7 +193,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "glass_vessel": {
     "vector": {
@@ -200,7 +211,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "apple": {
     "vector": {
@@ -217,7 +229,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 1
-    }
+    },
+    "parent": "food"
   },
   "orange_fruit": {
     "vector": {
@@ -234,7 +247,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 1
-    }
+    },
+    "parent": "food"
   },
   "phone": {
     "vector": {
@@ -251,7 +265,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "lamp": {
     "vector": {
@@ -268,7 +283,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "drum": {
     "vector": {
@@ -285,7 +301,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "guitar": {
     "vector": {
@@ -302,7 +319,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "hammer": {
     "vector": {
@@ -319,7 +337,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "bottle": {
     "vector": {
@@ -336,7 +355,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "chair": {
     "vector": {
@@ -353,7 +373,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "table": {
     "vector": {
@@ -370,7 +391,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "coin": {
     "vector": {
@@ -387,7 +409,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   },
   "notebook": {
     "vector": {
@@ -404,6 +427,7 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "parent": "artifact"
   }
 }
