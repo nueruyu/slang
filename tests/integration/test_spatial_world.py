@@ -170,7 +170,6 @@ def test_zero_fit_is_observable_independently_of_completion_threshold() -> None:
                for t in other.predictions[0].interpretations)
 
 
-@_uncertainty
 def test_unexplained_input_should_abstain_even_with_permissive_completion() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"),
                     policy=InferencePolicy(minimum_agreement=0.0))

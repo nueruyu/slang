@@ -65,9 +65,10 @@ def test_automatic_specificity_counts_concepts_once_and_ignores_zero() -> None:
     ])
     vectors = {"leaf": (SemanticVector({"leaf": 1}),) * 3}
     for levels in (0, 2):
-        assert Specificity(space, vectors, levels).weights == {
-            "root": 0, "left": 1 - sqrt(0.5), "right": 1 - sqrt(0.5), "leaf": 0.5,
-        }
+        branch = ((1 - 0.8**2) + (1 - sqrt(0.5))) / 2
+        assert dict(Specificity(space, vectors, levels).weights) == pytest.approx({
+            "root": 0.1, "left": branch, "right": branch, "leaf": 0.494,
+        })
 
 
 @pytest.mark.parametrize("value", [-1, 1.01, float("nan")])
@@ -96,16 +97,15 @@ def test_broad_coincidence_cannot_override_a_finer_conflict() -> None:
     assert index.affinity("left", "right") == 0
 
 
-def test_relative_breadth_agrees_through_parents_of_different_sizes() -> None:
+def test_child_is_deeper_than_every_parent_even_with_a_shortcut() -> None:
     graph = {
         "broad": set(), "narrow": {"broad"}, "other": set(),
         "child": {"broad", "narrow", "other"}, "sibling": {"other"},
     }
     weights = hierarchy_specificity(graph)
-    for parent, count in (("broad", 3), ("narrow", 2), ("other", 3)):
-        assert weights[parent] < weights["child"]
-        parent_breadth = 1 - weights[parent]
-        assert 1 - weights["child"] == pytest.approx(parent_breadth * sqrt(1 / count))
+    assert weights["child"] == pytest.approx(((1 - 0.8**3) + (1 - sqrt(1 / 5))) / 2)
+    assert all(weights[child] > weights[p] for child, ps in graph.items() for p in ps)
+    assert weights["child"] > weights["sibling"]
 
 
 def test_implicit_identity_aligns_with_a_property_at_a_different_depth() -> None:
@@ -124,9 +124,9 @@ def test_specificity_is_invariant_to_proportional_growth() -> None:
     expanded = {**graph, **{f"instance_{key}": {key} for key in graph}}
     initial = hierarchy_specificity(graph)
     grown = hierarchy_specificity(expanded)
-    assert initial["a"] == pytest.approx(1 - sqrt(2 / 3))
+    assert initial["a"] == pytest.approx((0.2 + 1 - sqrt(2 / 3)) / 2)
     assert all(grown[key] == initial[key] for key in graph)
-    assert hierarchy_specificity({"only": set()}) == {"only": 0}
+    assert hierarchy_specificity({"only": set()})["only"] == pytest.approx(0.1)
 
 
 def test_implicit_identity_distinguishes_siblings_without_changing_projection() -> None:
@@ -138,7 +138,7 @@ def test_implicit_identity_distinguishes_siblings_without_changing_projection() 
     affinity, detail = index.compare_lexical(["a"], ["a", "b"])
     assert affinity[0, 0] == 1
     assert 0 < affinity[0, 1] < 1
-    assert detail[0, 0] == pytest.approx(1 - sqrt(1 / 3))
+    assert detail[0, 0] == pytest.approx(index.weights["a"])
     assert detail[0, 1] == pytest.approx(0.3)
     assert index.shared_evidence("a", "b") == (affinity[0, 1], detail[0, 1])
     assert space.project_concept("a", 1).coordinates == {"parent": 1}

@@ -158,19 +158,20 @@ The selection floor and ambiguity margin remain configurable.
 
 For an axis without an explicit value, count all distinct descendants
 including itself over positive edges of the entire concept graph.
-Use `1 - sqrt(count / N)` for a graph of N concepts. The square root
-reduces the weight of broad common properties relative to rare ones.
-The curve is provisional. A leaf has specificity `1 - sqrt(1 / N)`.
-For automatic weights, the same rule can be expressed relative to a parent.
+Let N be the number of stored concepts. A virtual root has depth zero
+and specificity zero. Each stored concept is one level below its deepest
+parent, so top-level concepts have depth one. Count each descendant once
+even when several paths reach it.
 
-    1 - S(child) = (1 - S(parent)) * sqrt(count(child) / count(parent))
+    by_depth = 1 - 0.8 ** depth
+    by_share = 1 - sqrt(count / N)
+    specificity = (by_depth + by_share) / 2
 
-The intermediate counts cancel, including along paths of different lengths.
-This preserves the ordering from parent to child and is invariant under
-proportional growth. Adding unrelated concepts can still shift the values.
-Explicit overrides do not participate in this identity. Multiple inheritance
-does not multiply a descendant. Reachability from the lexicon and the
-number of search levels do not affect this computation.
+Every child is deeper and has a smaller subtree than each parent, so both
+terms increase along every edge for automatic weights. Explicit overrides
+remain independent. The depth term reduces sensitivity to unrelated vocabulary
+growth, but inserting intermediate nodes can change both terms. Hierarchy
+depth is independent of the number of projection levels used by inference.
 
 For the separate first-overlap diagnostic, compute each vector's highest specificity among positive
 coordinates to align otherwise disjoint levels. When advancing just one
