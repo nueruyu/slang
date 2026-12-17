@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from slang.scoring import PatternEvidence
+from slang.scoring import PatternEvidence, ResolutionEvidence
 from slang.semantic import SemanticFit, SemanticVector
 
 
@@ -89,10 +89,19 @@ class InterpretationTrace:
     support: float
     axes: tuple[str, ...]
     surroundings: SemanticFit
+    importance: float = 1.0
 
     @property
     def score(self) -> float:
         return self.support * self.fit.support
+
+
+@dataclass(frozen=True)
+class SenseTrace:
+    position: int
+    concept_id: str
+    levels: tuple[ResolutionEvidence, ...]
+    score: float
 
 
 @dataclass(frozen=True)
@@ -119,6 +128,7 @@ class Prediction:
     selected_iteration: int = 0
     element_matches: tuple[ElementTrace, ...] = ()
     interpretations: tuple[InterpretationTrace, ...] = ()
+    senses: tuple[SenseTrace, ...] = ()
 
     @property
     def selected(self) -> ContinuationCandidate | None:
