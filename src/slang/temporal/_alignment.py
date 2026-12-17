@@ -1,57 +1,54 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
-from itertools import chain
+"""Ordered local alignment within a single fixed lexical interpretation."""
+
+from dataclasses import dataclass, replace
 
 from slang.semantic import SemanticFit
 
-from ._pattern import TemporalSequence
+# Unit cost is one missing, full-weight node. Insertion leaves both endpoints intact.
+NOISE_COST = 0.05
+
+
+@dataclass(frozen=True)
+class Observation:
+    position: int
+    fit: SemanticFit
+    prior: float
+    weight: float
 
 
 @dataclass(frozen=True)
 class AlignmentPath:
-    support: float = 0.0
-    parts: tuple[tuple[SemanticFit, float], ...] = ()
-    prior_mass: float = 0.0
+    """Context on one side of a focal node. The focal node never votes for itself."""
+
+    observations: tuple[Observation, ...] = ()
+    missing: float = 0.0
+    noise: int = 0
+    merit: float = 0.0
+
+    def match(self, item: Observation) -> "AlignmentPath":
+        return replace(
+            self,
+            observations=(*self.observations, item),
+            merit=self.merit + item.fit.score * item.weight * item.prior,
+        )
+
+    def omit(self, weight: float) -> "AlignmentPath":
+        return replace(self, missing=self.missing + weight, merit=self.merit - weight)
+
+    def skip(self) -> "AlignmentPath":
+        if not self.observations:
+            return self
+        return replace(self, noise=self.noise + 1, merit=self.merit - NOISE_COST)
 
 
-def align_side(
-    pattern: TemporalSequence,
-    rows: Sequence[dict[int, AlignmentPath]],
-    hole: int,
-    direction: int,
-    boundaries: set[int],
-    focal_positions: Sequence[Sequence[int]] = (),
-) -> list[dict[int, AlignmentPath]]:
-    """Align all other elements independently of the sense under evaluation."""
-    scores = []
-    limit = max((max(row, default=0) for row in rows), default=0)
-    previous: dict[int, AlignmentPath] = {}
-    for index, row in enumerate(rows):
-        incoming = {}
-        # A missing focal reading can have measurable surroundings. Only
-        # positions in row may propagate a match to another element.
-        extra = focal_positions[index] if focal_positions else ()
-        for pos in chain(row, (hole,), extra):
-            if not index:
-                incoming[pos] = AlignmentPath()
-                continue
-            link = pattern.links[index - 1 if direction == 1 else -index]
-            for gap in range(1, min(link.max_distance, max(hole, limit)) + 1):
-                prev = pos - gap * direction
-                if prev in previous and gap >= link.min_distance:
-                    path = previous[prev]
-                    if pos not in incoming or path.support > incoming[pos].support:
-                        incoming[pos] = path
-                if prev in boundaries:
-                    break
-        scores.append(incoming)
-        previous = {
-            pos: AlignmentPath(
-                value.support + incoming[pos].support,
-                incoming[pos].parts + value.parts,
-                incoming[pos].prior_mass + value.prior_mass,
-            )
-            for pos, value in row.items()
-            if pos in incoming
-        }
-    return scores
+@dataclass(frozen=True)
+class Alignment:
+    index: int
+    position: int
+    observations: tuple[Observation, ...]
+    missing: float
+    noise: int
+
+    @property
+    def positions(self) -> tuple[int, ...]:
+        return tuple(sorted((self.position, *(o.position for o in self.observations))))

@@ -24,3 +24,7 @@
   spanning boundaries. Keep test values understandable in place.
 - Write repository content, commits and PRs in English. Run
   `uv run pytest` and `uv run ruff check .` before delivery.
+- Keep model rules readable independently of optimization details. Isolate
+  indexing, memoization, pruning and vectorized kernels from the definitions
+  of matching, composition and scoring. Check optimized paths against small
+  examples that express the intended semantics.

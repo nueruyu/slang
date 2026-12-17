@@ -28,21 +28,18 @@ class _SymbolData(TypedDict):
 
 class _ElementData(TypedDict):
     vector: dict[str, float]
-    importance: NotRequired[float]
+    weight: NotRequired[float]
 
 
 class _LinkData(TypedDict):
-    min_distance: int
-    max_distance: int
     weight: float
-    importance: NotRequired[float]
 
 
 class _PatternData(TypedDict):
     id: str
     depth: int
-    elements: list[_ElementData]
-    links: list[_LinkData]
+    nodes: list[_ElementData]
+    edges: list[_LinkData]
 
 
 class _ProjectionData(TypedDict):
@@ -203,13 +200,15 @@ def load_knowledge(path: str | Path) -> Knowledge:
 
 
 def _pattern(item: _PatternData) -> TemporalSequence:
-    if {"before", "after"} & item.keys() or "elements" not in item:
-        raise ValueError("Cannot mix sequence and pair fields")
-    if set(item) != {"id", "depth", "elements", "links"}:
-        raise ValueError("Expected ordered elements and links without legacy pattern fields")
+    if set(item) != {"id", "depth", "nodes", "edges"}:
+        raise ValueError("Cannot mix temporal schemas. Expected id, depth, nodes and edges")
+    if any(set(node) - {"vector", "weight"} for node in item["nodes"]):
+        raise ValueError("Expected node vector and optional weight")
+    if any(set(edge) != {"weight"} for edge in item["edges"]):
+        raise ValueError("Expected only weight on temporal edges")
     return TemporalSequence(
         item["id"], item["depth"],
-        tuple(TemporalElement(SemanticVector(e["vector"]), e.get("importance", 1.0))
-              for e in item["elements"]),
-        tuple(TemporalLink(**link) for link in item["links"]),
+        tuple(TemporalElement(SemanticVector(node["vector"]), node.get("weight", 1.0))
+              for node in item["nodes"]),
+        tuple(TemporalLink(edge["weight"]) for edge in item["edges"]),
     )

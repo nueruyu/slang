@@ -6,7 +6,7 @@ import numpy as np
 from slang.memory import Context, DialogueSymbols
 from slang.possibility import assignments, group_candidates
 from slang.scoring import (
-    PatternEvidence,
+    PatternPool,
     assignment_support,
     context_score,
     continuation_score,
@@ -18,7 +18,7 @@ from slang.semantic import (
     SemanticSpace,
     Specificity,
 )
-from slang.temporal import TemporalSequence
+from slang.temporal import TemporalSequence, distinct_patterns
 
 from ._grounding import _Ancestry, candidate_support, context_support, refine_context
 from ._input import _Interpretations
@@ -50,7 +50,7 @@ class _RankedCandidate:
     key: str
     score: float
     support: float
-    pattern: PatternEvidence
+    pattern: PatternPool
     context_fit: ContextFit
     raw_support: float
 
@@ -101,7 +101,7 @@ class Predictor:
         self._space = space
         self._policy = policy
         self._composition = projection
-        self._patterns = tuple(patterns)
+        self._patterns = distinct_patterns(tuple(patterns))
         self._symbols = symbols
         # Only observable concepts enter retrieval.
         # Other concepts remain reachable through their coordinate references.
@@ -115,7 +115,7 @@ class Predictor:
         self._specificity = Specificity(space, self._projections, policy.semantic_levels)
         self._sequences = _SequenceIndex(
             self._patterns, self._projections, candidate_ids, policy.minimum_agreement,
-            self._specificity.weights,
+            self._specificity.weights, symbols.ids,
         )
 
     def _rank(
@@ -276,14 +276,16 @@ class Predictor:
             if any(s.concept_id not in self._symbols.ids for s in choices)
         }
         boundaries = tuple(i for i, choices in enumerate(context) if choices and i not in lexical_positions)
-        sequences = self._sequences.match(context, position, boundaries, alternatives)
+        sequences = self._sequences.match(context, position, boundaries, alternatives, offset=start)
         observed = {s.concept_id for choices in context for s in choices}
         ids = tuple(sorted(sequences.completions, key=lambda key: (
             key not in observed, -sequences.completions[key].score, key,
         ))[:self._policy.retrieval_limit])
         interpretations = _Interpretations(sequences.interpretations)
         observed_fits = tuple(
-            replace(item, position=item.position + start) for item in sequences.interpretations
+            replace(item, position=item.position + start,
+                    cue_positions=tuple(p + start for p in item.cue_positions))
+            for item in sequences.interpretations
         )
         senses = tuple(replace(item, position=item.position + start) for item in interpretations.senses)
         matches = tuple(

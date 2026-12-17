@@ -7,7 +7,7 @@ from slang.semantic import SemanticFit
 
 @dataclass(frozen=True)
 class PatternEvidence:
-    """Retain the winning alignment, with link fit separate from semantic cues."""
+    """One path supporting a particular completion."""
 
     pattern: str
     cues: SemanticFit
@@ -16,10 +16,19 @@ class PatternEvidence:
     strength: float
     prior: float
 
+    positions: tuple[int, ...] = ()
+    matched: int = 0
+    indirect: float = 0.0
+    missing: float = 0.0
+    noise: int = 0
+
     @property
     def score(self) -> float:
         support = sequence_support(self.strength, self.structural_fit, self.prior)
-        return support * self.target.support
+        # A connected cue contributes half a direct cue. Confidence saturates.
+        length = self.matched + self.indirect / 2
+        confidence = length / (length + 0.25) if length else 1.0
+        return support * self.target.support * confidence
 
 
 def sequence_support(strength: float, fit: SemanticFit, prior: float) -> float:
@@ -32,8 +41,11 @@ def continuation_score(pattern: float, grounding: float) -> float:
 
 
 def refine(
-    estimate: float, detail: float, weight: float,
-    coarse_information: float = 1.0, fine_information: float = 1.0,
+    estimate: float,
+    detail: float,
+    weight: float,
+    coarse_information: float = 1.0,
+    fine_information: float = 1.0,
 ) -> float:
     """Normalize the policy prior by the information at each resolution."""
     coarse = (1 - weight) * coarse_information

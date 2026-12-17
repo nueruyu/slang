@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Sequence
 
-from slang.scoring import ResolutionEvidence, interpretation_score
+from slang.scoring import ResolutionEvidence, cue_shares, interpretation_score
 
 from ._result import InterpretationTrace, SenseTrace
 
@@ -10,7 +10,9 @@ class _Interpretations:
     """Combine patterns per resolution before comparing senses at each position."""
 
     def __init__(self, traces: Sequence[InterpretationTrace]) -> None:
-        grouped: dict[tuple[int, str], dict[int, list[InterpretationTrace]]] = defaultdict(dict)
+        grouped: dict[tuple[int, str], dict[int, list[InterpretationTrace]]] = (
+            defaultdict(dict)
+        )
         for trace in traces:
             # Unknown coordinates cannot displace evidence at another depth.
             # A measured mismatch still participates with its zero score.
@@ -22,7 +24,15 @@ class _Interpretations:
         for (pos, key), patterns in grouped.items():
             evidence = tuple(
                 ResolutionEvidence.combine(
-                    depth, [(t.fit, t.support, t.importance) for t in traces_at_depth],
+                    depth,
+                    [
+                        (t.fit, t.support, t.importance * t.completeness * share)
+                        for t, share in zip(
+                            traces_at_depth,
+                            cue_shares([t.cue_positions for t in traces_at_depth]),
+                            strict=True,
+                        )
+                    ],
                 )
                 for depth, traces_at_depth in sorted(patterns.items())
             )
