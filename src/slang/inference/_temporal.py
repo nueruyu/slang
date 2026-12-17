@@ -20,7 +20,12 @@ from slang.semantic import (
 )
 from slang.temporal import Merge as _Merge
 from slang.temporal import MergeKey as _MergeKey
-from slang.temporal import TemporalSequence, Transition, transitions
+from slang.temporal import (
+    TemporalSequence,
+    Transition,
+    combine_transitions,
+    transitions,
+)
 from slang.temporal import select_layout as _layout
 
 from ._policy import InferencePolicy
@@ -130,8 +135,7 @@ class _PairAffinity:
             scores = semantic_affinities(
                 self._rows[left, None], self._rows[right, None], self._relevance,
             )
-            for transition in self._transitions:
-                transition.apply_pairs(scores[:, 0, 0], left, right, distances)
+            combine_transitions(scores[:, 0, 0], self._transitions, left, right, distances)
             yield from scores
 
     def scores(self, i: int, j: int) -> _FloatMatrix:
@@ -150,8 +154,7 @@ class _PairAffinity:
             [abs(self._clusters[i].center - node.center) for node in self._clusters[start:stop]],
             sizes,
         )
-        for transition in self._transitions:
-            transition.apply(result, left, right, distances)
+        combine_transitions(result, self._transitions, left, right, distances)
         return tuple(np.split(result, np.cumsum(sizes[:-1], dtype=int), axis=1))
 
 

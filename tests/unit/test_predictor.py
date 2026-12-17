@@ -6,6 +6,8 @@ from slang.inference import InferencePolicy, Predictor
 from slang.inference._temporal import _Cluster, _Hierarchy, _Possibility
 from slang.language import LexicalSense
 from slang.memory import DialogueSymbols, certain
+from slang.scoring import assess
+from slang.semantic import SemanticFit
 from slang.semantics import (
     CompositionProjection,
     Concept,
@@ -15,6 +17,7 @@ from slang.semantics import (
     TemporalLink,
     TemporalSequence,
 )
+from slang.temporal import Alignment, Observation
 
 _SYMBOLS = DialogueSymbols("@input", "@output", "@end")
 
@@ -50,7 +53,7 @@ def _pattern(
     return TemporalSequence(
         f"{before}-{after}", depth,
         (TemporalElement(SemanticVector({before: 1.0})), TemporalElement(SemanticVector({after: 1.0}))),
-        (TemporalLink(1, 2, weight),),
+        (TemporalLink(weight),),
     )
 
 
@@ -60,7 +63,7 @@ def test_unobserved_lexical_concepts_are_candidates() -> None:
 
     assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
     assert result.selected is None
-    assert all(candidate.pattern_score == pytest.approx(0.9) for candidate in result.candidates)
+    assert all(candidate.pattern_score == pytest.approx(0.9 * 0.8) for candidate in result.candidates)
     assert all(candidate.context_support == 0.0 for candidate in result.candidates)
 
 
@@ -101,7 +104,7 @@ def test_coarse_groups_retain_distinct_fine_candidates() -> None:
     assert result.retrieved == 2
     assert {g.members for g in result.levels[0].retained} == {("red",), ("blue",)}
     assert {candidate.concept_id for candidate in result.candidates} == {"red", "blue"}
-    assert result.levels[0].retained[0].fine_score == pytest.approx(0.45)
+    assert result.levels[0].retained[0].fine_score == pytest.approx(0.45 * 0.8)
 
 
 def test_retrieval_limit_and_prior_are_respected() -> None:
@@ -113,14 +116,19 @@ def test_retrieval_limit_and_prior_are_respected() -> None:
 
     assert result.retrieved == 1
     assert result.selected is not None
-    assert result.selected.pattern_score == pytest.approx(0.45)
+    assert result.selected.pattern_score == pytest.approx(0.45 * 0.8)
 
 
-def test_pattern_distance_is_a_data_parameter() -> None:
-    with pytest.raises(ValueError, match="Invalid temporal distance"):
-        TemporalLink(3, 2, 1)
+def test_noise_discount_has_no_per_edge_cutoff() -> None:
+    with pytest.raises(ValueError, match="Edge weight"):
+        TemporalLink(0)
     predictor = _predictor(_pattern("signal", "answer"))
-    assert predictor.predict((certain("cue"), (), ()), position=3).selected is None
+    scores = []
+    for gap in (0, 1, 5):
+        context = (certain("cue"),) + (certain("other"),) * gap
+        result = predictor.predict(context)
+        scores.append(result.candidates[0].pattern_score)
+    assert scores[0] > scores[1] > scores[2] > 0
 
 
 def test_feedback_explores_another_composition() -> None:
@@ -190,7 +198,7 @@ def _sequence(importance: float = 1.0) -> TemporalSequence:
             TemporalElement(SemanticVector({"red_kind": 1})),
             TemporalElement(SemanticVector({"blue_kind": 1})),
         ),
-        (TemporalLink(1, 2, 1), TemporalLink(1, 2, 0.8)),
+        (TemporalLink(1), TemporalLink(0.8)),
     )
 
 
@@ -201,17 +209,25 @@ def test_sequence_scores_any_missing_position(position: int) -> None:
     result = _predictor(_sequence()).predict(context, position)
     assert result.selected is not None
     assert result.selected.concept_id == words[position]
-    assert result.selected.pattern_score == pytest.approx(0.9)
+    assert result.selected.pattern_score == pytest.approx(0.9 * 2 / 2.25)
     assert result.selected.evidence == "sequence"
 
 
 def test_importance_discounts_uncertainty_only_within_its_pattern() -> None:
     context = ((LexicalSense("cue", 0.25), LexicalSense("other", 0.75)), (), certain("red"))
     result = _predictor(_sequence(0.5)).predict(context)
-    assert result.candidates[0].pattern_score == pytest.approx(0.9 * (0.25 * 0.5 + 1) / 1.5)
-    assert _predictor(_sequence()).predict(context).candidates[0].pattern_score == pytest.approx(0.9 * 0.625)
-    assert not _predictor(_sequence()).predict((certain("cue"), (), (), certain("red"))).candidates
-    assert not _predictor(_sequence()).predict((certain("red"), certain("cue"))).candidates
+    weighted = result.candidates[0].pattern_fit.contributions[0]
+    uniform = _predictor(_sequence()).predict(context).candidates[0].pattern_fit.contributions[0]
+    assert weighted.prior == pytest.approx((0.25 * 0.5 + 1) / 1.5)
+    assert uniform.prior == pytest.approx(0.625)
+    assert weighted.noise == uniform.noise == 1
+    assert weighted.score > uniform.score
+
+
+def test_reversed_observations_cannot_form_a_complete_path() -> None:
+    result = _predictor(_sequence()).predict((certain("red"), certain("cue")))
+    assert result.selected is None
+    assert all(p.missing for c in result.candidates for p in c.pattern_fit.contributions)
 
 
 @pytest.mark.parametrize("importance", [0, -1, 1.1, float("nan")])
@@ -227,7 +243,9 @@ def test_only_participating_senses_receive_local_importance() -> None:
     assert [(m.position, m.concept_id, m.importance) for m in result.element_matches] == [
         (0, "cue", 0.25), (1, "red", 1), (2, "blue", 1),
     ]
-    assert not predictor.predict((ambiguous, certain("blue"))).element_matches
+    partial = predictor.predict((ambiguous, certain("blue")))
+    assert {m.concept_id for m in partial.element_matches} == {"cue", "blue"}
+    assert all(m.score < 0.5 for m in partial.element_matches)
 
 
 @pytest.mark.parametrize("specificity", [0.1, 0.5, 1.0])
@@ -250,7 +268,7 @@ def test_completion_requires_sufficient_observed_membership() -> None:
     assert not _predictor(partial).predict(context).candidates
     policy = InferencePolicy(minimum_agreement=0.5)
     result = _predictor(partial, policy=policy).predict(context)
-    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight * 0.75)
+    assert result.candidates[0].pattern_score == pytest.approx(pattern.links[0].weight * 0.75 * 0.8)
 
 
 def test_control_as_an_explicit_element_with_distinct_links() -> None:
@@ -258,16 +276,25 @@ def test_control_as_an_explicit_element_with_distinct_links() -> None:
         "dialogue", 0,
         tuple(TemporalElement(SemanticVector({axis: 1}))
               for axis in ("cue_kind", "boundary", "red_kind")),
-        (TemporalLink(1, 2, 0.5, importance=0.5), TemporalLink(1, 1, 0.8)),
+        (TemporalLink(0.5), TemporalLink(0.8)),
     )
     with pytest.raises(ValueError, match="one link"):
         replace(pattern, links=pattern.links[:1])
     predictor = _predictor(pattern)
     cue = (certain("cue"),)
-    assert not predictor.predict(cue).candidates
+    # Either cue alone supplies the same partial evidence, regardless of its role.
+    missing_boundary = predictor.predict(cue).candidates[0]
+    boundary_only = predictor.predict((certain("@output"),)).candidates[0]
+    assert missing_boundary.concept_id == boundary_only.concept_id == "red"
+    assert missing_boundary.pattern_score == pytest.approx(boundary_only.pattern_score)
+    assert missing_boundary.pattern_fit.contributions[0].missing == 1
     result = predictor.predict((*cue, certain("other"), certain("@output")))
-    assert result.candidates[0].pattern_score == pytest.approx((0.5 * 0.5 + 0.8) / 1.5)
-    assert not predictor.predict((*cue, certain("@output"), certain("other"))).candidates
+    evidence = result.candidates[0].pattern_fit.contributions[0]
+    assert 0 < missing_boundary.pattern_score < evidence.score
+    assert evidence.strength == pytest.approx((0.5 + 0.8) / 2)
+    assert evidence.noise == 1
+    after = predictor.predict((*cue, certain("@output"), certain("other")))
+    assert after.candidates[0].pattern_score == pytest.approx(evidence.score)
     assert not predictor.predict((*cue, certain("@output"), certain("@end"))).candidates
 
 
@@ -307,3 +334,53 @@ def test_each_ambiguous_assignment_matches_its_standalone_prediction() -> None:
         assert path.levels == alone.levels
         assert path.senses == alone.senses
     assert result.candidates in [path.candidates for path in result.alternatives]
+
+
+def test_observed_subtype_connects_different_endpoints_across_depths() -> None:
+    # "red" realizes both the specific red_kind and the broader answer.
+    first = _pattern("signal", "answer", weight=1)
+    last = _pattern("red_kind", "blue_kind", depth=0, weight=1)
+    direct = replace(_sequence(), links=(TemporalLink(1), TemporalLink(1)))
+    context = (certain("cue"), certain("red"))
+
+    def blue(*patterns):
+        prediction = _predictor(*patterns).predict(context)
+        return next(c for c in prediction.candidates if c.concept_id == "blue")
+
+    short = blue(last)
+    joined = blue(first, last)
+    whole = blue(direct)
+    assert short.pattern_score < joined.pattern_score < whole.pattern_score
+    assert {p.pattern: p.indirect for p in joined.pattern_fit.contributions} == {first.id: 0, last.id: 1}
+    assert whole.pattern_fit.contributions[0].indirect == 0
+    combined = blue(direct, first, last)
+    assert len(combined.pattern_fit.contributions) == 3
+    assert joined.pattern_score < combined.pattern_score < whole.pattern_score
+    assert blue(first, last, replace(last, id="alias")) == joined
+
+
+def test_shared_paths_do_not_link_disjoint_observations_or_cross_controls() -> None:
+    first = _pattern("signal", "answer")
+    last = _pattern("red_kind", "blue_kind", depth=0)
+    predictor = _predictor(first, last)
+    context = tuple(certain(w) for w in ("cue", "blue", "@input", "red"))
+    result = predictor.predict(context)
+    blue = next(c for c in result.candidates if c.concept_id == "blue")
+    assert blue.pattern_fit.contributions[0].indirect == 0
+
+
+def test_missing_nodes_lower_support_without_penalizing_the_hole() -> None:
+    predictor = _predictor(_sequence())
+    full = predictor.predict((certain("cue"), certain("red")))
+    partial = predictor.predict((certain("red"),))
+    assert partial.candidates[0].concept_id == full.selected.concept_id == "blue"
+    assert 0 < partial.candidates[0].pattern_score < full.selected.pattern_score
+    assert full.selected.pattern_fit.contributions[0].missing == 0
+    assert partial.candidates[0].pattern_fit.contributions[0].missing == 1
+
+
+def test_omitted_weight_enters_completeness_once() -> None:
+    observed = Observation(position=0, fit=SemanticFit(1, 1), prior=1, weight=1)
+    path = Alignment(index=2, position=1, observations=(observed,), missing=0.5, noise=0)
+    fit = assess(_sequence(importance=0.5), path)
+    assert fit.completeness == pytest.approx(1 / (1 + path.missing))

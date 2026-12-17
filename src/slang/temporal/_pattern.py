@@ -17,16 +17,11 @@ class TemporalElement:
 
 @dataclass(frozen=True)
 class TemporalLink:
-    min_distance: int
-    max_distance: int
     weight: float
-    importance: float = 1.0
 
     def __post_init__(self) -> None:
-        if not 0 < self.importance <= 1:
-            raise ValueError("Link importance must be in (0, 1]")
-        if not 1 <= self.min_distance <= self.max_distance or not 0 < self.weight <= 1:
-            raise ValueError("Invalid temporal distance or weight")
+        if not 0 < self.weight <= 1:
+            raise ValueError("Edge weight must be in (0, 1]")
 
 
 @dataclass(frozen=True)
@@ -40,9 +35,19 @@ class TemporalSequence:
 
     def __post_init__(self) -> None:
         if not self.id or self.depth < 0 or len(self.elements) < 2:
-            raise ValueError("Expected an ID, nonnegative depth and at least two elements")
+            raise ValueError(
+                "Expected an ID, nonnegative depth and at least two elements"
+            )
         if len(self.links) != len(self.elements) - 1:
             raise ValueError("Expected one link per consecutive pair")
+
+    @property
+    def node_signature(self) -> tuple:
+        nodes = tuple(
+            (tuple(sorted(e.vector.coordinates.items())), e.importance)
+            for e in self.elements
+        )
+        return self.depth, nodes
 
     def validate(self, space: SemanticSpace) -> None:
         for element in self.elements:
@@ -61,3 +66,13 @@ class TemporalSequence:
             ),
             self.links,
         )
+
+
+def distinct_patterns(
+    patterns: tuple[TemporalSequence, ...],
+) -> tuple[TemporalSequence, ...]:
+    """Aliases with identical node and edge evidence share a single vote."""
+    unique = {}
+    for pattern in patterns:
+        unique.setdefault((pattern.node_signature, pattern.links), pattern)
+    return tuple(unique.values())

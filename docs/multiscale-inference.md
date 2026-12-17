@@ -21,17 +21,15 @@ Scalar and batched endpoint scores use agreement times coverage.
 Specificity weights comparisons and later integration. It does not
 discount a single endpoint's score.
 
-An aligned pattern retains the cue fit, target fit, fit including structural
-links, average strength and prior through ranking and output tracing. The
-score is strength times prior times covered fit including links times
-covered target fit. The cue and target carry their own specificity.
-Use importance-weighted arithmetic means for the elements and links.
-Keep cue coverage, agreement, specificity and association strength separate.
-See the architecture document for the alignment and completion equations.
+Each alignment retains its cue fit, target fit, structural fit, edge
+strength, prior and matched length. See the architecture document for
+the edit costs, connected evidence and per-candidate pooling equations.
 
-For clustering, project the elements to the current depth
-and take the strongest transition between successive sequence elements.
-This local proposal can be evaluated without aligning a whole sequence.
+For local clustering, project nodes to the current depth. Pool semantic
+affinity and positive transition scores by their own strength (sum of
+squares divided by sum, zero when empty). Discount transitions by
+1/(1+0.05n) for n intervening positions. This local proposal can be
+evaluated without aligning a whole sequence.
 
 Dialogue completion and uncertainty are ordinary data-defined associations
 with the dialogue/communication axes. They are provisional tendencies, not
@@ -67,8 +65,7 @@ The combined vector describes constituents of the same interpretation.
 2. Enumerate pairs within the active window, excluding spans that touch
    the hole or a dialogue boundary before scoring. Batch independent
    single-option comparisons and preserve full matrices for multiple options.
-   Use the maximum of semantic affinity and applicable temporal-pattern
-   compatibility. The window limits search only. Exclude the prediction hole
+   Pool semantic affinity and applicable transitions as above. The window limits search only. Exclude the prediction hole
    and dialogue control symbols as merge boundaries.
 3. Choose disjoint adjacent pairs above threshold by maximum total score
    over prefixes. Permit nonlocal associations in remaining unoccupied gaps.
@@ -102,7 +99,8 @@ chain of parents for this assignment. Charge a separation once and apply
 run distance decay. Exact lexical matches use identity information.
 Below the direct threshold, compare the first compatible projected axes.
 Shared activation and specificity must support the abstract comparison.
-At least one direct match is required for a target to contribute.
+An abstract match contributes independently, even when the target has
+no direct match. The same transfer rules apply to both kinds of evidence.
 
 When selecting regions for refinement, rank by support first. Break ties by
 the rarest lexical concept shared with a nearby anchor, then distance and
@@ -110,10 +108,12 @@ position. Count each region once per concept, ignoring control positions.
 This preserves evidence that coarse projection can erase.
 
 For each target keep the strongest recurrence of each individual anchor.
-Use element importance and measured specificity as relative weights.
-An anchor supported elsewhere but missing for this target receives zero
-support with its mean measured specificity. Report coverage against all
-requested anchors separately. Within a resolution, pool observations
+Sum each transferred match times its specificity and anchor importance.
+Divide by the sum of anchor importances over comparable anchors, excluding
+the target. A cue measured elsewhere but absent here contributes zero.
+An isolated perfect match with specificity 0.4 therefore contributes 0.4
+before decay. Report agreement separately as a specificity-weighted mean
+and coverage against all requested anchors. Within a resolution, pool observations
 supporting the same candidate by the mean of anchor and target comparison
 specificity. A positive overlap below threshold counts as a measured zero.
 Pool raw resolution scores once by their comparison specificity, ignoring
@@ -121,7 +121,7 @@ missing measurements. Use equal votes when all measured specificities are
 zero. Feedback estimates affect search only. A projection may still change
 context support when word order changes the cluster layout.
 
-Let p be the winning pattern score and g the integrated context support.
+Let p be the pooled pattern score and g the integrated context support.
 ```text
 score = p * (1 + g) / 2
 ```
@@ -209,15 +209,14 @@ This first experiment does not learn temporal patterns, handle arbitrary
 unknown spellings, model distributions over whole sequences, or optimize
 for exact global interpretation. It uses a bounded context window and
 heuristic output selection. The pattern index looks up concepts by depth and known axis, including
-explicit zeros. Identical endpoints share fit tables. A later completion
-with the same endpoint and no stronger support cannot improve any target,
-so its expansion is skipped. Broad endpoints can still cover the full lexicon.
+explicit zeros. Identical endpoints share fit tables. Candidates with identical
+endpoint fits share a pooled result. Broad endpoints can still cover the full lexicon.
 Recency compares lexical runs symmetrically across the hole. The
 current associations support short answers; long natural language
 generation remains unverified.
 
-The trace includes each candidate's base pattern score, supporting pattern
-ID and contextual support, actual cluster memberships, active region
+The trace includes each candidate's base pattern score, contributing pattern
+IDs and weights and contextual support, actual cluster memberships, active region
 indices and fine feedback. Use it to inspect the actual calculations.
 
 ```sh

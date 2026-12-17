@@ -2,7 +2,7 @@
   {
     "id": "entity-change",
     "depth": 1,
-    "elements": [
+    "nodes": [
       {
         "vector": {
           "entity": 1
@@ -14,10 +14,8 @@
         }
       }
     ],
-    "links": [
+    "edges": [
       {
-        "min_distance": 1,
-        "max_distance": 1,
         "weight": 0.6
       }
     ]
@@ -25,7 +23,7 @@
   {
     "id": "change-relation",
     "depth": 1,
-    "elements": [
+    "nodes": [
       {
         "vector": {
           "change": 1
@@ -37,10 +35,8 @@
         }
       }
     ],
-    "links": [
+    "edges": [
       {
-        "min_distance": 1,
-        "max_distance": 1,
         "weight": 0.6
       }
     ]
@@ -48,7 +44,7 @@
   {
     "id": "relation-entity",
     "depth": 1,
-    "elements": [
+    "nodes": [
       {
         "vector": {
           "relation": 1
@@ -60,10 +56,8 @@
         }
       }
     ],
-    "links": [
+    "edges": [
       {
-        "min_distance": 1,
-        "max_distance": 1,
         "weight": 0.6
       }
     ]

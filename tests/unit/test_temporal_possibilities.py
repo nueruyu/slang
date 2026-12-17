@@ -1,4 +1,5 @@
 from dataclasses import replace
+from math import isclose
 
 from slang.inference import InferencePolicy
 from slang.inference._grounding import _Ancestry, context_support
@@ -6,6 +7,7 @@ from slang.inference._temporal import _Cluster, _Possibility, build_temporal_hie
 from slang.inference._temporal_feedback import evaluate_temporal_feedback
 from slang.language import LexicalSense
 from slang.memory import certain
+from slang.semantic import Specificity
 from slang.semantics import (
     CompositionProjection,
     Concept,
@@ -101,18 +103,18 @@ def test_support_requires_one_consistent_parent_interpretation() -> None:
     assert ancestry.transfer(a, y, decay=1) == 0.0
 
 
-def test_window_preserves_distance_masks_and_unequal_option_counts() -> None:
+def test_window_discounts_noise_and_preserves_unequal_option_counts() -> None:
     from slang.inference._temporal import _PairAffinity
     from slang.semantics import TemporalElement, TemporalLink, TemporalSequence
 
     space = SemanticSpace([Concept(name, _vector()) for name in ("a", "b")])
-    pattern = TemporalSequence("near", 0, (TemporalElement(_vector(a=1)), TemporalElement(_vector(b=1))), (TemporalLink(1, 1, 0.7),))
+    pattern = TemporalSequence("near", 0, (TemporalElement(_vector(a=1)), TemporalElement(_vector(b=1))), (TemporalLink(0.7),))
     a = _Possibility(_vector(a=1), 1, ((0, "a"),))
     b = _Possibility(_vector(b=1), 1, ((1, "b"),))
     nodes = (_Cluster((0,), (a,)), _Cluster((1,), (a, b)), _Cluster((3,), (b,)))
     near, far = _PairAffinity(nodes, space, (pattern,), 0).window_scores(0, 1, 3)
     assert near.tolist() == [[1, 0.7]]
-    assert far.tolist() == [[0]]
+    assert 0 < far.item() < near[0, 1]
 
 
 def test_recursive_alignment_distinguishes_equal_parents_by_grandchildren() -> None:
@@ -148,6 +150,37 @@ def test_explicit_boundaries_block_transfer_but_missing_positions_do_not() -> No
         args = nodes, set(range(3)), hole, set(positions), 0, policy, None
         assert context_support(*args)[1].support.item() == 1
         assert context_support(*args, (boundary,))[1].support.item() == 0
+
+
+def test_abstract_cue_contributes_its_specificity_without_a_direct_match() -> None:
+    space = SemanticSpace([
+        Concept("shared", _vector(), specificity=0.4),
+        Concept("left", _vector(shared=1)),
+        Concept("right", _vector(shared=1)),
+        Concept("other", _vector()),
+        Concept("target", _vector()),
+    ])
+    profiles = {
+        key: tuple(space.project_concept(key, depth) for depth in (0, 1))
+        for key in space.concepts
+    }
+    specificity = Specificity(space, profiles, 1)
+
+    def evidence(reference: str):
+        nodes = tuple(
+            _Cluster((pos,), (_Possibility(profiles[key][0], 1, ((pos, key),)),))
+            for pos, key in ((0, reference), (1, "target"), (3, "right"))
+        )
+        return context_support(
+            nodes, {0, 1, 2}, 4, {0, 1, 3}, 0, InferencePolicy(distance_decay=1),
+            None, (2,), specificity=specificity,
+        )[1]
+
+    abstract = evidence("left")
+    assert abstract.fits[0].agreement == 1
+    assert abstract.support.item() == 0.4
+    assert evidence("right").support.item() == 1
+    assert evidence("other").support.item() == 0
 
 
 def test_importance_weights_compare_distinct_anchors_across_observation_runs() -> None:
@@ -223,7 +256,7 @@ def test_refinement_recovers_distant_identity_only_when_support_is_tied() -> Non
     assert 0 not in refine_context(clusters, support, len(words), policy, positions)
 
 
-def test_projected_links_keep_distinct_weights_and_ranges_across_windows() -> None:
+def test_projected_links_keep_distinct_weights_and_discount_noise() -> None:
     from slang.inference._temporal import _PairAffinity
     from slang.semantics import TemporalElement, TemporalLink, TemporalSequence
 
@@ -234,16 +267,17 @@ def test_projected_links_keep_distinct_weights_and_ranges_across_windows() -> No
     ])
     pattern = TemporalSequence(
         "path", 1, tuple(TemporalElement(_vector(**{name: 1})) for name in names),
-        (TemporalLink(1, 1, 0.7), TemporalLink(2, 2, 0.4)),
+        (TemporalLink(0.7), TemporalLink(0.4)),
     )
     nodes = tuple(
         _Cluster((i,), (_Possibility(_vector(**{name + "_child": 1}), 1, ((i, name),)),))
         for i, name in enumerate(("a", "b", "c", "c"))
     )
     affinity = _PairAffinity(nodes, space, (pattern,), 0)
-    assert [x.item() for x in affinity.window_scores(1, 2, 4)] == [0, 0.4]
-    assert affinity.scores(0, 1).item() == 0.7
-    assert affinity.scores(1, 3).item() == 0.4
+    near, far = affinity.window_scores(1, 2, 4)
+    assert 0 < far.item() < near.item() and isclose(near.item(), 0.4)
+    assert isclose(affinity.scores(0, 1).item(), 0.7)
+    assert affinity.scores(1, 3).item() == far.item()
 
 
 def test_discrete_assignments_keep_priors_and_bound_expansion() -> None:
@@ -277,7 +311,7 @@ def test_pair_batches_keep_option_boundaries_and_direction() -> None:
     space = SemanticSpace([Concept(name, _vector()) for name in ("a", "b")])
     pattern = TemporalSequence(
         "directed", 0, (TemporalElement(_vector(a=1)), TemporalElement(_vector(b=1))),
-        (TemporalLink(1, 1, 0.7),),
+        (TemporalLink(0.7),),
     )
     a = _Possibility(_vector(a=1), 1, ((0, "a"),))
     b = _Possibility(_vector(b=1), 1, ((1, "b"),))
@@ -289,7 +323,7 @@ def test_pair_batches_keep_option_boundaries_and_direction() -> None:
             assert scores.tolist() == affinity.scores(i, j).tolist()
 
 
-def test_shared_endpoints_preserve_ties_and_explicit_zero_evidence() -> None:
+def test_shared_endpoints_pool_distinct_weights_and_keep_explicit_zero_evidence() -> None:
     from slang.inference._sequences import _SequenceIndex
     from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
 
@@ -302,14 +336,18 @@ def test_shared_endpoints_preserve_ties_and_explicit_zero_evidence() -> None:
     patterns = tuple(
         TemporalSequence(
             name, 0, (TemporalElement(cue), TemporalElement(value)),
-            (TemporalLink(1, 1, weight),),
+            (TemporalLink(weight),),
         )
         for name, weight in (("weak", 0.5), ("strong", 1.0), ("tie", 1.0))
     )
     weights = {"cue": 1, "contrast": 1, "value": 1, "unrelated": 1}
     index = _SequenceIndex(patterns, projections, ("output",), 0.7, weights)
     result = index.match((certain("input"),), 1)
-    assert result.completions["output"].pattern == "strong"
+    pool = result.completions["output"]
+    assert {p.pattern for p in pool.contributions} == {"weak", "strong"}
+    without_alias = _SequenceIndex(patterns[:2], projections, ("output",), 0.7, weights)
+    assert without_alias.match((certain("input"),), 1).completions["output"] == pool
+    assert 0.5 * 0.8 < pool.score < 0.8
     matches = index.match((certain("zero"), certain("output")), 2)
     assert (0, "zero") in matches.matches
     missing = index.match((certain("absent"), certain("output")), 2)

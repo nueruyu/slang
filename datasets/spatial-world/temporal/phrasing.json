@@ -2,18 +2,18 @@
   {
     "id": "interrogative-copula-nominal",
     "depth": 0,
-    "elements": [
+    "nodes": [
       {
         "vector": {
           "interrogative": 1
         },
-        "importance": 0.5
+        "weight": 0.5
       },
       {
         "vector": {
           "copula": 1
         },
-        "importance": 0.25
+        "weight": 0.25
       },
       {
         "vector": {
@@ -21,15 +21,11 @@
         }
       }
     ],
-    "links": [
+    "edges": [
       {
-        "min_distance": 1,
-        "max_distance": 2,
         "weight": 0.4
       },
       {
-        "min_distance": 1,
-        "max_distance": 2,
         "weight": 0.4
       }
     ]

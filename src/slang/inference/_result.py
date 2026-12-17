@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from slang.scoring import ContextFit as ContextFit
-from slang.scoring import PatternEvidence, ResolutionEvidence
+from slang.scoring import PatternPool, ResolutionEvidence
 from slang.semantic import SemanticFit, SemanticVector
 
 
@@ -35,7 +35,7 @@ class ContinuationCandidate:
     pattern_score: float
     context_support: float
     evidence: str | None
-    pattern_fit: PatternEvidence | None = None
+    pattern_fit: PatternPool | None = None
     context_fit: ContextFit = ContextFit()
 
 
@@ -65,8 +65,7 @@ class RefinementTrace:
 class ElementTrace:
     position: int
     concept_id: str
-    pattern: str
-    element: int
+    contributors: tuple[tuple[str, int], ...]
     score: float
     importance: float
 
@@ -84,6 +83,8 @@ class InterpretationTrace:
     axes: tuple[str, ...]
     surroundings: SemanticFit
     importance: float = 1.0
+    cue_positions: tuple[int, ...] = ()
+    completeness: float = 1.0
 
     @property
     def score(self) -> float:
