@@ -18,17 +18,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"
 _CASES = json.loads((_MINIMAL / "cases/challenge/location.json").read_text())
 
-
-_unrelated = pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="Shared object properties transfer the box destination to the ball",
-)
-
-
-@pytest.mark.parametrize("case", [
-    pytest.param(case, id=case["id"], marks=_unrelated if case["id"] == "unrelated-observation" else ())
-    for case in _CASES
-])
+@pytest.mark.parametrize("case", _CASES, ids=[case["id"] for case in _CASES])
 def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
     engine = Engine(knowledge)

@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from graphlib import TopologicalSorter
+from math import sqrt
 
 from ._comparison_cache import _ComparisonCache
 from ._comparisons import _Matrix
@@ -116,7 +117,12 @@ class Specificity:
 
 
 def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:
-    """Estimate specificity from complete descendant sets, independent of search depth."""
+    """Use the complement of the square root of the inclusive subtree share.
+
+    For any parent, the child's remaining breadth is the parent's breadth
+    times sqrt(child count / parent count). The global form gives the same
+    result through every parent without selecting or double counting paths.
+    """
     graph = TopologicalSorter()
     for child, axes in parents.items():
         graph.add(child)
@@ -130,7 +136,7 @@ def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:
     for child in graph.static_order():
         covered = descendants.pop(child, set())
         covered.add(child)
-        weights[child] = 1 - len(covered) / len(parents)
+        weights[child] = 1 - sqrt(len(covered) / len(parents))
         for axis in parents[child]:
             descendants.setdefault(axis, set()).update(covered)
     return weights

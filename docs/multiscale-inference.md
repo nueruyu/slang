@@ -158,8 +158,17 @@ The selection floor and ambiguity margin remain configurable.
 
 For an axis without an explicit value, count all distinct descendants
 including itself over positive edges of the entire concept graph.
-Use 1 - count / concept count. A leaf covers one concept, so its
-specificity is 1 - 1/N. Multiple inheritance
+Use `1 - sqrt(count / N)` for a graph of N concepts. The square root
+reduces the weight of broad common properties relative to rare ones.
+The curve is provisional. A leaf has specificity `1 - sqrt(1 / N)`.
+For automatic weights, the same rule can be expressed relative to a parent.
+
+    1 - S(child) = (1 - S(parent)) * sqrt(count(child) / count(parent))
+
+The intermediate counts cancel, including along paths of different lengths.
+This preserves the ordering from parent to child and is invariant under
+proportional growth. Adding unrelated concepts can still shift the values.
+Explicit overrides do not participate in this identity. Multiple inheritance
 does not multiply a descendant. Reachability from the lexicon and the
 number of search levels do not affect this computation.
 

@@ -1,4 +1,5 @@
 import json
+from math import sqrt
 from pathlib import Path
 
 import pytest
@@ -52,8 +53,8 @@ one word:
     assert lexicon.lookup("001") == lexicon.lookup("on")
     assert [s.prior for s in lexicon.lookup("on")] == [0.5, 0.5]
     assert space.concepts["leaf"].description == "specific"
-    assert space.concepts["leaf"].specificity == 0.75
-    assert space.concepts["left"].specificity == pytest.approx(0.5)
+    assert space.concepts["leaf"].specificity == 0.5
+    assert space.concepts["left"].specificity == pytest.approx(1 - sqrt(0.5))
     assert space.concepts["root"].specificity == 0
     assert space.project_concept("leaf").coordinates == {"leaf": 1}
     assert space.project_concept("leaf", 1).coordinates == {"left": 1, "right": 1}

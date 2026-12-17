@@ -180,7 +180,7 @@ def test_abstract_cue_contributes_its_specificity_without_a_direct_match() -> No
     abstract = evidence("left")
     assert abstract.fits[0].agreement == 1
     assert abstract.support.item() == 0.4
-    assert evidence("right").support.item() == 1 - 1 / len(space.concepts)
+    assert evidence("right").support.item() == specificity.weights["right"]
     assert evidence("other").support.item() == 0
 
 

@@ -257,7 +257,7 @@ def test_exact_repetition_uses_leaf_specificity_independent_of_parent(specificit
     result = predictor.predict(tuple(certain(word) for word in ("cue", "red", "@input", "cue")))
     red = next(item for item in result.candidates if item.concept_id == "red")
     # The cue itself is a leaf. Its parent's explicit specificity must not leak in.
-    leaf = 1 - 1 / len(predictor._space.concepts)
+    leaf = predictor._specificity.weights["cue"]
     assert red.context_support == pytest.approx(leaf)
     assert red.score == pytest.approx(red.pattern_score * (1 + leaf) / 2)
 
