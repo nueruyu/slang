@@ -18,6 +18,7 @@ from ._grounding import _Ancestry, candidate_support, context_support, refine_co
 from ._input import _Interpretations
 from ._policy import InferencePolicy
 from ._result import (
+    ContextFit,
     ContinuationCandidate,
     MergeTrace,
     OutputDecision,
@@ -43,6 +44,7 @@ class _RankedGroup:
     score: float
     support: float
     pattern: PatternEvidence
+    context_fit: ContextFit
 
 
 @dataclass(frozen=True)
@@ -145,11 +147,11 @@ class Predictor:
         )
         # Temporal compatibility is required; similar observations refine it.
         ranked = []
-        for group, ground, pattern in zip(
+        for group, (ground, context_fit), pattern in zip(
             members, grounding, evidence, strict=True,
         ):
             base = pattern.score
-            estimate = continuation_score(base, float(ground))
+            estimate = continuation_score(base, ground)
             if depth and feedback:
                 # Known descendants are assessed using fine evidence. Unvisited
                 # descendants retain their estimates, so a poor detailed result
@@ -163,12 +165,12 @@ class Predictor:
                         self._specificity.information(coarse) * pattern.target.coverage,
                         self._specificity.information(fine) * sequences.completions[best].target.coverage,
                     )
-            ranked.append(_RankedGroup(group, estimate, float(ground), pattern))
+            ranked.append(_RankedGroup(group, estimate, ground, pattern, context_fit))
         ranked.sort(key=lambda group: -group.score)
         retained = ranked[:self._policy.beam_width] if depth else ranked
         return _Level(
             depth, local.axes, clusters, tuple(sorted(active)),
-            tuple(float(weights.max()) for weights in support), len(ranked), tuple(retained),
+            tuple(float(item.support.max()) for item in support), len(ranked), tuple(retained),
         )
 
     def _evaluate(
@@ -298,6 +300,7 @@ class Predictor:
                 scores = [fine_scores[key] for key in group.members if key in fine_scores]
                 groups.append(PossibilityTrace(
                     group.members, group.members[0], group.score, max(scores) if scores else None,
+                    group.context_fit,
                 ))
             traces.append(ResolutionTrace(
                 level.depth, level.axes,
@@ -323,6 +326,7 @@ class Predictor:
             ContinuationCandidate(
                 group.members[0], self._vectors[group.members[0]],
                 group.score, group.pattern.score, group.support, group.pattern.pattern, group.pattern,
+                group.context_fit,
             )
             for group in level.retained if group.score > 0
         )

@@ -5,11 +5,20 @@ from slang.semantic import SemanticFit, SemanticVector
 
 
 @dataclass(frozen=True)
+class ContextFit:
+    """Agreement on supporting anchors and their share of the requested weight."""
+
+    agreement: float | None = None
+    coverage: float = 0.0
+
+
+@dataclass(frozen=True)
 class PossibilityTrace:
     members: tuple[str, ...]
     representative: str
     score: float
     fine_score: float | None
+    context_fit: ContextFit = ContextFit()
 
 
 @dataclass(frozen=True)
@@ -33,6 +42,7 @@ class ContinuationCandidate:
     context_support: float
     evidence: str | None
     pattern_fit: PatternEvidence | None = None
+    context_fit: ContextFit = ContextFit()
 
 
 @dataclass(frozen=True)

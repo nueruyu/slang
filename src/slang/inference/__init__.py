@@ -2,6 +2,7 @@ from ._output import OutputPolicy
 from ._policy import InferencePolicy
 from ._predictor import Predictor
 from ._result import (
+    ContextFit,
     ContinuationCandidate,
     ElementTrace,
     InterpretationTrace,
@@ -15,6 +16,7 @@ from ._result import (
 )
 
 __all__ = [
+    "ContextFit",
     "ContinuationCandidate",
     "ElementTrace",
     "InterpretationTrace",
