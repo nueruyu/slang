@@ -7,6 +7,7 @@ from slang.inference._temporal import _Cluster, _Possibility, build_temporal_hie
 from slang.inference._temporal_feedback import evaluate_temporal_feedback
 from slang.language import LexicalSense
 from slang.memory import certain
+from slang.semantic import Specificity
 from slang.semantics import (
     CompositionProjection,
     Concept,
@@ -149,6 +150,37 @@ def test_explicit_boundaries_block_transfer_but_missing_positions_do_not() -> No
         args = nodes, set(range(3)), hole, set(positions), 0, policy, None
         assert context_support(*args)[1].support.item() == 1
         assert context_support(*args, (boundary,))[1].support.item() == 0
+
+
+def test_abstract_cue_contributes_its_specificity_without_a_direct_match() -> None:
+    space = SemanticSpace([
+        Concept("shared", _vector(), specificity=0.4),
+        Concept("left", _vector(shared=1)),
+        Concept("right", _vector(shared=1)),
+        Concept("other", _vector()),
+        Concept("target", _vector()),
+    ])
+    profiles = {
+        key: tuple(space.project_concept(key, depth) for depth in (0, 1))
+        for key in space.concepts
+    }
+    specificity = Specificity(space, profiles, 1)
+
+    def evidence(reference: str):
+        nodes = tuple(
+            _Cluster((pos,), (_Possibility(profiles[key][0], 1, ((pos, key),)),))
+            for pos, key in ((0, reference), (1, "target"), (3, "right"))
+        )
+        return context_support(
+            nodes, {0, 1, 2}, 4, {0, 1, 3}, 0, InferencePolicy(distance_decay=1),
+            None, (2,), specificity=specificity,
+        )[1]
+
+    abstract = evidence("left")
+    assert abstract.fits[0].agreement == 1
+    assert abstract.support.item() == 0.4
+    assert evidence("right").support.item() == 1
+    assert evidence("other").support.item() == 0
 
 
 def test_importance_weights_compare_distinct_anchors_across_observation_runs() -> None:

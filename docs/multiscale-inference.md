@@ -99,7 +99,8 @@ chain of parents for this assignment. Charge a separation once and apply
 run distance decay. Exact lexical matches use identity information.
 Below the direct threshold, compare the first compatible projected axes.
 Shared activation and specificity must support the abstract comparison.
-At least one direct match is required for a target to contribute.
+An abstract match contributes independently, even when the target has
+no direct match. The same transfer rules apply to both kinds of evidence.
 
 When selecting regions for refinement, rank by support first. Break ties by
 the rarest lexical concept shared with a nearby anchor, then distance and
@@ -107,10 +108,12 @@ position. Count each region once per concept, ignoring control positions.
 This preserves evidence that coarse projection can erase.
 
 For each target keep the strongest recurrence of each individual anchor.
-Use element importance and measured specificity as relative weights.
-An anchor supported elsewhere but missing for this target receives zero
-support with its mean measured specificity. Report coverage against all
-requested anchors separately. Within a resolution, pool observations
+Sum each transferred match times its specificity and anchor importance.
+Divide by the sum of anchor importances over comparable anchors, excluding
+the target. A cue measured elsewhere but absent here contributes zero.
+An isolated perfect match with specificity 0.4 therefore contributes 0.4
+before decay. Report agreement separately as a specificity-weighted mean
+and coverage against all requested anchors. Within a resolution, pool observations
 supporting the same candidate by the mean of anchor and target comparison
 specificity. A positive overlap below threshold counts as a measured zero.
 Pool raw resolution scores once by their comparison specificity, ignoring

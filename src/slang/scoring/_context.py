@@ -28,24 +28,18 @@ class ContextEvidence:
 
 def aggregate_context(
     anchors: tuple[int, ...], contributions: list[_FloatArray],
-    grounded: list[NDArray[np.bool_]], weights: _FloatArray, information: list[_FloatArray],
+    weights: _FloatArray, information: list[_FloatArray],
 ) -> tuple[ContextEvidence, ...]:
     """Average over comparable anchors, with zero for missing matches in a region."""
     indices = np.asarray(anchors)
-    available = np.zeros(len(anchors), dtype=bool)
-    for j, values in enumerate(contributions):
-        available |= values[grounded[j]].any(axis=0)
-    # Estimate the information of a missing cue from its measured occurrences.
-    # A cue absent everywhere is missing, a cue present elsewhere can distinguish targets.
-    known = np.concatenate([info[mask] for info, mask in zip(information, grounded, strict=True)])
-    counts = (known > 0).sum(axis=0)
-    reference = np.divide(known.sum(axis=0), counts, out=np.zeros_like(weights), where=counts > 0)
+    # Only cues with measurable evidence anywhere can distinguish targets.
+    available = np.concatenate(information).any(axis=0)
     support = []
     for j, values in enumerate(contributions):
         # Trace coverage also counts unsupported anchors, excluding the target.
         requested = indices != j
         mask = available & requested
-        measured = information[j] * weights * grounded[j][:, None]
+        measured = information[j] * weights
         total = measured[:, mask].sum(axis=1)
         scores = (values[:, mask] * measured[:, mask]).sum(axis=1)
         requested_mass = weights[requested].sum()
@@ -55,8 +49,10 @@ def aggregate_context(
             if info and mass else ContextFit()
             for score, mass, info in zip(scores, matched, total, strict=True)
         )
-        denominator = total + ((information[j][:, mask] == 0) * (reference * weights)[mask]).sum(axis=1)
-        scores = np.divide(scores, denominator, out=np.zeros_like(scores), where=denominator > 0)
+        # Normalize by comparable cue weight. Dividing by measured specificity
+        # would turn a lone abstract match into full support.
+        denominator = weights[mask].sum()
+        scores = scores / denominator if denominator else np.zeros_like(scores)
         support.append(ContextEvidence(scores, fits))
     return tuple(support)
 

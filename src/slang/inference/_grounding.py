@@ -67,7 +67,7 @@ def _anchor_matches(
     specificity: Specificity | None,
     importance: Mapping[tuple[int, str], float],
     depth: int,
-) -> tuple[_FloatArray, NDArray[np.bool_], _FloatArray, _FloatArray]:
+) -> tuple[_FloatArray, _FloatArray, _FloatArray]:
     """Within one assignment, retain agreement and information separately."""
     left = [(i, option) for i in anchors for option in clusters[i].options]
     right = [(i, option) for i in eligible for option in clusters[i].options]
@@ -101,7 +101,7 @@ def _anchor_matches(
     weights = np.array([
         sum(importance.get(source, 1.0) for source in o.sources) / len(o.sources) for _, o in left
     ])
-    return affinity, direct, weights, information
+    return affinity, weights, information
 
 
 def context_support(
@@ -141,7 +141,7 @@ def context_support(
         )
 
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
-    matches, direct, weights, information = _anchor_matches(
+    matches, weights, information = _anchor_matches(
         clusters, anchors, eligible, threshold, policy.cluster_threshold,
         specificity, importance or {}, depth,
     )
@@ -154,12 +154,11 @@ def context_support(
         for region in set(regions) if region is not None
     }
     contributions = [np.zeros((len(node.options), len(anchors))) for node in clusters]
-    grounded = [np.zeros(len(node.options), dtype=bool) for node in clusters]
     measures = [np.zeros_like(values) for values in contributions]
-    columns = iter(zip(matches.T, direct.T, information.T, strict=True))
+    columns = iter(zip(matches.T, information.T, strict=True))
     for reference in eligible:
         for source in clusters[reference].options:
-            scores, detailed, info = next(columns)
+            scores, info = next(columns)
             if not scores.any():
                 continue
             for j in range(
@@ -183,12 +182,11 @@ def context_support(
                         if ancestry is not None else 1.0
                     )
                     if weight:
-                        grounded[j][k] |= (detailed & aligned).any()
                         value = match * weight
                         improved = value > contributions[j][k]
                         measures[j][k][improved] = info[improved]
                         contributions[j][k][improved] = value[improved]
-    return aggregate_context(anchors, contributions, grounded, weights, measures)
+    return aggregate_context(anchors, contributions, weights, measures)
 
 
 def candidate_support(

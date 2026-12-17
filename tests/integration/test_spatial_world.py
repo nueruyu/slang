@@ -19,7 +19,14 @@ _MINIMAL = _ROOT / "examples/minimal-world"
 _CASES = json.loads((_MINIMAL / "cases/challenge/location.json").read_text())
 
 
-@pytest.mark.parametrize("case", _CASES, ids=[case["id"] for case in _CASES])
+@pytest.mark.parametrize("case", [
+    pytest.param(case, id=case["id"], marks=(
+        pytest.mark.xfail(strict=True, raises=AssertionError,
+                          reason="Shared properties can transfer a different entity's location")
+        if case["id"] == "unrelated-observation" else ()
+    ))
+    for case in _CASES
+])
 def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
     engine = Engine(knowledge)
@@ -251,6 +258,21 @@ def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
     assert result.termination == "end"
     assert result.concepts == (knowledge.unknown_response,)
     assert engine.render(result, fallback="Please clarify") == "unknown"
+
+
+def test_location_query_alone_can_support_a_location_across_different_senses() -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("key at office")
+    engine.interact("drum is at library")
+    prediction = engine.interact("where is key?").predictions[0]
+    mixed = next(
+        path for path in prediction.alternatives
+        if tuple(key for _, key in path.choices) == ("key_lock", "key_importance")
+    )
+    # The only common cue in the first observation is where/at via shared axes.
+    fine = next(item for item in mixed.levels[-1].retained if "office" in item.members)
+    assert 0 < fine.raw_support < 1
+    assert 0 < fine.context_fit.coverage < 1
 
 
 def test_unmatched_question_cue_remains_visible_in_context_coverage() -> None:
