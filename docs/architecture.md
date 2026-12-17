@@ -163,3 +163,18 @@ history. `Engine.interact` composes both operations. A predicted uncertainty
 concept remains ordinary vocabulary. A fallback for missing input, an
 abstention or a generation limit contributes only the output boundary to
 memory and never fabricates a lexical observation.
+
+## Context agreement and coverage
+
+Each retained group and final candidate exposes the winning observation's
+`context_fit`. Agreement is the weighted mean of contextual contributions
+over anchors supplying positive evidence for that observation. Coverage is
+their share of all eligible anchor weight, including anchors unsupported
+everywhere. Exclude the target itself from both quantities. No support
+gives null agreement and zero coverage. A missing cue can therefore lower
+coverage without lowering agreement.
+
+Ranking still uses `context_support`, which averages over anchors supported
+somewhere and accounts for observation strength and candidate affinity.
+The two contextual measurements remain available separately in the trace.
+They are distinct from dispersion and axis coverage across output candidates.

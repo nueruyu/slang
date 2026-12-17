@@ -233,3 +233,18 @@ def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
     assert result.termination == "end"
     assert result.concepts == (knowledge.unknown_response,)
     assert engine.render(result, fallback="Please clarify") == "unknown"
+
+
+def test_unmatched_question_cue_remains_visible_in_context_coverage() -> None:
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("fish at river")
+    prediction = engine.interact("fish home?").predictions[0]
+    candidates = {item.concept_id: item for item in prediction.candidates}
+    river = candidates["river"]
+    # Only fish provides support. The equally important home cue is absent.
+    assert river.context_fit.coverage == pytest.approx(0.5)
+    assert river.context_fit.agreement == pytest.approx(river.context_support)
+    fine = next(group for group in prediction.levels[-1].retained if "river" in group.members)
+    assert fine.context_fit == river.context_fit
+    assert candidates["unknown"].context_fit.agreement is None
+    assert candidates["unknown"].context_fit.coverage == 0
