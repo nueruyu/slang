@@ -1,11 +1,11 @@
 from collections.abc import Mapping, Sequence
 from graphlib import TopologicalSorter
-from math import log
-from types import MappingProxyType
+from math import sqrt
 
 from ._comparison_cache import _ComparisonCache
 from ._comparisons import _Matrix
 from ._fit import SemanticFit
+from ._hierarchy import _HierarchyWeights, redundant_axes
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
@@ -19,18 +19,25 @@ class Specificity:
         projections: Mapping[str, tuple[SemanticVector, ...]],
         levels: int,
     ) -> None:
-        self._parents = {
+        parents = {
             a: {b for b, w in axis.vector.coordinates.items() if w > 0}
             for a, axis in space.concepts.items()
         }
-        automatic = hierarchy_specificity(self._parents)
-        self.weights = MappingProxyType({
+        automatic = hierarchy_specificity(parents)
+        self.weights = _HierarchyWeights({
             name: axis.specificity if axis.specificity is not None else automatic[name]
             for name, axis in space.concepts.items()
-        })
-        self._comparisons = _ComparisonCache(
-            {key: vectors[:levels + 1] for key, vectors in projections.items()}, self.weights,
-        )
+        }, parents)
+        # Identity is local to lexical comparisons. Never project it or add a graph edge.
+        lexical = {
+            key: (SemanticVector({**vectors[0].coordinates, key: 1.0}),)
+            if key in self.weights and vectors else vectors[:1]
+            for key, vectors in projections.items()
+        }
+        self._lexical = _ComparisonCache(lexical, self.weights)
+        self._comparisons = _ComparisonCache({
+            key: lexical[key] + vectors[1:levels + 1] for key, vectors in projections.items()
+        }, self.weights)
         self._properties = {
             key: tuple((v.coordinates, self._peak(v)) for v in vectors[:levels + 1])
             for key, vectors in projections.items()
@@ -73,15 +80,7 @@ class Specificity:
             return SemanticVector({}), SemanticVector({})
         axes = {k for k in a.keys() & b.keys() if a[k] or b[k]}
 
-        # A shared descendant already accounts for its broader abstractions.
-        redundant: set[str] = set()
-        pending = list(axes)
-        while pending:
-            for parent in self._parents[pending.pop()]:
-                if parent not in redundant:
-                    redundant.add(parent)
-                    pending.append(parent)
-        shared = axes - redundant
+        shared = axes - redundant_axes(a, b, self.weights)
         return (
             SemanticVector({k: a[k] for k in shared}),
             SemanticVector({k: b[k] for k in shared}),
@@ -90,6 +89,12 @@ class Specificity:
     def compare(self, left: str, right: str) -> SemanticFit:
         a, b = self._overlap(left, right)
         return SemanticFit.compare(a, b, self.weights)
+
+    def compare_lexical(
+        self, left: Sequence[str], right: Sequence[str],
+    ) -> tuple[_Matrix, _Matrix]:
+        """Compare unprojected concepts, including implicit identity."""
+        return self._lexical.compare(left, right)
 
     def compare_profiles(
         self, left: Sequence[str], right: Sequence[str],
@@ -112,22 +117,26 @@ class Specificity:
 
 
 def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:
-    """Estimate specificity from complete descendant sets, independent of search depth."""
-    graph = TopologicalSorter()
+    """Blend hierarchy depth with specificity based on inclusive subtree size."""
     for child, axes in parents.items():
-        graph.add(child)
         for axis in axes:
             if axis not in parents:
                 raise ValueError(f"Unknown parent {axis} for {child}")
-            graph.add(axis, child)
+
+    # The virtual root has depth zero and is absent from the concept count.
+    order = tuple(TopologicalSorter(parents).static_order())
+    depth: dict[str, int] = {}
+    for child in order:
+        depth[child] = 1 + max((depth[p] for p in parents[child]), default=0)
 
     descendants: dict[str, set[str]] = {}
     weights = {}
-    scale = log(max(2, len(parents)))
-    for child in graph.static_order():
+    for child in reversed(order):
         covered = descendants.pop(child, set())
         covered.add(child)
-        weights[child] = 1 - log(len(covered)) / scale
+        by_depth = 1 - 0.8 ** depth[child]
+        by_share = 1 - sqrt(len(covered) / len(parents))
+        weights[child] = (by_depth + by_share) / 2
         for axis in parents[child]:
             descendants.setdefault(axis, set()).update(covered)
     return weights
@@ -137,5 +146,7 @@ def vector_information(vector: SemanticVector, weights: Mapping[str, float] | No
     """Expected specificity of a positive property, weighted by its activation."""
     if weights is None:
         return 1.0
-    mass = sum(vector.coordinates.values())
-    return sum(weights[a] * x for a, x in vector.coordinates.items()) / mass if mass else 0.0
+    axes = vector.coordinates
+    retained = sorted(axes.keys() - redundant_axes(axes, axes, weights))
+    mass = sum(axes[a] for a in retained)
+    return sum(weights[a] * axes[a] for a in retained) / mass if mass else 0.0

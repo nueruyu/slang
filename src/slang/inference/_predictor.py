@@ -148,7 +148,8 @@ class Predictor:
             self._specificity,
         )
         grounding = candidate_support(
-            clusters, support, vectors, semantic_depth, self._policy, self._specificity.weights,
+            clusters, support, vectors, semantic_depth, self._policy, self._specificity,
+            ids if depth == 0 else None,
         )
         # Temporal compatibility is required; similar observations refine it.
         ranked = []

@@ -249,15 +249,17 @@ def test_only_participating_senses_receive_local_importance() -> None:
 
 
 @pytest.mark.parametrize("specificity", [0.1, 0.5, 1.0])
-def test_specificity_does_not_discount_exact_repetition(specificity: float) -> None:
+def test_exact_repetition_uses_leaf_specificity_independent_of_parent(specificity: float) -> None:
     policy = InferencePolicy(distance_decay=1.0, feedback_iterations=0)
     predictor = _predictor(
         _pattern("signal", "answer", weight=0.5), policy=policy, cue_specificity=specificity,
     )
     result = predictor.predict(tuple(certain(word) for word in ("cue", "red", "@input", "cue")))
     red = next(item for item in result.candidates if item.concept_id == "red")
-    assert red.context_support == pytest.approx(1)
-    assert red.score == pytest.approx(red.pattern_score)
+    # The cue itself is a leaf. Its parent's explicit specificity must not leak in.
+    leaf = predictor._specificity.weights["cue"]
+    assert red.context_support == pytest.approx(leaf)
+    assert red.score == pytest.approx(red.pattern_score * (1 + leaf) / 2)
 
 
 def test_completion_requires_sufficient_observed_membership() -> None:

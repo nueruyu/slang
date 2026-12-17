@@ -158,14 +158,36 @@ The selection floor and ambiguity margin remain configurable.
 
 For an axis without an explicit value, count all distinct descendants
 including itself over positive edges of the entire concept graph.
-Use 1 - log(count) / log(max(2, concept count)). Multiple inheritance
-does not multiply a descendant. Reachability from the lexicon and the
-number of search levels do not affect this computation.
+Let N be the number of stored concepts. A virtual root has depth zero
+and specificity zero. Each stored concept is one level below its deepest
+parent, so top-level concepts have depth one. Count each descendant once
+even when several paths reach it.
+
+    by_depth = 1 - 0.8 ** depth
+    by_share = 1 - sqrt(count / N)
+    specificity = (by_depth + by_share) / 2
+
+Every child is deeper and has a smaller subtree than each parent, so both
+terms increase along every edge for automatic weights. Explicit overrides
+remain independent. The depth term reduces sensitivity to unrelated vocabulary
+growth, but inserting intermediate nodes can change both terms. Hierarchy
+depth is independent of the number of projection levels used by inference.
 
 For the separate first-overlap diagnostic, compute each vector's highest specificity among positive
 coordinates to align otherwise disjoint levels. When advancing just one
 side brings the two peaks closer, move the more specific side first.
 Use the first comparable level and exclude redundant ancestors.
+
+For lexical comparisons only, add the concept itself with activation 1
+to its finest properties. Use this for both anchors and candidate matching.
+Do not store identity edges or project them into higher levels.
+Two names with identical properties can still represent different observations.
+
+Within a comparison, omit an equally activated positive ancestor when
+both sides activate a shared descendant. Retain explicit conflicts,
+one-sided axes and the common parent of distinct siblings. Apply the same
+rule to vector information by comparing the vector with itself.
+This exclusion is local to one resolution. Pool levels as before.
 
 For comparison specificity, weight the shared axes by the arithmetic
 mean of both activations. A known zero facing a positive value carries

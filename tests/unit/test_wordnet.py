@@ -1,4 +1,5 @@
 import json
+from math import sqrt
 from pathlib import Path
 
 import pytest
@@ -52,9 +53,9 @@ one word:
     assert lexicon.lookup("001") == lexicon.lookup("on")
     assert [s.prior for s in lexicon.lookup("on")] == [0.5, 0.5]
     assert space.concepts["leaf"].description == "specific"
-    assert space.concepts["leaf"].specificity == 1
-    assert space.concepts["left"].specificity == pytest.approx(0.5)
-    assert space.concepts["root"].specificity == 0
+    assert space.concepts["leaf"].specificity == pytest.approx(0.494)
+    assert space.concepts["left"].specificity == pytest.approx((0.36 + 1 - sqrt(0.5)) / 2)
+    assert space.concepts["root"].specificity == pytest.approx(0.1)
     assert space.project_concept("leaf").coordinates == {"leaf": 1}
     assert space.project_concept("leaf", 1).coordinates == {"left": 1, "right": 1}
     assert space.project_concept("leaf", 2).coordinates == {"root": 1}
@@ -79,3 +80,4 @@ def test_reject_dangling_sense(tmp_path: Path) -> None:
     (tmp_path / "entries-a.yaml").write_text("a: {n: {sense: [{synset: missing}]}}")
     with pytest.raises(ValueError, match="missing"):
         wordnet._build_fragments(tmp_path, tmp_path / "output")
+

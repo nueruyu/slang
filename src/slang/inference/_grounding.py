@@ -13,11 +13,9 @@ from slang.scoring import (
     candidate_evidence,
 )
 from slang.semantic import (
-    LocalSemanticSpace,
     SemanticVector,
     Specificity,
     compare_vectors,
-    semantic_affinities,
 )
 
 from ._policy import InferencePolicy
@@ -178,10 +176,11 @@ def candidate_support(
     vectors: Sequence[SemanticVector],
     depth: int,
     policy: InferencePolicy,
-    specificity: Mapping[str, float] | None = None,
+    specificity: Specificity,
+    lexical_ids: Sequence[str] | None,
 ) -> tuple[tuple[float, ContextFit], ...]:
     supported = [
-        (option.vector, weight, fit)
+        (option, weight, fit)
         for node, evidence in zip(clusters, support, strict=True)
         for option, weight, fit in zip(node.options, evidence.support, evidence.fits, strict=True)
         if weight > 0
@@ -189,11 +188,16 @@ def candidate_support(
     if not supported:
         return ((0.0, ContextFit()),) * len(vectors)
     observations, strengths, fits = zip(*supported)
-    weights = np.asarray(strengths)
-    local = LocalSemanticSpace.from_vectors((*observations, *vectors))
-    affinity = semantic_affinities(local.encode(observations), local.encode(vectors), local.relevance(specificity))
+    if lexical_ids is not None:
+        affinity, details = specificity.compare_lexical(
+            [option.sources[0][1] for option in observations], lexical_ids,
+        )
+    else:
+        affinity, details = compare_vectors(
+            [option.vector for option in observations], vectors, specificity.weights,
+        )
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
-    return candidate_evidence(observations, vectors, weights, fits, affinity, threshold, specificity)
+    return candidate_evidence(np.asarray(strengths), fits, affinity, threshold, details)
 
 
 def refine_context(

@@ -4,6 +4,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ._composition import CompositionProjection
+from ._hierarchy import _HierarchyWeights
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
@@ -28,6 +29,18 @@ class LocalSemanticSpace:
 
     def relevance(self, weights: Mapping[str, float] | None) -> _FloatMatrix | None:
         return None if weights is None else np.array([weights[a] for a in self.axes], dtype=np.float64)
+
+    def ancestor_pairs(
+        self, weights: Mapping[str, float] | None,
+    ) -> tuple[tuple[int, int], ...]:
+        """Index only relationships inside the current comparison block."""
+        if not isinstance(weights, _HierarchyWeights):
+            return ()
+        return tuple(
+            (child, self._indices[parent])
+            for child, axis in enumerate(self.axes)
+            for parent in weights.ancestors({axis}) if parent in self._indices
+        )
 
     def encode(self, vectors: Sequence[SemanticVector]) -> _FloatMatrix:
         rows = np.full((len(vectors), len(self.axes)), np.nan)
@@ -165,13 +178,29 @@ def fixed_axis_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
     return np.clip((squared + dimensions - overlap) / dimensions, 0.0, 1.0)
 
 
+def _redundant_mask(
+    a: _FloatMatrix, b: _FloatMatrix, ancestors: Sequence[tuple[int, int]],
+) -> NDArray[np.bool_]:
+    # Vectorized equivalent of redundant_axes. Preserve explicit conflicts.
+    child, parent = np.asarray(ancestors).T
+    matched = (a[..., child] > 0) & (b[..., child] > 0)
+    redundant = np.zeros(np.broadcast_shapes(a.shape, b.shape), dtype=bool)
+    np.logical_or.at(redundant, (..., parent), matched)
+    redundant &= (a == b) & (a > 0)
+    return redundant
+
+
 def semantic_affinities(
     left: _FloatMatrix, right: _FloatMatrix,
     relevance: _FloatMatrix | None = None,
+    ancestors: Sequence[tuple[int, int]] = (),
 ) -> _FloatMatrix:
     """Scale positive agreement on comparable axes by their coverage."""
     # Leading dimensions batch independent comparisons without crossing pairs.
     a, b = left[..., :, None, :], right[..., None, :, :]
+    if ancestors:
+        redundant = _redundant_mask(a, b, ancestors)
+        a, b = np.where(redundant, np.nan, a), np.where(redundant, np.nan, b)
     shared = np.minimum(a, b)
     if relevance is None:
         relevance = np.ones(left.shape[-1])
@@ -182,9 +211,7 @@ def semantic_affinities(
     # A property known on one side only reduces shared evidence in proportion
     # to its specificity. Never assign a zero coordinate to the other side.
     overlap = (known * relevance).sum(axis=-1)
-    left_mass = (~np.isnan(left)) @ relevance
-    right_mass = (~np.isnan(right)) @ relevance
-    union = left_mass[..., :, None] + right_mass[..., None, :] - overlap
+    union = ((~np.isnan(a) | ~np.isnan(b)) * relevance).sum(axis=-1)
     coverage = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
     agreement = _agreement(a - b, known, relevance)
     return positive * agreement * np.minimum(coverage, 1.0)
@@ -205,7 +232,7 @@ def match_rows(
     weights: Mapping[str, float] | None = None,
 ) -> _FloatMatrix:
     """Batched SemanticFit.support for a directional pattern endpoint."""
-    axes = tuple(endpoint.coordinates)
+    axes = tuple(sorted(endpoint.coordinates))
     columns = local.columns(axes)
     # Most temporal endpoints are unary. The known fraction is either zero or one.
     if len(axes) == 1:
@@ -217,5 +244,11 @@ def match_rows(
     known = ~np.isnan(actual)
     target = np.array([endpoint.coordinates[a] for a in axes])
     relevance = np.array([weights[a] if weights is not None else 1.0 for a in axes])
+    ancestors = LocalSemanticSpace(axes).ancestor_pairs(weights)
+    requested = np.full(len(rows), len(axes))
+    if ancestors:
+        redundant = _redundant_mask(actual, target, ancestors)
+        known &= ~redundant
+        requested -= redundant.sum(axis=1)
     agreement = _agreement(actual - target, known, relevance)
-    return agreement * known.sum(axis=1) / max(1, len(relevance))
+    return agreement * known.sum(axis=1) / np.maximum(1, requested)
