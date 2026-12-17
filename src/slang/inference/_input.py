@@ -1,22 +1,15 @@
 from collections import defaultdict
 from collections.abc import Sequence
 
-from slang.memory import Context
-from slang.scoring import ResolutionEvidence, interpretation_score, revised_strength
+from slang.scoring import ResolutionEvidence, interpretation_score
 
-from ._policy import InferencePolicy
 from ._result import InterpretationTrace, SenseTrace
 
 
 class _Interpretations:
     """Combine patterns per resolution before comparing senses at each position."""
 
-    def __init__(
-        self,
-        context: Context,
-        traces: Sequence[InterpretationTrace],
-        policy: InferencePolicy,
-    ) -> None:
+    def __init__(self, traces: Sequence[InterpretationTrace]) -> None:
         grouped: dict[tuple[int, str], dict[int, list[InterpretationTrace]]] = defaultdict(dict)
         for trace in traces:
             # Unknown coordinates cannot displace evidence at another depth.
@@ -26,7 +19,6 @@ class _Interpretations:
                 levels.setdefault(trace.depth, []).append(trace)
 
         self.senses: list[SenseTrace] = []
-        by_position: dict[int, dict[str, float]] = defaultdict(dict)
         for (pos, key), patterns in grouped.items():
             evidence = tuple(
                 ResolutionEvidence.combine(
@@ -36,16 +28,3 @@ class _Interpretations:
             )
             score = interpretation_score(evidence)
             self.senses.append(SenseTrace(pos, key, evidence, score))
-            by_position[pos][key] = score
-
-        self.strengths: dict[tuple[int, str], float] = {}
-        for pos, support in by_position.items():
-            if len(support) < 2:
-                continue
-            best = max(support.values())
-            for sense in context[pos]:
-                key = sense.concept_id
-                if key in support:
-                    self.strengths[pos, key] = revised_strength(
-                        sense.prior, support[key], best, policy.feedback_weight,
-                    )

@@ -103,6 +103,16 @@ def main() -> None:
                             ).items()}
                             for level in prediction.levels
                         },
+                        "choices": prediction.choices,
+                        "alternatives": [
+                            {
+                                "choices": path.choices,
+                                "interpretation_support": path.interpretation_support,
+                                "decision": asdict(path.decision),
+                                "candidates": [(c.concept_id, c.score) for c in path.candidates],
+                            }
+                            for path in prediction.alternatives
+                        ],
                         "levels": [asdict(level) for level in prediction.levels],
                         "selected_iteration": prediction.selected_iteration,
                         "senses": [asdict(item) for item in prediction.senses],

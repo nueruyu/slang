@@ -15,10 +15,12 @@ def test_lower_peak_sets_the_comparison_scale_on_each_side() -> None:
         "other": (SemanticVector({"middle": 1, "broad": 1}),),
         "unrelated": (SemanticVector({"fine": 1, "broad": 1}),),
     }, 0)
-    assert index.affinity("rich", "coarse") == 0.5
-    assert index.affinity("coarse", "rich") == 0.5
+    assert index.compare("rich", "coarse").specificity == 0.5
+    assert index.compare("coarse", "rich").specificity == 0.5
     # The only common coordinate lies well below both individual peaks.
-    assert index.affinity("other", "unrelated") == pytest.approx(0.02)
+    fit = index.compare("other", "unrelated")
+    assert fit.agreement == 1
+    assert fit.specificity == pytest.approx(0.1)
 
 
 def test_conflicting_coordinate_is_not_hidden_by_one_perfect_match() -> None:
@@ -28,9 +30,9 @@ def test_conflicting_coordinate_is_not_hidden_by_one_perfect_match() -> None:
         "opposed": (SemanticVector({"a": 1, "b": 0}),),
         "missing": (SemanticVector({"a": 1}),),
     }, 0)
-    assert index.affinity("both", "both") == pytest.approx(0.8)
-    assert index.affinity("both", "opposed") == pytest.approx(0.4)
-    assert index.affinity("both", "missing") == pytest.approx(0.8)
+    assert index.affinity("both", "both") == 1
+    assert index.affinity("both", "opposed") == 0.5
+    assert index.affinity("both", "missing") == 1
 
 
 def test_projected_match_uses_its_own_peak_without_counting_ancestors_twice() -> None:
@@ -44,16 +46,19 @@ def test_projected_match_uses_its_own_peak_without_counting_ancestors_twice() ->
     }
     assert Specificity(space, projections, 0).affinity("left", "right") == 0
     for levels in (1, 2, 4):
-        assert Specificity(space, projections, levels).affinity("left", "right") == 0.6
+        assert Specificity(space, projections, levels).compare("left", "right").specificity == 0.6
 
 
 def test_automatic_specificity_counts_concepts_once_and_ignores_zero() -> None:
-    space = SemanticSpace([_axis("rare", None), _axis("common", None)])
-    vectors = {
-        name: (SemanticVector({"rare": int(name == "a"), "common": 1}),) * 3
-        for name in ("a", "b", "c")
-    }
-    assert Specificity(space, vectors, 2).weights == {"rare": 1, "common": 0}
+    space = SemanticSpace([
+        _axis("root", None), _axis("left", None, root=1), _axis("right", None, root=1),
+        _axis("leaf", None, left=1, right=1, root=0),
+    ])
+    vectors = {"leaf": (SemanticVector({"leaf": 1}),) * 3}
+    for levels in (0, 2):
+        assert Specificity(space, vectors, levels).weights == {
+            "root": 0, "left": 0.5, "right": 0.5, "leaf": 1,
+        }
 
 
 @pytest.mark.parametrize("value", [-1, 1.01, float("nan")])
@@ -68,9 +73,9 @@ def test_generic_reference_only_shares_a_broad_property_with_a_specific_noun() -
         "it": (SemanticVector({"entity": 1}),),
         "cat": (SemanticVector({"entity": 1, "feline": 1}),),
     }, 0)
-    assert index.affinity("it", "cat") == pytest.approx(0.1)
-    assert index.direct_weight("it", "cat") == 0.1
-    assert index.direct_weight("cat", "cat") == 0.9
+    assert index.affinity("it", "cat") == 1
+    assert index.compare("it", "cat").specificity == 0.1
+    assert index.compare("cat", "cat").specificity == 0.5
 
 
 def test_broad_coincidence_cannot_override_a_finer_conflict() -> None:
@@ -89,5 +94,5 @@ def test_implicit_identity_aligns_with_a_property_at_a_different_depth() -> None
     index = Specificity(space, {
         key: (space.concepts[key].vector,) for key in ("cat", "animal")
     }, 0)
-    assert index.affinity("cat", "animal") == index.affinity("animal", "cat") == 0.5
+    assert index.compare("cat", "animal").specificity == index.compare("animal", "cat").specificity == 0.5
     assert index.affinity("cat", "cat") == 1

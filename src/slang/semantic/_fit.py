@@ -40,16 +40,18 @@ class SemanticFit:
             (weights[a] if mass else 1.0) * (actual.coordinates[a] - expected.coordinates[a]) ** 2
             for a in axes
         )
+        # A disagreement with an explicit zero still carries information.
+        specificity = comparison_specificity(actual, expected, weights)
         return cls(
             1 - errors / (mass or len(axes)),
             len(axes) / len(expected.coordinates),
-            mass / len(axes),
+            specificity,
         )
 
     @property
     def support(self) -> float:
-        """Weight compatibility by the informativeness of the observed overlap."""
-        return self.score * specificity_factor(self.specificity)
+        """Keep compatibility independent of the amount of information."""
+        return self.score
 
     @classmethod
     def combine(cls, parts: Iterable[tuple["SemanticFit", float]]) -> "SemanticFit":
@@ -67,10 +69,16 @@ class SemanticFit:
         return cls(min(1.0, matched / known), known / total, min(1.0, specific / known))
 
 
-# Provisional bound for temporal matching. See docs/multiscale-inference.md.
-_SPECIFICITY_DISCOUNT = 0.1
-
-
-def specificity_factor(specificity: float) -> float:
-    """Bound the effect of specificity when comparing independent patterns."""
-    return 1 - _SPECIFICITY_DISCOUNT * (1 - specificity)
+def comparison_specificity(
+    actual: SemanticVector, expected: SemanticVector, weights: Mapping[str, float] | None,
+) -> float:
+    """Use symmetric mean activation over known pairs. Missing axes have no vote."""
+    if weights is None:
+        return 0.0
+    a, b = actual.coordinates, expected.coordinates
+    total = mass = 0.0
+    for axis in sorted(a.keys() & b.keys()):
+        strength = a[axis] + b[axis]
+        total += weights[axis] * strength
+        mass += strength
+    return total / mass if mass else 0.0

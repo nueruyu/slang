@@ -1,9 +1,9 @@
-from collections import Counter
 from collections.abc import Mapping
 from graphlib import TopologicalSorter
 from math import log
 from types import MappingProxyType
 
+from ._fit import SemanticFit
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
@@ -17,19 +17,13 @@ class Specificity:
         projections: Mapping[str, tuple[SemanticVector, ...]],
         levels: int,
     ) -> None:
-        # Count each concept once per property, even along multiple inheritance paths.
-        coverage = Counter(
-            axis
-            for vectors in projections.values()
-            for axis in {
-                name for vector in vectors[:levels + 1]
-                for name, value in vector.coordinates.items() if value > 0
-            }
-        )
-        size = max(2, len(projections))
+        self._parents = {
+            a: {b for b, w in axis.vector.coordinates.items() if w > 0}
+            for a, axis in space.concepts.items()
+        }
+        automatic = hierarchy_specificity(self._parents)
         self.weights = MappingProxyType({
-            name: axis.specificity if axis.specificity is not None
-            else 1 - log(max(1, coverage[name])) / log(size)
+            name: axis.specificity if axis.specificity is not None else automatic[name]
             for name, axis in space.concepts.items()
         })
         self._properties = {
@@ -42,10 +36,6 @@ class Specificity:
             if key in self.weights and profile[0][0] != {key: 1}:
                 profile = (({key: 1.0}, self.weights[key]), *profile)
             self._profiles[key] = profile
-        self._parents = {
-            a: {b for b, w in axis.vector.coordinates.items() if w > 0}
-            for a, axis in space.concepts.items()
-        }
 
     def information(self, vector: SemanticVector) -> float:
         return vector_information(vector, self.weights)
@@ -56,20 +46,11 @@ class Specificity:
             default=0.0,
         )
 
-    def direct_weight(self, left: str, right: str) -> float:
-        """A direct comparison can only be as specific as its shared evidence."""
-        a, b = self._properties[left][0][0], self._properties[right][0][0]
-        return max(
-            (self.weights[axis] for axis in a.keys() & b.keys() if a[axis] and b[axis]),
-            default=0.0,
-        )
-
-    def affinity(self, left: str, right: str) -> float:
-        """A shared axis contributes at its first comparable resolution only."""
-        scores: dict[str, tuple[float, float]] = {}
+    def _overlap(self, left: str, right: str) -> tuple[SemanticVector, SemanticVector]:
+        """Compare at the first shared scale, excluding redundant ancestors."""
         first, second = self._profiles[left], self._profiles[right]
         i = j = 0
-        while i < len(first) and j < len(second) and not scores:
+        while i < len(first) and j < len(second):
             a, x = first[i]
             b, y = second[j]
             comparable = any(a[k] or b[k] for k in a.keys() & b.keys())
@@ -81,32 +62,45 @@ class Specificity:
                 continue
             i += 1
             j += 1
-            peak = min(x, y)
-            if not peak:
-                continue
-            for axis in a.keys() & b.keys():
-                if axis in scores or not (a[axis] or b[axis]):
-                    continue
-                specificity = self.weights[axis]
-                proximity = min(specificity, peak) / max(specificity, peak)
-                weight = min(specificity, peak) * proximity
-                fit = min(a[axis], b[axis]) * (1 - (a[axis] - b[axis]) ** 2)
-                scores[axis] = weight, fit * weight
+            if comparable:
+                break
+        else:
+            return SemanticVector({}), SemanticVector({})
+        axes = {k for k in a.keys() & b.keys() if a[k] or b[k]}
 
         # A shared descendant already accounts for its broader abstractions.
         redundant: set[str] = set()
-        pending = list(scores)
+        pending = list(axes)
         while pending:
             for parent in self._parents[pending.pop()]:
                 if parent not in redundant:
                     redundant.add(parent)
                     pending.append(parent)
-        total = mass = 0.0
-        for axis in sorted(scores.keys() - redundant):
-            weight, score = scores[axis]
-            total += weight * score
-            mass += weight
-        return total / mass if mass else 0.0
+        shared = axes - redundant
+        return (
+            SemanticVector({k: a[k] for k in shared}),
+            SemanticVector({k: b[k] for k in shared}),
+        )
+
+    def compare(self, left: str, right: str) -> SemanticFit:
+        a, b = self._overlap(left, right)
+        return SemanticFit.compare(a, b, self.weights)
+
+    def shared_evidence(self, left: str, right: str) -> tuple[float, float]:
+        """Preserve the activation of common properties separately from their specificity."""
+        a, b = self._overlap(left, right)
+        fit = SemanticFit.compare(a, b, self.weights)
+        axes = a.coordinates
+        mass = sum(self.weights[k] for k in axes)
+        if not mass:
+            return 0.0, fit.specificity
+        strength = sum(
+            min(a.coordinates[k], b.coordinates[k]) * self.weights[k] for k in axes
+        ) / mass
+        return fit.score * strength, fit.specificity
+
+    def affinity(self, left: str, right: str) -> float:
+        return self.compare(left, right).score
 
 
 def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:

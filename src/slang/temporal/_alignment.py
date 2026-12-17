@@ -20,6 +20,7 @@ def align_side(
     hole: int,
     direction: int,
     boundaries: set[int],
+    focal_positions: Sequence[Sequence[int]] = (),
 ) -> list[dict[int, AlignmentPath]]:
     """Align all other elements independently of the sense under evaluation."""
     scores = []
@@ -27,7 +28,10 @@ def align_side(
     previous: dict[int, AlignmentPath] = {}
     for index, row in enumerate(rows):
         incoming = {}
-        for pos in chain(row, (hole,)):
+        # A missing focal reading can have measurable surroundings. Only
+        # positions in row may propagate a match to another element.
+        extra = focal_positions[index] if focal_positions else ()
+        for pos in chain(row, (hole,), extra):
             if not index:
                 incoming[pos] = AlignmentPath()
                 continue

@@ -1,6 +1,8 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
+from math import fsum
 
-from slang.semantic import SemanticFit, specificity_factor
+from slang.semantic import SemanticFit
 
 
 @dataclass(frozen=True)
@@ -16,17 +18,13 @@ class PatternEvidence:
 
     @property
     def score(self) -> float:
-        support = sequence_support(self.strength, self.structural_fit, self.prior, self.cues)
+        support = sequence_support(self.strength, self.structural_fit, self.prior)
         return support * self.target.support
 
 
-def sequence_support(strength: float, fit: SemanticFit, prior: float, cues: SemanticFit) -> float:
+def sequence_support(strength: float, fit: SemanticFit, prior: float) -> float:
     # Structural links supply no semantic specificity.
-    return strength * fit.score * prior * specificity_factor(cues.specificity)
-
-
-def option_support(fit: SemanticFit, prior: float, *, weighted: bool) -> float:
-    return fit.score * (fit.specificity if weighted else 1.0) * prior
+    return strength * fit.score * prior
 
 
 def continuation_score(pattern: float, grounding: float) -> float:
@@ -45,6 +43,11 @@ def refine(
     return (coarse * estimate + fine * detail) / (coarse + fine)
 
 
-def revised_strength(prior: float, support: float, best: float, weight: float) -> float:
-    """Apply the absolute gap once to the immutable prior."""
-    return prior * (1 - weight * (best - support))
+def weighted_mean(values: Sequence[tuple[float, float]]) -> float:
+    """Pool measured values, including zero. Fall back to equal votes without information."""
+    if not values:
+        return 0.0
+    mass = fsum(weight for _, weight in values)
+    if not mass:
+        return fsum(value for value, _ in values) / len(values)
+    return fsum(value * weight for value, weight in values) / mass

@@ -4,7 +4,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ._composition import CompositionProjection
-from ._fit import specificity_factor
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
@@ -210,12 +209,10 @@ def match_rows(
         axis = axes[0]
         actual = rows[:, columns[0]]
         agreement = 1 - np.square(actual - endpoint.coordinates[axis])
-        factor = specificity_factor(weights[axis]) if weights is not None else 1.0
-        return np.where(np.isnan(actual), 0.0, agreement * factor)
+        return np.where(np.isnan(actual), 0.0, agreement)
     actual = rows[:, columns]
     known = ~np.isnan(actual)
     target = np.array([endpoint.coordinates[a] for a in axes])
     relevance = np.array([weights[a] if weights is not None else 1.0 for a in axes])
     agreement = _agreement(actual - target, known, relevance)
-    # coverage * mean specificity factor, including empty overlaps
-    return agreement * (known * specificity_factor(relevance)).sum(axis=1) / max(1, len(relevance))
+    return agreement * known.sum(axis=1) / max(1, len(relevance))

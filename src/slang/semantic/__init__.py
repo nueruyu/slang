@@ -1,6 +1,6 @@
 from ._composition import CompositionProjection
 from ._concept import Concept
-from ._fit import SemanticFit, specificity_factor
+from ._fit import SemanticFit, comparison_specificity
 from ._matrix import (
     LocalSemanticSpace,
     match_rows,
@@ -15,7 +15,7 @@ from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
 
 __all__ = [
-    "specificity_factor",
+    "comparison_specificity",
     "vector_information",
     "AxisStatistics",
     "CompositionProjection",

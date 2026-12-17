@@ -1,20 +1,35 @@
-from ._interpretation import ResolutionEvidence, interpretation_score
+from ._context import (
+    ContextEvidence,
+    ContextFit,
+    aggregate_context,
+    candidate_evidence,
+    context_score,
+)
+from ._interpretation import (
+    ResolutionEvidence,
+    assignment_support,
+    interpretation_score,
+)
 from ._support import (
     PatternEvidence,
     continuation_score,
-    option_support,
     refine,
-    revised_strength,
     sequence_support,
+    weighted_mean,
 )
 
 __all__ = [
+    "ContextEvidence",
+    "ContextFit",
+    "aggregate_context",
+    "candidate_evidence",
+    "context_score",
     "PatternEvidence",
+    "assignment_support",
     "ResolutionEvidence",
     "interpretation_score",
     "continuation_score",
-    "option_support",
     "refine",
-    "revised_strength",
     "sequence_support",
+    "weighted_mean",
 ]

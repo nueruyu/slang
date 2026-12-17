@@ -6,15 +6,21 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from slang.scoring import (
+    ContextEvidence,
+    ContextFit,
+    aggregate_context,
+    candidate_evidence,
+)
 from slang.semantic import (
     LocalSemanticSpace,
     SemanticVector,
     Specificity,
+    comparison_specificity,
     semantic_affinities,
 )
 
 from ._policy import InferencePolicy
-from ._result import ContextFit
 from ._temporal import _Cluster, _Possibility, _Source, nearest_clusters
 
 _FloatArray = NDArray[np.float64]
@@ -24,34 +30,32 @@ _FloatArray = NDArray[np.float64]
 class _Ancestry:
     """Retained parent choices for each child interpretation at one resolution."""
 
-    parents: dict[_Source, list[tuple[int, _Possibility]]]
+    parents: dict[_Source, tuple[int, _Possibility]]
     above: "_Ancestry | None"
 
     @classmethod
     def descend(cls, clusters: Sequence[_Cluster], above: "_Ancestry | None") -> "_Ancestry":
-        parents: dict[_Source, list[tuple[int, _Possibility]]] = {}
+        parents: dict[_Source, tuple[int, _Possibility]] = {}
         for region, cluster in enumerate(clusters):
             for option in cluster.options:
                 for child in option.children:
-                    parents.setdefault(child.sources, []).append((region, option))
+                    if child.sources in parents:
+                        raise ValueError("Ancestry requires one consistent assignment")
+                    parents[child.sources] = region, option
         return cls(parents, above)
 
     def transfer(self, source: _Possibility, target: _Possibility, decay: float) -> float:
-        """Maximize over joint paths, counting only additional strength loss."""
-        strength = min(source.strength, target.strength)
-        if not strength:
+        """Follow this assignment and count each separation penalty once."""
+        if source.sources not in self.parents or target.sources not in self.parents:
             return 0.0
-        best = 0.0
-        for i, left in self.parents.get(source.sources, ()):
-            for j, right in self.parents.get(target.sources, ()):
-                if i == j and left is not right:
-                    continue
-                weight = min(left.strength, right.strength) / strength
-                if self.above is not None:
-                    # Repeated projections of the same separation incur one penalty.
-                    weight *= self.above.transfer(left, right, decay if i == j else 1.0)
-                best = max(best, weight * decay ** int(i != j))
-        return best
+        i, left = self.parents[source.sources]
+        j, right = self.parents[target.sources]
+        if i == j and left is not right:
+            return 0.0
+        factor = decay if i != j else 1.0
+        if self.above is not None:
+            factor *= self.above.transfer(left, right, decay if i == j else 1.0)
+        return factor
 
 
 def _anchor_matches(
@@ -63,8 +67,8 @@ def _anchor_matches(
     specificity: Specificity | None,
     importance: Mapping[tuple[int, str], float],
     depth: int,
-) -> tuple[_FloatArray, NDArray[np.bool_], _FloatArray]:
-    """Match each interpretation before combining alternatives at the same position."""
+) -> tuple[_FloatArray, NDArray[np.bool_], _FloatArray, _FloatArray]:
+    """Within one assignment, retain agreement and information separately."""
     left = [(i, option) for i in anchors for option in clusters[i].options]
     right = [(i, option) for i in eligible for option in clusters[i].options]
     local = LocalSemanticSpace.from_vectors(tuple(o.vector for _, o in (*left, *right)))
@@ -76,72 +80,28 @@ def _anchor_matches(
     distinct = np.not_equal.outer([i for i, _ in left], [i for i, _ in right])
     direct = (affinity >= threshold) & distinct
     affinity[~direct] = 0.0
-    strength = np.minimum.outer([o.strength for _, o in left], [o.strength for _, o in right])
-    if specificity is not None and depth:
-        affinity *= np.minimum.outer(
-            [specificity.information(o.vector) for _, o in left],
-            [specificity.information(o.vector) for _, o in right],
-        )
-    elif specificity is not None:
+    information = np.ones_like(affinity)
+    if specificity is not None:
         for row, col in zip(*np.nonzero(direct), strict=True):
-            affinity[row, col] *= specificity.direct_weight(
-                left[row][1].sources[0][1], right[col][1].sources[0][1],
+            if not depth and left[row][1].sources[0][1] == right[col][1].sources[0][1]:
+                information[row, col] = specificity.weights[left[row][1].sources[0][1]]
+                continue
+            information[row, col] = comparison_specificity(
+                left[row][1].vector, right[col][1].vector, specificity.weights,
             )
-        for row, col in zip(*np.nonzero(distinct & ~direct), strict=True):
-            abstract = specificity.affinity(
-                left[row][1].sources[0][1], right[col][1].sources[0][1],
-            )
-            # Abstract evidence can refine a direct match. Weak alternative
-            # senses must not make an extra anchor count against every target.
-            if abstract * strength[row, col] >= abstract_threshold:
-                affinity[row, col] = abstract
+        if not depth:
+            for row, col in zip(*np.nonzero(distinct & ~direct), strict=True):
+                score, detail = specificity.shared_evidence(
+                    left[row][1].sources[0][1], right[col][1].sources[0][1],
+                )
+                if detail >= abstract_threshold and score >= abstract_threshold:
+                    affinity[row, col] = score
+                    information[row, col] = detail
 
     weights = np.array([
-        max(importance.get(source, 1.0) for source in o.sources) for _, o in left
+        sum(importance.get(source, 1.0) for source in o.sources) / len(o.sources) for _, o in left
     ])
-    starts = np.cumsum([0, *(len(clusters[i].options) for i in anchors[:-1])])
-    return (
-        np.maximum.reduceat(affinity * strength * weights[:, None], starts, axis=0),
-        np.logical_or.reduceat(direct & (strength > 0) & (affinity > 0), starts, axis=0),
-        np.maximum.reduceat(weights, starts),
-    )
-
-
-@dataclass(frozen=True)
-class _ContextEvidence:
-    support: _FloatArray
-    fits: tuple[ContextFit, ...]
-
-
-def _aggregate(
-    anchors: tuple[int, ...], contributions: list[_FloatArray],
-    grounded: list[NDArray[np.bool_]], weights: _FloatArray,
-) -> tuple[_ContextEvidence, ...]:
-    """Average over comparable anchors, with zero for missing matches in a region."""
-    indices = np.asarray(anchors)
-    available = np.zeros(len(anchors), dtype=bool)
-    for j, values in enumerate(contributions):
-        values[~grounded[j]] = 0
-        available |= values.any(axis=0)
-    support = []
-    for j, values in enumerate(contributions):
-        # Preserve the ranking denominator. The trace also accounts for
-        # anchors that received no support anywhere, excluding the target.
-        requested = indices != j
-        mask = available & requested
-        total = weights[mask].sum()
-        scores = values[:, mask].sum(axis=1)
-        requested_mass = weights[requested].sum()
-        matched = (values[:, mask] > 0) @ weights[mask]
-        fits = tuple(
-            ContextFit(float(score / mass), float(mass / requested_mass))
-            if mass else ContextFit()
-            for score, mass in zip(scores, matched, strict=True)
-        )
-        if total:
-            scores /= total
-        support.append(_ContextEvidence(scores, fits))
-    return tuple(support)
+    return affinity, direct, weights, information
 
 
 def context_support(
@@ -155,7 +115,7 @@ def context_support(
     boundaries: tuple[int, ...] = (),
     importance: Mapping[tuple[int, str], float] | None = None,
     specificity: Specificity | None = None,
-) -> tuple[_ContextEvidence, ...]:
+) -> tuple[ContextEvidence, ...]:
     """Reinforce observations whose local semantic neighborhood recurs near a hole."""
     # Only explicit control observations delimit runs. Empty observations and
     # the prediction hole have no boundary semantics.
@@ -176,12 +136,12 @@ def context_support(
     eligible = tuple(i for i in sorted(active | set(anchors)) if regions[i] is not None)
     if not anchors or not eligible:
         return tuple(
-            _ContextEvidence(np.zeros(len(node.options)), (ContextFit(),) * len(node.options))
+            ContextEvidence(np.zeros(len(node.options)), (ContextFit(),) * len(node.options))
             for node in clusters
         )
 
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
-    matches, direct, weights = _anchor_matches(
+    matches, direct, weights, information = _anchor_matches(
         clusters, anchors, eligible, threshold, policy.cluster_threshold,
         specificity, importance or {}, depth,
     )
@@ -195,13 +155,11 @@ def context_support(
     }
     contributions = [np.zeros((len(node.options), len(anchors))) for node in clusters]
     grounded = [np.zeros(len(node.options), dtype=bool) for node in clusters]
-    columns = iter(zip(matches.T, direct.T, strict=True))
+    measures = [np.zeros_like(values) for values in contributions]
+    columns = iter(zip(matches.T, direct.T, information.T, strict=True))
     for reference in eligible:
-        # Mutually exclusive senses at a single lexical observation can
-        # support the same target. Never sum multiple observations or LODs.
-        pooled = {}
         for source in clusters[reference].options:
-            scores, detailed = next(columns)
+            scores, detailed, info = next(columns)
             if not scores.any():
                 continue
             for j in range(
@@ -227,24 +185,22 @@ def context_support(
                     if weight:
                         grounded[j][k] |= (detailed & aligned).any()
                         value = match * weight
-                        if depth == 0 and len(clusters[reference].options) > 1:
-                            common = pooled.setdefault((j, k), np.zeros_like(value))
-                            common += value * detailed
-                            value = np.maximum(common, value)
-                        contributions[j][k] = np.maximum(contributions[j][k], value)
-    return _aggregate(anchors, contributions, grounded, weights)
+                        improved = value > contributions[j][k]
+                        measures[j][k][improved] = info[improved]
+                        contributions[j][k][improved] = value[improved]
+    return aggregate_context(anchors, contributions, grounded, weights, measures)
 
 
 def candidate_support(
     clusters: Sequence[_Cluster],
-    support: tuple[_ContextEvidence, ...],
+    support: tuple[ContextEvidence, ...],
     vectors: Sequence[SemanticVector],
     depth: int,
     policy: InferencePolicy,
     specificity: Mapping[str, float] | None = None,
 ) -> tuple[tuple[float, ContextFit], ...]:
     supported = [
-        (option.vector, weight * option.strength, fit)
+        (option.vector, weight, fit)
         for node, evidence in zip(clusters, support, strict=True)
         for option, weight, fit in zip(node.options, evidence.support, evidence.fits, strict=True)
         if weight > 0
@@ -256,13 +212,7 @@ def candidate_support(
     local = LocalSemanticSpace.from_vectors((*observations, *vectors))
     affinity = semantic_affinities(local.encode(observations), local.encode(vectors), local.relevance(specificity))
     threshold = policy.cluster_threshold if depth else policy.grounding_threshold
-    affinity[affinity < threshold] = 0.0
-    scores = weights[:, None] * affinity
-    # Keep both measurements from the same winning observation.
-    return tuple(
-        (float(scores[row, col]), fits[row] if scores[row, col] else ContextFit())
-        for col, row in enumerate(scores.argmax(axis=0))
-    )
+    return candidate_evidence(observations, vectors, weights, fits, affinity, threshold, specificity)
 
 
 def refine_context(

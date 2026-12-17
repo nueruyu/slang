@@ -1,8 +1,7 @@
 import pytest
 
-from slang.inference import InferencePolicy, InterpretationTrace
+from slang.inference import InterpretationTrace
 from slang.inference._input import _Interpretations
-from slang.language import LexicalSense
 from slang.scoring import ResolutionEvidence, interpretation_score
 from slang.semantic import SemanticFit
 
@@ -16,7 +15,6 @@ def test_pooling_applies_importance_and_surrounding_support_once() -> None:
 
 
 def test_missing_fine_evidence_cannot_hide_a_coarse_match_or_a_measured_zero() -> None:
-    context = ((LexicalSense("a", 0.5), LexicalSense("b", 0.5)),)
     match = SemanticFit(1, 1, 1)
     missing = SemanticFit(None, 0)
     mismatch = SemanticFit(0, 1, 1)
@@ -27,11 +25,11 @@ def test_missing_fine_evidence_cannot_hide_a_coarse_match_or_a_measured_zero() -
     traces = [trace("a", 0, missing), trace("a", 1, match),
               trace("b", 0, mismatch), trace("b", 1, match)]
     for ordered in (traces, traces[::-1]):
-        result = _Interpretations(context, ordered, InferencePolicy())
+        result = _Interpretations(ordered)
         senses = {item.concept_id: item for item in result.senses}
         assert senses["a"].score == 1
         assert senses["b"].score == 0.5
-        assert result.strengths[0, "a"] > result.strengths[0, "b"]
+
 
 
 def test_pattern_count_does_not_multiply_the_weight_of_a_resolution() -> None:
