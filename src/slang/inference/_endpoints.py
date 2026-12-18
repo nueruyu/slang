@@ -32,8 +32,12 @@ class _EndpointIndex:
         # safely be omitted before computing coverage.
         postings: dict[tuple[int, str], set[str]] = defaultdict(set)
         depths = {pattern.depth for pattern in patterns}
+        # Only semantic comparisons are shared. Slot structure, identity and
+        # prior remain on the original assignment even for identical projections.
+        signatures = {}
         for key, levels in projections.items():
             for depth in depths:
+                signatures[depth, key] = tuple(sorted(levels[depth].coordinates.items()))
                 for axis in levels[depth].coordinates:
                     postings[depth, axis].add(key)
 
@@ -48,12 +52,15 @@ class _EndpointIndex:
                     self._endpoints[slot] = shared[signature]
                     continue
                 keys = set().union(*(postings[depth, axis] for axis in coordinates))
-                fits = {
-                    key: SemanticFit.compare(
-                        projections[key][depth], element.vector, specificity
-                    )
-                    for key in sorted(keys)
-                }
+                fits = {}
+                comparisons = {}
+                for key in sorted(keys):
+                    profile = signatures[depth, key]
+                    if profile not in comparisons:
+                        comparisons[profile] = SemanticFit.compare(
+                            projections[key][depth], element.vector, specificity
+                        )
+                    fits[key] = comparisons[profile]
                 outputs = {
                     key: fit
                     for key, fit in fits.items()

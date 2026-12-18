@@ -46,11 +46,49 @@ shared by two bindings is still one observation. Enumeration order has no
 ranking meaning. No combined score is defined here. Exhausting the iterator
 can require exponentially many alternatives and visited states.
 
+## Shape and meaning
+
+Each lexical sense references one shared, immutable shape. For example,
+red and blue share the adjective shape. The two senses of key use noun and
+adjective respectively. Their lexical identities remain distinct.
+
+Directory vocabularies define shapes in `shapes.json`. Single-file knowledge
+uses a top-level `shapes` object with the same format.
+
+```json
+{
+  "modifier": {"slot_count": 1},
+  "adjective": {"parent": "modifier"},
+  "noun": {}
+}
+```
+
+A concept selects a shape with a single ID such as `"shape": "adjective"`.
+Only shapes declare parents and slot counts. Loading validates references
+and cycles, then resolves each count once in parent-first order. A local zero
+overrides inheritance. Roots without a count and legacy concepts without a
+shape use zero slots. Bindings read capacity from the source shape.
+
+Weighted coordinates such as adjectival stay explicit for existing temporal
+matches. They do not select shapes. Semantic projection leaves shape and
+slot capacity unchanged. The experiment does not define a surviving target
+or composition operator.
+
+## Sharing work
+
+At each resolution an endpoint comparison can be shared across exactly equal
+coordinate maps. This includes the distinction between absent and zero values.
+Every concept ID retains its own result entry and its own prior. Semantic
+equivalence alone does not establish structural equivalence.
+
+An attachment source present only in single-link groups can be solved
+independently. Its choices are expanded lazily alongside the remaining
+coupled matches. This reduces repeated constraint checks. Exhaustive output
+still scales with the number of interpretations. Coarse semantic matches
+do not prune fine alternatives.
+
 ## Trial assumptions
 
-- The only new lexical field is an optional nonnegative integer, slot_count.
-  Omission means zero. Only a subset of the spatial vocabulary is annotated.
-  Counts are provisional, particularly the three slots for motion.
 - Use the same complete matches as the temporal connection graph for a single
   prediction. Deduplicate neighbors by position. Preserve observation order.
   Separate lexical assignments must be inspected separately.

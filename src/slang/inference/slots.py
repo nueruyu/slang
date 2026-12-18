@@ -38,7 +38,7 @@ class SlotBinding:
 
     @property
     def targets(self) -> tuple[Occurrence, ...] | None:
-        if len(self.candidates) != self.source.concept.slot_count:
+        if len(self.candidates) != self.source.concept.shape.slot_count:
             return None
         return self.candidates
 
@@ -64,9 +64,9 @@ def slot_interpretations(
         if item.concept_id in lexical
     }
     capacities = {
-        pos: occurrence.concept.slot_count
+        pos: count
         for pos, occurrence in observed.items()
-        if occurrence.concept.slot_count
+        if (count := occurrence.concept.shape.slot_count)
     }
     if not capacities:
         return

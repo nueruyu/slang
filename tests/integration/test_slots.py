@@ -5,7 +5,7 @@ import pytest
 
 from slang import Engine, load_knowledge
 from slang.inference.slots import slot_interpretations
-from slang.semantic import SemanticVector
+from slang.semantic import Concept, SemanticVector
 from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
 
 
@@ -48,7 +48,7 @@ def _effects(world, binding):
 
 def test_same_axis_keeps_distinct_values_on_an_unmodified_noun(with_modifier):
     cup = with_modifier.concepts["cup"]
-    assert cup.slot_count == 0
+    assert cup.shape.slot_count == 0
     for color in ("red", "blue"):
         (binding,) = _bindings(with_modifier, f"{color} cup")
         (effect,) = _effects(with_modifier, binding)
@@ -119,3 +119,19 @@ def test_motion_joins_paths_in_observation_order(world, phrase, first, second, p
         assert (earlier.source in motion.candidates) == (
             motion.source in earlier.candidates
         )
+
+
+def test_lexical_senses_share_shapes_independently_of_meaning(world):
+    assert all(
+        world.concepts[k].shape != Concept.shape for k in world.lexicon.concept_ids
+    )
+    senses = {s.concept_id for s in world.lexicon.lookup("key")}
+    assert {world.concepts[k].shape.slot_count for k in senses} == {0, 1}
+    adjective = world.concepts["red"].shape
+    assert adjective is world.concepts["blue"].shape
+    assert adjective is world.concepts["key_importance"].shape
+    assert adjective.parent.id == "modifier"
+    assert adjective.declared_slots is None
+    assert adjective.slot_count == 1
+    assert world.concepts["at"].shape.slot_count == 2
+    assert world.concepts["move"].shape.slot_count == 3

@@ -14,7 +14,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "box_object": {
     "vector": {
@@ -31,7 +32,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "book_object": {
     "vector": {
@@ -48,7 +50,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "cup": {
     "vector": {
@@ -65,7 +68,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "key_lock": {
     "vector": {
@@ -82,7 +86,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "rock": {
     "vector": {
@@ -98,7 +103,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "bat_equipment": {
     "vector": {
@@ -115,7 +121,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "crane_machine": {
     "vector": {
@@ -132,7 +139,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "bass_instrument": {
     "vector": {
@@ -149,7 +157,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "mouse_device": {
     "vector": {
@@ -166,7 +175,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "seal_stamp": {
     "vector": {
@@ -183,7 +193,8 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "glass_vessel": {
     "vector": {
@@ -200,7 +211,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "apple": {
     "vector": {
@@ -217,7 +229,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 1
-    }
+    },
+    "shape": "noun"
   },
   "orange_fruit": {
     "vector": {
@@ -234,7 +247,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 1
-    }
+    },
+    "shape": "noun"
   },
   "phone": {
     "vector": {
@@ -251,7 +265,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "lamp": {
     "vector": {
@@ -268,7 +283,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "drum": {
     "vector": {
@@ -285,7 +301,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "guitar": {
     "vector": {
@@ -302,7 +319,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "hammer": {
     "vector": {
@@ -319,7 +337,8 @@
       "context_office": 0,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "bottle": {
     "vector": {
@@ -336,7 +355,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "chair": {
     "vector": {
@@ -353,7 +373,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "table": {
     "vector": {
@@ -370,7 +391,8 @@
       "context_office": 1,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "coin": {
     "vector": {
@@ -387,7 +409,8 @@
       "context_office": 0,
       "context_household": 1,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   },
   "notebook": {
     "vector": {
@@ -404,6 +427,7 @@
       "context_office": 1,
       "context_household": 0,
       "context_garden": 0
-    }
+    },
+    "shape": "noun"
   }
 }

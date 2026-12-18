@@ -1,0 +1,27 @@
+{
+  "noun": {},
+  "modifier": {
+    "slot_count": 1
+  },
+  "adjective": {
+    "parent": "modifier"
+  },
+  "relation": {
+    "slot_count": 2
+  },
+  "verb": {},
+  "motion_verb": {
+    "parent": "verb",
+    "slot_count": 3
+  },
+  "relational_verb": {
+    "parent": "verb",
+    "slot_count": 2
+  },
+  "copula": {
+    "parent": "verb"
+  },
+  "interrogative": {},
+  "determiner": {},
+  "response": {}
+}

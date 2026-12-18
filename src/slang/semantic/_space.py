@@ -102,4 +102,3 @@ class SemanticSpace:
 
         for axis_id in self.concepts:
             visit(axis_id)
-
