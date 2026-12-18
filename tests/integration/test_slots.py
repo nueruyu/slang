@@ -1,12 +1,9 @@
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from slang import Engine, load_knowledge
-from slang.inference.slots import slot_interpretations
-from slang.semantic import Concept, SemanticVector
-from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
+from slang.inference.slots import SlotChart
 
 
 @pytest.fixture(scope="module")
@@ -16,115 +13,90 @@ def world():
     )
 
 
-@pytest.fixture(scope="module")
-def with_modifier(world):
-    modifier = TemporalSequence(
-        "modifier-before-nominal",
-        0,
-        tuple(
-            TemporalElement(SemanticVector({axis: 1}))
-            for axis in ("adjectival", "nominal")
-        ),
-        (TemporalLink(1),),
-    )
-    return replace(world, temporal_patterns=(*world.temporal_patterns, modifier))
+def _tree(item):
+    return (item.source.concept.id, *(_tree(a) if a else None for a in item.arguments))
 
 
-def _interpretations(world, text):
-    prediction = Engine(world).interact(text).predictions[0]
-    return tuple(slot_interpretations(world, prediction))
+def _complete(world, text):
+    return {_tree(item) for item in Engine(world).compose(text) if item.complete}
 
 
-def _bindings(world, text):
-    (bindings,) = _interpretations(world, text)
-    return bindings
+def test_contiguous_scope_keeps_two_distinct_readings(world):
+    assert _complete(world, "red cup at kitchen") == {
+        ("at", ("red", ("cup",)), ("kitchen",)),
+        ("red", ("at", ("cup",), ("kitchen",))),
+    }
+    assert not _complete(world, "red cup at")
 
 
-def _effects(world, binding):
-    return list(
-        binding.contributions(world.space, exclude_roots=frozenset({"grammar"}))
-    )
-
-
-def test_same_axis_keeps_distinct_values_on_an_unmodified_noun(with_modifier):
-    cup = with_modifier.concepts["cup"]
-    assert cup.shape.slot_count == 0
+def test_shared_target_and_unmodified_noun(world):
     for color in ("red", "blue"):
-        (binding,) = _bindings(with_modifier, f"{color} cup")
-        (effect,) = _effects(with_modifier, binding)
-        assert effect.axis == "color_value"
-        assert effect.source.concept.id == color
-        assert effect.targets[0].concept == cup
-        assert effect.weight == 1
-    assert "color_value" not in cup.vector.coordinates
+        (item,) = Engine(world).compose(f"cup is {color}")
+        assert item.head.concept is world.concepts["cup"]
+        assert item.arguments[1].arguments[0] is item.arguments[0]
+        effects = list(
+            item.contributions(world.space, exclude_roots=frozenset({"grammar"}))
+        )
+        assert any(
+            e.axis == "color_value"
+            and e.source.concept.id == color
+            and e.targets == (item.head,)
+            for e in effects
+        )
+    assert world.concepts["cup"].shape.slot_count == 0
+    assert _complete(world, "fish belongs in pond") == {
+        ("belong", ("fish",), ("in", ("fish",), ("pond",)))
+    }
 
 
-@pytest.mark.parametrize(("word", "weight"), [("at", 1), ("in", 0.5)])
-def test_overlapping_paths_contribute_once_per_ordered_pair(world, word, weight):
-    (binding,) = _bindings(world, f"cup {word} kitchen")
-    (effect,) = _effects(world, binding)
-    assert [x.concept.id for x in effect.targets] == ["cup", "kitchen"]
-    assert (effect.axis, effect.weight) == ("current_location", weight)
-
-
-def test_missing_endpoint_is_unresolved(world):
-    (binding,) = _bindings(world, "at kitchen")
-    assert [x.concept.id for x in binding.candidates] == ["kitchen"]
-    assert not _effects(world, binding)
-
-
-def test_modifier_alternatives_retain_their_own_evidence_and_share_the_relation(
-    with_modifier,
-):
-    rows = _interpretations(with_modifier, "red cup at kitchen")
-    assert len(rows) == 2
-    scores = {}
-    for modifier, relation in rows:
-        (target,) = modifier.targets
-        (match,) = modifier.matches
-        assert match.position == target.position
-        assert match.cue_positions == (modifier.source.position,)
-        scores[target.concept.id] = match.score
-        assert target in relation.targets
-        assert [t.concept.id for t in relation.targets] == ["cup", "kitchen"]
-        assert len(relation.matches) == 3
-        assert _effects(with_modifier, modifier)[0].axis == "color_value"
-    assert scores["cup"] > scores["kitchen"] > 0
-
-
-def test_competing_relations_do_not_silently_overwrite_each_other(world):
-    bindings = _bindings(world, "fish belongs in pond")
-    effects = [e for b in bindings for e in _effects(world, b)]
-    assert {e.axis for e in effects} == {"home_relation", "current_location"}
-    assert all([t.concept.id for t in e.targets] == ["fish", "pond"] for e in effects)
+@pytest.mark.parametrize("phrase", ["from garden to kitchen", "to kitchen from garden"])
+def test_unspoken_route_preserves_roles_in_either_order(world, phrase):
+    route = ("route", ("from", ("garden",)), ("to", ("kitchen",)))
+    assert _complete(world, f"the red cup moved {phrase}") == {
+        ("move", ("the", ("red", ("cup",))), route)
+    }
+    assert _complete(world, f"dog moves cup {phrase}") == {
+        ("move_object", ("dog",), ("cup",), route)
+    }
 
 
 @pytest.mark.parametrize(
-    ("phrase", "first", "second", "place"),
+    "text",
     [
-        ("from garden to kitchen", "from", "to", "kitchen"),
-        ("to kitchen from garden", "to", "from", "garden"),
+        "",
+        "cup move to",
+        "cup move to garden to kitchen",
+        "cup move from garden from kitchen",
+        "move from garden to kitchen",
+        "dog go cup to garden",
+        "cup move to dog",
+        "garden move to kitchen",
+        "cup move to kitchen dog",
+        "cup nonsense move",
     ],
 )
-def test_motion_joins_paths_in_observation_order(world, phrase, first, second, place):
-    rows = _interpretations(world, f"cup move {phrase}")
-    joint = [row for row in rows if all(b.targets for b in row)]
-    assert len(joint) == 2
-    for motion, earlier, later in joint:
-        assert [x.concept.id for x in motion.targets] == ["cup", first, second]
-        assert earlier.targets[0] == motion.source
-        assert [x.concept.id for x in later.targets] == ["move", place]
-    assert {row[1].targets[1].concept.id for row in joint} == {"garden", "kitchen"}
-    for motion, earlier, _ in rows:
-        assert (earlier.source in motion.candidates) == (
-            motion.source in earlier.candidates
-        )
+def test_missing_or_incompatible_arguments_do_not_complete(world, text):
+    assert not _complete(world, text)
+
+
+def test_incremental_extension_preserves_alternatives_and_snapshots(world):
+    chart = SlotChart(world)
+    chart.add("cup")
+    assert {(x.source.concept.id, x.complete) for x in chart.add("move")} == {
+        ("move", True),
+        ("move_object", False),
+    }
+    chart.add("from")
+    (prefix,) = chart.add("garden")
+    assert prefix.complete and list(prefix.vacancies) == [(1, 1)]
+    (pending,) = chart.add("to")
+    assert not pending.complete and list(pending.vacancies) == [(1, 1, 0)]
+    (full,) = chart.add("kitchen")
+    assert full.complete and not list(full.vacancies)
+    assert list(prefix.vacancies) == [(1, 1)]
 
 
 def test_lexical_senses_share_shapes_independently_of_meaning(world):
-    assert all(
-        world.concepts[k].shape != Concept.shape for k in world.lexicon.concept_ids
-    )
     senses = {s.concept_id for s in world.lexicon.lookup("key")}
     assert {world.concepts[k].shape.slot_count for k in senses} == {0, 1}
     adjective = world.concepts["red"].shape
@@ -133,5 +105,27 @@ def test_lexical_senses_share_shapes_independently_of_meaning(world):
     assert adjective.parent.id == "modifier"
     assert adjective.declared_slots is None
     assert adjective.slot_count == 1
-    assert world.concepts["at"].shape.slot_count == 2
-    assert world.concepts["move"].shape.slot_count == 3
+
+
+def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
+    from slang.inference.slots import _Cell
+
+    def exhaustive(self, other, side):
+        for item in self.items:
+            for i, _ in item.openings(side):
+                for child in other.items:
+                    if result := item.bind(i, child):
+                        yield result
+
+    texts = [
+        "red cup at kitchen",
+        "key move",
+        "bat move to bank",
+        "cup move from garden to",
+        "dog move cup to kitchen from garden",
+        "cup is red",
+    ]
+    engine = Engine(world)
+    indexed = [engine.compose(text) for text in texts]
+    monkeypatch.setattr(_Cell, "join", exhaustive)
+    assert indexed == [engine.compose(text) for text in texts]

@@ -42,7 +42,7 @@ def main() -> None:
         "vocabulary": len(knowledge.lexicon.entries),
         "concepts": len(knowledge.concepts),
         "lexical_concepts": len(knowledge.lexicon.concept_ids),
-        "temporal_patterns": len(knowledge.temporal_patterns),
+        "alignment_paths": len(knowledge.alignment_paths),
         "results": evaluate(knowledge, load_cases(directory, args.split), policy),
     }
     print(json.dumps(report, indent=2))
@@ -50,3 +50,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

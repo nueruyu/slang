@@ -2,11 +2,12 @@ from collections.abc import Sequence
 from types import MappingProxyType
 
 from ._concept import Concept
+from ._shape import Shape
 from ._vector import SemanticVector
 
 
 class SemanticSpace:
-    def __init__(self, concepts: Sequence[Concept]) -> None:
+    def __init__(self, concepts: Sequence[Concept], *, shapes: Sequence[Shape] = ()) -> None:
         by_id = {concept.id: concept for concept in concepts}
         if len(by_id) != len(concepts) or any(not key for key in by_id):
             raise ValueError("Concept identifiers must be nonempty and unique")
@@ -14,6 +15,18 @@ class SemanticSpace:
         for concept in concepts:
             self.validate(concept.vector)
         self._validate_abstraction_graph()
+        registry = {shape.id: shape for shape in shapes}
+        for concept in concepts:
+            shape = concept.shape
+            if registry.setdefault(shape.id, shape) != shape:
+                raise ValueError(f"Conflicting shape definitions for {shape.id}")
+        self.shapes = MappingProxyType(registry)
+        for shape in registry.values():
+            if shape.anchor is not None:
+                self.validate(shape.anchor)
+            for slot in shape.slots:
+                if slot.requires is not None:
+                    self.validate(slot.requires)
 
     def validate(self, vector: SemanticVector) -> None:
         unknown = {axis for axis in vector.coordinates if axis not in self.concepts}

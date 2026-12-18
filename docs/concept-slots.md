@@ -1,120 +1,65 @@
-# Concept slots and semantic axes
+# Concept slots
 
-This experiment asks whether a concept can supply its own meaning to a
-group of observations identified by temporal evidence. It exposes proposals
-for inspection. It does not update memory or contribute to prediction scores.
+A word can name several independent concepts. Each concept has a semantic
+vector and one shape. A shape inherits slots from a single parent unless it
+declares its own list. An empty list explicitly clears the inherited slots.
 
-## Try it
-
-From the project root, with the package installed, run this Python snippet.
+## Inspect a phrase
 
 ```python
 from slang import Engine, load_knowledge
-from slang.inference.slots import slot_interpretations
+from slang.inference.slots import SlotChart
 
 world = load_knowledge("datasets/spatial-world")
-prediction = Engine(world).interact("cup at kitchen").predictions[0]
-for interpretation in slot_interpretations(world, prediction):
-    for binding in interpretation:
-        print(binding.source.concept.id, [t.concept.id for t in binding.candidates])
-        print([(m.pattern, m.cue_positions, m.position, m.score) for m in binding.matches])
-        for effect in binding.contributions(world.space, exclude_roots=frozenset({"grammar"})):
-            print(effect.axis, effect.weight)
+for reading in Engine(world).compose("red cup at kitchen"):
+    print(reading.source.concept.id, reading.head.concept.id, reading.complete)
+
+chart = SlotChart(world)
+for word in "cup move from garden to kitchen".split():
+    readings = chart.add(word)
+    print(word, [(r.complete, tuple(r.vacancies)) for r in readings])
 ```
 
-The result is a current_location contribution of 1 on the pair (cup, kitchen).
-Substituting "in" changes the weight to 0.5 through its existing vector.
+A formation records the source occurrence and its arguments in slot order.
+The two complete readings are `at(red(cup), kitchen)` and
+`red(at(cup, kitchen))`. Both expose the cup. The second keeps the whole
+relation as the modifier's argument. No contiguous constituent lets the
+modifier reach across the cup and the relation to the kitchen.
 
-## Composition
+## Structural constraints
 
-Each complete temporal match contributes one indivisible group of links
-between adjacent lexical occurrences. Positions identify occurrences within
-one lexical interpretation. A shared occurrence joins overlapping matches.
-A source with slots receives neighbors in observation order. A noun with no
-slots can still be a target.
+- A typed slot accepts its named shape or a subtype on the specified side.
+  Required slots on the same side fill in order. Either-side slots can
+  fill in either order. Positive required coordinates must be present and
+  positive. Explicit zero requires an observed zero.
+- A result shape names the type exposed to the next operation. A result
+  index forwards a required argument's head and exposed shape. A slot with
+  `share_target` can pass that same argument to an open predicate target.
+  The formation retains the original operands and their positions.
+- A concept without a word can start from a matching child. For example,
+  a route can contain an origin, destination or both. Empty routes are
+  never seeded. Each implicit concept can wrap a span once per closure chain.
+- Completion allows optional vacancies. After `cup move from garden`, the
+  open destination has path `(1, 1)`. Appending `to` leaves the required
+  place open at `(1, 1, 0)`. Earlier snapshots remain intact.
 
-The possibility space splits a conflict when the distinct targets exceed
-a source's capacity. Each resulting graph contains every compatible match
-that can still be added without displacing another. This keeps a complete
-three-node match intact and also allows two shorter paths to meet at their
-shared node. The graph can contain reciprocal links. It is never expanded
-into a recursive tree.
+The chart caches contiguous spans and indexes exposed shapes and ancestors.
+Appending one token visits only spans ending at that token. There are
+quadratically many spans and cubically many split points. Ambiguity can
+still produce exponentially many trees. No beam discards alternatives.
 
-Each yielded tuple is a separate graph. Bindings retain the original match
-traces and scores, including multiple supports for one target tuple. A trace
-shared by two bindings is still one observation. Enumeration order has no
-ranking meaning. No combined score is defined here. Exhausting the iterator
-can require exponentially many alternatives and visited states.
+## Prediction and migration
 
-## Shape and meaning
+Replace slot counts with slot lists in the shape registry. Remove the
+separate temporal directory or inline pattern list. A semantic anchor
+and a constrained slot yield a directed alignment pair. Unanchored
+constructions with ordered semantic slots express longer observations,
+including dialogue boundaries. Semantic-only slots supply soft evidence
+to alignment and do not seed typed phrase candidates. Identical paths
+contribute once. The alignment kernel still handles omissions and noise.
 
-Each lexical sense references one shared, immutable shape. For example,
-red and blue share the adjective shape. The two senses of key use noun and
-adjective respectively. Their lexical identities remain distinct.
-
-Directory vocabularies define shapes in `shapes.json`. Single-file knowledge
-uses a top-level `shapes` object with the same format.
-
-```json
-{
-  "modifier": {"slot_count": 1},
-  "adjective": {"parent": "modifier"},
-  "noun": {}
-}
-```
-
-A concept selects a shape with a single ID such as `"shape": "adjective"`.
-Only shapes declare parents and slot counts. Loading validates references
-and cycles, then resolves each count once in parent-first order. A local zero
-overrides inheritance. Roots without a count and legacy concepts without a
-shape use zero slots. Bindings read capacity from the source shape.
-
-Weighted coordinates such as adjectival stay explicit for existing temporal
-matches. They do not select shapes. Semantic projection leaves shape and
-slot capacity unchanged. The experiment does not define a surviving target
-or composition operator.
-
-## Sharing work
-
-At each resolution an endpoint comparison can be shared across exactly equal
-coordinate maps. This includes the distinction between absent and zero values.
-Every concept ID retains its own result entry and its own prior. Semantic
-equivalence alone does not establish structural equivalence.
-
-An attachment source present only in single-link groups can be solved
-independently. Its choices are expanded lazily alongside the remaining
-coupled matches. This reduces repeated constraint checks. Exhaustive output
-still scales with the number of interpretations. Coarse semantic matches
-do not prune fine alternatives.
-
-## Trial assumptions
-
-- Use the same complete matches as the temporal connection graph for a single
-  prediction. Deduplicate neighbors by position. Preserve observation order.
-  Separate lexical assignments must be inspected separately.
-- Emit proposals only if the number of distinct neighbors matches the count.
-  Retain partial bindings within each graph for diagnosis. This is a structural check only.
-- Keep each source coordinate and its original weight, including explicit
-  zeros. The example excludes axes with a positive path to grammar. This
-  also excludes axes with mixed grammatical and semantic ancestry.
-- Preserve the source occurrence. Red and blue have identical property
-  vectors. The source distinguishes their values on the color_value axis.
-  A contribution belongs to the whole target tuple. It never edits a noun
-  definition or turns an individual concept into a permanent fact.
-
-## Limits observed with the spatial vocabulary
-
-| Input | Observation |
-| --- | --- |
-| red cup | The integration test adds an adjective-to-nominal pattern locally. The default inventory lacks this link. |
-| red cup at kitchen | With that pattern, two graphs retain the same location pair. The modifier matches cup (1.0000) or kitchen (0.9091). |
-| cup is red | The direct neighbor of red is the copula. The model has no rule for transferring the property through it. |
-| cup move from garden to kitchen | Two complete graphs include the expected assignment and one with a shared place. A third has a partially filled motion. Reversing the phrases reverses the ambiguity. |
-| fish belongs in pond | Both home and current location are proposed. Neither is committed. |
-| cup at dog | The two positions fill both slots despite the weak semantic match. |
-| cup at kitchen? | The same proposal appears as in the statement. A proposal cannot authorize a write. |
-
-The next experiment should compare candidate selection using the existing
-temporal and semantic evidence. It should test attachment and scope separately
-from the question of whether a contribution constitutes an assertion.
-Negation and coordination remain open.
+The chart is read-only. Its trees and axis contributions are available for
+inspection. Prediction uses the slot-derived alignment paths and the
+existing lexical priors. It does not rank the trees or write their effects
+into memory. Splitting a word into senses can therefore change prediction
+even when those senses have identical vectors.

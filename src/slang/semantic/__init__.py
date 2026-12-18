@@ -10,7 +10,7 @@ from ._matrix import (
     semantic_affinities,
     symmetric_errors,
 )
-from ._shape import Shape
+from ._shape import Shape, Slot
 from ._space import SemanticSpace
 from ._specificity import Specificity, hierarchy_specificity, vector_information
 from ._statistics import AxisStatistics, axis_statistics
@@ -25,7 +25,7 @@ __all__ = [
     "LocalSemanticSpace",
     "SemanticSpace",
     "SemanticVector",
-    "Shape",
+    "Shape", "Slot",
     "Specificity",
     "SemanticFit",
     "axis_statistics",

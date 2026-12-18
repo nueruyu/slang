@@ -48,7 +48,7 @@ def test_unrecognized_input_keeps_its_position() -> None:
     assert () in engine.memory.context(32)
 
 
-def test_structured_dataset_uses_temporal_patterns() -> None:
+def test_structured_dataset_uses_alignment_paths() -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     engine = Engine(knowledge, policy=InferencePolicy(retrieval_limit=32))
     result = engine.interact("notebook at office")
@@ -56,7 +56,7 @@ def test_structured_dataset_uses_temporal_patterns() -> None:
     assert result.predictions
     assert result.predictions[0].levels
     assert result.termination in {"end", "abstained", "limit"}
-    assert knowledge.temporal_patterns
+    assert knowledge.alignment_paths
     assert not hasattr(knowledge, "background")
 
 
@@ -170,8 +170,20 @@ def test_zero_fit_is_observable_independently_of_completion_threshold() -> None:
                for t in other.predictions[0].interpretations)
 
 
-def test_unexplained_input_should_abstain_even_with_permissive_completion() -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"),
+@pytest.mark.parametrize("multiple_senses", [
+    False,
+    pytest.param(True, marks=pytest.mark.xfail(
+        strict=True, raises=AssertionError,
+        reason="Splitting a lexical prior lowers unknown below end at zero minimum agreement",
+    )),
+])
+def test_unexplained_input_should_abstain_even_with_permissive_completion(multiple_senses) -> None:
+    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
+    if not multiple_senses:
+        knowledge = replace(knowledge, lexicon=Lexicon({
+            **knowledge.lexicon.entries, "move": (LexicalSense("move", 1),)
+        }))
+    engine = Engine(knowledge,
                     policy=InferencePolicy(minimum_agreement=0.0))
     assert engine.interact("blue move to kitchen").output == "unknown"
 

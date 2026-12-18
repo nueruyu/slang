@@ -5,7 +5,7 @@
       "origin": 1,
       "destination": 0
     },
-    "shape": "relation"
+    "shape": "origin_marker"
   },
   "to": {
     "vector": {
@@ -13,14 +13,14 @@
       "origin": 0,
       "destination": 1
     },
-    "shape": "relation"
+    "shape": "destination_marker"
   },
   "at": {
     "vector": {
       "relational": 1,
       "current_location": 1
     },
-    "shape": "relation"
+    "shape": "locative"
   },
   "where": {
     "vector": {
@@ -47,7 +47,7 @@
       "relational": 1,
       "current_location": 0.5
     },
-    "shape": "relation"
+    "shape": "locative"
   },
   "home_where": {
     "vector": {

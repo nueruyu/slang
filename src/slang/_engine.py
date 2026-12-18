@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from .inference import InferencePolicy, Prediction, Predictor
+from .inference.slots import Formation, SlotChart
 from .language import tokenize
 from .memory import Knowledge, Memory, certain
 
@@ -31,12 +32,19 @@ class Engine:
         )
         self._predictor = Predictor(
             knowledge.space,
-            knowledge.temporal_patterns,
+            knowledge.alignment_paths,
             candidate_ids,
             knowledge.symbols,
             knowledge.composition_projection,
             policy,
         )
+
+    def compose(self, text: str) -> frozenset[Formation]:
+        chart = SlotChart(self.knowledge)
+        results = frozenset()
+        for word in tokenize(text):
+            results = chart.add(word)
+        return results
 
     def _finish(
         self,
@@ -92,3 +100,4 @@ class Engine:
             context = (*context, certain(concept))[-self.policy.context_limit :]
 
         return self._finish((), tuple(predictions), "limit")
+

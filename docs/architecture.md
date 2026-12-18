@@ -5,15 +5,16 @@ optimizations. The engine estimates a concept at an unobserved time position
 from explicit semantic properties, temporal associations, and alternative
 possibilities. Generation repeatedly estimates the next unobserved position.
 
-There is no sentence-length filter, fixed composition schema, predicate/role
-binding, fact assignment/query operation, or lookup of concrete stored answers.
+[Concept slots](concept-slots.md) describe structural composition and ordered
+evidence. Structural alternatives can be inspected without recording a turn.
+Prediction does not look up concrete stored answers.
 
 ## Boundaries
 
 - `common` holds domain-independent statistics.
 - `semantic` owns vectors, projections, specificity, symmetric affinity and
   directional matching (scalar and batch). `semantics` preserves old imports.
-- `temporal` owns ordered patterns, weighted edges, path alignment and layout.
+- `temporal` projects slots into weighted paths and owns alignment and layout.
 - `possibility` groups alternatives and bounds the frontier without knowing
   the meaning of a cell or how its members were scored.
 - `scoring` combines evidence within an assignment and
@@ -80,12 +81,11 @@ include implicit identity at the finest level only.
 
 ## Ordered temporal evidence
 
-Store each directed path as an array of `nodes` and one `edges` entry
-per consecutive pair. A node has a semantic `vector` and optional `weight`
-(default 1). An edge has only a `weight`. Both weights lie in (0, 1].
-Keep the path ID and projection depth. Convert legacy elements to nodes,
-rename importance to weight and retain only the link weights. The loader
-rejects legacy fields. No path weight or distance interval is stored.
+Concept shapes supply all ordered evidence. The loader rejects the former
+temporal directory and inline pattern list. The alignment kernel receives
+transient paths from the shape registry. A slot's importance weights a node
+and its weight describes the incoming connection in an ordered construction
+or the connection to an anchor. Both default to 1 and lie in (0, 1].
 
 Within one interpretation, compare each observed concept independently
 to the axes requested by each node. A movable noun can satisfy both a
