@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from slang.language import Lexicon
 from slang.semantic import CompositionProjection, Concept, SemanticSpace
-from slang.temporal import TemporalSequence
+from slang.temporal import TemporalSequence, slot_paths
 
 from ._observation import DialogueSymbols
 
@@ -14,7 +14,6 @@ class Knowledge:
     lexicon: Lexicon
     symbols: DialogueSymbols
     unknown_response: str
-    temporal_patterns: tuple[TemporalSequence, ...]
     composition_projection: CompositionProjection = CompositionProjection()
 
     @property
@@ -29,8 +28,8 @@ class Knowledge:
             raise ValueError("Boundary symbols must be defined, nonlexical concepts")
         if self.unknown_response not in lexical:
             raise ValueError("Unknown response requires a lexical realization")
-        if len({pattern.id for pattern in self.temporal_patterns}) != len(self.temporal_patterns):
-            raise ValueError("Duplicate temporal pattern IDs")
-        for pattern in self.temporal_patterns:
-            pattern.validate(self.space)
         self.composition_projection.validate(self.space)
+
+    @property
+    def alignment_paths(self) -> tuple[TemporalSequence, ...]:
+        return slot_paths(self.concepts.values())

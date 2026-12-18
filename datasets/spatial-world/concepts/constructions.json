@@ -1,0 +1,70 @@
+{
+  "route": {
+    "vector": {},
+    "shape": "route"
+  },
+  "inquiry-value-spatial": {
+    "vector": {},
+    "shape": "inquiry-value-spatial"
+  },
+  "inquiry-value-chromatic": {
+    "vector": {},
+    "shape": "inquiry-value-chromatic"
+  },
+  "inquiry-elaboration-spatial": {
+    "vector": {},
+    "shape": "inquiry-elaboration-spatial"
+  },
+  "inquiry-elaboration-entity": {
+    "vector": {},
+    "shape": "inquiry-elaboration-entity"
+  },
+  "inquiry-elaboration-change": {
+    "vector": {},
+    "shape": "inquiry-elaboration-change"
+  },
+  "inquiry-elaboration-attribute": {
+    "vector": {},
+    "shape": "inquiry-elaboration-attribute"
+  },
+  "inquiry-uncertainty": {
+    "vector": {},
+    "shape": "inquiry-uncertainty"
+  },
+  "empty-output": {
+    "vector": {},
+    "shape": "empty-output"
+  },
+  "entity-completion": {
+    "vector": {},
+    "shape": "entity-completion"
+  },
+  "uncertainty-completion": {
+    "vector": {},
+    "shape": "uncertainty-completion"
+  },
+  "value-completion": {
+    "vector": {},
+    "shape": "value-completion"
+  },
+  "entity-change": {
+    "vector": {},
+    "shape": "entity-change"
+  },
+  "change-relation": {
+    "vector": {},
+    "shape": "change-relation"
+  },
+  "relation-entity": {
+    "vector": {},
+    "shape": "relation-entity"
+  },
+  "physical-object-copula-attribute": {
+    "vector": {},
+    "shape": "physical-object-copula-attribute"
+  },
+  "interrogative-copula-nominal": {
+    "vector": {},
+    "shape": "interrogative-copula-nominal"
+  }
+}

@@ -48,7 +48,7 @@ def main() -> None:
     matched = scale_cases(cases)
     report = {
         "base_model": str(args.model),
-        "temporal_pattern_ids": [pattern.id for pattern in base.temporal_patterns],
+        "alignment_path_ids": [pattern.id for pattern in base.alignment_paths],
         "policy": asdict(policy),
         "excluded_development_cases": [case["id"] for case in development],
         "unused_concepts_added_per_kind": args.unused_per_kind,
@@ -71,3 +71,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

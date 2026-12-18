@@ -1,27 +1,568 @@
 {
   "noun": {},
+  "event": {},
+  "start": {},
+  "end": {},
+  "verb": {},
+  "relation": {},
+  "interrogative": {},
+  "response": {},
+  "motion_verb": {
+    "parent": "verb",
+    "slots": [
+      {
+        "side": "before",
+        "shape": "noun",
+        "requires": {
+          "movable": 1,
+          "nominal": 1
+        }
+      },
+      {
+        "side": "after",
+        "shape": "route",
+        "optional": true
+      }
+    ],
+    "result": "event",
+    "anchor": {
+      "spatial_change": 1
+    }
+  },
+  "origin_marker": {
+    "parent": "relation",
+    "slots": [
+      {
+        "side": "after",
+        "shape": "noun",
+        "requires": {
+          "location": 1,
+          "nominal": 1
+        }
+      }
+    ],
+    "result": "start",
+    "anchor": {
+      "origin": 1
+    }
+  },
+  "destination_marker": {
+    "parent": "relation",
+    "slots": [
+      {
+        "side": "after",
+        "shape": "noun",
+        "requires": {
+          "location": 1,
+          "nominal": 1
+        }
+      }
+    ],
+    "result": "end",
+    "anchor": {
+      "destination": 1
+    }
+  },
+  "locative": {
+    "parent": "relation",
+    "slots": [
+      {
+        "side": "before",
+        "shape": "noun",
+        "requires": {
+          "physical_object": 1
+        }
+      },
+      {
+        "side": "after",
+        "shape": "noun",
+        "requires": {
+          "location": 1,
+          "nominal": 1
+        }
+      }
+    ],
+    "result": 0,
+    "anchor": {
+      "current_location": 1
+    }
+  },
+  "route": {
+    "slots": [
+      {
+        "side": "either",
+        "shape": "start",
+        "optional": true
+      },
+      {
+        "side": "either",
+        "shape": "end",
+        "optional": true
+      }
+    ]
+  },
   "modifier": {
-    "slot_count": 1
+    "slots": [
+      {
+        "side": "after",
+        "shape": "noun"
+      }
+    ],
+    "result": 0
   },
   "adjective": {
     "parent": "modifier"
   },
-  "relation": {
-    "slot_count": 2
+  "determiner": {
+    "parent": "modifier"
   },
-  "verb": {},
-  "motion_verb": {
+  "caused_motion": {
     "parent": "verb",
-    "slot_count": 3
+    "slots": [
+      {
+        "side": "before",
+        "shape": "noun",
+        "requires": {
+          "movable": 1,
+          "nominal": 1
+        }
+      },
+      {
+        "side": "after",
+        "shape": "noun",
+        "requires": {
+          "movable": 1
+        }
+      },
+      {
+        "side": "after",
+        "shape": "route",
+        "optional": true
+      }
+    ],
+    "result": "event"
   },
   "relational_verb": {
     "parent": "verb",
-    "slot_count": 2
+    "slots": [
+      {
+        "side": "before",
+        "shape": "noun",
+        "requires": {
+          "physical_object": 1
+        }
+      },
+      {
+        "side": "after",
+        "shape": "locative",
+        "share_target": true
+      }
+    ],
+    "result": 0,
+    "anchor": {
+      "home_relation": 1
+    }
   },
   "copula": {
-    "parent": "verb"
+    "parent": "verb",
+    "slots": [
+      {
+        "side": "before",
+        "shape": "noun",
+        "requires": {
+          "physical_object": 1
+        }
+      },
+      {
+        "side": "after",
+        "shape": "adjective",
+        "requires": {
+          "adjectival": 1
+        },
+        "share_target": true
+      }
+    ],
+    "result": 0
   },
-  "interrogative": {},
-  "determiner": {},
-  "response": {}
+  "inquiry-value-spatial": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "spatial": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        },
+        "importance": 0.1,
+        "weight": 0.46
+      },
+      {
+        "side": "after",
+        "requires": {
+          "value": 1,
+          "location": 1
+        },
+        "weight": 0.46
+      }
+    ]
+  },
+  "inquiry-value-chromatic": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "chromatic": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        },
+        "importance": 0.1,
+        "weight": 0.46
+      },
+      {
+        "side": "after",
+        "requires": {
+          "value": 1,
+          "chromatic": 1
+        },
+        "weight": 0.46
+      }
+    ]
+  },
+  "inquiry-elaboration-spatial": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "spatial": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        },
+        "importance": 0.1,
+        "weight": 0.18
+      },
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "location": 1
+        },
+        "weight": 0.18
+      }
+    ]
+  },
+  "inquiry-elaboration-entity": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "entity": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        },
+        "importance": 0.1,
+        "weight": 0.18
+      },
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "entity": 1
+        },
+        "weight": 0.18
+      }
+    ]
+  },
+  "inquiry-elaboration-change": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "change": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        },
+        "importance": 0.1,
+        "weight": 0.18
+      },
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "change": 1
+        },
+        "weight": 0.18
+      }
+    ]
+  },
+  "inquiry-elaboration-attribute": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "attribute": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        },
+        "importance": 0.1,
+        "weight": 0.18
+      },
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1,
+          "attribute": 1
+        },
+        "weight": 0.18
+      }
+    ]
+  },
+  "inquiry-uncertainty": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "speech_act": 1,
+          "grammar": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        },
+        "importance": 0.1,
+        "weight": 0.49
+      },
+      {
+        "side": "after",
+        "requires": {
+          "uncertainty": 1
+        },
+        "weight": 0.49
+      }
+    ]
+  },
+  "empty-output": {
+    "depth": 0,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "boundary_output": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_end": 1
+        },
+        "weight": 0.44
+      }
+    ]
+  },
+  "entity-completion": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "entity": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_end": 1
+        },
+        "weight": 0.99
+      }
+    ]
+  },
+  "uncertainty-completion": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "uncertainty": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_end": 1
+        },
+        "weight": 0.99
+      }
+    ]
+  },
+  "value-completion": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "value": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "boundary_end": 1
+        },
+        "weight": 0.99
+      }
+    ]
+  },
+  "entity-change": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "entity": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "change": 1
+        },
+        "weight": 0.6
+      }
+    ]
+  },
+  "change-relation": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "change": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "relation": 1
+        },
+        "weight": 0.6
+      }
+    ]
+  },
+  "relation-entity": {
+    "depth": 1,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "relation": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "entity": 1
+        },
+        "weight": 0.6
+      }
+    ]
+  },
+  "physical-object-copula-attribute": {
+    "depth": 0,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "physical_object": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "copula": 1
+        }
+      },
+      {
+        "side": "after",
+        "requires": {
+          "adjectival": 1
+        }
+      }
+    ]
+  },
+  "interrogative-copula-nominal": {
+    "depth": 0,
+    "slots": [
+      {
+        "side": "after",
+        "requires": {
+          "interrogative": 1
+        },
+        "importance": 0.5
+      },
+      {
+        "side": "after",
+        "requires": {
+          "copula": 1
+        },
+        "importance": 0.25,
+        "weight": 0.4
+      },
+      {
+        "side": "after",
+        "requires": {
+          "nominal": 1
+        },
+        "weight": 0.4
+      }
+    ]
+  }
 }

@@ -57,12 +57,12 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
             if word in concepts or word in entries or axis in concepts:
                 raise ValueError(f"Vocabulary extension collision: {word}")
             concepts[axis] = Concept(axis, SemanticVector({parent: 1}), f"Specific meaning of {word}")
-            concepts[word] = Concept(word, SemanticVector({**common, axis: 1}))
+            concepts[word] = Concept(word, SemanticVector({**common, axis: 1}), shape=base.concepts[exemplar].shape)
             entries[word] = (LexicalSense(word, 1.0),)
 
     return replace(
         base,
-        space=SemanticSpace(tuple(concepts.values())),
+        space=SemanticSpace(tuple(concepts.values()), shapes=tuple(base.space.shapes.values())),
         lexicon=Lexicon(entries),
     )
 
@@ -200,3 +200,4 @@ def departure_cases() -> tuple[Case, ...]:
         }
         for entity, place in product(_OBJECTS, _PLACES)
     )
+

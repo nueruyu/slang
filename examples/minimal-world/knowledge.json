@@ -181,7 +181,8 @@
         "physical_object": 1,
         "location": 0,
         "sphere_shape": 1
-      }
+      },
+      "shape": "noun"
     },
     "a": {
       "vector": {
@@ -189,7 +190,8 @@
         "physical_object": 0,
         "location": 1,
         "place_a": 1
-      }
+      },
+      "shape": "noun"
     },
     "b": {
       "vector": {
@@ -197,44 +199,51 @@
         "physical_object": 0,
         "location": 1,
         "place_b": 1
-      }
+      },
+      "shape": "noun"
     },
     "move": {
       "vector": {
         "verbal": 1,
         "spatial_change": 1
-      }
+      },
+      "shape": "motion_verb"
     },
     "from": {
       "vector": {
         "relational": 1,
         "origin": 1,
         "destination": 0
-      }
+      },
+      "shape": "origin_marker"
     },
     "to": {
       "vector": {
         "relational": 1,
         "origin": 0,
         "destination": 1
-      }
+      },
+      "shape": "destination_marker"
     },
     "at": {
       "vector": {
         "relational": 1,
         "current_location": 1
-      }
+      },
+      "shape": "locative"
     },
     "where": {
       "vector": {
         "interrogative": 1,
         "location_query": 1
-      }
+      },
+      "shape": "interrogative"
     },
     "unknown": {
       "vector": {
         "unknown_response": 1
-      }
+      },
+      "shape": "response"
     },
     "@input": {
       "vector": {
@@ -257,7 +266,64 @@
         "physical_object": 1,
         "location": 0,
         "container_shape": 1
-      }
+      },
+      "shape": "noun"
+    },
+    "route": {
+      "vector": {},
+      "shape": "route"
+    },
+    "empty-output": {
+      "vector": {},
+      "shape": "empty-output"
+    },
+    "entity-completion": {
+      "vector": {},
+      "shape": "entity-completion"
+    },
+    "uncertainty-completion": {
+      "vector": {},
+      "shape": "uncertainty-completion"
+    },
+    "inquiry-entity-spatial": {
+      "vector": {},
+      "shape": "inquiry-entity-spatial"
+    },
+    "inquiry-entity-entity": {
+      "vector": {},
+      "shape": "inquiry-entity-entity"
+    },
+    "inquiry-entity-change": {
+      "vector": {},
+      "shape": "inquiry-entity-change"
+    },
+    "inquiry-elaboration-spatial": {
+      "vector": {},
+      "shape": "inquiry-elaboration-spatial"
+    },
+    "inquiry-elaboration-entity": {
+      "vector": {},
+      "shape": "inquiry-elaboration-entity"
+    },
+    "inquiry-elaboration-change": {
+      "vector": {},
+      "shape": "inquiry-elaboration-change"
+    },
+    "inquiry-uncertainty": {
+      "vector": {},
+      "shape": "inquiry-uncertainty"
+    },
+    "entity-change": {
+      "vector": {},
+      "shape": "entity-change"
+    },
+    "change-relation": {
+      "vector": {},
+      "shape": "change-relation"
+    },
+    "relation-entity": {
+      "vector": {},
+      "shape": "relation-entity"
     }
   },
   "lexicon": {
@@ -328,363 +394,406 @@
     "end": "@end"
   },
   "unknown_response": "unknown",
-  "temporal_patterns": [
-    {
-      "id": "empty-output",
-      "depth": 0,
-      "nodes": [
+  "shapes": {
+    "noun": {},
+    "event": {},
+    "start": {},
+    "end": {},
+    "verb": {},
+    "relation": {},
+    "interrogative": {},
+    "response": {},
+    "motion_verb": {
+      "parent": "verb",
+      "slots": [
         {
-          "vector": {
+          "side": "before",
+          "shape": "noun",
+          "requires": {
+            "physical_object": 1
+          }
+        },
+        {
+          "side": "after",
+          "shape": "route",
+          "optional": true
+        }
+      ],
+      "result": "event"
+    },
+    "origin_marker": {
+      "parent": "relation",
+      "slots": [
+        {
+          "side": "after",
+          "shape": "noun",
+          "requires": {
+            "location": 1,
+            "nominal": 1
+          }
+        }
+      ],
+      "result": "start"
+    },
+    "destination_marker": {
+      "parent": "relation",
+      "slots": [
+        {
+          "side": "after",
+          "shape": "noun",
+          "requires": {
+            "location": 1,
+            "nominal": 1
+          }
+        }
+      ],
+      "result": "end"
+    },
+    "locative": {
+      "parent": "relation",
+      "slots": [
+        {
+          "side": "before",
+          "shape": "noun",
+          "requires": {
+            "physical_object": 1
+          }
+        },
+        {
+          "side": "after",
+          "shape": "noun",
+          "requires": {
+            "location": 1,
+            "nominal": 1
+          }
+        }
+      ],
+      "result": 0
+    },
+    "route": {
+      "slots": [
+        {
+          "side": "either",
+          "shape": "start",
+          "optional": true
+        },
+        {
+          "side": "either",
+          "shape": "end",
+          "optional": true
+        }
+      ]
+    },
+    "empty-output": {
+      "depth": 0,
+      "slots": [
+        {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_end": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          },
           "weight": 0.44
         }
       ]
     },
-    {
-      "id": "entity-completion",
+    "entity-completion": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "entity": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_end": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          },
           "weight": 0.99
         }
       ]
     },
-    {
-      "id": "uncertainty-completion",
+    "uncertainty-completion": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "uncertainty": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_end": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          },
           "weight": 0.99
         }
       ]
     },
-    {
-      "id": "inquiry-entity-spatial",
+    "inquiry-entity-spatial": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "spatial": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           },
-          "weight": 0.1
+          "importance": 0.1,
+          "weight": 0.46
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "entity": 1,
             "location": 1
-          }
-        }
-      ],
-      "edges": [
-        {
-          "weight": 0.46
-        },
-        {
+          },
           "weight": 0.46
         }
       ]
     },
-    {
-      "id": "inquiry-entity-entity",
+    "inquiry-entity-entity": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "entity": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           },
-          "weight": 0.1
-        },
-        {
-          "vector": {
-            "entity": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          "importance": 0.1,
           "weight": 0.46
         },
         {
+          "side": "after",
+          "requires": {
+            "entity": 1
+          },
           "weight": 0.46
         }
       ]
     },
-    {
-      "id": "inquiry-entity-change",
+    "inquiry-entity-change": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "change": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           },
-          "weight": 0.1
+          "importance": 0.1,
+          "weight": 0.46
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "entity": 1,
             "change": 1
-          }
-        }
-      ],
-      "edges": [
-        {
-          "weight": 0.46
-        },
-        {
+          },
           "weight": 0.46
         }
       ]
     },
-    {
-      "id": "inquiry-elaboration-spatial",
+    "inquiry-elaboration-spatial": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "spatial": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           },
-          "weight": 0.1
+          "importance": 0.1,
+          "weight": 0.18
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "location": 1
-          }
-        }
-      ],
-      "edges": [
-        {
-          "weight": 0.18
-        },
-        {
+          },
           "weight": 0.18
         }
       ]
     },
-    {
-      "id": "inquiry-elaboration-entity",
+    "inquiry-elaboration-entity": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "entity": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           },
-          "weight": 0.1
+          "importance": 0.1,
+          "weight": 0.18
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "entity": 1
-          }
-        }
-      ],
-      "edges": [
-        {
-          "weight": 0.18
-        },
-        {
+          },
           "weight": 0.18
         }
       ]
     },
-    {
-      "id": "inquiry-elaboration-change",
+    "inquiry-elaboration-change": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1,
             "change": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           },
-          "weight": 0.1
-        },
-        {
-          "vector": {
-            "speech_act": 1,
-            "grammar": 1,
-            "change": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          "importance": 0.1,
           "weight": 0.18
         },
         {
+          "side": "after",
+          "requires": {
+            "speech_act": 1,
+            "grammar": 1,
+            "change": 1
+          },
           "weight": 0.18
         }
       ]
     },
-    {
-      "id": "inquiry-uncertainty",
+    "inquiry-uncertainty": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "speech_act": 1,
             "grammar": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "boundary_output": 1
           },
-          "weight": 0.1
+          "importance": 0.1,
+          "weight": 0.49
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "uncertainty": 1
-          }
-        }
-      ],
-      "edges": [
-        {
-          "weight": 0.49
-        },
-        {
+          },
           "weight": 0.49
         }
       ]
     },
-    {
-      "id": "entity-change",
+    "entity-change": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "entity": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "change": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          },
           "weight": 0.6
         }
       ]
     },
-    {
-      "id": "change-relation",
+    "change-relation": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "change": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "relation": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          },
           "weight": 0.6
         }
       ]
     },
-    {
-      "id": "relation-entity",
+    "relation-entity": {
       "depth": 1,
-      "nodes": [
+      "slots": [
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "relation": 1
           }
         },
         {
-          "vector": {
+          "side": "after",
+          "requires": {
             "entity": 1
-          }
-        }
-      ],
-      "edges": [
-        {
+          },
           "weight": 0.6
         }
       ]
     }
-  ]
+  }
 }

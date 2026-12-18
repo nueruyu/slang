@@ -31,5 +31,12 @@
       "verbal": 1
     },
     "shape": "verb"
+  },
+  "move_object": {
+    "vector": {
+      "verbal": 1,
+      "spatial_change": 1
+    },
+    "shape": "caused_motion"
   }
 }

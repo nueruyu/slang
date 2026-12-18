@@ -2,19 +2,31 @@
   "move": [
     {
       "concept": "move",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "move_object",
+      "prior": 0.5
     }
   ],
   "moves": [
     {
       "concept": "move",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "move_object",
+      "prior": 0.5
     }
   ],
   "moved": [
     {
       "concept": "move",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "move_object",
+      "prior": 0.5
     }
   ],
   "go": [

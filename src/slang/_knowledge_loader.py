@@ -9,8 +9,8 @@ from slang.semantic import (
     SemanticSpace,
     SemanticVector,
     Shape,
+    Slot,
 )
-from slang.temporal import TemporalElement, TemporalLink, TemporalSequence
 
 from .language import LexicalSense, Lexicon
 from .memory import DialogueSymbols, Knowledge
@@ -24,7 +24,10 @@ class _ConceptData(TypedDict):
 
 
 class _ShapeData(TypedDict):
-    slot_count: NotRequired[int]
+    slots: NotRequired[list[dict]]
+    result: NotRequired[str | int]
+    depth: NotRequired[int]
+    anchor: NotRequired[dict[str, float]]
     parent: NotRequired[str]
 
 
@@ -37,22 +40,6 @@ class _SymbolData(TypedDict):
     input: str
     output: str
     end: str
-
-
-class _ElementData(TypedDict):
-    vector: dict[str, float]
-    weight: NotRequired[float]
-
-
-class _LinkData(TypedDict):
-    weight: float
-
-
-class _PatternData(TypedDict):
-    id: str
-    depth: int
-    nodes: list[_ElementData]
-    edges: list[_LinkData]
 
 
 class _ProjectionData(TypedDict):
@@ -69,7 +56,6 @@ class _VocabularyData(TypedDict):
 class _KnowledgeData(_VocabularyData):
     symbols: _SymbolData
     unknown_response: str
-    temporal_patterns: list[_PatternData]
     composition_projection: NotRequired[_ProjectionData]
 
 
@@ -112,16 +98,6 @@ def _read_object_sections(directory: Path) -> dict[str, object]:
     return result
 
 
-def _read_patterns(directory: Path) -> list[object]:
-    result: list[object] = []
-    for path in sorted(directory.rglob("*.json")):
-        entries = _read_json(path)
-        if not isinstance(entries, list):
-            raise ValueError(f"Expected a JSON array in {path}")
-        result.extend(entries)
-    return result
-
-
 def _read_vocabulary(directory: Path) -> dict[str, object]:
     shapes = directory / "shapes.json"
     return {
@@ -132,6 +108,8 @@ def _read_vocabulary(directory: Path) -> dict[str, object]:
 
 
 def _read_directory(directory: Path) -> dict[str, object]:
+    if (directory / "temporal").exists():
+        raise ValueError("Move temporal definitions into shape slots")
     manifest = _read_object(directory / "knowledge.json")
     if set(manifest) != {"symbols", "unknown_response"}:
         raise ValueError("Directory manifest must define symbols and unknown_response")
@@ -142,8 +120,9 @@ def _read_directory(directory: Path) -> dict[str, object]:
     return {
         **manifest,
         **_read_vocabulary(directory),
-        "temporal_patterns": _read_patterns(directory / "temporal"),
-        "composition_projection": _read_object(projection) if projection.exists() else {},
+        "composition_projection": _read_object(projection)
+        if projection.exists()
+        else {},
     }
 
 
@@ -153,9 +132,37 @@ def _combine_legacy_concepts(raw: dict[str, object]) -> dict[str, object]:
     vectors = cast(dict[str, object], raw["concepts"])
     duplicates = axes.keys() & vectors.keys()
     if duplicates:
-        raise ValueError(f"Duplicate concept IDs in legacy knowledge: {sorted(duplicates)}")
+        raise ValueError(
+            f"Duplicate concept IDs in legacy knowledge: {sorted(duplicates)}"
+        )
     entries = {key: {"vector": vector} for key, vector in vectors.items()}
     return {**raw, "concepts": {**axes, **entries}}
+
+
+def _slot(raw: dict, entries: dict[str, _ShapeData]) -> Slot:
+    if (
+        not isinstance(raw, dict)
+        or "side" not in raw
+        or raw.keys()
+        - {
+            "side",
+            "shape",
+            "requires",
+            "optional",
+            "share_target",
+            "importance",
+            "weight",
+        }
+    ):
+        raise ValueError("Invalid slot definition")
+    if "shape" in raw and (
+        not isinstance(raw["shape"], str) or raw["shape"] not in entries
+    ):
+        raise ValueError("Unknown slot shape")
+    fields = dict(raw)
+    if "requires" in fields:
+        fields["requires"] = SemanticVector(fields["requires"])
+    return Slot(**fields)
 
 
 def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
@@ -163,7 +170,13 @@ def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
         raise ValueError("Expected a shape dictionary")
     hierarchy = TopologicalSorter()
     for key, entry in entries.items():
-        if not isinstance(entry, dict) or entry.keys() - {"parent", "slot_count"}:
+        if not isinstance(entry, dict) or entry.keys() - {
+            "parent",
+            "slots",
+            "result",
+            "depth",
+            "anchor",
+        }:
             raise ValueError(f"Invalid shape definition for {key}")
         hierarchy.add(key)
         if "parent" in entry:
@@ -176,7 +189,22 @@ def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
     for key in hierarchy.static_order():
         entry = entries[key]
         parent_shape = shapes[entry["parent"]] if "parent" in entry else None
-        shapes[key] = Shape(key, parent_shape, entry.get("slot_count"))
+        slots = entry.get("slots")
+        if "slots" in entry and not isinstance(slots, list):
+            raise ValueError("Expected a list of slots")
+        result = entry.get("result")
+        if isinstance(result, str) and result not in entries:
+            raise ValueError(f"Unknown result shape {result}")
+        shapes[key] = Shape(
+            key,
+            parent_shape,
+            tuple(_slot(slot, entries) for slot in slots)
+            if slots is not None
+            else None,
+            result,
+            SemanticVector(entry["anchor"]) if "anchor" in entry else None,
+            entry.get("depth", 0),
+        )
     return shapes
 
 
@@ -192,21 +220,26 @@ def _concept(key: str, entry: _ConceptData, shapes: dict[str, Shape]) -> Concept
             raise ValueError(f"Expected a single known shape for concept {key}")
         shape = shapes[name]
     return Concept(
-        key, SemanticVector(entry["vector"]),
-        description=entry.get("description", ""), specificity=entry.get("specificity"),
+        key,
+        SemanticVector(entry["vector"]),
+        description=entry.get("description", ""),
+        specificity=entry.get("specificity"),
         shape=shape,
     )
 
 
 def _vocabulary(data: _VocabularyData) -> tuple[SemanticSpace, Lexicon]:
     shapes = _shapes(data.get("shapes", {}))
-    space = SemanticSpace([
-        _concept(key, entry, shapes) for key, entry in data["concepts"].items()
-    ])
-    lexicon = Lexicon({
-        word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
-        for word, senses in data["lexicon"].items()
-    })
+    space = SemanticSpace(
+        [_concept(key, entry, shapes) for key, entry in data["concepts"].items()],
+        shapes=tuple(shapes.values()),
+    )
+    lexicon = Lexicon(
+        {
+            word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
+            for word, senses in data["lexicon"].items()
+        }
+    )
     return space, lexicon
 
 
@@ -223,8 +256,13 @@ def load_knowledge(path: str | Path) -> Knowledge:
     path = Path(path)
     raw = _read_directory(path) if path.is_dir() else _read_object(path)
     if set(raw) - {
-        "axes", "shapes", "concepts", "lexicon", "symbols", "unknown_response",
-        "temporal_patterns", "composition_projection",
+        "axes",
+        "shapes",
+        "concepts",
+        "lexicon",
+        "symbols",
+        "unknown_response",
+        "composition_projection",
     }:
         raise ValueError("Unsupported knowledge fields")
     if "axes" in raw:
@@ -236,30 +274,18 @@ def load_knowledge(path: str | Path) -> Knowledge:
         lexicon=lexicon,
         symbols=DialogueSymbols(**data["symbols"]),
         unknown_response=data["unknown_response"],
-        temporal_patterns=tuple(_pattern(item) for item in data["temporal_patterns"]),
         composition_projection=CompositionProjection(
             left={
                 axis: SemanticVector(vector)
-                for axis, vector in data.get("composition_projection", {}).get("left", {}).items()
+                for axis, vector in data.get("composition_projection", {})
+                .get("left", {})
+                .items()
             },
             right={
                 axis: SemanticVector(vector)
-                for axis, vector in data.get("composition_projection", {}).get("right", {}).items()
+                for axis, vector in data.get("composition_projection", {})
+                .get("right", {})
+                .items()
             },
         ),
-    )
-
-
-def _pattern(item: _PatternData) -> TemporalSequence:
-    if set(item) != {"id", "depth", "nodes", "edges"}:
-        raise ValueError("Cannot mix temporal schemas. Expected id, depth, nodes and edges")
-    if any(set(node) - {"vector", "weight"} for node in item["nodes"]):
-        raise ValueError("Expected node vector and optional weight")
-    if any(set(edge) != {"weight"} for edge in item["edges"]):
-        raise ValueError("Expected only weight on temporal edges")
-    return TemporalSequence(
-        item["id"], item["depth"],
-        tuple(TemporalElement(SemanticVector(node["vector"]), node.get("weight", 1.0))
-              for node in item["nodes"]),
-        tuple(TemporalLink(edge["weight"]) for edge in item["edges"]),
     )
