@@ -97,9 +97,9 @@ class LocalSemanticSpace:
         return tuple(self._indices[axis] for axis in axes)
 
     def quantized_key(self, row: _FloatMatrix, bins: int) -> tuple[int, ...]:
-        # Missing and known zero occupy distinct cells.
+        # The first active bin must remain distinct from inactive coordinates.
         return tuple(
-            -1 if np.isnan(value) else min(int(value * bins), bins - 1)
+            -1 if np.isnan(value) or value == 0 else min(int(value * bins), bins - 1)
             for value in row
         )
 
@@ -195,26 +195,16 @@ def semantic_affinities(
     relevance: _FloatMatrix | None = None,
     ancestors: Sequence[tuple[int, int]] = (),
 ) -> _FloatMatrix:
-    """Scale positive agreement on comparable axes by their coverage."""
-    # Leading dimensions batch independent comparisons without crossing pairs.
-    a, b = left[..., :, None, :], right[..., None, :, :]
+    """Specificity-weighted Dice over the union of active coordinates."""
+    a = np.where(np.isnan(left), 0.0, left)[..., :, None, :]
+    b = np.where(np.isnan(right), 0.0, right)[..., None, :, :]
     if ancestors:
         redundant = _redundant_mask(a, b, ancestors)
-        a, b = np.where(redundant, np.nan, a), np.where(redundant, np.nan, b)
-    shared = np.minimum(a, b)
-    if relevance is None:
-        relevance = np.ones(left.shape[-1])
-    common = np.nansum(shared * relevance, axis=-1)
-    mass = np.nansum(np.maximum(a, b) * relevance, axis=-1)
-    positive = np.divide(common, mass, out=np.zeros_like(common), where=mass > 0)
-    known = ~np.isnan(shared)
-    # A property known on one side only reduces shared evidence in proportion
-    # to its specificity. Never assign a zero coordinate to the other side.
-    overlap = (known * relevance).sum(axis=-1)
-    union = ((~np.isnan(a) | ~np.isnan(b)) * relevance).sum(axis=-1)
-    coverage = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
-    agreement = _agreement(a - b, known, relevance)
-    return positive * agreement * np.minimum(coverage, 1.0)
+        a, b = np.where(redundant, 0.0, a), np.where(redundant, 0.0, b)
+    weights = 1.0 if relevance is None else relevance
+    shared = (np.minimum(a, b) * weights).sum(axis=-1)
+    mass = ((a + b) * weights).sum(axis=-1)
+    return np.divide(2 * shared, mass, out=np.zeros_like(shared), where=mass > 0)
 
 
 def _agreement(delta: _FloatMatrix, known: _FloatMatrix, weights: _FloatMatrix) -> _FloatMatrix:

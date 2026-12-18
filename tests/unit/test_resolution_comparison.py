@@ -7,7 +7,7 @@ from slang.semantic import SemanticVector
 from slang.semantic._comparison_cache import _ComparisonCache
 
 
-def test_profile_comparison_retains_nonshared_axes_and_measured_conflicts() -> None:
+def test_profile_comparison_retains_nonshared_axes_and_skips_empty_levels() -> None:
     # The fine profiles share one of three axes. Their broad profiles coincide.
     profiles = {
         "a": (SemanticVector({"kind": 1, "a": 1}), SemanticVector({"root": 1})),
@@ -17,8 +17,8 @@ def test_profile_comparison_retains_nonshared_axes_and_measured_conflicts() -> N
     weights = {"kind": 1.0, "a": 1.0, "b": 1.0, "root": 0.5}
     cache = _ComparisonCache(profiles, weights, capacity=2)
     scores, details = cache.compare(("a", "a"), ("b", "opposed", "a"))
-    # Mean support across both resolutions, including the explicit zero.
-    expected = [(1 / 3 + 0.5) / 2, (0 + 0.5) / 2, (1 + 0.5) / 2]
+    # An empty fine profile adds no evidence to the broad comparison.
+    expected = [(1 / 2 + 0.5) / 2, 0.5, (1 + 0.5) / 2]
     np.testing.assert_allclose(scores * details, [expected, expected])
     assert len(cache._cache) == 2
     # Reverse the order and mix hits with misses after eviction.

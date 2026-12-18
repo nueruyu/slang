@@ -31,7 +31,7 @@ modifier reach across the cup and the relation to the kitchen.
 - A typed slot accepts its named shape or a subtype on the specified side.
   Required slots on the same side fill in order. Either-side slots can
   fill in either order. Positive required coordinates must be present and
-  positive. Explicit zero requires an observed zero.
+  positive. A zero requirement matches any inactive coordinate, including an omitted one.
 - A result shape names the type exposed to the next operation. A result
   index forwards a required argument's head and exposed shape. A slot with
   `share_target` can pass that same argument to an open predicate target.

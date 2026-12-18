@@ -14,7 +14,6 @@ class InferencePolicy:
     max_output_tokens: int = 12
     output: OutputPolicy = OutputPolicy()
     cluster_threshold: float = 0.25
-    grounding_threshold: float = 0.8
     distance_decay: float = 0.96
     feedback_iterations: int = 1
     feedback_weight: float = 0.5
@@ -45,7 +44,7 @@ class InferencePolicy:
             raise ValueError("Invalid inference resolution or limits")
         for value in (
             self.cluster_threshold,
-            self.grounding_threshold, self.distance_decay,
+            self.distance_decay,
         ):
             if not 0.0 < value <= 1.0:
                 raise ValueError("Similarity, thresholds and decay must be in (0, 1]")

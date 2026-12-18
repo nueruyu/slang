@@ -28,11 +28,11 @@ def test_lower_peak_sets_the_comparison_scale_on_each_side() -> None:
     assert index.compare("coarse", "rich").specificity == 0.5
     # The only common coordinate lies well below both individual peaks.
     fit = index.compare("other", "unrelated")
-    assert fit.agreement == 1
+    assert fit.agreement == pytest.approx(2 * 0.1 / (0.6 + 1.0))
     assert fit.specificity == pytest.approx(0.1)
 
 
-def test_conflicting_coordinate_is_not_hidden_by_one_perfect_match() -> None:
+def test_omitted_and_zero_coordinates_have_the_same_affinity() -> None:
     space = SemanticSpace([_axis("a", 0.8), _axis("b", 0.8)])
     index = Specificity(space, {
         "both": (SemanticVector({"a": 1, "b": 1}),),
@@ -40,8 +40,8 @@ def test_conflicting_coordinate_is_not_hidden_by_one_perfect_match() -> None:
         "missing": (SemanticVector({"a": 1}),),
     }, 0)
     assert index.affinity("both", "both") == 1
-    assert index.affinity("both", "opposed") == 0.5
-    assert index.affinity("both", "missing") == 1
+    assert index.affinity("both", "opposed") == index.affinity("both", "missing")
+    assert index.affinity("both", "missing") == pytest.approx(2 / 3)
 
 
 def test_projected_match_uses_its_own_peak_without_counting_ancestors_twice() -> None:
@@ -83,18 +83,18 @@ def test_generic_reference_only_shares_a_broad_property_with_a_specific_noun() -
         "it": (SemanticVector({"entity": 1}),),
         "cat": (SemanticVector({"entity": 1, "feline": 1}),),
     }, 0)
-    assert index.affinity("it", "cat") == 1
+    assert index.affinity("it", "cat") == pytest.approx(2 * 0.1 / 1.1)
     assert index.compare("it", "cat").specificity == 0.1
     assert index.compare("cat", "cat").specificity == 0.5
 
 
-def test_broad_coincidence_cannot_override_a_finer_conflict() -> None:
+def test_disjoint_sparse_profiles_can_share_a_broader_coordinate() -> None:
     space = SemanticSpace([_axis("fine", 1), _axis("broad", 0.5), _axis("other", 1)])
     index = Specificity(space, {
         "left": (SemanticVector({"fine": 1}), SemanticVector({"broad": 1})),
         "right": (SemanticVector({"fine": 0, "other": 1}), SemanticVector({"broad": 1})),
     }, 1)
-    assert index.affinity("left", "right") == 0
+    assert index.affinity("left", "right") == 1
 
 
 def test_child_is_deeper_than_every_parent_even_with_a_shortcut() -> None:
@@ -156,11 +156,11 @@ def test_shared_descendants_only_remove_matching_ancestors_per_pair() -> None:
     rows = [full, parent, conflict, SemanticVector({"root": 1, "other": 1})]
     scores, details = compare_vectors(rows, [full], index.weights)
     assert index.information(full) == pytest.approx(0.8)
-    assert details[:, 0] == pytest.approx([0.8, 0.2, 0.6, 0.2])
+    assert details[:, 0] == pytest.approx([0.8, 0.2, 0.8, 0.2])
     assert scores[0, 0] == 1
-    assert scores[1, 0] == pytest.approx(0.2)
+    assert scores[1, 0] == pytest.approx(2 * 0.2 / 1.2)
     assert 0 < scores[2, 0] < 1
-    assert scores[3, 0] == pytest.approx(0.2 / 1.6)
+    assert scores[3, 0] == pytest.approx(2 * 0.2 / 1.8)
 
     # A second descendant can imply the same ancestor. Missing properties
     # still count in the denominator after removing the redundant request.

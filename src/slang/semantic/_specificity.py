@@ -3,7 +3,7 @@ from graphlib import TopologicalSorter
 from math import sqrt
 
 from ._comparison_cache import _ComparisonCache
-from ._comparisons import _Matrix
+from ._comparisons import _Matrix, compare_vectors
 from ._fit import SemanticFit
 from ._hierarchy import _HierarchyWeights, redundant_axes
 from ._space import SemanticSpace
@@ -39,7 +39,7 @@ class Specificity:
             key: lexical[key] + vectors[1:levels + 1] for key, vectors in projections.items()
         }, self.weights)
         self._properties = {
-            key: tuple((v.coordinates, self._peak(v)) for v in vectors[:levels + 1])
+            key: tuple((v.sparse().coordinates, self._peak(v)) for v in vectors[:levels + 1])
             for key, vectors in projections.items()
         }
         # Identity participates in comparison without a cycle in the stored graph.
@@ -65,7 +65,7 @@ class Specificity:
         while i < len(first) and j < len(second):
             a, x = first[i]
             b, y = second[j]
-            comparable = any(a[k] or b[k] for k in a.keys() & b.keys())
+            comparable = not a.keys().isdisjoint(b)
             if not comparable and x > y and i + 1 < len(first) and abs(first[i + 1][1] - y) < x - y:
                 i += 1
                 continue
@@ -78,17 +78,14 @@ class Specificity:
                 break
         else:
             return SemanticVector({}), SemanticVector({})
-        axes = {k for k in a.keys() & b.keys() if a[k] or b[k]}
-
-        shared = axes - redundant_axes(a, b, self.weights)
-        return (
-            SemanticVector({k: a[k] for k in shared}),
-            SemanticVector({k: b[k] for k in shared}),
-        )
+        return SemanticVector(a), SemanticVector(b)
 
     def compare(self, left: str, right: str) -> SemanticFit:
         a, b = self._overlap(left, right)
-        return SemanticFit.compare(a, b, self.weights)
+        if not a.coordinates or not b.coordinates:
+            return SemanticFit(None, 0)
+        scores, details = compare_vectors([a], [b], self.weights)
+        return SemanticFit(scores.item(), 1.0, details.item())
 
     def compare_lexical(
         self, left: Sequence[str], right: Sequence[str],

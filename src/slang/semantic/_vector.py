@@ -17,6 +17,12 @@ class SemanticVector:
                 raise ValueError(f"Invalid semantic coordinate: {axis}={value}")
         object.__setattr__(self, "coordinates", MappingProxyType(coordinates))
 
+    def sparse(self) -> "SemanticVector":
+        """Canonical concept coordinates. A request may still specify a zero target."""
+        if 0.0 not in self.coordinates.values():
+            return self
+        return SemanticVector({key: value for key, value in self.coordinates.items() if value})
+
     @classmethod
     def weighted_mean(cls, parts: Iterable[tuple["SemanticVector", float]]) -> "SemanticVector":
         """Each axis receives only the importance of constituents defining it."""
@@ -48,3 +54,4 @@ class SemanticVector:
             else 1.0
             for axis in axes
         }
+
