@@ -12,6 +12,7 @@ from .memory import DialogueSymbols, Knowledge
 class _ConceptData(TypedDict):
     description: NotRequired[str]
     specificity: NotRequired[float]
+    slot_count: NotRequired[int]
     vector: dict[str, float]
 
 
@@ -139,11 +140,12 @@ def _combine_legacy_concepts(raw: dict[str, object]) -> dict[str, object]:
 def _concept(key: str, entry: _ConceptData) -> Concept:
     if not isinstance(entry, dict) or not isinstance(entry.get("vector"), dict):
         raise ValueError(f"Expected a vector for concept {key}")
-    if entry.keys() - {"vector", "description", "specificity"}:
+    if entry.keys() - {"vector", "description", "specificity", "slot_count"}:
         raise ValueError(f"Unsupported fields for concept {key}")
     return Concept(
         key, SemanticVector(entry["vector"]),
         description=entry.get("description", ""), specificity=entry.get("specificity"),
+        slot_count=entry.get("slot_count", 0),
     )
 
 

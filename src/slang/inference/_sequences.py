@@ -90,6 +90,13 @@ class _SequenceIndex:
             (sense,) = context[pos]
             node = pattern.elements[index]
             target = actual.fit if actual else SemanticFit(None, 0)
+            # Record each complete occurrence once, at its final node.
+            connects = bool(
+                index == len(pattern.elements) - 1
+                and not path.missing
+                and target.score
+                and all(o.fit.score for o in path.observations)
+            )
             evidence.interpretations.append(
                 InterpretationTrace(
                     pos,
@@ -107,15 +114,10 @@ class _SequenceIndex:
                     node.importance,
                     tuple(o.position for o in path.observations),
                     fit.completeness,
+                    connects=connects,
                 )
             )
-            # Record each complete occurrence once, at its final node.
-            if (
-                index == len(pattern.elements) - 1
-                and not path.missing
-                and target.score
-                and all(o.fit.score for o in path.observations)
-            ):
+            if connects:
                 graph.connect(path.positions, fit.support * target.score * sense.prior)
         evidence.matches.update(_observed_matches(evidence.interpretations))
         lengths = PathLengths.from_connections(graph)
