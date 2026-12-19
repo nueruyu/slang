@@ -86,7 +86,11 @@ def test_repeated_requirements_keep_the_trace_without_multiplying_the_same_fact(
             )
             >= 2
         )
-        assert r.score == pytest.approx(0.5)
+        if r.conflicts:
+            assert not r.viable and r.score == 0
+        else:
+            assert r.score == pytest.approx(0.5)
+    assert any(r.viable for r in readings)
 
 
 def test_requirement_selects_source_independently_of_operation_kind(engine):

@@ -52,9 +52,7 @@ class Operation:
         if self.compare_on is not None and self.kind != "redirect":
             raise ValueError("Expected a relation with two operands")
         if self.kind == "compose" and (
-            self.target != shape.result
-            or self.role is not None
-            or self.operand is not None
+            self.target != shape.result or self.role is not None or self.operand is not None
         ):
             raise ValueError(
                 "Composition must return its modified target and supply its own value"

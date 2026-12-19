@@ -78,7 +78,7 @@
     }
   },
   "color": {
-    "kind": "assign",
+    "kind": "compose",
     "target": 0,
     "attribute": "color_value",
     "requires": {
@@ -86,7 +86,7 @@
     }
   },
   "attribute": {
-    "kind": "assign",
+    "kind": "compose",
     "target": 0,
     "attribute": "attribute",
     "requires": {
@@ -94,7 +94,7 @@
     }
   },
   "brightness": {
-    "kind": "assign",
+    "kind": "compose",
     "target": 0,
     "attribute": "brightness",
     "requires": {
@@ -102,7 +102,7 @@
     }
   },
   "material": {
-    "kind": "assign",
+    "kind": "compose",
     "target": 0,
     "attribute": "material",
     "requires": {
@@ -119,7 +119,7 @@
     "operand": 1
   },
   "weight": {
-    "kind": "assign",
+    "kind": "compose",
     "target": 0,
     "attribute": "weight",
     "requires": {

@@ -2,6 +2,7 @@ import pytest
 
 from slang import Engine, load_knowledge
 from slang.inference import Effect
+from slang.semantic import Composition
 
 
 @pytest.fixture(scope="module")
@@ -26,11 +27,10 @@ def test_complete_but_unsupported_operations(engine, text):
 def test_read_only_composition_preserves_both_scopes(engine):
     readings = engine.interpret("red cup at kitchen")
     assert len(readings) == 2
-    for reading in readings:
-        assert set(reading.effects) == {
-            Effect("assign", "cup", "color_value", "red"),
-            Effect("assign", "cup", "location", "kitchen"),
-        }
+    (viable,) = (r for r in readings if r.viable)
+    subject = Composition("cup").modified("color_value", "red")
+    assert viable.effects == (Effect("assign", subject, "location", "kitchen"),)
+    assert any(r.conflicts for r in readings)
     assert engine.memory.state(engine.knowledge).heap.read("cup", "location") is None
 
 
@@ -77,7 +77,10 @@ def test_consensus_is_committed_without_crossing_alternatives():
     result = engine.interact("red cup at bank")
     state = engine.memory.state(engine.knowledge)
     assert result.execution.unresolved
-    assert state.heap.read("cup", "color_value") == "red"
+    (subject,) = state.heap.instances("cup")
+    assert state.heap.read(subject, "color_value") == "red"
+    assert state.heap.read(subject, "location") is None
+    assert state.heap.read("cup", "color_value") is None
     assert state.heap.read("cup", "location") is None
     assert len(state.pending[0]) == 2
     assert engine.interact("cup where?").output == "unknown"

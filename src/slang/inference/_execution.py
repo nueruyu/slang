@@ -9,6 +9,7 @@ from slang.scoring import compatible_readings
 from slang.semantic import combine_values
 
 from ._operations import Effect, Interpretation
+from ._references import bind_writes, requests_for
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,8 @@ def execute(
     if question or any(e.kind == "read" for r in readings for e in r.effects):
         return Execution(readings, query=True, answer=_query(state, viable))
 
+    if not any(r.effects for r in viable):
+        return Execution(readings, unresolved=len({r.expression for r in viable}) > 1)
     with state.heap.temporary():
         return _update(state, readings, viable)
 
@@ -44,39 +47,56 @@ def execute(
 def _query(state: State, readings: list[Interpretation]) -> Address | None:
     requests = []
     for reading in readings:
-        reads = {e.key for e in reading.effects if e.kind == "read"}
+        reads = {e for e in reading.effects if e.kind == "read"}
         if len(reads) != 1:
             return None
         conditions = tuple(e for e in reading.effects if e.kind != "read")
-        requests.append((reads.pop(), conditions))
+        requests.extend(requests_for(state.heap, reads.pop(), conditions))
     keys = {key for key, _ in requests}
     if len({axis for _, axis in keys}) != 1:
         return None
     if not any(conditions for _, conditions in requests):
         return state.resolve(keys)
-
-    return state.resolve_filtered(
-        [
-            (key, frozenset((e.key, e.value) for e in conditions))
-            for key, conditions in requests
-            if all(e.kind == "assign" and e.value is not None for e in conditions)
-        ]
-    )
+    return state.resolve_filtered(requests)
 
 
 def _update(
     state: State, readings: tuple[Interpretation, ...], viable: list[Interpretation]
 ) -> Execution:
-    inputs = {e.key for r in viable for e in r.effects if e.kind != "assign"}
+    # Bind all bare targets against the same pre-turn set of addresses.
+    bare = {}
+    for r in viable:
+        for effect in r.effects:
+            target = effect.target
+            if isinstance(target, str):
+                instances = state.heap.instances(target)
+                if not instances or state.heap.has_facts(target):
+                    bare[target] = target
+                else:
+                    bare[target] = (
+                        instances[0]
+                        if len(instances) == 1 and state.heap.has_facts(instances[0])
+                        else None
+                    )
+    plans = []
+    for r in viable:
+        plan = bind_writes(state.heap, r.effects, bare)
+        if plan is None:
+            return Execution(readings, unresolved=True)
+        plans.append((r, *plan))
+    inputs = {e.key for _, effects, _ in plans for e in effects if e.kind != "assign"}
     snapshots = state.snapshots(inputs, correlated=True)
     derived = {}
     branches = []
     changed = False
     for before, prior in snapshots.items():
-        for r in viable:
-            patch = _evaluate(state, dict(before), r.effects, derived)
-            if patch is None:
+        for r, effects, initial in plans:
+            snapshot = dict(before)
+            snapshot.update(initial)
+            writes = _evaluate(state, snapshot, effects, derived)
+            if writes is None:
                 return Execution(readings, unresolved=True)
+            patch = dict(initial) | writes
             changed |= bool(patch)
             # Only pending inputs need to be published again as a correlated group.
             if len(snapshots) > 1:
