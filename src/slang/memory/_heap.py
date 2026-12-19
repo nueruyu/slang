@@ -33,6 +33,12 @@ class ConceptHeap:
     def read(self, subject: Address, attribute: Address) -> Address | None:
         return self._edges.get(subject, {}).get(attribute)
 
+    def is_temporary(self, address: Address) -> bool:
+        return self._temporary is not None and address in self._temporary
+
+    def has_facts(self, address: Address) -> bool:
+        return bool(self._edges.get(address))
+
     def allocate(self, meaning: SemanticVector) -> int:
         if self._temporary is None:
             raise RuntimeError("Allocate inside a temporary scope")
