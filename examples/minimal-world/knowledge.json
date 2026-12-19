@@ -152,29 +152,19 @@
       }
     },
     "move": {
-      "vector": {
-        "spatial_change": 1
-      }
+      "vector": {}
     },
     "from": {
-      "vector": {
-        "origin": 1
-      }
+      "vector": {}
     },
     "to": {
-      "vector": {
-        "destination": 1
-      }
+      "vector": {}
     },
     "at": {
-      "vector": {
-        "current_location": 1
-      }
+      "vector": {}
     },
     "where": {
-      "vector": {
-        "location_query": 1
-      }
+      "vector": {}
     },
     "unknown": {
       "vector": {
@@ -361,7 +351,8 @@
       "shape": "noun"
     },
     "route": {
-      "shape": "phrase_group"
+      "shape": "phrase_group",
+      "implicit": true
     }
   },
   "operations": {

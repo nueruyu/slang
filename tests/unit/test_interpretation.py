@@ -67,3 +67,46 @@ def test_pending_support_stays_with_the_compared_subject(engine):
         (support,) = group[patch]
         assert support.score == pytest.approx(0.5)
         assert support.affinities == pytest.approx((affinity,))
+
+
+@pytest.mark.parametrize(
+    "text", ["cup belongs in garden", "red cup at garden", "red red cup at garden"]
+)
+def test_repeated_requirements_keep_the_trace_without_multiplying_the_same_fact(
+    engine, text
+):
+    space = modified_space(engine, {"cup": {"physical_object": 0.5, "artifact": 0}})
+    readings = [interpret(f, space) for f in engine.compose(text) if f.complete]
+    assert readings
+    for r in readings:
+        assert (
+            sum(
+                q.concept == "cup" and q.axis == "physical_object"
+                for q in r.requirements
+            )
+            >= 2
+        )
+        assert r.score == pytest.approx(0.5)
+
+
+def test_requirement_selects_source_independently_of_operation_kind(engine):
+    (formation,) = engine.compose("cup color red")
+    op = formation.source.binding.operation
+    assert op.requires_source == ((1, "color_value"),)
+    assert interpret(formation, engine.knowledge.space).score > 0
+    use_head = replace(op, requires=op.requires_source, requires_source=())
+    binding = replace(formation.source.binding, operation=use_head)
+    changed = replace(formation, source=replace(formation.source, binding=binding))
+    assert interpret(changed, engine.knowledge.space).score == 0
+
+
+def test_positive_support_survives_floating_point_underflow(engine):
+    space = modified_space(
+        engine, {"cup": {"movable": 1e-170}, "dog": {"movable": 1e-170}}
+    )
+    (formation,) = engine.compose("dog moves cup to kitchen")
+    reading = interpret(formation, space)
+    assert reading.score == 0 and reading.viable
+    state = State(ConceptHeap(space.concepts))
+    execute(state, (reading,))
+    assert state.resolve({("cup", "location")}) == "kitchen"

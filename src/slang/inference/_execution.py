@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from slang.memory import Address, Attribute, Evidence, Patch, State
 from slang.scoring import compatible_readings
-from slang.semantic import SemanticVector, combine_values
+from slang.semantic import combine_values
 
 from ._operations import Effect, Interpretation
 
@@ -21,7 +21,7 @@ class Execution:
 def execute(
     state: State, readings: tuple[Interpretation, ...], *, question: bool = False
 ) -> Execution:
-    viable = [r for r in readings if r.score > 0]
+    viable = [r for r in readings if r.viable]
     supported = compatible_readings(
         [tuple(c.affinity for c in r.comparisons) for r in viable]
     )
@@ -32,62 +32,98 @@ def execute(
         return Execution(readings, query=True, answer=_query(state, viable))
 
     with state.heap.temporary():
-        derived = {}
-        options = [_evaluate(state, r.effects, derived) for r in viable]
-        evidence = (
-            Evidence(r.score, tuple(c.affinity for c in r.comparisons)) for r in viable
-        )
-        changes = state.publish(options, evidence=evidence)
-        return Execution(
-            readings, changes, unresolved=any(p != options[0] for p in options)
-        )
+        return _update(state, readings, viable)
 
 
 def _query(state: State, readings: list[Interpretation]) -> Address | None:
-    keys = set()
+    requests = []
     for reading in readings:
-        reads = {(e.target, e.attribute) for e in reading.effects if e.kind == "read"}
+        reads = {e.key for e in reading.effects if e.kind == "read"}
         if len(reads) != 1:
             return None
-        conditions = [e for e in reading.effects if e.kind != "read"]
-        if all(
-            e.kind == "assign"
-            and e.value is not None
-            and state.resolve({(e.target, e.attribute)}) == e.value
-            for e in conditions
-        ):
-            keys.update(reads)
+        conditions = tuple(e for e in reading.effects if e.kind != "read")
+        requests.append((reads.pop(), conditions))
+    keys = {key for key, _ in requests}
     if len({axis for _, axis in keys}) != 1:
         return None
-    return state.resolve(keys)
+    if not any(conditions for _, conditions in requests):
+        return state.resolve(keys)
+
+    keys.update(e.key for _, conditions in requests for e in conditions)
+    answers = set()
+    for branch in state.snapshots(keys):
+        values = dict(branch)
+        matches = {
+            state.heap.positive(values[key])
+            for key, conditions in requests
+            if all(
+                e.kind == "assign" and e.value is not None and values[e.key] == e.value
+                for e in conditions
+            )
+        }
+        matches.discard(None)
+        if len(matches) != 1:
+            return None
+        answers.update(matches)
+    return answers.pop() if len(answers) == 1 else None
+
+
+def _update(
+    state: State, readings: tuple[Interpretation, ...], viable: list[Interpretation]
+) -> Execution:
+    inputs = {e.key for r in viable for e in r.effects if e.kind != "assign"}
+    snapshots = state.snapshots(inputs, correlated=True)
+    derived = {}
+    branches = []
+    changed = False
+    for before, prior in snapshots.items():
+        for r in viable:
+            patch = _evaluate(state, dict(before), r.effects, derived)
+            if patch is None:
+                return Execution(readings, unresolved=True)
+            changed |= bool(patch)
+            # Only pending inputs need to be published again as a correlated group.
+            if len(snapshots) > 1:
+                patch = dict(before) | patch
+            support = Evidence(r.score, tuple(c.affinity for c in r.comparisons))
+            branches.append((frozenset(patch.items()), prior | {support}))
+    if not changed:
+        return Execution(readings)
+    changes = state.publish_branches(branches)
+    return Execution(readings, changes, unresolved=len({p for p, _ in branches}) > 1)
 
 
 def _evaluate(
-    state: State, effects: tuple[Effect, ...], derived: dict
-) -> dict[Attribute, Address | None]:
+    state: State,
+    before: dict[Attribute, Address | None],
+    effects: tuple[Effect, ...],
+    derived: dict,
+) -> dict[Attribute, Address | None] | None:
     patch: dict[Attribute, Address | None] = {}
     heap = state.heap
     for effect in effects:
-        key = (effect.target, effect.attribute)
+        key = effect.key
         if effect.kind == "assign":
             patch[key] = effect.value
             continue
-        current = patch[key] if key in patch else state.resolve({key})
+        current = before[key]
         if effect.kind == "negate":
-            assert effect.exclusion and effect.value
+            if effect.exclusion is None or effect.value is None:
+                return None
+            if heap.positive(current) is not None and current != effect.value:
+                continue
             if (
-                current is None
-                or current == effect.value
-                or heap.read(current, effect.exclusion) is not None
+                current is not None
+                and heap.read(current, effect.exclusion) == effect.value
             ):
-                if effect not in derived:
-                    derived[effect] = heap.derive(
-                        SemanticVector({}), {effect.exclusion: effect.value}
-                    )
-                patch[key] = derived[effect]
+                continue
+            if effect not in derived:
+                derived[effect] = heap.exclude(effect.exclusion, effect.value)
+            patch[key] = derived[effect]
             continue
+        current = heap.positive(current)
         if current is None or effect.value is None:
-            continue
+            return None
         operation = (effect.kind, current, effect.value)
         if operation not in derived:
             value = combine_values(

@@ -15,6 +15,7 @@ class ConceptHeap:
         self._static = vocabulary
         self._dynamic: dict[int, SemanticVector] = {}
         self._edges: dict[Address, dict[Address, Address]] = {}
+        self._exclusions: set[int] = set()
         self._next = 0
         self._temporary: set[int] | None = None
 
@@ -43,6 +44,20 @@ class ConceptHeap:
         self._edges[address] = dict(edges)
         return address
 
+    def exclude(self, role: Address, value: Address) -> int:
+        address = self.derive(SemanticVector({}), {role: value})
+        self._exclusions.add(address)
+        return address
+
+    def positive(self, address: Address | None) -> Address | None:
+        """An exclusion constrains a value but cannot supply it."""
+        return None if address in self._exclusions else address
+
+    def _discard(self, address: int) -> None:
+        del self._dynamic[address]
+        self._edges.pop(address, None)
+        self._exclusions.discard(address)
+
     @contextmanager
     def temporary(self) -> Iterator[None]:
         if self._temporary is not None:
@@ -52,8 +67,7 @@ class ConceptHeap:
             yield
         finally:
             for address in self._temporary:
-                del self._dynamic[address]
-                self._edges.pop(address, None)
+                self._discard(address)
             self._temporary = None
 
     def commit(
@@ -95,5 +109,4 @@ class ConceptHeap:
             self._temporary.difference_update(live)
             live.update(self._temporary)
         for address in self._dynamic.keys() - live:
-            del self._dynamic[address]
-            self._edges.pop(address, None)
+            self._discard(address)

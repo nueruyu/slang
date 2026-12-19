@@ -39,12 +39,17 @@ class State:
         evidence: Iterable[Evidence] | None = None,
     ) -> Patch:
         patches = [frozenset(p.items()) for p in updates]
-        if not patches:
-            raise ValueError("Missing interpretations")
         support = (
             [() for _ in patches] if evidence is None else [(e,) for e in evidence]
         )
-        options = _group(zip(patches, support, strict=True))
+        return self.publish_branches(zip(patches, support, strict=True))
+
+    def publish_branches(
+        self, branches: Iterable[tuple[Patch, Iterable[Evidence]]]
+    ) -> Patch:
+        options = _group(branches)
+        if not options:
+            raise ValueError("Missing interpretations")
         common = frozenset.intersection(*options)
         overwritten = set.intersection(*(set(dict(option)) for option in options))
         changes = dict(common)
@@ -77,6 +82,34 @@ class State:
         self.pending = tuple(groups)
         return frozenset(changes.items())
 
+    def snapshots(
+        self, keys: set[Attribute], *, correlated: bool = False
+    ) -> Alternatives:
+        """Project histories onto the requested attributes, merging equal states.
+
+        Read-modify-write operations also need co-occurring attributes: writing
+        back only the computed value would detach it from the original branch.
+        """
+        if not keys:
+            return {frozenset(): frozenset()}
+        if correlated:
+            keys = _connected(keys, self.pending)
+        initial = frozenset((k, self.heap.read(*k)) for k in keys)
+        states: Alternatives = {initial: frozenset()}
+        for group in self.pending:
+            projected = _group(
+                (frozenset((k, v) for k, v in branch if k in keys), support)
+                for branch, support in group.items()
+            )
+            if not any(projected):
+                continue
+            states = _group(
+                (frozenset((dict(before) | dict(update)).items()), prior | support)
+                for before, prior in states.items()
+                for update, support in projected.items()
+            )
+        return states
+
     def resolve(self, keys: set[Attribute]) -> Address | None:
         """Require one value and at least one witness in every possible history."""
         # Every surviving write is possible: later groups that always replace
@@ -89,7 +122,7 @@ class State:
             for k, v in branch
             if k in keys
         )
-        values.discard(None)
+        values = {v for v in values if self.heap.positive(v) is not None}
         if len(values) != 1:
             return None
 
@@ -101,10 +134,33 @@ class State:
                 needed.difference(patch)
                 for patch in map(dict, group)
                 for needed in missing
-                if not any(patch.get(k) is not None for k in needed)
+                if not any(self.heap.positive(patch.get(k)) is not None for k in needed)
             }
             if not missing:
                 break
-        if any(all(self.heap.read(*k) is None for k in needed) for needed in missing):
+        if any(
+            all(self.heap.positive(self.heap.read(*k)) is None for k in needed)
+            for needed in missing
+        ):
             return None
         return values.pop()
+
+
+def _connected(
+    keys: set[Attribute], groups: tuple[Alternatives, ...]
+) -> set[Attribute]:
+    neighbors = defaultdict(set)
+    for group in groups:
+        attributes = {k for patch in group for k, _ in patch}
+        if attributes:
+            first = next(iter(attributes))
+            neighbors[first].update(attributes)
+            for k in attributes:
+                neighbors[k].add(first)
+    result = set(keys)
+    todo = list(keys)
+    while todo:
+        new = neighbors[todo.pop()] - result
+        result.update(new)
+        todo.extend(new)
+    return result

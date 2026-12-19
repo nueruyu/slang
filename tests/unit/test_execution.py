@@ -53,3 +53,68 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
         assert not result.committed
         assert state.pending is before
         assert state.heap.read(*other) is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"), [("add", (0.8, 0.4)), ("subtract", (0.4, 0.0))]
+)
+def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expected):
+    from slang.memory import Evidence
+
+    label = ("item", "exclude")
+    weak, strong = Evidence(0.2, ()), Evidence(0.8, ())
+    state.publish(
+        [{KEY: "initial", label: "delta"}, {KEY: "delta", label: "initial"}],
+        evidence=[weak, strong],
+    )
+    result = execute(state, (reading(Effect(kind, *KEY, "delta")),))
+    assert result.unresolved
+    (group,) = state.pending
+    assert len(group) == 2
+    for branch, support in group.items():
+        values = dict(branch)
+        index = 0 if values[label] == "delta" else 1
+        assert (weak, strong)[index] in support
+        vector = state.heap.meaning(values[KEY])
+        assert vector.coordinates.get("property", 0) == pytest.approx(expected[index])
+
+
+def test_missing_operand_abstains_without_applying_other_effects(state):
+    state.publish([{KEY: "delta"}, {KEY: None}])
+    before = state.pending
+    other = ("item", "exclude")
+    result = execute(
+        state,
+        (reading(Effect("assign", *other, "delta"), Effect("add", *KEY, "initial")),),
+    )
+    assert result.unresolved and not result.committed
+    assert state.pending is before
+    assert state.heap.read(*other) is None
+
+
+def test_exclusion_is_not_a_positive_answer_or_arithmetic_operand(state):
+    exclusion = reading(Effect("negate", *KEY, "initial", "exclude"))
+    execute(state, (exclusion,))
+    negative = state.heap.read(*KEY)
+    assert state.heap.read(negative, "exclude") == "initial"
+    assert state.resolve({KEY}) is None
+    assert not execute(state, (exclusion,)).committed
+    assert execute(state, (reading(Effect("add", *KEY, "delta")),)).unresolved
+    assert state.heap.read(*KEY) == negative
+
+
+@pytest.mark.parametrize("kind", ["negate", "subtract"])
+def test_equivalent_operations_share_the_same_derived_reference(state, kind):
+    r = reading(Effect(kind, *KEY, "initial", "exclude"))
+    assert not execute(state, (r, r)).unresolved
+    assert not state.pending
+
+
+def test_distinct_questions_do_not_share_a_partial_answer(state):
+    first = Effect("read", *KEY)
+    other = Effect("read", "item", "exclude")
+    assert execute(state, (reading(first), reading(other))).answer is None
+    assert (
+        execute(state, (reading(first, Effect("read", "delta", "property")),)).answer
+        is None
+    )

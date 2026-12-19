@@ -73,7 +73,7 @@
   "color_link": {
     "kind": "apply",
     "operand": 1,
-    "requires": {
+    "requires_source": {
       "1": "color_value"
     }
   },
@@ -117,5 +117,13 @@
   "apply_predicate": {
     "kind": "apply",
     "operand": 1
+  },
+  "weight": {
+    "kind": "assign",
+    "target": 0,
+    "attribute": "weight",
+    "requires": {
+      "0": "physical_object"
+    }
   }
 }

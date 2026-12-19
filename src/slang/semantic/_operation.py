@@ -14,6 +14,7 @@ class Operation:
     role: str | None = None
     compare_on: str | None = None
     requires: tuple[tuple[int, str], ...] = ()
+    requires_source: tuple[tuple[int, str], ...] = ()
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
         binary = {"assign", "add", "subtract"}
@@ -32,16 +33,23 @@ class Operation:
             raise ValueError("Missing role")
         if self.compare_on is not None and self.kind != "redirect":
             raise ValueError("Expected a relation with two operands")
-        for index in (self.target, self.operand, *(i for i, _ in self.requires)):
+        requirements = self.requires + self.requires_source
+        for index in (self.target, self.operand, *(i for i, _ in requirements)):
             if index is not None and (
                 type(index) is not int or not 0 <= index < shape.slot_count
             ):
                 raise ValueError("Invalid operation slot")
+        if self.kind in {"apply", "redirect", "negate"}:
+            predicates = {i for i, slot in enumerate(shape.slots) if slot.share_target}
+            if predicates and self.operand not in predicates:
+                raise ValueError(
+                    "Predicate operation must select a shared predicate slot"
+                )
         for axis in (
             self.attribute,
             self.role,
             self.compare_on,
-            *(a for _, a in self.requires),
+            *(a for _, a in requirements),
         ):
             if axis is not None and axis not in axes:
                 raise ValueError(f"Unknown operation axis {axis}")
@@ -51,3 +59,10 @@ class Operation:
 class Binding:
     shape: Shape = Shape("default")
     operation: Operation | None = None
+    implicit: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.implicit) is not bool:
+            raise ValueError("Expected a boolean implicit flag")
+        if self.implicit and not self.shape.slots:
+            raise ValueError("An implicit binding needs a slot")

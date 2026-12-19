@@ -48,3 +48,19 @@ def test_specificity_changes_the_relative_weight_of_branch_features():
         Concept("b", SemanticVector({"shared":1,"extra":1})),
     ])
     assert branch_affinity(space,"a","b","root")==0.4
+
+
+def test_branch_includes_root_and_indirect_descendants():
+    from slang.semantic import branch_affinity
+
+    space = SemanticSpace(
+        [
+            Concept("root", SemanticVector({})),
+            Concept("child", SemanticVector({"root": 1})),
+            Concept("leaf", SemanticVector({"child": 1})),
+            Concept("direct", SemanticVector({"root": 1})),
+            Concept("indirect", SemanticVector({"leaf": 1})),
+        ]
+    )
+    for key in ("direct", "indirect"):
+        assert branch_affinity(space, key, key, "root") == 1.0

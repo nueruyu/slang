@@ -19,8 +19,10 @@ class Knowledge:
     @cached_property
     def implicit_bindings(self) -> Mapping[str, tuple[tuple[str, int], ...]]:
         index = defaultdict(list)
-        for key in self.bindings.keys() - self.lexicon.concept_ids:
-            slots = self.bindings[key].shape.slots
+        for key, binding in self.bindings.items():
+            if not binding.implicit:
+                continue
+            slots = binding.shape.slots
             for i, slot in enumerate(slots):
                 if slot not in slots[:i]:
                     index[slot.shape].append((key, i))
