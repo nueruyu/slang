@@ -1,36 +1,20 @@
 """Publish common writes and retain correlated alternatives by turn."""
 
-from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from types import MappingProxyType
-from typing import TypeAlias
 
+from ._conditions import _resolve_filtered
 from ._heap import Address, Attribute, ConceptHeap
-
-Patch: TypeAlias = frozenset[tuple[Attribute, Address | None]]
-
-
-@dataclass(frozen=True)
-class Evidence:
-    score: float
-    affinities: tuple[float, ...]
-
-
-Alternatives: TypeAlias = Mapping[Patch, frozenset[Evidence]]
-
-
-def _group(options: Iterable[tuple[Patch, Iterable[Evidence]]]) -> Alternatives:
-    grouped = defaultdict(set)
-    for branch, support in options:
-        grouped[branch].update(support)
-    return MappingProxyType({p: frozenset(s) for p, s in grouped.items()})
+from ._pending import Alternatives, Evidence, Patch, _group, _Pending
 
 
 class State:
     def __init__(self, heap: ConceptHeap):
         self.heap = heap
-        self.pending: tuple[Alternatives, ...] = ()
+        self._pending = _Pending()
+
+    @property
+    def pending(self) -> tuple[Alternatives, ...]:
+        return self._pending.groups
 
     def publish(
         self,
@@ -57,29 +41,12 @@ class State:
             if self.heap.read(*key) is not None:
                 changes[key] = None
 
-        groups = []
-        for group in self.pending:
-            if not overwritten:
-                groups.append(group)
-                continue
-            remaining = _group(
-                (frozenset((k, v) for k, v in branch if k not in overwritten), scores)
-                for branch, scores in group.items()
-            )
-            if any(remaining):
-                groups.append(remaining)
-        if len(options) > 1:
-            groups.append(_group((p - common, s) for p, s in options.items()))
-        roots = (
-            ref
-            for group in groups
-            for patch in group
-            for key, value in patch
-            for ref in (*key, value)
-            if ref is not None
+        new = (
+            _group((p - common, s) for p, s in options.items())
+            if len(options) > 1
+            else None
         )
-        self.heap.commit(changes, roots)
-        self.pending = tuple(groups)
+        self._pending.commit(self.heap, changes, overwritten, new)
         return frozenset(changes.items())
 
     def snapshots(
@@ -93,10 +60,10 @@ class State:
         if not keys:
             return {frozenset(): frozenset()}
         if correlated:
-            keys = _connected(keys, self.pending)
+            keys = self._pending.connected(keys)
         initial = frozenset((k, self.heap.read(*k)) for k in keys)
         states: Alternatives = {initial: frozenset()}
-        for group in self.pending:
+        for group in self._pending.relevant(keys):
             projected = _group(
                 (frozenset((k, v) for k, v in branch if k in keys), support)
                 for branch, support in group.items()
@@ -110,17 +77,23 @@ class State:
             )
         return states
 
+    def resolve_filtered(
+        self, requests: list[tuple[Attribute, Patch]]
+    ) -> Address | None:
+        keys = {k for k, _ in requests}
+        keys.update(k for _, conditions in requests for k, _ in conditions)
+        return _resolve_filtered(
+            self.heap, requests, self._pending.relevant(keys), keys
+        )
+
     def resolve(self, keys: set[Attribute]) -> Address | None:
         """Require one value and at least one witness in every possible history."""
         # Every surviving write is possible: later groups that always replace
         # its key have already removed it during publication.
+        groups = self._pending.relevant(keys)
         values = {self.heap.read(*key) for key in keys}
         values.update(
-            v
-            for group in self.pending
-            for branch in group
-            for k, v in branch
-            if k in keys
+            v for group in groups for branch in group for k, v in branch if k in keys
         )
         values = {v for v in values if self.heap.positive(v) is not None}
         if len(values) != 1:
@@ -129,7 +102,7 @@ class State:
         # Search backwards for a history with no witness. A clear masks an
         # earlier value. Merge histories needing the same subset of keys.
         missing = {frozenset(keys)}
-        for group in reversed(self.pending):
+        for group in reversed(groups):
             missing = {
                 needed.difference(patch)
                 for patch in map(dict, group)
@@ -144,23 +117,3 @@ class State:
         ):
             return None
         return values.pop()
-
-
-def _connected(
-    keys: set[Attribute], groups: tuple[Alternatives, ...]
-) -> set[Attribute]:
-    neighbors = defaultdict(set)
-    for group in groups:
-        attributes = {k for patch in group for k, _ in patch}
-        if attributes:
-            first = next(iter(attributes))
-            neighbors[first].update(attributes)
-            for k in attributes:
-                neighbors[k].add(first)
-    result = set(keys)
-    todo = list(keys)
-    while todo:
-        new = neighbors[todo.pop()] - result
-        result.update(new)
-        todo.extend(new)
-    return result
