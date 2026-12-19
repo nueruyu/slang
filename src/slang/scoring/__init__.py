@@ -10,6 +10,7 @@ from ._interpretation import (
     assignment_support,
     interpretation_score,
 )
+from ._operation import operation_fit
 from ._paths import PathFit, PathLengths, PatternPool, assess, cue_shares, pool_patterns
 from ._support import (
     PatternEvidence,
@@ -20,6 +21,7 @@ from ._support import (
 )
 
 __all__ = [
+    "operation_fit",
     "ContextEvidence",
     "ContextFit",
     "aggregate_context",

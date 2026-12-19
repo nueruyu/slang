@@ -1,3 +1,4 @@
+from ._operations import Effect, Interpretation, interpret
 from ._output import OutputPolicy
 from ._policy import InferencePolicy
 from ._predictor import Predictor
@@ -17,6 +18,7 @@ from ._result import (
 )
 
 __all__ = [
+    "interpret", "Interpretation", "Effect",
     "ContextFit",
     "ContinuationCandidate",
     "ElementTrace",
