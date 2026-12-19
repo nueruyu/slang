@@ -20,6 +20,7 @@ class InferencePolicy:
     minimum_agreement: float = 0.7
     # Semantic depth at each successive temporal merge, excluding lexical leaves.
     temporal_projections: tuple[int, ...] | None = None
+    observation_only: bool = False
 
     @property
     def projection_depths(self) -> tuple[int, ...]:

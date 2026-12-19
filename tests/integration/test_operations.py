@@ -54,5 +54,78 @@ def test_copula_and_redirection_do_not_write_operator_tokens(engine):
 
 
 def test_explicit_predicate_checks_its_source_before_shared_target_binding(engine):
-    reading, = [r for r in engine.interpret("ball color blue") if r.score]
+    (reading,) = [r for r in engine.interpret("ball color blue") if r.score]
     assert reading.effects == (Effect("assign", "ball_sphere", "color_value", "blue"),)
+
+
+def test_negation_records_exclusion_without_turning_the_operator_into_a_value():
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    engine.interact("cup is red")
+    engine.interact("cup is not red")
+    heap = engine.memory.state(engine.knowledge).heap
+    negative = heap.read("cup", "color_value")
+    assert heap.read(negative, "negated_value") == "red"
+    assert engine.interact("cup what-color?").output == "unknown"
+    engine.interact("cup is blue")
+    assert engine.interact("cup what-color?").output == "blue"
+    with pytest.raises(KeyError):
+        heap.meaning(negative)
+
+
+def test_consensus_is_committed_without_crossing_alternatives():
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    result = engine.interact("red cup at bank")
+    state = engine.memory.state(engine.knowledge)
+    assert result.execution.unresolved
+    assert state.heap.read("cup", "color_value") == "red"
+    assert state.heap.read("cup", "location") is None
+    assert len(state.pending[0]) == 2
+    assert engine.interact("cup where?").output == "unknown"
+    engine.interact("cup at garden")
+    assert not state.pending
+    assert engine.interact("cup where?").output == "garden"
+
+
+def test_a_question_cannot_execute_its_modifiers():
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    engine.interact("cup is blue")
+    engine.interact("red cup where?")
+    assert engine.interact("cup what-color?").output == "blue"
+
+
+def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
+    from dataclasses import replace
+
+    from slang.semantic import (
+        Binding,
+        Concept,
+        Operation,
+        SemanticSpace,
+        SemanticVector,
+    )
+
+    base = load_knowledge("datasets/spatial-world")
+    concepts = dict(base.concepts)
+    concepts["red"] = Concept("red", SemanticVector({"color_value": 0.3}))
+    concepts["blue"] = Concept("blue", SemanticVector({"color_value": 0.5}))
+    bindings = dict(base.bindings)
+    bindings["blue"] = Binding(
+        bindings["blue"].shape, Operation("add", 0, "color_value")
+    )
+    knowledge = replace(
+        base,
+        bindings=bindings,
+        space=SemanticSpace(
+            tuple(concepts.values()), shapes=tuple(base.space.shapes.values())
+        ),
+    )
+    engine = Engine(knowledge)
+    engine.interact("cup is red")
+    engine.interact("dog is red")
+    engine.interact("cup is blue")
+    heap = engine.memory.state(knowledge).heap
+    assert heap.meaning(heap.read("cup", "color_value")).coordinates == {
+        "color_value": 0.8
+    }
+    assert heap.read("dog", "color_value") == "red"
+    assert heap.meaning("red").coordinates == {"color_value": 0.3}

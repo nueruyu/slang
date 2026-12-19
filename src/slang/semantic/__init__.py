@@ -1,3 +1,4 @@
+from ._arithmetic import combine_values
 from ._comparisons import compare_vectors
 from ._composition import CompositionProjection
 from ._concept import Concept
@@ -19,6 +20,7 @@ from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
 
 __all__ = [
+    "combine_values",
     "membership",
     "compare_vectors",
     "comparison_specificity",

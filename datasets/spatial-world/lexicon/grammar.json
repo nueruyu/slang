@@ -64,5 +64,11 @@
       "concept": "color_predicate",
       "prior": 1
     }
+  ],
+  "not": [
+    {
+      "concept": "not",
+      "prior": 1
+    }
   ]
 }

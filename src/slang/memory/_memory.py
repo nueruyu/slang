@@ -2,7 +2,10 @@ from collections.abc import Sequence
 
 from slang.language import LexicalSense
 
+from ._heap import ConceptHeap
+from ._knowledge import Knowledge
 from ._observation import DialogueSymbols
+from ._state import State
 
 Context = tuple[tuple[LexicalSense, ...], ...]
 
@@ -12,10 +15,20 @@ def certain(concept_id: str) -> tuple[LexicalSense, ...]:
 
 
 class Memory:
-    """Ordered observations, not a store of inferred or asserted facts."""
+    """Dialogue-local observations and knowledge state."""
 
     def __init__(self) -> None:
         self._positions: list[tuple[LexicalSense, ...]] = []
+        self._state: State | None = None
+        self._knowledge: Knowledge | None = None
+
+    def state(self, knowledge: Knowledge) -> State:
+        if self._state is None:
+            self._knowledge = knowledge
+            self._state = State(ConceptHeap(knowledge.concepts))
+        if self._knowledge is not knowledge:
+            raise ValueError("Cannot mix vocabularies within a dialogue")
+        return self._state
 
     def context(self, limit: int) -> Context:
         if limit < 1:
@@ -37,3 +50,4 @@ class Memory:
         symbols: DialogueSymbols,
     ) -> None:
         self._positions.extend(certain(concept) for concept in (*concepts, symbols.end))
+

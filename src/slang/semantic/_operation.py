@@ -15,16 +15,16 @@ class Operation:
     requires: tuple[tuple[int, str], ...] = ()
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
-        binary = {"assign", "add", "subtract", "negate"}
-        if self.kind not in binary | {"bind", "redirect", "apply", "read"}:
+        binary = {"assign", "add", "subtract"}
+        if self.kind not in binary | {"bind", "redirect", "apply", "read", "negate"}:
             raise ValueError(f"Unknown operation {self.kind}")
         if self.kind in binary | {"read"} and self.target is None:
             raise ValueError("Operation needs a target")
         if self.kind in binary | {"read", "redirect"} and not self.attribute:
             raise ValueError("Missing attribute")
-        if self.kind in {"bind", "redirect", "apply"} and self.operand is None:
+        if self.kind in {"bind", "redirect", "apply", "negate"} and self.operand is None:
             raise ValueError("Missing operand")
-        if self.kind == "bind" and not self.role:
+        if self.kind in {"bind", "negate"} and not self.role:
             raise ValueError("Missing role")
         for index in (self.target, self.operand, *(i for i, _ in self.requires)):
             if index is not None and (

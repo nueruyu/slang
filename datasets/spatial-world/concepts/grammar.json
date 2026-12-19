@@ -62,5 +62,11 @@
     "vector": {
       "determiner": 1
     }
+  },
+  "negated_value": {
+    "vector": {}
+  },
+  "not": {
+    "vector": {}
   }
 }

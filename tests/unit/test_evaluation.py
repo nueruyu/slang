@@ -19,7 +19,7 @@ def test_evaluation_separates_answer_accuracy_and_candidate_survival() -> None:
                 {"text": "ball where?", "output": "a"},
             ],
         },),
-        InferencePolicy(),
+        InferencePolicy(observation_only=True),
     )
     assert report["turns"] == 2
     assert report["silent_correct"] == 1
@@ -45,9 +45,10 @@ def test_value_accuracy_is_distinct_from_exact_text() -> None:
                 {"text": "ball where?", "output": "ball at a", "answer_concept": "a"},
             ],
         },),
-        InferencePolicy(),
+        InferencePolicy(observation_only=True),
     )
     assert report["answer_correct"] == 0
     assert report["value_correct"] == 1
     assert report["value_accuracy"] == 1.0
     assert report["first_prediction"] == {"selected": 1, "selected_but_wrong_output": 1}
+

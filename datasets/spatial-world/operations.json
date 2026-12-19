@@ -107,5 +107,10 @@
     "requires": {
       "0": "physical_object"
     }
+  },
+  "exclude": {
+    "kind": "negate",
+    "operand": 0,
+    "role": "negated_value"
   }
 }

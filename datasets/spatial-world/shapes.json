@@ -131,5 +131,20 @@
       }
     ]
   },
-  "predicate": {}
+  "predicate": {},
+  "predicate_modifier": {
+    "parent": "predicate",
+    "slots": [
+      {
+        "side": "after",
+        "shape": "predicate",
+        "share_target": true
+      },
+      {
+        "side": "after",
+        "shape": "noun"
+      }
+    ],
+    "result": 1
+  }
 }
