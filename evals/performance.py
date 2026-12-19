@@ -27,6 +27,26 @@ def _measure(run):
     return result, {"median_ms": round(median(times), 5), "peak_bytes": peak}
 
 
+def _static_update():
+    from slang.semantic import Concept, SemanticVector
+
+    vector = SemanticVector({})
+    heap = ConceptHeap({str(i): Concept(str(i), vector) for i in range(10001)})
+    heap.commit({(str(i), "0"): "0" for i in range(10000)})
+    with heap.temporary():
+        address = heap.allocate(vector)
+        heap.commit({("10000", "0"): address})
+
+    def update():
+        heap.commit({("1", "0"): "1"})
+        heap.commit({("1", "0"): "0"})
+        return heap.read("10000", "0")
+
+    retained, metrics = _measure(update)
+    assert retained == address and heap.meaning(address) == vector
+    return metrics
+
+
 def benchmark():
     knowledge = load_knowledge("datasets/spatial-world")
     report = {}
@@ -60,6 +80,7 @@ def benchmark():
         state.publish([{key: "white"}, {key: "red"}])
     answer, report["consensus_12"] = _measure(lambda: state.resolve(keys))
     assert answer is None
+    report["static_write_pair_10000"] = _static_update()
     return report
 
 
