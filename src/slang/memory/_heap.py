@@ -35,6 +35,14 @@ class ConceptHeap:
         self._temporary.add(address)
         return address
 
+    def derive(self, meaning: SemanticVector, edges: Mapping[Address, Address]) -> int:
+        for key, value in edges.items():
+            self.meaning(key)
+            self.meaning(value)
+        address = self.allocate(meaning)
+        self._edges[address] = dict(edges)
+        return address
+
     @contextmanager
     def temporary(self) -> Iterator[None]:
         if self._temporary is not None:
@@ -45,10 +53,12 @@ class ConceptHeap:
         finally:
             for address in self._temporary:
                 del self._dynamic[address]
+                self._edges.pop(address, None)
             self._temporary = None
 
-    def commit(self, changes: Mapping[Attribute, Address | None],
-               roots: Iterable[Address] = ()) -> None:
+    def commit(
+        self, changes: Mapping[Attribute, Address | None], roots: Iterable[Address] = ()
+    ) -> None:
         """Validate a whole patch before publication. None removes a binding."""
         roots = tuple(roots)
         for root in roots:

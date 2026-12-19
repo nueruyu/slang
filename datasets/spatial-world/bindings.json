@@ -335,5 +335,9 @@
   "hard_difficult": {
     "shape": "adjective",
     "operation": "attribute"
+  },
+  "not": {
+    "shape": "predicate_modifier",
+    "operation": "exclude"
   }
 }

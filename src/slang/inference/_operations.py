@@ -14,6 +14,7 @@ class Effect:
     target: str
     attribute: str
     value: str | None = None
+    exclusion: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,14 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
             assert op.role is not None
             if operand:
                 roles[op.role] = operand.head.concept.id
+            return roles
+        if op.kind == "negate":
+            if operand not in effects or effects[operand].kind != "assign":
+                conflicts.add(op.role)
+            else:
+                inner = effects[operand]
+                effects[node] = replace(inner, kind="negate", exclusion=op.role)
+                del effects[operand]
             return roles
         if op.kind in {"apply", "redirect"}:
             if op.kind == "redirect" and operand in effects:

@@ -32,6 +32,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Run a contextual semantic experiment")
     parser.add_argument("knowledge", type=Path)
+    parser.add_argument("--observation-only", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--minimum-coverage", type=float)
     parser.add_argument("--maximum-variance", type=float)
@@ -50,6 +51,7 @@ def main() -> None:
 
     try:
         policy = InferencePolicy(
+            observation_only=args.observation_only,
             semantic_levels=args.levels,
             temporal_projections=(
                 tuple(args.temporal_projections) if args.temporal_projections is not None else None
@@ -132,6 +134,15 @@ def main() -> None:
                     for prediction in result.predictions
                 ],
             }
+            if result.execution:
+                trace["operations"] = [
+                    {"score": r.score, "requirements": [asdict(q) for q in r.requirements],
+                     "conflicts": sorted(r.conflicts), "effects": [asdict(e) for e in r.effects]}
+                    for r in result.execution.readings
+                ]
+                trace["committed"] = list(result.execution.committed)
+                trace["unresolved"] = result.execution.unresolved
+                trace["answer"] = result.execution.answer
             print(json.dumps(trace, ensure_ascii=False, indent=2), file=sys.stderr)
         if result.output is not None:
             print(result.output)

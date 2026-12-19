@@ -1,7 +1,15 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from .inference import InferencePolicy, Interpretation, Prediction, Predictor, interpret
+from .inference import (
+    Execution,
+    InferencePolicy,
+    Interpretation,
+    Prediction,
+    Predictor,
+    execute,
+    interpret,
+)
 from .inference.slots import Formation, SlotChart
 from .language import tokenize
 from .memory import Knowledge, Memory, certain
@@ -14,6 +22,7 @@ class TurnResult:
     predictions: tuple[Prediction, ...]
     termination: Literal["end", "abstained", "limit", "unknown_input"]
     unrecognized_words: tuple[str, ...] = ()
+    execution: Execution | None = None
 
 
 class Engine:
@@ -27,6 +36,11 @@ class Engine:
         self.knowledge = knowledge
         self.policy = policy
         self.memory = memory if memory is not None else Memory()
+        self._predictor = None
+        if not policy.observation_only and any(
+            b.operation for b in knowledge.bindings.values()
+        ):
+            return
         candidate_ids = tuple(
             sorted(knowledge.lexicon.concept_ids | {knowledge.symbols.end})
         )
@@ -47,8 +61,11 @@ class Engine:
         return results
 
     def interpret(self, text: str) -> tuple[Interpretation, ...]:
-        return tuple(interpret(item, self.knowledge.space)
-                     for item in self.compose(text) if item.complete)
+        return tuple(
+            interpret(item, self.knowledge.space)
+            for item in self.compose(text)
+            if item.complete
+        )
 
     def _finish(
         self,
@@ -66,7 +83,10 @@ class Engine:
             if fallback is not None:
                 return fallback
             return self.knowledge.lexicon.realize(self.knowledge.unknown_response)
-        return " ".join(self.knowledge.lexicon.realize(key) for key in result.concepts) or None
+        return (
+            " ".join(self.knowledge.lexicon.realize(key) for key in result.concepts)
+            or None
+        )
 
     def interact(self, text: str) -> TurnResult:
         result = self.infer(text)
@@ -82,6 +102,20 @@ class Engine:
         self.memory.append_input(choices, self.knowledge.symbols)
         if unknown:
             return self._finish((), (), "unknown_input", unknown)
+
+        if self._predictor is None:
+            state = self.memory.state(self.knowledge)
+            result = execute(state, self.interpret(text))
+            output = ()
+            if result.query:
+                value = result.answer
+                output = (
+                    value
+                    if value in self.knowledge.lexicon.concept_ids
+                    else self.knowledge.unknown_response,
+                )
+            status = "abstained" if result.unresolved else "end"
+            return replace(self._finish(output, (), status), execution=result)
 
         context = self.memory.context(self.policy.context_limit)
         output: list[str] = []

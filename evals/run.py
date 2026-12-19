@@ -13,6 +13,7 @@ from .evaluation import evaluate, load_cases
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, nargs="?", default=Path("datasets/spatial-world"))
+    parser.add_argument("--observation-only", action="store_true")
     parser.add_argument("--split", choices=("all", "development", "challenge"), default="all")
     parser.add_argument("--levels", type=int, default=InferencePolicy.semantic_levels)
     parser.add_argument("--temporal-projections", type=int, nargs="*")
@@ -26,6 +27,7 @@ def main() -> None:
     knowledge = load_knowledge(args.dataset)
     directory = args.dataset if args.dataset.is_dir() else args.dataset.parent
     policy = InferencePolicy(
+        observation_only=args.observation_only,
         semantic_levels=args.levels,
         temporal_projections=(
             tuple(args.temporal_projections) if args.temporal_projections is not None else None
@@ -50,4 +52,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

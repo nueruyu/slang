@@ -1,3 +1,4 @@
+from ._execution import Execution, execute
 from ._operations import Effect, Interpretation, interpret
 from ._output import OutputPolicy
 from ._policy import InferencePolicy
@@ -18,6 +19,7 @@ from ._result import (
 )
 
 __all__ = [
+    "execute", "Execution",
     "interpret", "Interpretation", "Effect",
     "ContextFit",
     "ContinuationCandidate",

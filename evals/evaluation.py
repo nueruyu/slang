@@ -54,6 +54,9 @@ def _gold_diagnostic(
         else {sense.concept_id for sense in knowledge.lexicon.lookup(expected)}
     )
     first = result.predictions[0] if result.predictions else None
+    if result.execution is not None:
+        return {"status": "resolved" if result.execution.answer in gold else "unresolved",
+                "retained": {}, "selected": result.execution.answer}
     if not gold or first is None:
         return {"status": "no_prediction", "retained": {}}
 
@@ -225,3 +228,4 @@ def evaluate(
         "gold_survival": dict(sorted(survival.items(), key=lambda item: -int(item[0]))),
         "failures": failures,
     }
+
