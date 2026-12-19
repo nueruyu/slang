@@ -3,15 +3,19 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from slang.semantic import Exclusion
+
 from ._heap import Address, Attribute, ConceptHeap
-from ._pending import Alternatives, Patch
+from ._pending import Alternatives
+
+Conditions = frozenset[tuple[Attribute, Address | Exclusion | None]]
 
 
 @dataclass(frozen=True)
 class _Request:
     # A tuple is an unresolved attribute. A scalar is its latest value.
     result: Attribute | Address
-    conditions: Patch
+    conditions: Conditions
 
     def restrict(self, patch: Mapping[Attribute, Address | None], heap: ConceptHeap):
         result = self.result
@@ -23,14 +27,14 @@ class _Request:
         for key, value in self.conditions:
             if key not in patch:
                 remaining.add((key, value))
-            elif patch[key] != value:
+            elif not heap.matches(patch[key], value):
                 return None
         return _Request(result, frozenset(remaining))
 
 
 def _resolve_filtered(
     heap: ConceptHeap,
-    requests: Iterable[tuple[Attribute, Patch]],
+    requests: Iterable[tuple[Attribute, Conditions]],
     groups: list[Alternatives],
     keys: set[Attribute],
 ) -> Address | None:

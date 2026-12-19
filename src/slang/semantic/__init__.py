@@ -1,6 +1,6 @@
 from ._arithmetic import combine_values
 from ._comparisons import compare_vectors
-from ._composition import Composition
+from ._composition import Composition, Exclusion, Property
 from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
 from ._hierarchy import hierarchy_specificity
@@ -31,6 +31,8 @@ __all__ = [
     "AxisStatistics",
     "Concept",
     "Composition",
+    "Exclusion",
+    "Property",
     "Binding",
     "Operation",
     "ResultKind",

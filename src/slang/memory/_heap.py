@@ -3,9 +3,10 @@
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from itertools import chain
 from typing import TypeAlias
 
-from slang.semantic import Composition, Concept, SemanticVector
+from slang.semantic import Composition, Concept, Exclusion, SemanticVector
 
 Address: TypeAlias = str | int
 Attribute: TypeAlias = tuple[Address, Address]
@@ -16,7 +17,8 @@ class ConceptHeap:
         self._static = vocabulary
         self._dynamic: dict[int, SemanticVector] = {}
         self._edges: dict[Address, dict[Address, Address]] = {}
-        self._exclusions: set[int] = set()
+        self._exclusions: dict[int, frozenset[Attribute]] = {}
+        self._negative_index: dict[frozenset[Attribute], int] = {}
         self._static_refs: Counter[int] = Counter()
         self._roots: frozenset[int] = frozenset()
         self._origins: dict[int, Composition] = {}
@@ -31,6 +33,9 @@ class ConceptHeap:
         return self._dynamic[address]
 
     def read(self, subject: Address, attribute: Address) -> Address | None:
+        if subject in self._exclusions:
+            values = {v for role, v in self._exclusions[subject] if role == attribute}
+            return values.pop() if len(values) == 1 else None
         return self._edges.get(subject, {}).get(attribute)
 
     def is_temporary(self, address: Address) -> bool:
@@ -80,10 +85,51 @@ class ConceptHeap:
         self._edges[address] = dict(edges)
         return address
 
-    def exclude(self, role: Address, value: Address) -> int:
-        address = self.derive(SemanticVector({}), {role: value})
-        self._exclusions.add(address)
+    def materialize(self, value: Address | Composition | Exclusion) -> Address:
+        if isinstance(value, Composition):
+            return self.compose(value)
+        if isinstance(value, Exclusion):
+            return self.exclude(value.role, self.materialize(value.value))
+        return value
+
+    def exclusions(self, address: Address | None) -> frozenset[Attribute]:
+        return self._exclusions.get(address, frozenset())
+
+    def exclude(
+        self, role: Address, value: Address, previous: Address | None = None
+    ) -> int:
+        self.meaning(role)
+        self.meaning(value)
+        group = self.exclusions(previous) | {(role, value)}
+        if group in self._negative_index:
+            return self._negative_index[group]
+        address = self.allocate(SemanticVector({}))
+        self._exclusions[address] = group
+        self._negative_index[group] = address
         return address
+
+    def matches(
+        self, actual: Address | None, expected: Address | Exclusion | None
+    ) -> bool:
+        if not isinstance(expected, Exclusion):
+            return actual == expected
+        if actual is None:
+            return False
+        if self.positive(actual) is not None:
+            return isinstance(expected.value, str) and actual != expected.value
+        operand = self._find_value(expected.value)
+        return (expected.role, operand) in self.exclusions(actual)
+
+    def _find_value(self, value: str | Composition | Exclusion) -> Address | None:
+        """Nested exclusions require a structural match, without logical reduction."""
+        if isinstance(value, Composition):
+            return self.lookup(value)
+        if isinstance(value, Exclusion):
+            operand = self._find_value(value.value)
+            if operand is None:
+                return None
+            return self._negative_index.get(frozenset({(value.role, operand)}))
+        return value
 
     def positive(self, address: Address | None) -> Address | None:
         """An exclusion constrains a value but cannot supply it."""
@@ -97,7 +143,8 @@ class ConceptHeap:
                 del self._instances[origin.base]
         del self._dynamic[address]
         self._edges.pop(address, None)
-        self._exclusions.discard(address)
+        if group := self._exclusions.pop(address, None):
+            del self._negative_index[group]
 
     @contextmanager
     def temporary(self) -> Iterator[None]:
@@ -180,7 +227,9 @@ class ConceptHeap:
             if subject in live:
                 continue
             live.add(subject)
-            for key, value in self._edges.get(subject, {}).items():
+            for key, value in chain(
+                self.exclusions(subject), self._edges.get(subject, {}).items()
+            ):
                 if isinstance(key, int):
                     pending.append(key)
                 if isinstance(value, int):

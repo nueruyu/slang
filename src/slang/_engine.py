@@ -1,7 +1,7 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from .inference import Execution, Interpretation, execute_turn, interpret
+from .inference import Execution, Interpretation, execute_turn, interpret_all
 from .inference.slots import Formation, SlotChart
 from .language import is_question, tokenize
 from .memory import Knowledge, Memory
@@ -33,11 +33,7 @@ class Engine:
         return results
 
     def interpret(self, text: str) -> tuple[Interpretation, ...]:
-        return tuple(
-            interpret(item, self.knowledge.space)
-            for item in self.compose(text)
-            if item.complete
-        )
+        return interpret_all(self.compose(text), self.knowledge.space)
 
     def render(self, result: TurnResult, *, fallback: str | None = None) -> str | None:
         """Realize the chosen concepts or supply presentation text for abstention."""
