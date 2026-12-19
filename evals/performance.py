@@ -1,0 +1,67 @@
+"""Repeatable dialogue stress probes. Timings exclude trace materialization."""
+
+import gc
+import json
+import tracemalloc
+from statistics import median
+from time import perf_counter
+
+from slang import Engine, load_knowledge
+from slang.language import LexicalSense, Lexicon
+from slang.memory import ConceptHeap, State
+
+
+def _measure(run):
+    times = []
+    for _ in range(5):
+        start = perf_counter()
+        run()
+        times.append((perf_counter() - start) * 1000)
+    gc.collect()
+    tracemalloc.start()
+    try:
+        result = run()
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    return result, {"median_ms": round(median(times), 5), "peak_bytes": peak}
+
+
+def benchmark():
+    knowledge = load_knowledge("datasets/spatial-world")
+    report = {}
+    for count in (4, 8, 10):
+        text = "light " * count + "cup"
+        turn, metrics = _measure(lambda: Engine(knowledge).interact(text))
+        readings = turn.execution.readings
+        assert len(readings) == 2**count and turn.execution.unresolved
+        report[f"ambiguity_{count}"] = {
+            **metrics,
+            "readings": len(readings),
+            "effect_sets": len({frozenset(r.effects) for r in readings}),
+        }
+
+    engine = Engine(knowledge)
+    for _ in range(1000):
+        engine.interact("mouse is white")
+    for question in ("cup where?", "white mouse where?"):
+        result, metrics = _measure(lambda: engine.interact(question))
+        assert result.output == "unknown"
+        report[question] = metrics
+
+    entries = {f"term{i}": (LexicalSense(str(i), 1),) for i in range(50000)}
+    lexicon = Lexicon(entries)
+    answer, report["realize_50000"] = _measure(lambda: lexicon.realize("49999"))
+    assert answer == "term49999"
+
+    state = State(ConceptHeap(knowledge.concepts))
+    keys = {(key, "color_value") for key in list(knowledge.concepts)[:12]}
+    for key in keys:
+        state.publish([{key: "white"}, {key: "red"}])
+    answer, report["consensus_12"] = _measure(lambda: state.resolve(keys))
+    assert answer is None
+    return report
+
+
+if __name__ == "__main__":
+    print(json.dumps(benchmark(), indent=2))
