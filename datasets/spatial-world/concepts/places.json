@@ -5,8 +5,7 @@
       "location": 1,
       "indoor": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "bedroom": {
     "vector": {
@@ -14,8 +13,7 @@
       "location": 1,
       "indoor": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "garden": {
     "vector": {
@@ -23,8 +21,7 @@
       "location": 1,
       "outdoor": 1,
       "context_garden": 1
-    },
-    "shape": "noun"
+    }
   },
   "cave": {
     "vector": {
@@ -32,8 +29,7 @@
       "location": 1,
       "outdoor": 1,
       "context_woodland": 1
-    },
-    "shape": "noun"
+    }
   },
   "stadium": {
     "vector": {
@@ -41,8 +37,7 @@
       "location": 1,
       "outdoor": 1,
       "context_sports": 1
-    },
-    "shape": "noun"
+    }
   },
   "workshop": {
     "vector": {
@@ -50,8 +45,7 @@
       "location": 1,
       "indoor": 1,
       "context_industrial": 1
-    },
-    "shape": "noun"
+    }
   },
   "river": {
     "vector": {
@@ -59,8 +53,7 @@
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
-    },
-    "shape": "noun"
+    }
   },
   "pond": {
     "vector": {
@@ -68,8 +61,7 @@
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
-    },
-    "shape": "noun"
+    }
   },
   "office": {
     "vector": {
@@ -77,8 +69,7 @@
       "location": 1,
       "indoor": 1,
       "context_office": 1
-    },
-    "shape": "noun"
+    }
   },
   "library": {
     "vector": {
@@ -86,8 +77,7 @@
       "location": 1,
       "indoor": 1,
       "context_office": 1
-    },
-    "shape": "noun"
+    }
   },
   "harbor": {
     "vector": {
@@ -96,8 +86,7 @@
       "outdoor": 1,
       "context_aquatic": 1,
       "context_industrial": 1
-    },
-    "shape": "noun"
+    }
   },
   "garage": {
     "vector": {
@@ -105,8 +94,7 @@
       "location": 1,
       "indoor": 1,
       "context_industrial": 1
-    },
-    "shape": "noun"
+    }
   },
   "field": {
     "vector": {
@@ -115,8 +103,7 @@
       "outdoor": 1,
       "context_sports": 1,
       "context_garden": 1
-    },
-    "shape": "noun"
+    }
   },
   "forest": {
     "vector": {
@@ -124,8 +111,7 @@
       "location": 1,
       "outdoor": 1,
       "context_woodland": 1
-    },
-    "shape": "noun"
+    }
   },
   "wetland": {
     "vector": {
@@ -133,8 +119,7 @@
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
-    },
-    "shape": "noun"
+    }
   },
   "bank_riverside": {
     "vector": {
@@ -142,8 +127,7 @@
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
-    },
-    "shape": "noun"
+    }
   },
   "bank_building": {
     "vector": {
@@ -151,8 +135,7 @@
       "location": 1,
       "indoor": 1,
       "context_office": 1
-    },
-    "shape": "noun"
+    }
   },
   "factory": {
     "vector": {
@@ -160,8 +143,7 @@
       "location": 1,
       "indoor": 1,
       "context_industrial": 1
-    },
-    "shape": "noun"
+    }
   },
   "school": {
     "vector": {
@@ -169,8 +151,7 @@
       "location": 1,
       "indoor": 1,
       "context_office": 1
-    },
-    "shape": "noun"
+    }
   },
   "studio": {
     "vector": {
@@ -178,8 +159,7 @@
       "location": 1,
       "indoor": 1,
       "context_music": 1
-    },
-    "shape": "noun"
+    }
   },
   "park_place": {
     "vector": {
@@ -187,8 +167,7 @@
       "location": 1,
       "outdoor": 1,
       "context_garden": 1
-    },
-    "shape": "noun"
+    }
   },
   "room": {
     "vector": {
@@ -196,23 +175,20 @@
       "location": 1,
       "indoor": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "a": {
     "vector": {
       "nominal": 1,
       "location": 1,
       "outdoor": 1
-    },
-    "shape": "noun"
+    }
   },
   "b": {
     "vector": {
       "nominal": 1,
       "location": 1,
       "outdoor": 1
-    },
-    "shape": "noun"
+    }
   }
 }

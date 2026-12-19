@@ -2,41 +2,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ._vector import SemanticVector
-
 
 @dataclass(frozen=True)
 class Slot:
-    """A structural constraint and optional semantic evidence at the shape's depth."""
-
     side: str
-    shape: str | None = None
-    requires: SemanticVector | None = None
+    shape: str
     optional: bool = False
     share_target: bool = False
-    importance: float = 1.0
-    weight: float = 1.0
 
     def __post_init__(self) -> None:
         if self.side not in ("before", "after", "either"):
             raise ValueError("Expected before, after or either")
         if type(self.optional) is not bool or type(self.share_target) is not bool:
             raise ValueError("Expected boolean slot flags")
-        if self.shape is None and self.requires is None:
-            raise ValueError("A slot requires a shape or semantic constraint")
-        if any(
-            type(w) not in (int, float) or not 0 < w <= 1
-            for w in (self.weight, self.importance)
-        ):
-            raise ValueError("Slot weights must be in (0, 1]")
-
-    def accepts_vector(self, vector: SemanticVector) -> bool:
-        if self.requires is None:
-            return True
-        return all(
-            (vector.coordinates.get(axis, 0.0) > 0) == (value > 0)
-            for axis, value in self.requires.coordinates.items()
-        )
+        if not self.shape:
+            raise ValueError("Missing grammatical shape")
 
 
 @dataclass(frozen=True)
@@ -45,8 +25,6 @@ class Shape:
     parent: Shape | None = None
     declared_slots: tuple[Slot, ...] | None = None
     result: int | str | None = None
-    anchor: SemanticVector | None = None
-    depth: int = 0
     slots: tuple[Slot, ...] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -67,8 +45,6 @@ class Shape:
                 type(self.result) is not int or index == self.result
             ):
                 raise ValueError("A shared target needs a different result slot")
-        if type(self.depth) is not int or self.depth < 0:
-            raise ValueError("Expected nonnegative depth")
         if self.result is not None and not isinstance(self.result, str):
             if type(self.result) is not int or not 0 <= self.result < len(slots):
                 raise ValueError("Invalid result slot")

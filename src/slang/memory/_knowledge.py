@@ -1,9 +1,9 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from slang.language import Lexicon
-from slang.semantic import CompositionProjection, Concept, SemanticSpace
-from slang.temporal import TemporalSequence, slot_paths
+from slang.semantic import Binding, CompositionProjection, Concept, SemanticSpace
+from slang.temporal import TemporalSequence
 
 from ._observation import DialogueSymbols
 
@@ -15,6 +15,9 @@ class Knowledge:
     symbols: DialogueSymbols
     unknown_response: str
     composition_projection: CompositionProjection = CompositionProjection()
+
+    bindings: Mapping[str, Binding] = field(default_factory=dict)
+    alignment_paths: tuple[TemporalSequence, ...] = ()
 
     @property
     def concepts(self) -> Mapping[str, Concept]:
@@ -30,6 +33,5 @@ class Knowledge:
             raise ValueError("Unknown response requires a lexical realization")
         self.composition_projection.validate(self.space)
 
-    @property
-    def alignment_paths(self) -> tuple[TemporalSequence, ...]:
-        return slot_paths(self.concepts.values())
+        for path in self.alignment_paths:
+            path.validate(self.space)

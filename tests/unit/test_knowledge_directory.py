@@ -22,7 +22,8 @@ def _split_minimal_world(directory: Path) -> Path:
         first, *rest = entries.items()
         _write(directory / name / "first.json", dict([first]))
         _write(directory / name / "nested/rest.json", dict(rest))
-    _write(directory / "shapes.json", knowledge.pop("shapes"))
+    for section in ("shapes", "alignment", "bindings", "operations"):
+        _write(directory / f"{section}.json", knowledge.pop(section))
     if "composition_projection" in knowledge:
         _write(
             directory / "composition_projection.json",
@@ -65,7 +66,7 @@ def test_duplicate_json_keys_are_rejected(tmp_path: Path) -> None:
 
 def test_ordered_evidence_comes_from_weighted_slots(tmp_path: Path) -> None:
     _split_minimal_world(tmp_path)
-    path = tmp_path / "shapes.json"
+    path = tmp_path / "alignment.json"
     shapes = json.loads(path.read_text())
     slots = [
         {"side": "after", "requires": {"physical_object": 1}, "importance": 0.25},
@@ -73,9 +74,6 @@ def test_ordered_evidence_comes_from_weighted_slots(tmp_path: Path) -> None:
     ]
     shapes["sample"] = {"slots": slots}
     _write(path, shapes)
-    _write(
-        tmp_path / "concepts/sample.json", {"sample": {"vector": {}, "shape": "sample"}}
-    )
     (sequence,) = (
         x for x in load_knowledge(tmp_path).alignment_paths if x.id == "sample"
     )

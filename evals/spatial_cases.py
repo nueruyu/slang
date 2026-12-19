@@ -39,6 +39,7 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
         raise ValueError("unused_per_kind must be nonnegative")
     concepts = dict(base.concepts)
     entries = dict(base.lexicon.entries)
+    bindings = dict(base.bindings)
 
     objects = (*_OBJECTS[2:], *(f"object-{i:03}" for i in range(unused_per_kind)))
     places = (*_PLACES[2:], *(f"place-{i:03}" for i in range(unused_per_kind)))
@@ -56,14 +57,20 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
             axis = f"detail_{word}"
             if word in concepts or word in entries or axis in concepts:
                 raise ValueError(f"Vocabulary extension collision: {word}")
-            concepts[axis] = Concept(axis, SemanticVector({parent: 1}), f"Specific meaning of {word}")
-            concepts[word] = Concept(word, SemanticVector({**common, axis: 1}), shape=base.concepts[exemplar].shape)
+            concepts[axis] = Concept(
+                axis, SemanticVector({parent: 1}), f"Specific meaning of {word}"
+            )
+            concepts[word] = Concept(word, SemanticVector({**common, axis: 1}))
+            bindings[word] = base.bindings[exemplar]
             entries[word] = (LexicalSense(word, 1.0),)
 
     return replace(
         base,
-        space=SemanticSpace(tuple(concepts.values()), shapes=tuple(base.space.shapes.values())),
+        space=SemanticSpace(
+            tuple(concepts.values()), shapes=tuple(base.space.shapes.values())
+        ),
         lexicon=Lexicon(entries),
+        bindings=bindings,
     )
 
 
@@ -82,7 +89,8 @@ def _case(
     tags = [category]
     tags.append(
         "original-words"
-        if entity in _ORIGINAL_OBJECTS and destination in _ORIGINAL_PLACES
+        if entity in _ORIGINAL_OBJECTS
+        and destination in _ORIGINAL_PLACES
         and all(
             item.entity in _ORIGINAL_OBJECTS
             and item.destination in _ORIGINAL_PLACES
@@ -104,26 +112,36 @@ def _case(
 def generate_cases() -> tuple[Case, ...]:
     """Fixed factorial cases and paired distance probes; no random tuning."""
     cases: list[Case] = []
-    for (i, entity), (j, destination) in product(enumerate(_OBJECTS), enumerate(_PLACES)):
+    for (i, entity), (j, destination) in product(
+        enumerate(_OBJECTS), enumerate(_PLACES)
+    ):
         other = _OBJECTS[(i + 1) % len(_OBJECTS)]
         other_place = _PLACES[(j + 1) % len(_PLACES)]
         target = _Observation(entity, destination)
         distractor = _Observation(other, other_place)
         old = _Observation(entity, other_place)
-        cases.extend((
-            _case("direct", entity, destination, (target,)),
-            _case("origin", entity, destination, (
-                _Observation(entity, destination, origin=other_place),
-            )),
-            _case("update", entity, destination, (old, target)),
-            _case("interleaved-after", entity, destination, (target, distractor)),
-            _case("interleaved-before", entity, destination, (distractor, target)),
-            _case("unrelated", entity, destination, (distractor,)),
-            _case("stationary", entity, destination, (
-                _Observation(entity, destination, stationary=True),
-            )),
-            _case("fronted-question", entity, destination, (target,), fronted=True),
-        ))
+        cases.extend(
+            (
+                _case("direct", entity, destination, (target,)),
+                _case(
+                    "origin",
+                    entity,
+                    destination,
+                    (_Observation(entity, destination, origin=other_place),),
+                ),
+                _case("update", entity, destination, (old, target)),
+                _case("interleaved-after", entity, destination, (target, distractor)),
+                _case("interleaved-before", entity, destination, (distractor, target)),
+                _case("unrelated", entity, destination, (distractor,)),
+                _case(
+                    "stationary",
+                    entity,
+                    destination,
+                    (_Observation(entity, destination, stationary=True),),
+                ),
+                _case("fronted-question", entity, destination, (target,), fronted=True),
+            )
+        )
 
     # Each distance probe keeps the same target and destination; only the number
     # of irrelevant intervening observations changes. Eight distractors put
@@ -139,10 +157,14 @@ def generate_cases() -> tuple[Case, ...]:
                     )
                     for k in range(count)
                 )
-                cases.append(_case(
-                    f"distance-{count}", entity, destination,
-                    (_Observation(entity, destination), *distractions),
-                ))
+                cases.append(
+                    _case(
+                        f"distance-{count}",
+                        entity,
+                        destination,
+                        (_Observation(entity, destination), *distractions),
+                    )
+                )
     return tuple(cases)
 
 
@@ -150,7 +172,8 @@ def held_out_cases(development: Sequence[Case]) -> tuple[Case, ...]:
     """Exclude exact input-sequence matches with the five development cases."""
     known = {tuple(turn["text"] for turn in case["turns"]) for case in development}
     return tuple(
-        case for case in generate_cases()
+        case
+        for case in generate_cases()
         if tuple(turn["text"] for turn in case["turns"]) not in known
     )
 
@@ -158,7 +181,8 @@ def held_out_cases(development: Sequence[Case]) -> tuple[Case, ...]:
 def scale_cases(cases: Sequence[Case]) -> tuple[Case, ...]:
     """Matched subset for a larger vocabulary with unchanged input histories."""
     return tuple(
-        case for case in cases
+        case
+        for case in cases
         if case["id"].split("/")[0] in ("direct", "interleaved-after")
         and "new-words" in case.get("tags", [])
         and case["id"].endswith(("/c", "/f"))
@@ -172,17 +196,23 @@ def direction_cases() -> tuple[Case, ...]:
         for i, origin in enumerate(_PLACES):
             destination = _PLACES[(i + 1) % len(_PLACES)]
             for tag, statement, answer in (
-                ("reversed", f"{entity} move to {destination} from {origin}", destination),
+                (
+                    "reversed",
+                    f"{entity} move to {destination} from {origin}",
+                    destination,
+                ),
                 ("origin-only", f"{entity} move from {origin}", "unknown"),
             ):
-                cases.append({
-                    "id": f"{tag}/{entity}/{origin}",
-                    "tags": [tag],
-                    "turns": [
-                        {"text": statement, "output": None},
-                        {"text": f"{entity} where?", "output": answer},
-                    ],
-                })
+                cases.append(
+                    {
+                        "id": f"{tag}/{entity}/{origin}",
+                        "tags": [tag],
+                        "turns": [
+                            {"text": statement, "output": None},
+                            {"text": f"{entity} where?", "output": answer},
+                        ],
+                    }
+                )
     return tuple(cases)
 
 
@@ -200,4 +230,3 @@ def departure_cases() -> tuple[Case, ...]:
         }
         for entity, place in product(_OBJECTS, _PLACES)
     )
-

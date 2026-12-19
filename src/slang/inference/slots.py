@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
 from slang.memory import Knowledge
-from slang.semantic import Concept, SemanticSpace, Shape, Slot
+from slang.semantic import Binding, Concept, SemanticSpace, Shape, Slot
 
 __all__ = ["AxisContribution", "Formation", "Occurrence", "SlotChart"]
 
@@ -16,6 +16,7 @@ __all__ = ["AxisContribution", "Formation", "Occurrence", "SlotChart"]
 class Occurrence:
     position: int | None
     concept: Concept = field(hash=False)
+    binding: Binding = Binding()
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,7 @@ class Formation:
 
     @property
     def shape(self) -> Shape:
-        return self.source.concept.shape
+        return self.source.binding.shape
 
     @property
     def complete(self) -> bool:
@@ -75,7 +76,9 @@ class Formation:
                 continue
             if slot.side in (side, "either"):
                 yield index, slot
-                if slot.side == side and not slot.optional:
+                if slot.side == side and (
+                    not slot.optional or self.shape.slots.count(slot) > 1
+                ):
                     break
 
     def bind(self, index: int, child: Formation) -> Formation | None:
@@ -83,8 +86,6 @@ class Formation:
             return None
         slot = self.shape.slots[index]
         if slot.shape is None or not child.exposed.accepts(slot.shape):
-            return None
-        if not slot.accepts_vector(child.head.concept.vector):
             return None
         args = list(self.arguments)
         args[index] = child
@@ -95,6 +96,11 @@ class Formation:
                 if not self.shape.slots[i].share_target or arg is None:
                     continue
                 inner = arg.shape.result
+                if isinstance(inner, int) and arg.arguments[inner] not in (
+                    None,
+                    subject,
+                ):
+                    return None
                 if isinstance(inner, int) and arg.arguments[inner] is None:
                     args[i] = arg.bind(inner, subject)
                     if args[i] is None:
@@ -160,19 +166,20 @@ class SlotChart:
         ):
             seed = self._seed(key, None)
             for i, slot in enumerate(seed.shape.slots):
-                if slot.shape is not None:
+                if i == 0 or slot not in seed.shape.slots[:i]:
                     self._implicit[slot.shape].append((seed, i))
 
     def _seed(self, key: str, position: int | None) -> Formation:
         concept = self._knowledge.concepts[key]
-        shape = concept.shape
+        binding = self._knowledge.bindings.get(key, Binding())
+        shape = binding.shape
         output = (
             self._knowledge.space.shapes[shape.result]
             if isinstance(shape.result, str)
             else shape
         )
         return Formation(
-            Occurrence(position, concept), (None,) * shape.slot_count, output
+            Occurrence(position, concept, binding), (None,) * shape.slot_count, output
         )
 
     def _close(self, items: set[Formation]) -> _Cell:

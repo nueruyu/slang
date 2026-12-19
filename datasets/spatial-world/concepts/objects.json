@@ -6,8 +6,7 @@
       "movable": 1,
       "artifact": 1,
       "context_sports": 1
-    },
-    "shape": "noun"
+    }
   },
   "box_object": {
     "vector": {
@@ -17,8 +16,7 @@
       "artifact": 1,
       "context_industrial": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "book_object": {
     "vector": {
@@ -28,8 +26,7 @@
       "artifact": 1,
       "context_office": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "cup": {
     "vector": {
@@ -38,8 +35,7 @@
       "movable": 1,
       "artifact": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "key_lock": {
     "vector": {
@@ -48,8 +44,7 @@
       "movable": 1,
       "artifact": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "rock": {
     "vector": {
@@ -57,8 +52,7 @@
       "physical_object": 1,
       "movable": 1,
       "context_woodland": 1
-    },
-    "shape": "noun"
+    }
   },
   "bat_equipment": {
     "vector": {
@@ -67,8 +61,7 @@
       "movable": 1,
       "artifact": 1,
       "context_sports": 1
-    },
-    "shape": "noun"
+    }
   },
   "crane_machine": {
     "vector": {
@@ -77,8 +70,7 @@
       "movable": 1,
       "artifact": 1,
       "context_industrial": 1
-    },
-    "shape": "noun"
+    }
   },
   "bass_instrument": {
     "vector": {
@@ -87,8 +79,7 @@
       "movable": 1,
       "artifact": 1,
       "context_music": 1
-    },
-    "shape": "noun"
+    }
   },
   "mouse_device": {
     "vector": {
@@ -97,8 +88,7 @@
       "movable": 1,
       "artifact": 1,
       "context_office": 1
-    },
-    "shape": "noun"
+    }
   },
   "seal_stamp": {
     "vector": {
@@ -107,8 +97,7 @@
       "movable": 1,
       "artifact": 1,
       "context_office": 1
-    },
-    "shape": "noun"
+    }
   },
   "glass_vessel": {
     "vector": {
@@ -117,8 +106,7 @@
       "movable": 1,
       "artifact": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "apple": {
     "vector": {
@@ -128,8 +116,7 @@
       "food": 1,
       "context_household": 1,
       "context_garden": 1
-    },
-    "shape": "noun"
+    }
   },
   "orange_fruit": {
     "vector": {
@@ -139,8 +126,7 @@
       "food": 1,
       "context_household": 1,
       "context_garden": 1
-    },
-    "shape": "noun"
+    }
   },
   "phone": {
     "vector": {
@@ -150,8 +136,7 @@
       "artifact": 1,
       "context_office": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "lamp": {
     "vector": {
@@ -161,8 +146,7 @@
       "artifact": 1,
       "context_office": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "drum": {
     "vector": {
@@ -171,8 +155,7 @@
       "movable": 1,
       "artifact": 1,
       "context_music": 1
-    },
-    "shape": "noun"
+    }
   },
   "guitar": {
     "vector": {
@@ -181,8 +164,7 @@
       "movable": 1,
       "artifact": 1,
       "context_music": 1
-    },
-    "shape": "noun"
+    }
   },
   "hammer": {
     "vector": {
@@ -191,8 +173,7 @@
       "movable": 1,
       "artifact": 1,
       "context_industrial": 1
-    },
-    "shape": "noun"
+    }
   },
   "bottle": {
     "vector": {
@@ -201,8 +182,7 @@
       "movable": 1,
       "artifact": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "chair": {
     "vector": {
@@ -212,8 +192,7 @@
       "artifact": 1,
       "context_office": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "table": {
     "vector": {
@@ -223,8 +202,7 @@
       "artifact": 1,
       "context_office": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "coin": {
     "vector": {
@@ -233,8 +211,7 @@
       "movable": 1,
       "artifact": 1,
       "context_household": 1
-    },
-    "shape": "noun"
+    }
   },
   "notebook": {
     "vector": {
@@ -243,7 +220,6 @@
       "movable": 1,
       "artifact": 1,
       "context_office": 1
-    },
-    "shape": "noun"
+    }
   }
 }

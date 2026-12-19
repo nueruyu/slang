@@ -180,65 +180,56 @@
         "nominal": 1,
         "physical_object": 1,
         "sphere_shape": 1
-      },
-      "shape": "noun"
+      }
     },
     "a": {
       "vector": {
         "nominal": 1,
         "location": 1,
         "place_a": 1
-      },
-      "shape": "noun"
+      }
     },
     "b": {
       "vector": {
         "nominal": 1,
         "location": 1,
         "place_b": 1
-      },
-      "shape": "noun"
+      }
     },
     "move": {
       "vector": {
         "verbal": 1,
         "spatial_change": 1
-      },
-      "shape": "motion_verb"
+      }
     },
     "from": {
       "vector": {
         "relational": 1,
         "origin": 1
-      },
-      "shape": "origin_marker"
+      }
     },
     "to": {
       "vector": {
         "relational": 1,
         "destination": 1
-      },
-      "shape": "destination_marker"
+      }
     },
     "at": {
       "vector": {
         "relational": 1,
         "current_location": 1
-      },
-      "shape": "locative"
+      }
     },
     "where": {
       "vector": {
         "interrogative": 1,
         "location_query": 1
-      },
-      "shape": "interrogative"
+      }
     },
     "unknown": {
       "vector": {
         "unknown_response": 1
-      },
-      "shape": "response"
+      }
     },
     "@input": {
       "vector": {
@@ -260,64 +251,49 @@
         "nominal": 1,
         "physical_object": 1,
         "container_shape": 1
-      },
-      "shape": "noun"
+      }
     },
     "route": {
-      "vector": {},
-      "shape": "route"
+      "vector": {}
     },
     "empty-output": {
-      "vector": {},
-      "shape": "empty-output"
+      "vector": {}
     },
     "entity-completion": {
-      "vector": {},
-      "shape": "entity-completion"
+      "vector": {}
     },
     "uncertainty-completion": {
-      "vector": {},
-      "shape": "uncertainty-completion"
+      "vector": {}
     },
     "inquiry-entity-spatial": {
-      "vector": {},
-      "shape": "inquiry-entity-spatial"
+      "vector": {}
     },
     "inquiry-entity-entity": {
-      "vector": {},
-      "shape": "inquiry-entity-entity"
+      "vector": {}
     },
     "inquiry-entity-change": {
-      "vector": {},
-      "shape": "inquiry-entity-change"
+      "vector": {}
     },
     "inquiry-elaboration-spatial": {
-      "vector": {},
-      "shape": "inquiry-elaboration-spatial"
+      "vector": {}
     },
     "inquiry-elaboration-entity": {
-      "vector": {},
-      "shape": "inquiry-elaboration-entity"
+      "vector": {}
     },
     "inquiry-elaboration-change": {
-      "vector": {},
-      "shape": "inquiry-elaboration-change"
+      "vector": {}
     },
     "inquiry-uncertainty": {
-      "vector": {},
-      "shape": "inquiry-uncertainty"
+      "vector": {}
     },
     "entity-change": {
-      "vector": {},
-      "shape": "entity-change"
+      "vector": {}
     },
     "change-relation": {
-      "vector": {},
-      "shape": "change-relation"
+      "vector": {}
     },
     "relation-entity": {
-      "vector": {},
-      "shape": "relation-entity"
+      "vector": {}
     }
   },
   "lexicon": {
@@ -391,93 +367,157 @@
   "shapes": {
     "noun": {},
     "event": {},
-    "start": {},
-    "end": {},
     "verb": {},
     "relation": {},
-    "interrogative": {},
-    "response": {},
-    "motion_verb": {
-      "parent": "verb",
+    "interrogative": {
+      "parent": "predicate",
       "slots": [
         {
-          "side": "before",
-          "shape": "noun",
-          "requires": {
-            "physical_object": 1
-          }
-        },
-        {
-          "side": "after",
-          "shape": "route",
-          "optional": true
-        }
-      ],
-      "result": "event"
-    },
-    "origin_marker": {
-      "parent": "relation",
-      "slots": [
-        {
-          "side": "after",
-          "shape": "noun",
-          "requires": {
-            "location": 1,
-            "nominal": 1
-          }
-        }
-      ],
-      "result": "start"
-    },
-    "destination_marker": {
-      "parent": "relation",
-      "slots": [
-        {
-          "side": "after",
-          "shape": "noun",
-          "requires": {
-            "location": 1,
-            "nominal": 1
-          }
-        }
-      ],
-      "result": "end"
-    },
-    "locative": {
-      "parent": "relation",
-      "slots": [
-        {
-          "side": "before",
-          "shape": "noun",
-          "requires": {
-            "physical_object": 1
-          }
-        },
-        {
-          "side": "after",
-          "shape": "noun",
-          "requires": {
-            "location": 1,
-            "nominal": 1
-          }
+          "side": "either",
+          "shape": "noun"
         }
       ],
       "result": 0
     },
-    "route": {
+    "response": {},
+    "intransitive": {
+      "parent": "verb",
+      "result": "event",
       "slots": [
         {
-          "side": "either",
-          "shape": "start",
-          "optional": true
+          "side": "before",
+          "shape": "noun"
         },
         {
-          "side": "either",
-          "shape": "end",
+          "side": "after",
+          "shape": "phrase_group",
           "optional": true
         }
       ]
     },
+    "preposition": {
+      "parent": "relation",
+      "slots": [
+        {
+          "side": "after",
+          "shape": "noun"
+        }
+      ]
+    },
+    "prepositional_predicate": {
+      "parent": "predicate",
+      "result": 0,
+      "slots": [
+        {
+          "side": "before",
+          "shape": "noun"
+        },
+        {
+          "side": "after",
+          "shape": "noun"
+        }
+      ]
+    },
+    "phrase_group": {
+      "slots": [
+        {
+          "side": "after",
+          "shape": "preposition",
+          "optional": true
+        },
+        {
+          "side": "after",
+          "shape": "preposition",
+          "optional": true
+        }
+      ]
+    },
+    "predicate": {}
+  },
+  "bindings": {
+    "ball": {
+      "shape": "noun"
+    },
+    "a": {
+      "shape": "noun"
+    },
+    "b": {
+      "shape": "noun"
+    },
+    "move": {
+      "shape": "intransitive",
+      "operation": "change"
+    },
+    "from": {
+      "shape": "preposition",
+      "operation": "source"
+    },
+    "to": {
+      "shape": "preposition",
+      "operation": "goal"
+    },
+    "at": {
+      "shape": "prepositional_predicate",
+      "operation": "position"
+    },
+    "where": {
+      "shape": "interrogative",
+      "operation": "ask_position"
+    },
+    "unknown": {
+      "shape": "response"
+    },
+    "box": {
+      "shape": "noun"
+    },
+    "route": {
+      "shape": "phrase_group"
+    }
+  },
+  "operations": {
+    "change": {
+      "kind": "assign",
+      "target": 0,
+      "attribute": "location",
+      "operand": 1,
+      "role": "destination",
+      "requires": {
+        "0": "physical_object"
+      }
+    },
+    "source": {
+      "kind": "bind",
+      "operand": 0,
+      "role": "origin",
+      "requires": {
+        "0": "location"
+      }
+    },
+    "goal": {
+      "kind": "bind",
+      "operand": 0,
+      "role": "destination",
+      "requires": {
+        "0": "location"
+      }
+    },
+    "position": {
+      "kind": "assign",
+      "target": 0,
+      "attribute": "location",
+      "operand": 1,
+      "requires": {
+        "0": "physical_object",
+        "1": "location"
+      }
+    },
+    "ask_position": {
+      "kind": "read",
+      "target": 0,
+      "attribute": "location"
+    }
+  },
+  "alignment": {
     "empty-output": {
       "depth": 0,
       "slots": [

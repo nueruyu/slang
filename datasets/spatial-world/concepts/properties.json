@@ -3,90 +3,77 @@
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "blue": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "green": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "yellow": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "black": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "white": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "orange_color": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "rose_color": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "gold_color": {
     "vector": {
       "adjectival": 1,
       "color_value": 1
-    },
-    "shape": "adjective"
+    }
   },
   "light_weight": {
     "vector": {
       "adjectival": 1
-    },
-    "shape": "adjective"
+    }
   },
   "light_brightness": {
     "vector": {
       "adjectival": 1,
       "brightness": 1
-    },
-    "shape": "adjective"
+    }
   },
   "hard_solid": {
     "vector": {
       "adjectival": 1,
       "material": 1
-    },
-    "shape": "adjective"
+    }
   },
   "hard_difficult": {
     "vector": {
       "adjectival": 1,
       "attribute": 1
-    },
-    "shape": "adjective"
+    }
   }
 }
