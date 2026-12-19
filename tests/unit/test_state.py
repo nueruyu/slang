@@ -130,3 +130,47 @@ def test_projected_histories_match_exhaustive_replay(state):
                     values.update((k, v) for k, v in patch.items() if k in keys)
                 expected.add(frozenset(values.items()))
             assert set(state.snapshots(keys)) == expected
+
+
+def test_partial_reads_match_projected_histories_after_each_update(state):
+    c = ("x", "key")
+    requests = [(A, frozenset({(B, "x")})), (c, frozenset({(A, "y")}))]
+    for options in [
+        [{A: "y", B: "x"}, {A: "y", c: "y"}],
+        [{B: "x"}, {}],
+        [{B: "x"}, {}],
+        [{B: "x"}, {}],
+        [{A: None}, {c: "x"}],
+        [{A: "x", B: "x"}],
+    ]:
+        state.publish(options)
+        answers = set()
+        for branch in state.snapshots({A, B, c}):
+            values = dict(branch)
+            matches = {
+                values[key] for key, conditions in requests if conditions <= branch
+            } - {None}
+            answers.add(matches.pop() if len(matches) == 1 else None)
+        expected = answers.pop() if len(answers) == 1 else None
+        assert state.resolve_filtered(requests) == expected
+
+
+def test_invalid_pending_update_leaves_index_and_roots_unchanged(state):
+    state.publish([{A: "x"}, {B: "y"}])
+    original = state.pending
+    with pytest.raises(KeyError):
+        state.publish([{A: "missing"}, {A: "x"}])
+    assert state.pending is original
+    assert len(state.snapshots({A}, correlated=True)) == 2
+
+
+def test_shared_pending_reference_survives_until_last_group_is_removed(state):
+    with state.heap.temporary():
+        ref = state.heap.allocate(SemanticVector({}))
+        state.publish([{A: ref}, {}])
+    state.publish([{B: ref}, {}])
+    state.publish([{A: None}])
+    assert state.heap.meaning(ref).coordinates == {}
+    state.publish([{B: None}])
+    with pytest.raises(KeyError):
+        state.heap.meaning(ref)

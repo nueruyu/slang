@@ -49,23 +49,13 @@ def _query(state: State, readings: list[Interpretation]) -> Address | None:
     if not any(conditions for _, conditions in requests):
         return state.resolve(keys)
 
-    keys.update(e.key for _, conditions in requests for e in conditions)
-    answers = set()
-    for branch in state.snapshots(keys):
-        values = dict(branch)
-        matches = {
-            state.heap.positive(values[key])
+    return state.resolve_filtered(
+        [
+            (key, frozenset((e.key, e.value) for e in conditions))
             for key, conditions in requests
-            if all(
-                e.kind == "assign" and e.value is not None and values[e.key] == e.value
-                for e in conditions
-            )
-        }
-        matches.discard(None)
-        if len(matches) != 1:
-            return None
-        answers.update(matches)
-    return answers.pop() if len(answers) == 1 else None
+            if all(e.kind == "assign" and e.value is not None for e in conditions)
+        ]
+    )
 
 
 def _update(
