@@ -9,11 +9,11 @@ def test_space_dependencies() -> None:
     allowed = {
         "common": set(),
         "semantic": {"common"},
-        "temporal": {"common", "semantic"},
-        "possibility": {"common"},
-        "scoring": {"common", "semantic", "temporal"},
-        "memory": {"language", "semantic", "temporal"},
-        "inference": {"memory", "language", "semantic", "temporal", "possibility", "scoring"},
+        "language": {"semantic"},
+        "learning": {"semantic", "language"},
+        "scoring": {"common", "semantic"},
+        "memory": {"language", "semantic"},
+        "inference": {"memory", "language", "semantic", "scoring"},
     }
     for package, dependencies in allowed.items():
         for path in (root / package).glob("*.py"):
@@ -29,4 +29,7 @@ def test_space_dependencies() -> None:
                     continue
                 for name in names:
                     if name == "slang" or name.startswith("slang."):
-                        assert name in {f"slang.{dep}" for dep in dependencies}, (path, name)
+                        assert name in {f"slang.{dep}" for dep in dependencies}, (
+                            path,
+                            name,
+                        )

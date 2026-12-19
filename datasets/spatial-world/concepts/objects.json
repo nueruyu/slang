@@ -1,7 +1,6 @@
 {
   "ball_sphere": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -10,7 +9,6 @@
   },
   "box_object": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -20,7 +18,6 @@
   },
   "book_object": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -30,7 +27,6 @@
   },
   "cup": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -39,7 +35,6 @@
   },
   "key_lock": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -48,7 +43,6 @@
   },
   "rock": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "context_woodland": 1
@@ -56,7 +50,6 @@
   },
   "bat_equipment": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -65,7 +58,6 @@
   },
   "crane_machine": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -74,7 +66,6 @@
   },
   "bass_instrument": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -83,7 +74,6 @@
   },
   "mouse_device": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -92,7 +82,6 @@
   },
   "seal_stamp": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -101,7 +90,6 @@
   },
   "glass_vessel": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -110,7 +98,6 @@
   },
   "apple": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "food": 1,
@@ -120,7 +107,6 @@
   },
   "orange_fruit": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "food": 1,
@@ -130,7 +116,6 @@
   },
   "phone": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -140,7 +125,6 @@
   },
   "lamp": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -150,7 +134,6 @@
   },
   "drum": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -159,7 +142,6 @@
   },
   "guitar": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -168,7 +150,6 @@
   },
   "hammer": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -177,7 +158,6 @@
   },
   "bottle": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -186,7 +166,6 @@
   },
   "chair": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -196,7 +175,6 @@
   },
   "table": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -206,7 +184,6 @@
   },
   "coin": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,
@@ -215,7 +192,6 @@
   },
   "notebook": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "artifact": 1,

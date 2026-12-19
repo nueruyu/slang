@@ -1,7 +1,6 @@
 from ._heap import Address, Attribute, ConceptHeap
 from ._knowledge import Knowledge
-from ._memory import Context, Memory, certain
-from ._observation import DialogueSymbols
+from ._memory import Memory
 from ._state import Patch, State
 
 __all__ = [
@@ -11,8 +10,5 @@ __all__ = [
     "Attribute",
     "ConceptHeap",
     "Knowledge",
-    "Context",
-    "DialogueSymbols",
     "Memory",
-    "certain",
 ]

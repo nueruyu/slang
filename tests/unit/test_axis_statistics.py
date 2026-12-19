@@ -1,6 +1,6 @@
 import pytest
 
-from slang.semantics import (
+from slang.semantic import (
     AxisStatistics,
     Concept,
     SemanticSpace,
@@ -38,3 +38,4 @@ def test_distinct_properties_can_converge_at_a_coarser_level() -> None:
     assert fine["left"].variance == fine["right"].variance == 0.25
     assert coarse["value"].variance == 0
     assert coarse["value"].coverage == 1
+

@@ -8,10 +8,6 @@
       "description": "Communicative meaning",
       "vector": {}
     },
-    "grammar": {
-      "description": "Grammatical meaning",
-      "vector": {}
-    },
     "entity": {
       "description": "Entity-related meaning",
       "vector": {
@@ -41,32 +37,6 @@
       "description": "Communicative act",
       "vector": {
         "communication": 1
-      }
-    },
-    "nominal": {
-      "description": "Nominal usage",
-      "vector": {
-        "grammar": 1
-      }
-    },
-    "verbal": {
-      "description": "Verbal usage",
-      "vector": {
-        "grammar": 1
-      }
-    },
-    "relational": {
-      "description": "Relational word usage",
-      "vector": {
-        "grammar": 1,
-        "relation": 1
-      }
-    },
-    "interrogative": {
-      "description": "Interrogative usage",
-      "vector": {
-        "grammar": 1,
-        "speech_act": 1
       }
     },
     "physical_object": {
@@ -133,18 +103,6 @@
         "uncertainty": 1
       }
     },
-    "boundary_input": {
-      "description": "Dialogue input boundary (control signal, not a world concept)",
-      "vector": {}
-    },
-    "boundary_output": {
-      "description": "Dialogue output boundary (control signal, not a world concept)",
-      "vector": {}
-    },
-    "boundary_end": {
-      "description": "Dialogue end boundary (control signal, not a world concept)",
-      "vector": {}
-    },
     "place_a": {
       "description": "Location a",
       "vector": {
@@ -177,52 +135,44 @@
     },
     "ball": {
       "vector": {
-        "nominal": 1,
         "physical_object": 1,
         "sphere_shape": 1
       }
     },
     "a": {
       "vector": {
-        "nominal": 1,
         "location": 1,
         "place_a": 1
       }
     },
     "b": {
       "vector": {
-        "nominal": 1,
         "location": 1,
         "place_b": 1
       }
     },
     "move": {
       "vector": {
-        "verbal": 1,
         "spatial_change": 1
       }
     },
     "from": {
       "vector": {
-        "relational": 1,
         "origin": 1
       }
     },
     "to": {
       "vector": {
-        "relational": 1,
         "destination": 1
       }
     },
     "at": {
       "vector": {
-        "relational": 1,
         "current_location": 1
       }
     },
     "where": {
       "vector": {
-        "interrogative": 1,
         "location_query": 1
       }
     },
@@ -231,24 +181,8 @@
         "unknown_response": 1
       }
     },
-    "@input": {
-      "vector": {
-        "boundary_input": 1
-      }
-    },
-    "@output": {
-      "vector": {
-        "boundary_output": 1
-      }
-    },
-    "@end": {
-      "vector": {
-        "boundary_end": 1
-      }
-    },
     "box": {
       "vector": {
-        "nominal": 1,
         "physical_object": 1,
         "container_shape": 1
       }
@@ -318,11 +252,6 @@
         "prior": 1
       }
     ]
-  },
-  "symbols": {
-    "input": "@input",
-    "output": "@output",
-    "end": "@end"
   },
   "unknown_response": "unknown",
   "shapes": {
@@ -476,319 +405,6 @@
       "kind": "read",
       "target": 0,
       "attribute": "location"
-    }
-  },
-  "alignment": {
-    "empty-output": {
-      "depth": 0,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_end": 1
-          },
-          "weight": 0.44
-        }
-      ]
-    },
-    "entity-completion": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "entity": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_end": 1
-          },
-          "weight": 0.99
-        }
-      ]
-    },
-    "uncertainty-completion": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "uncertainty": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_end": 1
-          },
-          "weight": 0.99
-        }
-      ]
-    },
-    "inquiry-entity-spatial": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "spatial": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          },
-          "importance": 0.1,
-          "weight": 0.46
-        },
-        {
-          "side": "after",
-          "requires": {
-            "entity": 1,
-            "location": 1
-          },
-          "weight": 0.46
-        }
-      ]
-    },
-    "inquiry-entity-entity": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "entity": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          },
-          "importance": 0.1,
-          "weight": 0.46
-        },
-        {
-          "side": "after",
-          "requires": {
-            "entity": 1
-          },
-          "weight": 0.46
-        }
-      ]
-    },
-    "inquiry-entity-change": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "change": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          },
-          "importance": 0.1,
-          "weight": 0.46
-        },
-        {
-          "side": "after",
-          "requires": {
-            "entity": 1,
-            "change": 1
-          },
-          "weight": 0.46
-        }
-      ]
-    },
-    "inquiry-elaboration-spatial": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "spatial": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          },
-          "importance": 0.1,
-          "weight": 0.18
-        },
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "location": 1
-          },
-          "weight": 0.18
-        }
-      ]
-    },
-    "inquiry-elaboration-entity": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "entity": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          },
-          "importance": 0.1,
-          "weight": 0.18
-        },
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "entity": 1
-          },
-          "weight": 0.18
-        }
-      ]
-    },
-    "inquiry-elaboration-change": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "change": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          },
-          "importance": 0.1,
-          "weight": 0.18
-        },
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1,
-            "change": 1
-          },
-          "weight": 0.18
-        }
-      ]
-    },
-    "inquiry-uncertainty": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "speech_act": 1,
-            "grammar": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "boundary_output": 1
-          },
-          "importance": 0.1,
-          "weight": 0.49
-        },
-        {
-          "side": "after",
-          "requires": {
-            "uncertainty": 1
-          },
-          "weight": 0.49
-        }
-      ]
-    },
-    "entity-change": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "entity": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "change": 1
-          },
-          "weight": 0.6
-        }
-      ]
-    },
-    "change-relation": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "change": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "relation": 1
-          },
-          "weight": 0.6
-        }
-      ]
-    },
-    "relation-entity": {
-      "depth": 1,
-      "slots": [
-        {
-          "side": "after",
-          "requires": {
-            "relation": 1
-          }
-        },
-        {
-          "side": "after",
-          "requires": {
-            "entity": 1
-          },
-          "weight": 0.6
-        }
-      ]
     }
   }
 }

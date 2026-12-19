@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from slang import load_vocabulary, wordnet
-from slang.semantics import hierarchy_specificity
+from slang.semantic import hierarchy_specificity
 
 
 def test_build_vocabulary_from_source(
@@ -80,4 +80,3 @@ def test_reject_dangling_sense(tmp_path: Path) -> None:
     (tmp_path / "entries-a.yaml").write_text("a: {n: {sense: [{synset: missing}]}}")
     with pytest.raises(ValueError, match="missing"):
         wordnet._build_fragments(tmp_path, tmp_path / "output")
-

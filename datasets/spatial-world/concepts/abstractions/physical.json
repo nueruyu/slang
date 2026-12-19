@@ -5,12 +5,6 @@
       "entity": 1
     }
   },
-  "left_object": {
-    "description": "Physical object contributed by the left constituent",
-    "vector": {
-      "entity": 1
-    }
-  },
   "movable": {
     "description": "Entity capable of changing location",
     "vector": {

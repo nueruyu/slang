@@ -3,7 +3,7 @@ import pytest
 from evals.context import summarize
 from slang.language import LexicalSense, Lexicon
 from slang.learning import ContextStatistics, Example, split_examples
-from slang.semantics import Concept, SemanticSpace, SemanticVector
+from slang.semantic import Concept, SemanticSpace, SemanticVector
 
 
 def test_shared_sentence_stays_in_one_split_and_unknown_is_not_a_label():
@@ -66,3 +66,4 @@ def test_ties_do_not_inflate_top_choice_accuracy():
     assert result["unique"] == 2
     assert result["correct"] == 1
     assert result["tie_adjusted_accuracy"] == pytest.approx(0.5)
+

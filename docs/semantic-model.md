@@ -1,15 +1,12 @@
 # Semantic model
 
-Status: exploratory. Semantic, temporal and possibility space describe three
-aspects of information available to the system. Their LODs also make local
-computation and hierarchical search possible.
+See [architecture](architecture.md) for dialogue state and execution.
 
 ## Semantic space
 
 Every meaning has one concept ID. A semantic axis is the role a concept
 plays when its ID appears as a coordinate of a vector. Each coordinate in
-[0, 1] gives the strength of that property. Missing values remain distinct
-from known zeros. Several properties can hold at once.
+[0, 1] gives the strength of that property. Stored concept vectors omit zero coordinates. Several properties can hold at once.
 
 Give each concept one coherent interpretation. Split a lexical entry when
 properties belong to independently selectable readings. For example, a bank
@@ -47,51 +44,15 @@ surface forms. A property does not automatically become an output candidate.
 Descriptions and explicit specificity are optional metadata on the referenced
 concept. Local numerical matrices still have axes, indexed by concept ID.
 
-Projection averages known coordinates weighted by positive associations. A single
-link preserves its input. Explicit zero contributes to the denominator, while
-missing input contributes nothing. Terminal axes retain their
-coordinates. An abstract group of observations uses the same vector
-representation as a word. There is no separate identity manager, symbolic
-role binding or attention-specific representation.
+Projection averages coordinate values weighted by positive parent
+associations. A single link preserves its input. Terminal axes persist
+in fixed-depth projection. The abstraction-level sequence stops when
+there are no more parent links.
 
-## Temporal space
+## Time and alternatives
 
-Temporal position is the order and extent of observed information, not an
-intrinsic grammatical tense. At each resolution, nearby elements in a bounded
-window can be clustered by semantic affinity and temporal compatibility.
-The elements do not have to be adjacent. Retain original positions and child
-links when forming a more abstract element. A cluster has multiple semantic
-properties simultaneously, just as a lexical concept does.
-
-Temporal patterns are explicit information about relationships in time, not
-commands. A pattern relates two or more ordered element vectors at a semantic depth,
-a distance interval, a weight and optionally shared semantic axes. Project
-the pattern as its semantic resolution becomes coarser. Temporal order is
-represented by the association; the inference operator is not restricted to
-looking backward. Distance itself is absolute. The algorithm can evaluate a
-missing position with evidence before or after it.
-
-## Possibility space
-
-A position or cluster can have alternative vectors. At coarse resolutions
-quantize nearby possibilities and retain representatives and access to finer
-members. Candidate groups may be refined or pruned. Coexistence of multiple
-properties in a single vector is not the same as competing alternative
-vectors. Possibility scores are uncalibrated support scores, not posterior
-probabilities.
-
-## Prediction
-
-The same general operation estimates a concept at a specified unobserved
-position. A temporal pattern supplies graded compatibility with observed
-neighbors. Contextual support compares recurring semantic neighborhoods
-at multiple resolutions, then returns to original observations for detailed
-evaluation. Concept candidates are not restricted to previously observed
-continuations.
-
-The current model uses approximate local scoring and a bounded frontier.
-Generation repeatedly estimates the next position; dialogue symbols and
-insufficient support can end generation. Raw observations remain available
-as context, not as verified logical facts.
-
-See [multiscale inference](multiscale-inference.md) for the numerical model.
+Slot direction and ordered constituent spans encode word order within a
+turn. Each complete formation selects one sense per occurrence. Different
+formations can produce the same changes. The state publishes changes
+shared by all supported interpretations and retains correlated differences.
+[Slots and operations](concept-slots.md) describes resolution and lifetime.

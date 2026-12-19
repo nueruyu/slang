@@ -21,20 +21,9 @@ class SemanticVector:
         """Canonical concept coordinates. A request may still specify a zero target."""
         if 0.0 not in self.coordinates.values():
             return self
-        return SemanticVector({key: value for key, value in self.coordinates.items() if value})
-
-    @classmethod
-    def weighted_mean(cls, parts: Iterable[tuple["SemanticVector", float]]) -> "SemanticVector":
-        """Each axis receives only the importance of constituents defining it."""
-        totals: dict[str, float] = {}
-        masses: dict[str, float] = {}
-        for vector, weight in parts:
-            if not isfinite(weight) or weight <= 0:
-                raise ValueError("Expected positive finite importance")
-            for axis, value in vector.coordinates.items():
-                totals[axis] = totals.get(axis, 0.0) + value * weight
-                masses[axis] = masses.get(axis, 0.0) + weight
-        return cls({axis: value / masses[axis] for axis, value in totals.items()})
+        return SemanticVector(
+            {key: value for key, value in self.coordinates.items() if value}
+        )
 
     def squared_errors(self, target: "SemanticVector") -> dict[str, float]:
         """Compare requested coordinates; absence incurs maximal error."""
@@ -54,4 +43,3 @@ class SemanticVector:
             else 1.0
             for axis in axes
         }
-

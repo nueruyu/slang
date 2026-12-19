@@ -1,7 +1,6 @@
 """Report direction and interpretation failures separately from the frozen suite."""
 
 import json
-from dataclasses import asdict
 from pathlib import Path
 
 from slang import Engine, load_knowledge
@@ -43,7 +42,7 @@ def diagnostics() -> dict:
                     if i != len(case["turns"]) - 1:
                         continue
                     group = case["tags"][0]
-                first = result.predictions[0] if result.predictions else None
+                execution = result.execution
                 records.append(
                     {
                         "group": group,
@@ -53,19 +52,9 @@ def diagnostics() -> dict:
                         "expected": turn["output"],
                         "actual": result.output,
                         "termination": result.termination,
-                        "decision": asdict(first.decision) if first else None,
-                        "candidates": [
-                            {
-                                "id": c.concept_id,
-                                "score": c.score,
-                                "pattern": c.pattern_score,
-                                "support": c.context_support,
-                                "evidence": c.evidence,
-                            }
-                            for c in first.candidates
-                        ]
-                        if first
-                        else [],
+                        "changes": sorted(execution.committed) if execution else [],
+                        "unresolved": execution.unresolved if execution else True,
+                        "alternatives": len(engine.memory.state(knowledge).pending),
                     }
                 )
     summary = {}
@@ -76,7 +65,9 @@ def diagnostics() -> dict:
             "total": len(rows),
         }
     if len(records) != 117:
-        raise ValueError("Expected 72 direction, 36 departure and nine interpretation probes")
+        raise ValueError(
+            "Expected 72 direction, 36 departure and nine interpretation probes"
+        )
     return {"summary": summary, "records": records}
 
 

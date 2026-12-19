@@ -7,9 +7,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 
 from slang.memory import Knowledge
-from slang.semantic import Binding, Concept, SemanticSpace, Shape, Slot
+from slang.semantic import Binding, Concept, Shape, Slot
 
-__all__ = ["AxisContribution", "Formation", "Occurrence", "SlotChart"]
+__all__ = ["Formation", "Occurrence", "SlotChart"]
 
 
 @dataclass(frozen=True)
@@ -17,14 +17,6 @@ class Occurrence:
     position: int | None
     concept: Concept = field(hash=False)
     binding: Binding = Binding()
-
-
-@dataclass(frozen=True)
-class AxisContribution:
-    targets: tuple[Occurrence, ...]
-    axis: str
-    source: Occurrence
-    weight: float
 
 
 @dataclass(frozen=True)
@@ -106,31 +98,6 @@ class Formation:
                     if args[i] is None:
                         return None
         return replace(self, arguments=tuple(args))
-
-    def contributions(
-        self, space: SemanticSpace, *, exclude_roots: frozenset[str]
-    ) -> Iterator[AxisContribution]:
-        if self.complete:
-            yield from self._effects(space, exclude_roots, set())
-
-    def _effects(
-        self, space: SemanticSpace, exclude_roots: frozenset[str], seen: set[Formation]
-    ) -> Iterator[AxisContribution]:
-        if self in seen or not self.arguments:
-            return
-        seen.add(self)
-        children = tuple(arg for arg in self.arguments if arg is not None)
-        for child in children:
-            yield from child._effects(space, exclude_roots, seen)
-        # A forwarding, reading or binding operator supplies no value of its own.
-        op = self.source.binding.operation
-        if op is not None and (op.kind != "assign" or op.operand is not None):
-            return
-        vector = space.without_branches(self.source.concept.vector, exclude_roots)
-        for axis, weight in vector.coordinates.items():
-            yield AxisContribution(
-                tuple(a.head for a in children), axis, self.source, weight
-            )
 
 
 def _lineage(shape: Shape | None) -> Iterator[str]:

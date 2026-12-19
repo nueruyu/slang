@@ -3,7 +3,6 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from ._composition import CompositionProjection
 from ._hierarchy import _HierarchyWeights
 from ._space import SemanticSpace
 from ._vector import SemanticVector
@@ -22,16 +21,20 @@ class LocalSemanticSpace:
     def from_vectors(
         cls,
         vectors: Sequence[SemanticVector],
-        projection: CompositionProjection = CompositionProjection(),
     ) -> "LocalSemanticSpace":
         axes = {axis for vector in vectors for axis in vector.coordinates}
-        return cls(tuple(projection.expand_axes(axes)))
+        return cls(tuple(axes))
 
     def relevance(self, weights: Mapping[str, float] | None) -> _FloatMatrix | None:
-        return None if weights is None else np.array([weights[a] for a in self.axes], dtype=np.float64)
+        return (
+            None
+            if weights is None
+            else np.array([weights[a] for a in self.axes], dtype=np.float64)
+        )
 
     def ancestor_pairs(
-        self, weights: Mapping[str, float] | None,
+        self,
+        weights: Mapping[str, float] | None,
     ) -> tuple[tuple[int, int], ...]:
         """Index only relationships inside the current comparison block."""
         if not isinstance(weights, _HierarchyWeights):
@@ -39,7 +42,8 @@ class LocalSemanticSpace:
         return tuple(
             (child, self._indices[parent])
             for child, axis in enumerate(self.axes)
-            for parent in weights.ancestors({axis}) if parent in self._indices
+            for parent in weights.ancestors({axis})
+            if parent in self._indices
         )
 
     def encode(self, vectors: Sequence[SemanticVector]) -> _FloatMatrix:
@@ -81,27 +85,15 @@ class LocalSemanticSpace:
             known = ~np.isnan(values)
             totals = np.zeros_like(result)
             masses = np.zeros_like(result)
-            np.add.at(totals.T, target_indices, (np.where(known, values, 0.0) * weights).T)
+            np.add.at(
+                totals.T, target_indices, (np.where(known, values, 0.0) * weights).T
+            )
             np.add.at(masses.T, target_indices, (known * weights).T)
             np.divide(totals, masses, out=result, where=masses > 0)
         return result
 
-    def transform(
-        self, vectors: Sequence[SemanticVector], mapping: Mapping[str, SemanticVector],
-    ) -> tuple[SemanticVector, ...]:
-        if not mapping:
-            return tuple(vectors)
-        return tuple(self.decode(row) for row in self._transform(self.encode(vectors), self, mapping))
-
     def columns(self, axes: Sequence[str]) -> tuple[int, ...]:
         return tuple(self._indices[axis] for axis in axes)
-
-    def quantized_key(self, row: _FloatMatrix, bins: int) -> tuple[int, ...]:
-        # The first active bin must remain distinct from inactive coordinates.
-        return tuple(
-            -1 if np.isnan(value) or value == 0 else min(int(value * bins), bins - 1)
-            for value in row
-        )
 
 
 def project_vectors(
@@ -147,9 +139,7 @@ def _distance_terms(
     b = np.nan_to_num(right, nan=0.0)
     overlap = left_known @ right_known.T
     squared = (
-        np.square(a) @ right_known.T
-        + left_known @ np.square(b).T
-        - 2.0 * (a @ b.T)
+        np.square(a) @ right_known.T + left_known @ np.square(b).T - 2.0 * (a @ b.T)
     )
     return np.maximum(squared, 0.0), overlap, right_known.sum(axis=1)
 
@@ -169,17 +159,10 @@ def symmetric_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
     return np.clip(errors, 0.0, 1.0)
 
 
-def fixed_axis_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
-    """Both values must be known on every explicitly requested relation axis."""
-    if left.shape[1] == 0:
-        raise ValueError("A relation requires at least one axis")
-    squared, overlap, _ = _distance_terms(left, right)
-    dimensions = left.shape[1]
-    return np.clip((squared + dimensions - overlap) / dimensions, 0.0, 1.0)
-
-
 def _redundant_mask(
-    a: _FloatMatrix, b: _FloatMatrix, ancestors: Sequence[tuple[int, int]],
+    a: _FloatMatrix,
+    b: _FloatMatrix,
+    ancestors: Sequence[tuple[int, int]],
 ) -> NDArray[np.bool_]:
     # Vectorized equivalent of redundant_axes. Preserve explicit conflicts.
     child, parent = np.asarray(ancestors).T
@@ -191,7 +174,8 @@ def _redundant_mask(
 
 
 def semantic_affinities(
-    left: _FloatMatrix, right: _FloatMatrix,
+    left: _FloatMatrix,
+    right: _FloatMatrix,
     relevance: _FloatMatrix | None = None,
     ancestors: Sequence[tuple[int, int]] = (),
 ) -> _FloatMatrix:
@@ -207,11 +191,15 @@ def semantic_affinities(
     return np.divide(2 * shared, mass, out=np.zeros_like(shared), where=mass > 0)
 
 
-def _agreement(delta: _FloatMatrix, known: _FloatMatrix, weights: _FloatMatrix) -> _FloatMatrix:
+def _agreement(
+    delta: _FloatMatrix, known: _FloatMatrix, weights: _FloatMatrix
+) -> _FloatMatrix:
     mass = (known * weights).sum(axis=-1)
     errors = np.where(known, np.square(delta), 0.0)
     uniform = errors.sum(axis=-1) / np.maximum(known.sum(axis=-1), 1)
-    error = np.divide((errors * weights).sum(axis=-1), mass, out=uniform, where=mass > 0)
+    error = np.divide(
+        (errors * weights).sum(axis=-1), mass, out=uniform, where=mass > 0
+    )
     return np.clip(1 - error, 0, 1)
 
 
@@ -221,7 +209,7 @@ def match_rows(
     endpoint: SemanticVector,
     weights: Mapping[str, float] | None = None,
 ) -> _FloatMatrix:
-    """Batched SemanticFit.support for a directional pattern endpoint."""
+    """Batched SemanticFit.support for a directional semantic comparison."""
     axes = tuple(sorted(endpoint.coordinates))
     columns = local.columns(axes)
     # Most temporal endpoints are unary. The known fraction is either zero or one.

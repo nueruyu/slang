@@ -52,12 +52,6 @@
       "current_spatial": 1
     }
   },
-  "right_location": {
-    "description": "Location contributed by the right constituent",
-    "vector": {
-      "spatial": 1
-    }
-  },
   "indoor": {
     "description": "indoor location",
     "vector": {

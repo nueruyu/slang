@@ -1,37 +1,31 @@
 {
   "ball_event": {
     "vector": {
-      "nominal": 1,
       "event": 1
     }
   },
   "key_importance": {
     "vector": {
-      "adjectival": 1,
       "attribute": 1
     }
   },
   "glass_material": {
     "vector": {
-      "nominal": 1,
       "material": 1
     }
   },
   "bank_institution": {
     "vector": {
-      "nominal": 1,
       "institution": 1
     }
   },
   "gold_metal": {
     "vector": {
-      "nominal": 1,
       "material": 1
     }
   },
   "light_radiation": {
     "vector": {
-      "nominal": 1,
       "brightness": 1
     }
   }

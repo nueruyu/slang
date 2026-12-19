@@ -34,15 +34,6 @@ def test_shared_target_and_unmodified_noun(world):
         (item,) = Engine(world).compose(f"cup is {color}")
         assert item.head.concept is world.concepts["cup"]
         assert item.arguments[1].arguments[0] is item.arguments[0]
-        effects = list(
-            item.contributions(world.space, exclude_roots=frozenset({"grammar"}))
-        )
-        assert any(
-            e.axis == "color_value"
-            and e.source.concept.id == color
-            and e.targets == (item.head,)
-            for e in effects
-        )
     assert world.bindings["cup"].shape.slot_count == 0
     assert _complete(world, "fish belongs in pond") == {
         ("belong", ("fish",), ("in", ("fish",), ("pond",)))

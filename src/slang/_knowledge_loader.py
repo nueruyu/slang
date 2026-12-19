@@ -5,7 +5,6 @@ from typing import NotRequired, TypedDict, cast
 
 from slang.semantic import (
     Binding,
-    CompositionProjection,
     Concept,
     Operation,
     SemanticSpace,
@@ -15,14 +14,12 @@ from slang.semantic import (
 )
 
 from .language import LexicalSense, Lexicon
-from .memory import DialogueSymbols, Knowledge
-from .temporal import slot_paths
+from .memory import Knowledge
 
 
 class _ConceptData(TypedDict):
     description: NotRequired[str]
     specificity: NotRequired[float]
-    shape: NotRequired[str]
     vector: dict[str, float]
 
 
@@ -37,30 +34,16 @@ class _SenseData(TypedDict):
     prior: float
 
 
-class _SymbolData(TypedDict):
-    input: str
-    output: str
-    end: str
-
-
-class _ProjectionData(TypedDict):
-    left: NotRequired[dict[str, dict[str, float]]]
-    right: NotRequired[dict[str, dict[str, float]]]
-
-
 class _VocabularyData(TypedDict):
     operations: NotRequired[dict]
     bindings: NotRequired[dict]
-    alignment: NotRequired[dict]
     shapes: NotRequired[dict[str, _ShapeData]]
     concepts: dict[str, _ConceptData]
     lexicon: dict[str, list[_SenseData]]
 
 
 class _KnowledgeData(_VocabularyData):
-    symbols: _SymbolData
     unknown_response: str
-    composition_projection: NotRequired[_ProjectionData]
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -107,7 +90,7 @@ def _read_vocabulary(directory: Path) -> dict[str, object]:
     return {
         **{
             name: _read_object(directory / f"{name}.json")
-            for name in ("bindings", "operations", "alignment")
+            for name in ("bindings", "operations")
             if (directory / f"{name}.json").exists()
         },
         "shapes": _read_object(shapes) if shapes.exists() else {},
@@ -117,35 +100,13 @@ def _read_vocabulary(directory: Path) -> dict[str, object]:
 
 
 def _read_directory(directory: Path) -> dict[str, object]:
-    if (directory / "temporal").exists():
-        raise ValueError("Move temporal definitions into shape slots")
+    for name in ("axes", "temporal", "alignment.json", "composition_projection.json"):
+        if (directory / name).exists():
+            raise ValueError(f"Unsupported knowledge section: {name}")
     manifest = _read_object(directory / "knowledge.json")
-    if set(manifest) != {"symbols", "unknown_response"}:
-        raise ValueError("Directory manifest must define symbols and unknown_response")
-    projection = directory / "composition_projection.json"
-    legacy_axes = directory / "axes"
-    if legacy_axes.exists():
-        manifest["axes"] = _read_object_sections(legacy_axes)
-    return {
-        **manifest,
-        **_read_vocabulary(directory),
-        "composition_projection": _read_object(projection)
-        if projection.exists()
-        else {},
-    }
-
-
-def _combine_legacy_concepts(raw: dict[str, object]) -> dict[str, object]:
-    """Normalize the former split schema at the input boundary only."""
-    axes = cast(dict[str, object], raw.pop("axes"))
-    vectors = cast(dict[str, object], raw["concepts"])
-    duplicates = axes.keys() & vectors.keys()
-    if duplicates:
-        raise ValueError(
-            f"Duplicate concept IDs in legacy knowledge: {sorted(duplicates)}"
-        )
-    entries = {key: {"vector": vector} for key, vector in vectors.items()}
-    return {**raw, "concepts": {**axes, **entries}}
+    if set(manifest) != {"unknown_response"}:
+        raise ValueError("Directory manifest must define unknown_response")
+    return {**manifest, **_read_vocabulary(directory)}
 
 
 def _slot(raw: dict, entries: dict[str, _ShapeData]) -> Slot:
@@ -211,7 +172,7 @@ def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
 def _concept(key: str, entry: _ConceptData) -> Concept:
     if not isinstance(entry, dict) or not isinstance(entry.get("vector"), dict):
         raise ValueError(f"Expected a vector for concept {key}")
-    if entry.keys() - {"vector", "description", "specificity", "shape"}:
+    if entry.keys() - {"vector", "description", "specificity"}:
         raise ValueError(f"Unsupported fields for concept {key}")
     return Concept(
         key,
@@ -230,12 +191,7 @@ def _bindings(data: _VocabularyData, shapes: dict[str, Shape]) -> dict[str, Bind
             **fields, requires=tuple((int(i), axis) for i, axis in requirements.items())
         )
     result = {}
-    entries = dict(data.get("bindings", {}))
-    for key, concept in data["concepts"].items():
-        if "shape" in concept:
-            if key in entries:
-                raise ValueError("Duplicate binding")
-            entries[key] = {"shape": concept["shape"]}
+    entries = data.get("bindings", {})
     axes = set(data["concepts"])
     for key, entry in entries.items():
         name = entry.get("shape")
@@ -284,42 +240,13 @@ def load_vocabulary(path: str | Path) -> tuple[SemanticSpace, Lexicon]:
 def load_knowledge(path: str | Path) -> Knowledge:
     path = Path(path)
     raw = _read_directory(path) if path.is_dir() else _read_object(path)
-    if set(raw) - {
-        "axes",
-        "bindings",
-        "operations",
-        "alignment",
-        "shapes",
-        "concepts",
-        "lexicon",
-        "symbols",
-        "unknown_response",
-        "composition_projection",
-    }:
+    if set(raw) - _KnowledgeData.__annotations__.keys():
         raise ValueError("Unsupported knowledge fields")
-    if "axes" in raw:
-        raw = _combine_legacy_concepts(raw)
     data = cast(_KnowledgeData, raw)
     space, lexicon, bindings = _vocabulary(data)
     return Knowledge(
         space=space,
         bindings=bindings,
-        alignment_paths=slot_paths(data.get("alignment", {})),
         lexicon=lexicon,
-        symbols=DialogueSymbols(**data["symbols"]),
         unknown_response=data["unknown_response"],
-        composition_projection=CompositionProjection(
-            left={
-                axis: SemanticVector(vector)
-                for axis, vector in data.get("composition_projection", {})
-                .get("left", {})
-                .items()
-            },
-            right={
-                axis: SemanticVector(vector)
-                for axis, vector in data.get("composition_projection", {})
-                .get("right", {})
-                .items()
-            },
-        ),
     )

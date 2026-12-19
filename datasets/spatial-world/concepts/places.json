@@ -1,7 +1,6 @@
 {
   "kitchen": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_household": 1
@@ -9,7 +8,6 @@
   },
   "bedroom": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_household": 1
@@ -17,7 +15,6 @@
   },
   "garden": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_garden": 1
@@ -25,7 +22,6 @@
   },
   "cave": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_woodland": 1
@@ -33,7 +29,6 @@
   },
   "stadium": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_sports": 1
@@ -41,7 +36,6 @@
   },
   "workshop": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_industrial": 1
@@ -49,7 +43,6 @@
   },
   "river": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
@@ -57,7 +50,6 @@
   },
   "pond": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
@@ -65,7 +57,6 @@
   },
   "office": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_office": 1
@@ -73,7 +64,6 @@
   },
   "library": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_office": 1
@@ -81,7 +71,6 @@
   },
   "harbor": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1,
@@ -90,7 +79,6 @@
   },
   "garage": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_industrial": 1
@@ -98,7 +86,6 @@
   },
   "field": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_sports": 1,
@@ -107,7 +94,6 @@
   },
   "forest": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_woodland": 1
@@ -115,7 +101,6 @@
   },
   "wetland": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
@@ -123,7 +108,6 @@
   },
   "bank_riverside": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1
@@ -131,7 +115,6 @@
   },
   "bank_building": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_office": 1
@@ -139,7 +122,6 @@
   },
   "factory": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_industrial": 1
@@ -147,7 +129,6 @@
   },
   "school": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_office": 1
@@ -155,7 +136,6 @@
   },
   "studio": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_music": 1
@@ -163,7 +143,6 @@
   },
   "park_place": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1,
       "context_garden": 1
@@ -171,7 +150,6 @@
   },
   "room": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "indoor": 1,
       "context_household": 1
@@ -179,14 +157,12 @@
   },
   "a": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1
     }
   },
   "b": {
     "vector": {
-      "nominal": 1,
       "location": 1,
       "outdoor": 1
     }
