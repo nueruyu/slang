@@ -9,7 +9,7 @@ from slang.scoring import compatible_readings
 from slang.semantic import combine_values
 
 from ._operations import Effect, Interpretation
-from ._references import bind_writes, requests_for
+from ._references import bare_target, bind_writes, requests_for
 
 
 @dataclass(frozen=True)
@@ -64,20 +64,12 @@ def _update(
     state: State, readings: tuple[Interpretation, ...], viable: list[Interpretation]
 ) -> Execution:
     # Bind all bare targets against the same pre-turn set of addresses.
-    bare = {}
-    for r in viable:
-        for effect in r.effects:
-            target = effect.target
-            if isinstance(target, str):
-                instances = state.heap.instances(target)
-                if not instances or state.heap.has_facts(target):
-                    bare[target] = target
-                else:
-                    bare[target] = (
-                        instances[0]
-                        if len(instances) == 1 and state.heap.has_facts(instances[0])
-                        else None
-                    )
+    bare = {
+        effect.target: bare_target(state.heap, effect.target)
+        for reading in viable
+        for effect in reading.effects
+        if isinstance(effect.target, str)
+    }
     plans = []
     for r in viable:
         plan = bind_writes(state.heap, r.effects, bare)

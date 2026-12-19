@@ -27,8 +27,12 @@ for reading in engine.interpret("red cup at kitchen"):
 
 engine.interact("red cup at kitchen")
 state = engine.memory.state(engine.knowledge)
-assert state.heap.read("cup", "location") == "kitchen"
-assert engine.interact("cup what-color?").output == "red"
+subject, = state.heap.instances("cup")
+assert state.heap.read(subject, "location") == "kitchen"
+assert state.heap.read("cup", "color_value") is None
+engine.interact("red cup is blue")
+assert engine.interact("red cup what-color?").output == "blue"
+assert engine.interact("red cup where?").output == "kitchen"
 ```
 
 Use `--trace` to inspect effects, axis evidence, comparisons, conflicts,
@@ -47,7 +51,23 @@ to the lexicon leaves this behavior unchanged. Repeated optional slots consume p
 Roles are resolved by bind operations, so the two orders of a preposition
 pair can produce the same assignment. Duplicate roles conflict.
 
-Both readings of `red cup at kitchen` yield the same attribute writes.
+A modifier with a `compose` operation returns a value. An unbound modifier
+can return a property. A bound modifier produces a base and canonical
+axis/value pairs. Repeating the same value is idempotent. Different values
+on one construction axis conflict. An enclosing `apply` consumes its predicate
+as a statement about the shared subject. A modifier cannot consume a
+statement or query as a value, so only one of the two grammatical scopes
+of `red cup at kitchen` is executable. Binding direction, slot requirements
+and result types determine precedence without numeric operator ranks.
+
+An expression alone has no dialogue lifetime. Its value can be inspected
+on the reading. The first statement about a compound initializes its
+properties and writes the statement in a single patch. Subsequent updates
+change the current facts while the construction remains immutable. The
+heap indexes exact constructions by base and property values. It does
+not infer identity from similar vectors.
+
+
 A shared constituent executes once. A simple assignment takes its source
 sense as the value by default. An explicit operand selects a child.
 A requested role selects a bound value from the specified operand.
@@ -59,12 +79,21 @@ Redirection changes the attribute of the nested operation. An absent
 nested effect invalidates the reading.
 
 A trailing question mark or a read operation makes the turn read-only.
-Queries support a single attribute across alternative subjects. Assignment
-modifiers require a known matching value in the same branch as the answer.
+Queries support a single attribute across alternative subjects. An exact
+construction identifies the subject even after a property changes. Without
+an exact name, modifiers filter candidates using construction properties
+and current facts in the branch that supplies the answer. Bare writes
+target a single known subject. A choice between multiple known subjects
+causes abstention.
 The result must agree in every branch. Unsupported questions, including
 multiple reads and yes/no questions, return unknown.
 
-Use `requires` to check the grammatical head of a slot. Use
+Use `requires` to check the folded value of a slot. Its vector combines
+the base with each positive modifier using the existing saturating add.
+Exclusions contribute no positive coordinates. Turn-local projections
+share matching coordinate rows, while distinct construction values and
+ordered evidence remain separate. Chart packing reuses completed pure
+expressions on the current frontier. Diagnostic expansion remains exhaustive. Use
 `requires_source` to check the source concept of the constituent itself.
 Both map slot indices to axes. For example, in `ball color blue`, the
 source of the predicate is blue and its shared head is the ball.
@@ -104,22 +133,21 @@ merge after each group, retaining distinct support values. Independent
 groups outside the projection remain separate. The number of distinct
 snapshots can still grow exponentially within a connected group.
 
-There is no general
-cross-turn constraint solver or inferred identity for two instances of the
-same noun. The sample worlds use a single subject per lexical sense.
+Two individuals with the same exact construction are not distinguished.
+There is no general cross-turn identity solver.
 
 Addition and subtraction saturate each coordinate in [0, 1] and allocate
 a fresh meaning. If a required input is missing in any branch, execution
-abstains without partially updating the turn. Predicate negation can record one excluded value through
-a dynamic reference. An exclusion cannot answer a positive query or supply
-an arithmetic input. It preserves a different known positive value.
-Repeated exclusions, double negation and arbitrary logical scope are
-outside this experiment. Dynamic values without a lexical realization
-remain available by reference and currently render as unknown.
+abstains without partially updating the turn. Exclusion values can nest.
+Separate exclusions on the same axis accumulate as a set. Excluding a
+different known positive value preserves that positive fact. Nested
+exclusions are retained without double-negation simplification. They
+cannot supply a positive answer or an arithmetic operand. Values without
+a lexical realization currently render as unknown.
 
 Temporary addresses are discarded at scope exit. Publication traces
-dynamic reachability through keys and values from static roots and pending
-branches, including cycles. Replacing Memory starts a fresh dialogue.
+dynamic reachability through keys, values and nested exclusions from static roots,
+published compound subjects and pending branches, including cycles. Replacing Memory starts a fresh dialogue.
 The shape index and cached abstraction levels are vocabulary-local.
 Chart ambiguity can still grow exponentially. Dense GPU storage and
 cross-device execution have not been evaluated.

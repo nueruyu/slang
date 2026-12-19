@@ -62,3 +62,13 @@ def test_modifiers_are_preserved_through_transfer_and_implicit_roles(engine):
     engine.interact("blue cup moved to kitchen")
     assert engine.interact("red cup where?").output == "garden"
     assert engine.interact("blue cup where?").output == "kitchen"
+
+
+def test_existing_bare_facts_and_a_compound_do_not_authorize_guessing(engine):
+    engine.interact("cup at kitchen")
+    engine.interact("red cup at garden")
+    assert engine.interact("cup at school").termination == "abstained"
+    assert engine.interact("red cup where?").output == "garden"
+    assert (
+        engine.memory.state(engine.knowledge).heap.read("cup", "location") == "kitchen"
+    )
