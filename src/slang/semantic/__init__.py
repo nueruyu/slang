@@ -15,7 +15,7 @@ from ._matrix import (
 from ._membership import branch_affinity, membership, membership_levels
 from ._operation import Binding, Operation, ResultKind
 from ._shape import Shape, Slot
-from ._space import SemanticSpace
+from ._space import SemanticSpace, TurnProjections
 from ._specificity import Specificity, vector_information
 from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
@@ -38,6 +38,7 @@ __all__ = [
     "ResultKind",
     "LocalSemanticSpace",
     "SemanticSpace",
+    "TurnProjections",
     "SemanticVector",
     "Shape",
     "Slot",

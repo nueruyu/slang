@@ -7,9 +7,11 @@ from slang.scoring import operation_fit
 from slang.semantic import (
     Composition,
     Exclusion,
+    Operation,
     Property,
     ResultKind,
     SemanticSpace,
+    TurnProjections,
     branch_affinity,
     membership_levels,
 )
@@ -88,38 +90,81 @@ def _unbound(node: Formation) -> Property | None:
 
 def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
     results = []
+    projections = TurnProjections(space)
     for item in items:
         if item.complete:
-            results.append(interpret(item, space))
+            results.append(_interpret(item, projections))
         elif value := _unbound(item):
             results.append(Interpretation(item, (), (), frozenset(), expression=value))
     return tuple(results)
 
 
 def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
+    return _interpret(item, TurnProjections(space))
+
+
+def _interpret(
+    item: Formation,
+    projections: TurnProjections,
+    folded: dict[Formation, Interpretation] | None = None,
+) -> Interpretation:
     if not item.complete:
         raise ValueError("Incomplete formation")
-    requirements = []
-    comparisons = []
-    conflicts = set()
-    effects: dict[Formation, Effect] = {}
-    terms: dict[Formation, Composition] = {}
-    statements: set[Formation] = set()
+    return _Compiler(projections, folded).compile(item)
 
-    def reference(node: Formation) -> str | Composition:
-        term = terms[node]
+
+class _Compiler:
+    """Evaluate one formation. Shared subjects are visited once per interpretation."""
+
+    def __init__(
+        self,
+        projections: TurnProjections,
+        folded: dict[Formation, Interpretation] | None,
+    ):
+        self.projections = projections
+        self.space = projections.space
+        self.folded = folded
+        self.requirements: list[Requirement] = []
+        self.comparisons: list[Comparison] = []
+        self.conflicts: set[str] = set()
+        self.effects: dict[Formation, Effect] = {}
+        self.terms: dict[Formation, Composition] = {}
+        self.statements: set[Formation] = set()
+
+    def compile(self, item: Formation) -> Interpretation:
+        self.visit(item)
+        result = _compatible_effects(tuple(self.effects.values()), self.conflicts)
+        return Interpretation(
+            item,
+            result,
+            tuple(self.requirements),
+            frozenset(self.conflicts),
+            tuple(self.comparisons),
+            self.terms[item]
+            if not result and item not in self.statements and not self.conflicts
+            else None,
+        )
+
+    def reference(self, node: Formation) -> str | Composition:
+        term = self.terms[node]
         return term if term.properties else term.base
 
     def visit(
-        node: Formation, *, predicate: bool = False
+        self, node: Formation, *, predicate: bool = False
     ) -> dict[str, str | Composition]:
-        if node in terms:
+        if node in self.terms:
+            return {}
+        if self.folded and not predicate and node in self.folded:
+            previous = self.folded[node]
+            assert isinstance(previous.expression, Composition)
+            self.terms[node] = previous.expression
+            self.requirements.extend(previous.requirements)
             return {}
         children = node.arguments
         roles: dict[str, str | Composition] = {}
         op = node.source.binding.operation
         bindings = [
-            visit(
+            self.visit(
                 child,
                 predicate=bool(
                     op
@@ -133,86 +178,36 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         ]
         result = node.shape.result
         forwarded = children[result] if isinstance(result, int) else None
-        terms[node] = (
-            terms[forwarded] if forwarded else Composition(node.head.concept.id)
+        self.terms[node] = (
+            self.terms[forwarded] if forwarded else Composition(node.head.concept.id)
         )
-        if forwarded in statements or (
+        if forwarded in self.statements or (
             op and op.result_kind in {ResultKind.STATEMENT, ResultKind.QUERY}
         ):
-            statements.add(node)
+            self.statements.add(node)
         for bound in bindings:
             for key, value in bound.items():
                 if key in roles:
-                    conflicts.add(key)
+                    self.conflicts.add(key)
                 roles[key] = value
         if op is None:
             return roles
-        for rules, source in ((op.requires, False), (op.requires_source, True)):
-            for index, axis in rules:
-                child = children[index]
-                if child:
-                    concept = (child.source if source else child.head).concept.id
-                    requirements.append(
-                        Requirement(
-                            concept, axis, membership_levels(space, concept, axis)
-                        )
-                    )
-
+        self._require(op, children)
         operand = children[op.operand] if op.operand is not None else node
         if op.kind == "bind":
             assert op.role is not None
             if operand:
-                roles[op.role] = reference(operand)
+                roles[op.role] = self.reference(operand)
             return roles
         if op.kind == "negate":
-            inner = effects.pop(operand, None)
-            if (
-                inner is None
-                or inner.kind not in {"assign", "negate"}
-                or inner.value is None
-                or forwarded in statements
-            ):
-                conflicts.add(op.role)
-                return roles
-            value = inner.value
-            if inner.kind == "negate":
-                value = Exclusion(inner.exclusion, value)
-            if predicate:
-                effects[node] = replace(
-                    inner, kind="negate", exclusion=op.role, value=value
-                )
-            else:
-                try:
-                    terms[node] = terms[node].modified(
-                        inner.attribute, Exclusion(op.role, value)
-                    )
-                except ValueError:
-                    conflicts.add(inner.attribute)
+            self._negate(op, node, operand, forwarded, predicate)
             return roles
         if op.kind == "apply":
-            if operand not in effects:
-                conflicts.add(node.source.concept.id)
+            if operand not in self.effects:
+                self.conflicts.add(node.source.concept.id)
             return roles
         if op.kind == "redirect":
-            if operand not in effects:
-                conflicts.add(op.attribute)
-                return roles
-            edge = effects[operand]
-            if op.compare_on and edge.value is not None:
-                left = (
-                    edge.target.base
-                    if isinstance(edge.target, Composition)
-                    else edge.target
-                )
-                right = (
-                    edge.value.base
-                    if isinstance(edge.value, Composition)
-                    else edge.value
-                )
-                score = branch_affinity(space, left, right, op.compare_on)
-                if score is not None:
-                    comparisons.append(Comparison(left, right, op.compare_on, score))
-            effects[operand] = replace(edge, attribute=op.attribute)
+            self._redirect(op, operand)
             return roles
 
         assert op.target is not None and op.attribute is not None
@@ -222,15 +217,18 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         if op.kind == "compose" and not predicate:
             # A completed statement or a read cannot become an expression
             # merely because it forwards a grammatical noun.
-            if target in statements or terms[target].base != node.head.concept.id:
-                conflicts.add(op.attribute)
+            if (
+                target in self.statements
+                or self.terms[target].base != node.head.concept.id
+            ):
+                self.conflicts.add(op.attribute)
                 return {}
             try:
-                terms[node] = terms[target].modified(
+                self.terms[node] = self.terms[target].modified(
                     op.attribute, node.source.concept.id
                 )
             except ValueError:
-                conflicts.add(op.attribute)
+                self.conflicts.add(op.attribute)
             return {}
         value = None
         if op.kind != "read":
@@ -238,27 +236,88 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
                 scope = roles if op.operand is None else bindings[op.operand]
                 value = scope.get(op.role)
                 if op.role in roles and value is None:
-                    conflicts.add(op.role)
+                    self.conflicts.add(op.role)
             elif op.operand is None:
                 value = node.source.concept.id
             elif operand:
-                value = reference(operand)
+                value = self.reference(operand)
         kind = "assign" if op.kind == "compose" else op.kind
-        effects[node] = Effect(kind, reference(target), op.attribute, value)
+        self.effects[node] = Effect(kind, self.reference(target), op.attribute, value)
         return {}
 
-    visit(item)
-    result = _compatible_effects(tuple(effects.values()), conflicts)
-    return Interpretation(
-        item,
-        result,
-        tuple(requirements),
-        frozenset(conflicts),
-        tuple(comparisons),
-        terms[item]
-        if not result and item not in statements and not conflicts
-        else None,
-    )
+    def _require(self, op: Operation, children: tuple[Formation | None, ...]) -> None:
+        for rules, source in ((op.requires, False), (op.requires_source, True)):
+            for index, axis in rules:
+                child = children[index]
+                if child:
+                    concept = (child.source if source else child.head).concept.id
+                    observations = (
+                        membership_levels(self.space, concept, axis)
+                        if source
+                        else self.projections.observations(self.terms[child], axis)
+                    )
+                    self.requirements.append(Requirement(concept, axis, observations))
+
+    def _negate(
+        self,
+        op: Operation,
+        node: Formation,
+        operand: Formation | None,
+        forwarded: Formation | None,
+        predicate: bool,
+    ) -> None:
+        inner = self.effects.pop(operand, None)
+        if (
+            inner is None
+            or inner.kind not in {"assign", "negate"}
+            or inner.value is None
+            or forwarded in self.statements
+        ):
+            self.conflicts.add(op.role)
+            return
+        value = inner.value
+        if inner.kind == "negate":
+            value = Exclusion(inner.exclusion, value)
+        if predicate:
+            self.effects[node] = replace(
+                inner, kind="negate", exclusion=op.role, value=value
+            )
+        else:
+            try:
+                self.terms[node] = self.terms[node].modified(
+                    inner.attribute, Exclusion(op.role, value)
+                )
+            except ValueError:
+                self.conflicts.add(inner.attribute)
+
+    def _redirect(self, op: Operation, operand: Formation | None) -> None:
+        if operand not in self.effects:
+            self.conflicts.add(op.attribute)
+            return
+        edge = self.effects[operand]
+        if op.compare_on and isinstance(edge.value, (str, Composition)):
+            left = (
+                edge.target.base
+                if isinstance(edge.target, Composition)
+                else edge.target
+            )
+            right = (
+                edge.value.base if isinstance(edge.value, Composition) else edge.value
+            )
+            if isinstance(edge.target, Composition) or isinstance(
+                edge.value, Composition
+            ):
+                score = branch_affinity(
+                    self.space,
+                    self.projections.vector(edge.target),
+                    self.projections.vector(edge.value),
+                    op.compare_on,
+                )
+            else:
+                score = branch_affinity(self.space, left, right, op.compare_on)
+            if score is not None:
+                self.comparisons.append(Comparison(left, right, op.compare_on, score))
+        self.effects[operand] = replace(edge, attribute=op.attribute)
 
 
 def _compatible_effects(
