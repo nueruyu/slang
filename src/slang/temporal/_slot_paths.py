@@ -1,45 +1,38 @@
-"""Project shape constraints into the existing ordered alignment kernel."""
+"""Read historical alignment evidence for the observation predictor only."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 
-from slang.semantic import Concept, Shape, Slot
+from slang.semantic import SemanticVector
 
 from ._pattern import TemporalElement, TemporalLink, TemporalSequence, distinct_patterns
 
 
-def _element(slot: Slot) -> TemporalElement:
-    assert slot.requires is not None
-    return TemporalElement(slot.requires, slot.importance)
-
-
-def _paths(shape: Shape) -> Iterator[TemporalSequence]:
-    if shape.anchor is not None:
-        head = TemporalElement(shape.anchor)
-        for index, slot in enumerate(shape.slots):
-            if slot.requires is None or slot.side == "either":
-                continue
-            target = _element(slot)
-            elements = (target, head) if slot.side == "before" else (head, target)
+def _paths(name: str, entry: dict) -> Iterator[TemporalSequence]:
+    depth = entry.get("depth", 0)
+    slots = entry["slots"]
+    for slot in slots:
+        if slot.keys() - {"side", "requires", "importance", "weight"}:
+            raise ValueError("Invalid slot evidence")
+    elements = {
+        i: TemporalElement(SemanticVector(s["requires"]), s.get("importance", 1))
+        for i, s in enumerate(slots)
+        if "requires" in s
+    }
+    if "anchor" in entry:
+        head = TemporalElement(SemanticVector(entry["anchor"]))
+        for i, element in elements.items():
+            nodes = (element, head) if slots[i]["side"] == "before" else (head, element)
             yield TemporalSequence(
-                f"{shape.id}/{index}",
-                shape.depth,
-                elements,
-                (TemporalLink(slot.weight),),
+                f"{name}/{i}", depth, nodes, (TemporalLink(slots[i].get("weight", 1)),)
             )
-    elif len(shape.slots) >= 2 and all(
-        s.side == "after" and s.requires is not None for s in shape.slots
-    ):
+    elif len(elements) == len(slots) >= 2 and all(s["side"] == "after" for s in slots):
         yield TemporalSequence(
-            shape.id,
-            shape.depth,
-            tuple(_element(s) for s in shape.slots),
-            tuple(TemporalLink(s.weight) for s in shape.slots[1:]),
+            name,
+            depth,
+            tuple(elements.values()),
+            tuple(TemporalLink(s.get("weight", 1)) for s in slots[1:]),
         )
 
 
-def slot_paths(concepts: Iterable[Concept]) -> tuple[TemporalSequence, ...]:
-    """Multiple senses sharing a shape contribute the same evidence once."""
-    shapes = {c.shape.id: c.shape for c in concepts}
-    return distinct_patterns(
-        tuple(path for shape in shapes.values() for path in _paths(shape))
-    )
+def slot_paths(entries: dict) -> tuple[TemporalSequence, ...]:
+    return distinct_patterns(tuple(p for k, v in entries.items() for p in _paths(k, v)))

@@ -10,6 +10,7 @@ from ._matrix import (
     semantic_affinities,
     symmetric_errors,
 )
+from ._operation import Binding, Operation
 from ._shape import Shape, Slot
 from ._space import SemanticSpace
 from ._specificity import Specificity, hierarchy_specificity, vector_information
@@ -17,15 +18,19 @@ from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
 
 __all__ = [
-    "compare_vectors", "comparison_specificity",
+    "compare_vectors",
+    "comparison_specificity",
     "vector_information",
     "AxisStatistics",
     "CompositionProjection",
     "Concept",
+    "Binding",
+    "Operation",
     "LocalSemanticSpace",
     "SemanticSpace",
     "SemanticVector",
-    "Shape", "Slot",
+    "Shape",
+    "Slot",
     "Specificity",
     "SemanticFit",
     "axis_statistics",

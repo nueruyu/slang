@@ -7,7 +7,9 @@ from ._vector import SemanticVector
 
 
 class SemanticSpace:
-    def __init__(self, concepts: Sequence[Concept], *, shapes: Sequence[Shape] = ()) -> None:
+    def __init__(
+        self, concepts: Sequence[Concept], *, shapes: Sequence[Shape] = ()
+    ) -> None:
         by_id = {concept.id: concept for concept in concepts}
         if len(by_id) != len(concepts) or any(not key for key in by_id):
             raise ValueError("Concept identifiers must be nonempty and unique")
@@ -16,17 +18,7 @@ class SemanticSpace:
             self.validate(concept.vector)
         self._validate_abstraction_graph()
         registry = {shape.id: shape for shape in shapes}
-        for concept in concepts:
-            shape = concept.shape
-            if registry.setdefault(shape.id, shape) != shape:
-                raise ValueError(f"Conflicting shape definitions for {shape.id}")
         self.shapes = MappingProxyType(registry)
-        for shape in registry.values():
-            if shape.anchor is not None:
-                self.validate(shape.anchor)
-            for slot in shape.slots:
-                if slot.requires is not None:
-                    self.validate(slot.requires)
 
     def validate(self, vector: SemanticVector) -> None:
         unknown = {axis for axis in vector.coordinates if axis not in self.concepts}
@@ -46,17 +38,22 @@ class SemanticSpace:
                 for level in self.abstraction_levels(SemanticVector({axis: 1.0}))
             )
 
-        return SemanticVector({
-            axis: value for axis, value in vector.coordinates.items()
-            if not excluded(axis)
-        })
+        return SemanticVector(
+            {
+                axis: value
+                for axis, value in vector.coordinates.items()
+                if not excluded(axis)
+            }
+        )
 
     def abstract(self, vector: SemanticVector) -> SemanticVector:
         """Average defined coordinates using positive parent associations."""
         self.validate(vector)
         return self._project_once(vector, retain_terminal=False)
 
-    def _project_once(self, vector: SemanticVector, *, retain_terminal: bool) -> SemanticVector:
+    def _project_once(
+        self, vector: SemanticVector, *, retain_terminal: bool
+    ) -> SemanticVector:
         totals: dict[str, float] = {}
         masses: dict[str, float] = {}
         for axis, value in vector.coordinates.items():
@@ -85,9 +82,7 @@ class SemanticSpace:
             vector = projected
         return vector
 
-    def abstraction_levels(
-        self, vector: SemanticVector
-    ) -> tuple[SemanticVector, ...]:
+    def abstraction_levels(self, vector: SemanticVector) -> tuple[SemanticVector, ...]:
         self.validate(vector)
         levels = [vector]
         while levels[-1].coordinates:

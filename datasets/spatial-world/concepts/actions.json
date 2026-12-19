@@ -3,40 +3,34 @@
     "vector": {
       "verbal": 1,
       "spatial_change": 1
-    },
-    "shape": "motion_verb"
+    }
   },
   "belong": {
     "vector": {
       "verbal": 1,
       "home_relation": 1
-    },
-    "shape": "relational_verb"
+    }
   },
   "park_action": {
     "vector": {
       "verbal": 1,
       "spatial_change": 1
-    },
-    "shape": "motion_verb"
+    }
   },
   "book_reserve": {
     "vector": {
       "verbal": 1
-    },
-    "shape": "verb"
+    }
   },
   "box_action": {
     "vector": {
       "verbal": 1
-    },
-    "shape": "verb"
+    }
   },
   "move_object": {
     "vector": {
       "verbal": 1,
       "spatial_change": 1
-    },
-    "shape": "caused_motion"
+    }
   }
 }

@@ -4,7 +4,7 @@ import pytest
 
 from slang import load_vocabulary
 from slang.inference.slots import Formation, Occurrence
-from slang.semantic import Concept, SemanticSpace, SemanticVector, Shape, Slot
+from slang.semantic import Binding, Concept, SemanticSpace, SemanticVector, Shape, Slot
 
 
 @pytest.mark.parametrize("invalid", [True, -1, 1.5, "1"])
@@ -19,17 +19,16 @@ def test_inactive_axes_have_no_effect_and_repeated_occurrences_remain_distinct()
     operator = Concept(
         "r",
         SemanticVector({"property": 0.5, "n": 0}),
-        shape=Shape(
-            "binary",
-            declared_slots=(Slot("before", "default"), Slot("after", "default")),
-        ),
+    )
+    shape = Shape(
+        "binary", declared_slots=(Slot("before", "default"), Slot("after", "default"))
     )
     space = SemanticSpace([noun, axis, operator])
     targets = (Occurrence(0, noun), Occurrence(2, noun))
     binding = Formation(
-        Occurrence(1, operator),
-        tuple(Formation(t, (), noun.shape) for t in targets),
-        operator.shape,
+        Occurrence(1, operator, Binding(shape)),
+        tuple(Formation(t, (), Shape("default")) for t in targets),
+        shape,
     )
     (effect,) = binding.contributions(space, exclude_roots=frozenset())
     assert effect.targets == targets
@@ -44,14 +43,13 @@ def test_structural_inheritance_is_independent_of_semantic_projection():
     axis = Concept(
         "axis",
         SemanticVector({}),
-        shape=Shape("other", declared_slots=(Slot("after", "default"),) * 3),
     )
     vector = SemanticVector({"axis": 1})
-    a = Concept("a", vector, shape=inherited)
-    b = Concept("b", vector, shape=blocked)
+    a = Concept("a", vector)
+    b = Concept("b", vector)
     space = SemanticSpace([a, b, axis])
-    assert a.shape.slot_count == 1
-    assert b.shape.slot_count == 0
+    assert inherited.slot_count == 1
+    assert blocked.slot_count == 0
     assert space.project_concept("a", 1) == space.project_concept("b", 1) == vector
 
 
@@ -77,8 +75,16 @@ def test_invalid_shape_references_are_rejected(tmp_path, shapes, reference, erro
         load_vocabulary(tmp_path)
 
 
-def test_zero_requirement_accepts_an_inactive_axis():
-    slot = Slot("before", "noun", SemanticVector({"axis": 0}))
-    assert slot.accepts_vector(SemanticVector({"axis": 0}))
-    assert slot.accepts_vector(SemanticVector({}))
-    assert not slot.accepts_vector(SemanticVector({"axis": 1}))
+def test_semantic_constraints_cannot_leak_into_grammar():
+    with pytest.raises(TypeError):
+        Slot("before", "noun", requires=SemanticVector({"axis": 0}))
+
+
+def test_operation_is_validated_against_grammar_and_vocabulary():
+    from slang.semantic import Operation
+
+    shape = Shape("modifier", declared_slots=(Slot("after", "noun"),))
+    with pytest.raises(ValueError, match="slot"):
+        Operation("assign", 1, "property").validate(shape, {"property"})
+    with pytest.raises(ValueError, match="axis"):
+        Operation("read", 0, "missing").validate(shape, set())

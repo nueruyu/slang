@@ -1,0 +1,339 @@
+{
+  "ball_event": {
+    "shape": "noun"
+  },
+  "key_importance": {
+    "shape": "adjective",
+    "operation": "attribute"
+  },
+  "glass_material": {
+    "shape": "noun"
+  },
+  "bank_institution": {
+    "shape": "noun"
+  },
+  "gold_metal": {
+    "shape": "noun"
+  },
+  "light_radiation": {
+    "shape": "noun"
+  },
+  "move": {
+    "shape": "intransitive",
+    "operation": "change"
+  },
+  "belong": {
+    "shape": "linking_verb",
+    "operation": "typical"
+  },
+  "park_action": {
+    "shape": "intransitive",
+    "operation": "change"
+  },
+  "book_reserve": {
+    "shape": "verb"
+  },
+  "box_action": {
+    "shape": "verb"
+  },
+  "move_object": {
+    "shape": "transitive",
+    "operation": "transfer"
+  },
+  "route": {
+    "shape": "phrase_group"
+  },
+  "from": {
+    "shape": "preposition",
+    "operation": "source"
+  },
+  "to": {
+    "shape": "preposition",
+    "operation": "goal"
+  },
+  "at": {
+    "shape": "prepositional_predicate",
+    "operation": "position"
+  },
+  "where": {
+    "shape": "interrogative",
+    "operation": "ask_position"
+  },
+  "unknown": {
+    "shape": "response"
+  },
+  "is": {
+    "shape": "copula"
+  },
+  "in": {
+    "shape": "prepositional_predicate",
+    "operation": "position"
+  },
+  "home_where": {
+    "shape": "interrogative",
+    "operation": "ask_typical"
+  },
+  "color_where": {
+    "shape": "interrogative",
+    "operation": "ask_color"
+  },
+  "color_predicate": {
+    "shape": "copula",
+    "operation": "color_link"
+  },
+  "the": {
+    "shape": "determiner"
+  },
+  "child": {
+    "shape": "noun"
+  },
+  "teacher": {
+    "shape": "noun"
+  },
+  "alice": {
+    "shape": "noun"
+  },
+  "bob": {
+    "shape": "noun"
+  },
+  "dog": {
+    "shape": "noun"
+  },
+  "cat": {
+    "shape": "noun"
+  },
+  "horse": {
+    "shape": "noun"
+  },
+  "bird": {
+    "shape": "noun"
+  },
+  "fish": {
+    "shape": "noun"
+  },
+  "bear": {
+    "shape": "noun"
+  },
+  "bat_animal": {
+    "shape": "noun"
+  },
+  "crane_bird": {
+    "shape": "noun"
+  },
+  "bass_fish": {
+    "shape": "noun"
+  },
+  "mouse_animal": {
+    "shape": "noun"
+  },
+  "seal_animal": {
+    "shape": "noun"
+  },
+  "plant_organism": {
+    "shape": "noun"
+  },
+  "rose_flower": {
+    "shape": "noun"
+  },
+  "frog": {
+    "shape": "noun"
+  },
+  "rabbit": {
+    "shape": "noun"
+  },
+  "ball_sphere": {
+    "shape": "noun"
+  },
+  "box_object": {
+    "shape": "noun"
+  },
+  "book_object": {
+    "shape": "noun"
+  },
+  "cup": {
+    "shape": "noun"
+  },
+  "key_lock": {
+    "shape": "noun"
+  },
+  "rock": {
+    "shape": "noun"
+  },
+  "bat_equipment": {
+    "shape": "noun"
+  },
+  "crane_machine": {
+    "shape": "noun"
+  },
+  "bass_instrument": {
+    "shape": "noun"
+  },
+  "mouse_device": {
+    "shape": "noun"
+  },
+  "seal_stamp": {
+    "shape": "noun"
+  },
+  "glass_vessel": {
+    "shape": "noun"
+  },
+  "apple": {
+    "shape": "noun"
+  },
+  "orange_fruit": {
+    "shape": "noun"
+  },
+  "phone": {
+    "shape": "noun"
+  },
+  "lamp": {
+    "shape": "noun"
+  },
+  "drum": {
+    "shape": "noun"
+  },
+  "guitar": {
+    "shape": "noun"
+  },
+  "hammer": {
+    "shape": "noun"
+  },
+  "bottle": {
+    "shape": "noun"
+  },
+  "chair": {
+    "shape": "noun"
+  },
+  "table": {
+    "shape": "noun"
+  },
+  "coin": {
+    "shape": "noun"
+  },
+  "notebook": {
+    "shape": "noun"
+  },
+  "kitchen": {
+    "shape": "noun"
+  },
+  "bedroom": {
+    "shape": "noun"
+  },
+  "garden": {
+    "shape": "noun"
+  },
+  "cave": {
+    "shape": "noun"
+  },
+  "stadium": {
+    "shape": "noun"
+  },
+  "workshop": {
+    "shape": "noun"
+  },
+  "river": {
+    "shape": "noun"
+  },
+  "pond": {
+    "shape": "noun"
+  },
+  "office": {
+    "shape": "noun"
+  },
+  "library": {
+    "shape": "noun"
+  },
+  "harbor": {
+    "shape": "noun"
+  },
+  "garage": {
+    "shape": "noun"
+  },
+  "field": {
+    "shape": "noun"
+  },
+  "forest": {
+    "shape": "noun"
+  },
+  "wetland": {
+    "shape": "noun"
+  },
+  "bank_riverside": {
+    "shape": "noun"
+  },
+  "bank_building": {
+    "shape": "noun"
+  },
+  "factory": {
+    "shape": "noun"
+  },
+  "school": {
+    "shape": "noun"
+  },
+  "studio": {
+    "shape": "noun"
+  },
+  "park_place": {
+    "shape": "noun"
+  },
+  "room": {
+    "shape": "noun"
+  },
+  "a": {
+    "shape": "noun"
+  },
+  "b": {
+    "shape": "noun"
+  },
+  "red": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "blue": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "green": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "yellow": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "black": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "white": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "orange_color": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "rose_color": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "gold_color": {
+    "shape": "adjective",
+    "operation": "color"
+  },
+  "light_weight": {
+    "shape": "adjective"
+  },
+  "light_brightness": {
+    "shape": "adjective",
+    "operation": "brightness"
+  },
+  "hard_solid": {
+    "shape": "adjective",
+    "operation": "material"
+  },
+  "hard_difficult": {
+    "shape": "adjective",
+    "operation": "attribute"
+  }
+}

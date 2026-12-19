@@ -3,42 +3,36 @@
     "vector": {
       "nominal": 1,
       "event": 1
-    },
-    "shape": "noun"
+    }
   },
   "key_importance": {
     "vector": {
       "adjectival": 1,
       "attribute": 1
-    },
-    "shape": "adjective"
+    }
   },
   "glass_material": {
     "vector": {
       "nominal": 1,
       "material": 1
-    },
-    "shape": "noun"
+    }
   },
   "bank_institution": {
     "vector": {
       "nominal": 1,
       "institution": 1
-    },
-    "shape": "noun"
+    }
   },
   "gold_metal": {
     "vector": {
       "nominal": 1,
       "material": 1
-    },
-    "shape": "noun"
+    }
   },
   "light_radiation": {
     "vector": {
       "nominal": 1,
       "brightness": 1
-    },
-    "shape": "noun"
+    }
   }
 }
