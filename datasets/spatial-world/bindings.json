@@ -63,7 +63,8 @@
     "shape": "response"
   },
   "is": {
-    "shape": "copula"
+    "shape": "copula",
+    "operation": "apply_predicate"
   },
   "in": {
     "shape": "prepositional_predicate",

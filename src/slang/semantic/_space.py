@@ -19,6 +19,13 @@ class SemanticSpace:
         self._validate_abstraction_graph()
         registry = {shape.id: shape for shape in shapes}
         self.shapes = MappingProxyType(registry)
+        self._levels: dict[str, tuple[SemanticVector, ...]] = {}
+
+    def concept_levels(self, key: str) -> tuple[SemanticVector, ...]:
+        """Cache only requested static meanings, local to this vocabulary."""
+        if key not in self._levels:
+            self._levels[key] = self.abstraction_levels(self.concepts[key].vector)
+        return self._levels[key]
 
     def validate(self, vector: SemanticVector) -> None:
         unknown = {axis for axis in vector.coordinates if axis not in self.concepts}

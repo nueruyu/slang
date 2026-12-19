@@ -11,7 +11,7 @@ from ._matrix import (
     semantic_affinities,
     symmetric_errors,
 )
-from ._membership import membership
+from ._membership import branch_affinity, membership
 from ._operation import Binding, Operation
 from ._shape import Shape, Slot
 from ._space import SemanticSpace
@@ -21,7 +21,7 @@ from ._vector import SemanticVector
 
 __all__ = [
     "combine_values",
-    "membership",
+    "membership", "branch_affinity",
     "compare_vectors",
     "comparison_specificity",
     "vector_information",

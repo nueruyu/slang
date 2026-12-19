@@ -255,45 +255,6 @@
     },
     "route": {
       "vector": {}
-    },
-    "empty-output": {
-      "vector": {}
-    },
-    "entity-completion": {
-      "vector": {}
-    },
-    "uncertainty-completion": {
-      "vector": {}
-    },
-    "inquiry-entity-spatial": {
-      "vector": {}
-    },
-    "inquiry-entity-entity": {
-      "vector": {}
-    },
-    "inquiry-entity-change": {
-      "vector": {}
-    },
-    "inquiry-elaboration-spatial": {
-      "vector": {}
-    },
-    "inquiry-elaboration-entity": {
-      "vector": {}
-    },
-    "inquiry-elaboration-change": {
-      "vector": {}
-    },
-    "inquiry-uncertainty": {
-      "vector": {}
-    },
-    "entity-change": {
-      "vector": {}
-    },
-    "change-relation": {
-      "vector": {}
-    },
-    "relation-entity": {
-      "vector": {}
     }
   },
   "lexicon": {

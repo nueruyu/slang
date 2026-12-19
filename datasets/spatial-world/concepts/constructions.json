@@ -1,53 +1,5 @@
 {
   "route": {
     "vector": {}
-  },
-  "inquiry-value-spatial": {
-    "vector": {}
-  },
-  "inquiry-value-chromatic": {
-    "vector": {}
-  },
-  "inquiry-elaboration-spatial": {
-    "vector": {}
-  },
-  "inquiry-elaboration-entity": {
-    "vector": {}
-  },
-  "inquiry-elaboration-change": {
-    "vector": {}
-  },
-  "inquiry-elaboration-attribute": {
-    "vector": {}
-  },
-  "inquiry-uncertainty": {
-    "vector": {}
-  },
-  "empty-output": {
-    "vector": {}
-  },
-  "entity-completion": {
-    "vector": {}
-  },
-  "uncertainty-completion": {
-    "vector": {}
-  },
-  "value-completion": {
-    "vector": {}
-  },
-  "entity-change": {
-    "vector": {}
-  },
-  "change-relation": {
-    "vector": {}
-  },
-  "relation-entity": {
-    "vector": {}
-  },
-  "physical-object-copula-attribute": {
-    "vector": {}
-  },
-  "interrogative-copula-nominal": {
-    "vector": {}
   }
 }

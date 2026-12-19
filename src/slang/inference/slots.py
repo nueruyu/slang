@@ -122,6 +122,10 @@ class Formation:
         children = tuple(arg for arg in self.arguments if arg is not None)
         for child in children:
             yield from child._effects(space, exclude_roots, seen)
+        # A forwarding, reading or binding operator supplies no value of its own.
+        op = self.source.binding.operation
+        if op is not None and (op.kind != "assign" or op.operand is not None):
+            return
         vector = space.without_branches(self.source.concept.vector, exclude_roots)
         for axis, weight in vector.coordinates.items():
             yield AxisContribution(
@@ -158,16 +162,7 @@ class SlotChart:
         self._knowledge = knowledge
         self._cells: dict[tuple[int, int], _Cell] = {}
         self._end = 0
-        self._implicit = defaultdict(list)
-        for key in (
-            knowledge.concepts.keys()
-            - knowledge.lexicon.concept_ids
-            - knowledge.symbols.ids
-        ):
-            seed = self._seed(key, None)
-            for i, slot in enumerate(seed.shape.slots):
-                if i == 0 or slot not in seed.shape.slots[:i]:
-                    self._implicit[slot.shape].append((seed, i))
+        self._implicit = knowledge.implicit_bindings
 
     def _seed(self, key: str, position: int | None) -> Formation:
         concept = self._knowledge.concepts[key]
@@ -187,11 +182,10 @@ class SlotChart:
         while pending:
             child, used = pending.pop()
             for name in _lineage(child.exposed):
-                for seed, i in self._implicit.get(name, ()):
-                    key = seed.source.concept.id
+                for key, i in self._implicit.get(name, ()):
                     if key in used:
                         continue
-                    result = seed.bind(i, child)
+                    result = self._seed(key, None).bind(i, child)
                     if result is not None and result not in items:
                         items.add(result)
                         pending.append((result, used | {key}))

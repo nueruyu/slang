@@ -57,7 +57,8 @@
     "attribute": "home_relation",
     "requires": {
       "0": "physical_object"
-    }
+    },
+    "compare_on": "typical_context"
   },
   "ask_typical": {
     "kind": "read",
@@ -112,5 +113,9 @@
     "kind": "negate",
     "operand": 0,
     "role": "negated_value"
+  },
+  "apply_predicate": {
+    "kind": "apply",
+    "operand": 1
   }
 }

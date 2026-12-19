@@ -129,3 +129,32 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     }
     assert heap.read("dog", "color_value") == "red"
     assert heap.meaning("red").coordinates == {"color_value": 0.3}
+
+
+@pytest.mark.parametrize("first", ["cave", "stadium"])
+def test_relation_comparison_works_in_either_order(first):
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    second = "cave" if first == "stadium" else "stadium"
+    for place in (first, second):
+        assert engine.interact(f"bat belongs in {place}").output is None
+    assert engine.interact("baseball-bat home?").output == "stadium"
+    state = engine.memory.state(engine.knowledge)
+    assert state.heap.read("bat_animal", "home_relation") == "cave"
+    assert state.heap.read("bat_equipment", "location") is None
+
+
+def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dialogue():
+    knowledge = load_knowledge("datasets/spatial-world")
+    engine = Engine(knowledge)
+    engine.interact("cup at garden")
+    assert Engine(knowledge).interact("cup where?").output == "unknown"
+    for _ in range(3):
+        engine.interact("cup at bank")
+        assert engine.interact("cup where?").output == "unknown"
+    assert len(engine.memory.state(knowledge).pending) == 1
+
+
+def test_operator_does_not_contribute_its_own_meaning(engine):
+    reading, = engine.compose("cup is red")
+    contributions = reading.contributions(engine.knowledge.space, exclude_roots=frozenset({"grammar"}))
+    assert {c.source.concept.id for c in contributions} == {"red"}

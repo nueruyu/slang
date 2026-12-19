@@ -1,13 +1,13 @@
 # Architecture
 
-The three spaces describe the information available to inference, not just
-optimizations. The engine estimates a concept at an unobserved time position
-from explicit semantic properties, temporal associations, and alternative
-possibilities. Generation repeatedly estimates the next unobserved position.
+The default engine for operation-enabled vocabularies composes the input,
+evaluates each reading and applies the shared patch to the dialogue graph.
+[Concept slots and operations](concept-slots.md) describes that path.
 
-[Concept slots](concept-slots.md) describe structural composition and ordered
-evidence. Structural alternatives can be inspected without recording a turn.
-Prediction does not look up concrete stored answers.
+The observation predictor is retained as a separate experimental control.
+Use `--observation-only` to run it. Its alignment evidence is frozen in the
+`alignment` section and never participates in state updates. Vocabularies
+without operations still use that predictor.
 
 ## Boundaries
 
@@ -85,13 +85,10 @@ change pattern depths or corpus counts. Context scoring uses
 properties, after excluding duplicate shared ancestors. Lexical comparisons
 include implicit identity at the finest level only.
 
-## Ordered temporal evidence
+## Observation predictor: ordered temporal evidence
 
-Concept shapes supply all ordered evidence. The loader rejects the former
-temporal directory and inline pattern list. The alignment kernel receives
-transient paths from the shape registry. A slot's importance weights a node
-and its weight describes the incoming connection in an ordered construction
-or the connection to an anchor. Both default to 1 and lie in (0, 1].
+The observation control reads the previous slot evidence independently
+of the grammar. Weight and importance retain the old alignment semantics.
 
 Within one interpretation, compare each observed concept independently
 to the axes requested by each node. A movable noun can satisfy both a
