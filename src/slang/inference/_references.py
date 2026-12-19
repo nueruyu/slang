@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from slang.memory import Address, Attribute, ConceptHeap, Patch
-from slang.semantic import Composition
+from slang.semantic import Composition, Exclusion
 
 from ._operations import Effect
 
@@ -24,7 +24,7 @@ def subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, .
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
     """Resolve exact names first. Otherwise require matching facts in each branch."""
     for subject in subjects(heap, read.target):
-        filters: set[tuple[Attribute, Address | None]] = set()
+        filters: set[tuple[Attribute, Address | Exclusion | None]] = set()
         if isinstance(read.target, Composition):
             definition = dict(heap.origin(subject).properties)
             for axis, value in read.target.properties:
@@ -58,15 +58,15 @@ def bind_writes(
             address = heap.compose(target)
             if heap.is_temporary(address):
                 for axis, value in target.properties:
-                    initial[address, axis] = value
+                    initial[address, axis] = heap.materialize(value)
             target = address
         elif isinstance(target, str):
             target = bare[target]
             if target is None:
                 return None
         value = effect.value
-        if isinstance(value, Composition):
-            value = heap.compose(value)
+        if value is not None:
+            value = heap.materialize(value)
         bound.append(
             replace(effect, target=target, value=value)
             if target != effect.target or value != effect.value

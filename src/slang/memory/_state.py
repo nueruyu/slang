@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 
-from ._conditions import _resolve_filtered
+from ._conditions import Conditions, _resolve_filtered
 from ._heap import Address, Attribute, ConceptHeap
 from ._pending import Alternatives, Evidence, Patch, _group, _Pending
 
@@ -78,7 +78,7 @@ class State:
         return states
 
     def resolve_filtered(
-        self, requests: list[tuple[Attribute, Patch]]
+        self, requests: list[tuple[Attribute, Conditions]]
     ) -> Address | None:
         keys = {k for k, _ in requests}
         keys.update(k for _, conditions in requests for k, _ in conditions)
