@@ -5,7 +5,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import TypeAlias
 
-from slang.semantic import Concept, SemanticVector
+from slang.semantic import Composition, Concept, SemanticVector
 
 Address: TypeAlias = str | int
 Attribute: TypeAlias = tuple[Address, Address]
@@ -19,6 +19,9 @@ class ConceptHeap:
         self._exclusions: set[int] = set()
         self._static_refs: Counter[int] = Counter()
         self._roots: frozenset[int] = frozenset()
+        self._origins: dict[int, Composition] = {}
+        self._instances: dict[str, dict[Composition, int]] = {}
+        self._subjects: set[int] = set()
         self._next = 0
         self._temporary: set[int] | None = None
 
@@ -39,6 +42,30 @@ class ConceptHeap:
         self._temporary.add(address)
         return address
 
+    def compose(self, expression: Composition) -> Address:
+        """Intern exact construction values locally. The index is not a GC root."""
+        if not expression.properties:
+            self.meaning(expression.base)
+            return expression.base
+        known = self.lookup(expression)
+        if known is not None:
+            return known
+        address = self.allocate(expression.vector(self._static))
+        self._origins[address] = expression
+        self._instances.setdefault(expression.base, {})[expression] = address
+        return address
+
+    def lookup(self, expression: Composition) -> int | None:
+        return self._instances.get(expression.base, {}).get(expression)
+
+    def origin(self, address: Address) -> Composition:
+        return (
+            Composition(address) if isinstance(address, str) else self._origins[address]
+        )
+
+    def instances(self, base: str) -> tuple[int, ...]:
+        return tuple(self._instances.get(base, {}).values())
+
     def derive(self, meaning: SemanticVector, edges: Mapping[Address, Address]) -> int:
         for key, value in edges.items():
             self.meaning(key)
@@ -57,6 +84,11 @@ class ConceptHeap:
         return None if address in self._exclusions else address
 
     def _discard(self, address: int) -> None:
+        if origin := self._origins.pop(address, None):
+            index = self._instances[origin.base]
+            del index[origin]
+            if not index:
+                del self._instances[origin.base]
         del self._dynamic[address]
         self._edges.pop(address, None)
         self._exclusions.discard(address)
@@ -116,6 +148,14 @@ class ConceptHeap:
                     del self._edges[subject]
             else:
                 edges[key] = value
+            # A statement about a compound publishes that subject. Derived
+            # values and temporary expressions do not own their lifetime.
+            if subject in self._origins:
+                if edges:
+                    self._subjects.add(subject)
+                else:
+                    self._subjects.discard(subject)
+                dirty = True
         if dirty and self._dynamic:
             self._collect()
 
@@ -127,6 +167,7 @@ class ConceptHeap:
     def _collect(self) -> None:
         pending = list(self._static_refs)
         pending.extend(self._roots)
+        pending.extend(self._subjects)
         live: set[int] = set()
         while pending:
             subject = pending.pop()
