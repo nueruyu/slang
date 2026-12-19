@@ -2,6 +2,7 @@ from ._arithmetic import combine_values
 from ._comparisons import compare_vectors
 from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
+from ._hierarchy import hierarchy_specificity
 from ._matrix import (
     LocalSemanticSpace,
     match_rows,
@@ -10,17 +11,18 @@ from ._matrix import (
     semantic_affinities,
     symmetric_errors,
 )
-from ._membership import branch_affinity, membership
+from ._membership import branch_affinity, membership, membership_levels
 from ._operation import Binding, Operation
 from ._shape import Shape, Slot
 from ._space import SemanticSpace
-from ._specificity import Specificity, hierarchy_specificity, vector_information
+from ._specificity import Specificity, vector_information
 from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
 
 __all__ = [
     "combine_values",
     "membership",
+    "membership_levels",
     "branch_affinity",
     "compare_vectors",
     "comparison_specificity",

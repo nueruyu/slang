@@ -1,12 +1,30 @@
 """Publish common writes and retain correlated alternatives by turn."""
 
+from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
 from typing import TypeAlias
 
 from ._heap import Address, Attribute, ConceptHeap
 
 Patch: TypeAlias = frozenset[tuple[Attribute, Address | None]]
-Alternatives: TypeAlias = frozenset[Patch]
+
+
+@dataclass(frozen=True)
+class Evidence:
+    score: float
+    affinities: tuple[float, ...]
+
+
+Alternatives: TypeAlias = Mapping[Patch, frozenset[Evidence]]
+
+
+def _group(options: Iterable[tuple[Patch, Iterable[Evidence]]]) -> Alternatives:
+    grouped = defaultdict(set)
+    for branch, support in options:
+        grouped[branch].update(support)
+    return MappingProxyType({p: frozenset(s) for p, s in grouped.items()})
 
 
 class State:
@@ -14,28 +32,39 @@ class State:
         self.heap = heap
         self.pending: tuple[Alternatives, ...] = ()
 
-    def publish(self, updates: Iterable[Mapping[Attribute, Address | None]]) -> Patch:
-        options = frozenset(frozenset(p.items()) for p in updates)
-        if not options:
+    def publish(
+        self,
+        updates: Iterable[Mapping[Attribute, Address | None]],
+        *,
+        evidence: Iterable[Evidence] | None = None,
+    ) -> Patch:
+        patches = [frozenset(p.items()) for p in updates]
+        if not patches:
             raise ValueError("Missing interpretations")
+        support = (
+            [() for _ in patches] if evidence is None else [(e,) for e in evidence]
+        )
+        options = _group(zip(patches, support, strict=True))
         common = frozenset.intersection(*options)
-        replaced = dict(common)
-        # A later write present in every branch supersedes prior alternatives
-        # even when the new value is still ambiguous.
         overwritten = set.intersection(*(set(dict(option)) for option in options))
-        # A previous value cannot remain a root when all new readings replace it.
-        changes = dict.fromkeys(overwritten)
-        changes.update(replaced)
+        changes = dict(common)
+        for key in overwritten - changes.keys():
+            if self.heap.read(*key) is not None:
+                changes[key] = None
+
         groups = []
         for group in self.pending:
-            remaining = frozenset(
-                frozenset((k, v) for k, v in branch if k not in overwritten)
-                for branch in group
+            if not overwritten:
+                groups.append(group)
+                continue
+            remaining = _group(
+                (frozenset((k, v) for k, v in branch if k not in overwritten), scores)
+                for branch, scores in group.items()
             )
             if any(remaining):
                 groups.append(remaining)
         if len(options) > 1:
-            groups.append(frozenset(option - common for option in options))
+            groups.append(_group((p - common, s) for p, s in options.items()))
         roots = (
             ref
             for group in groups
@@ -46,18 +75,36 @@ class State:
         )
         self.heap.commit(changes, roots)
         self.pending = tuple(groups)
-        return common
+        return frozenset(changes.items())
 
     def resolve(self, keys: set[Attribute]) -> Address | None:
-        """A partial reference is usable only if every branch entails the value."""
-        # Check independent groups without constructing a Cartesian product.
+        """Require one value and at least one witness in every possible history."""
+        # Every surviving write is possible: later groups that always replace
+        # its key have already removed it during publication.
         values = {self.heap.read(*key) for key in keys}
+        values.update(
+            v
+            for group in self.pending
+            for branch in group
+            for k, v in branch
+            if k in keys
+        )
         values.discard(None)
-        for group in self.pending:
-            answers = [{v for k, v in branch if k in keys} for branch in group]
-            if not any(answers):
-                continue
-            if not all(answers):
-                return None
-            values.update(set.union(*answers))
-        return values.pop() if len(values) == 1 else None
+        if len(values) != 1:
+            return None
+
+        # Search backwards for a history with no witness. A clear masks an
+        # earlier value. Merge histories needing the same subset of keys.
+        missing = {frozenset(keys)}
+        for group in reversed(self.pending):
+            missing = {
+                needed.difference(patch)
+                for patch in map(dict, group)
+                for needed in missing
+                if not any(patch.get(k) is not None for k in needed)
+            }
+            if not missing:
+                break
+        if any(all(self.heap.read(*k) is None for k in needed) for needed in missing):
+            return None
+        return values.pop()

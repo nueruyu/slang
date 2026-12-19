@@ -48,16 +48,27 @@ pair can produce the same assignment. Duplicate roles conflict.
 Both readings of `red cup at kitchen` yield the same attribute writes.
 A shared constituent executes once. A simple assignment takes its source
 sense as the value by default. An explicit operand selects a child.
-A requested role selects a bound value. An absent destination clears the
+A requested role selects a bound value from the specified operand.
+A binding in another slot cannot supply it. Conflicting writes to one
+attribute invalidate that interpretation, regardless of traversal order.
+An absent destination clears the
 current value when the change itself is complete. Redirection changes the
-attribute of the nested operation. A query never publishes modifiers.
+attribute of the nested operation.
+
+A trailing question mark or a read operation makes the turn read-only.
+Queries support a single attribute across alternative subjects. Assignment
+modifiers require a known matching value. Unsupported questions, including
+multiple reads and yes/no questions, return unknown.
 
 Each operand requirement measures its named axis across the abstraction
 levels where that axis occurs. Mean strength per requirement and the
 product across requirements give a diagnostic score. Missing evidence
 for a required axis gives zero. Positive scores survive without a winner
 threshold. A relation may request comparison on a semantic branch.
-Weighted Dice compares only those features. If another interpretation
+The trace records the depth of each observed coordinate, starting at zero.
+Weighted Dice compares only the selected features using the vocabulary's
+specificity weights. The requirement mean still measures membership in
+one named axis, independently of branch comparison. If another interpretation
 has positive support, disjoint features count against a reading. Missing
 features leave it undecided. Two positive readings stay separate.
 
@@ -68,6 +79,13 @@ and retain the remaining alternatives as a group per turn. Replacing an
 attribute across every branch supersedes older values. A query may use
 a shared result across ambiguous subjects when each branch supports it.
 A query for one specific subject cannot borrow the other subject's evidence.
+Each pending group maps patches to sets of (operation score, comparison
+affinities). Distinct evidence survives even when patches coalesce. These
+numbers do not establish a threshold for committing an interpretation.
+The committed patch includes removals when competing replacements hide
+a previously committed value. A missing write leaves the earlier value
+intact in that branch, while an explicit clear masks it.
+
 Unresolved groups are independent across turns. There is no general
 cross-turn constraint solver or inferred identity for two instances of the
 same noun. The sample worlds use a single subject per lexical sense.

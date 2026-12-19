@@ -1,7 +1,9 @@
 from collections.abc import Sequence
+from functools import cached_property
 from types import MappingProxyType
 
 from ._concept import Concept
+from ._hierarchy import _HierarchyWeights, hierarchy_specificity
 from ._shape import Shape
 from ._vector import SemanticVector
 
@@ -20,6 +22,18 @@ class SemanticSpace:
         registry = {shape.id: shape for shape in shapes}
         self.shapes = MappingProxyType(registry)
         self._levels: dict[str, tuple[SemanticVector, ...]] = {}
+
+    @cached_property
+    def weights(self) -> _HierarchyWeights:
+        parents = {
+            name: set(concept.vector.coordinates)
+            for name, concept in self.concepts.items()
+        }
+        automatic = hierarchy_specificity(parents)
+        return _HierarchyWeights({
+            name: axis.specificity if axis.specificity is not None else automatic[name]
+            for name, axis in self.concepts.items()
+        }, parents)
 
     def concept_levels(self, key: str) -> tuple[SemanticVector, ...]:
         """Cache only requested static meanings, local to this vocabulary."""
