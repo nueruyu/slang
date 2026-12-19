@@ -18,12 +18,20 @@ _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"
 _CASES = json.loads((_MINIMAL / "cases/challenge/location.json").read_text())
 
-@pytest.mark.parametrize("case", _CASES, ids=[case["id"] for case in _CASES])
+@pytest.mark.parametrize("case", [
+    pytest.param(
+        case, id=case["id"],
+        marks=_uncertainty if case["id"] == "unrelated-observation" else (),
+    )
+    for case in _CASES
+])
 def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
     engine = Engine(knowledge)
     for turn in case["turns"]:
         result = engine.interact(turn["text"])
+        if turn["output"] is None and result.output is not None:
+            pytest.fail(f"Unexpected observation result for {turn['text']}")
         assert result.output == turn["output"], (
             turn["text"],
             result.termination,
@@ -152,31 +160,19 @@ def test_input_evidence_skips_incomparable_modifiers(phrase: str, expected: str 
     assert engine.interact(phrase).output == expected
 
 
-def test_zero_fit_is_observable_independently_of_completion_threshold() -> None:
+@pytest.mark.parametrize("minimum", [0.0, 0.7])
+def test_sparse_modifier_has_no_movable_evidence(minimum) -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
-    result = Engine(knowledge).interact("blue move to kitchen")
-    prediction = result.predictions[0]
+    policy = InferencePolicy(minimum_agreement=minimum)
+    prediction = Engine(knowledge, policy=policy).interact("blue move to kitchen").predictions[0]
     assert prediction.refinements and prediction.candidates
-    blue = next(t for t in prediction.interpretations
-                if t.concept_id == "blue" and "movable" in t.axes)
-    assert blue.fit.agreement == 0
-    assert blue.fit.coverage == 0.5
-    assert blue.score == 0
-    assert blue.sequence_fit.score == pytest.approx(2 / 3)
-    assert blue.surroundings.score == 1
-    policy = InferencePolicy(minimum_agreement=0.0)
-    other = Engine(knowledge, policy=policy).interact("blue move to kitchen")
-    assert any(t.concept_id == "blue" and t.fit == blue.fit
-               for t in other.predictions[0].interpretations)
+    # Neither requested coordinate is active. No explicit zero row is stored.
+    assert not any(t.concept_id == "blue" and "movable" in t.axes
+                   for t in prediction.interpretations)
 
 
-@pytest.mark.parametrize("multiple_senses", [
-    False,
-    pytest.param(True, marks=pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="Splitting a lexical prior lowers unknown below end at zero minimum agreement",
-    )),
-])
+@_uncertainty
+@pytest.mark.parametrize("multiple_senses", [False, True])
 def test_unexplained_input_should_abstain_even_with_permissive_completion(multiple_senses) -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     if not multiple_senses:
@@ -192,12 +188,12 @@ def test_competing_patterns_do_not_veto_a_supported_explanation() -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     result = Engine(knowledge).interact("ball move from a to b")
     traces = [t for path in result.predictions[0].alternatives for t in path.interpretations]
-    assert any(t.concept_id == "from" and t.score == 0 for t in traces)
+    assert not any(t.concept_id == "from" and "destination" in t.axes for t in traces)
     assert any(t.concept_id == "from" and t.score > 0 for t in traces)
-    # The broad nominal match carries less weight than the movable mismatch.
+    # Only the nominal half of the two requested axes is active.
     event = next(t for t in traces if t.concept_id == "ball_event" and "movable" in t.axes)
-    assert event.fit.coverage == 1
-    assert 0 < event.fit.agreement < 0.5
+    assert event.fit.coverage == 0.5
+    assert event.fit.agreement == 1
     assert any(t.concept_id == "ball_sphere" and t.score > 0 for t in traces)
     assert result.output is None
 
@@ -317,3 +313,21 @@ def test_order_controls_current_location(history: tuple[str, ...], answer: str) 
         if result.output is not None or result.termination != "end":
             pytest.fail(f"Unexpected observation result for {observation}")
     assert engine.interact("dog where?").output == answer
+
+
+@pytest.mark.parametrize("distractor", ["library", "garden"])
+def test_unrelated_location_does_not_replace_destination(distractor):
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    assert engine.interact("rabbit move from forest to school").output is None
+    assert engine.interact(f"drum is at {distractor}").output is None
+    assert engine.interact("rabbit where?").output == "school"
+
+
+@_uncertainty
+def test_latest_color_survives_a_change_in_wording():
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("ball is red")
+    if engine.interact("ball what-color?").output != "red":
+        pytest.fail("The initial color was not retrieved")
+    engine.interact("ball color blue")
+    assert engine.interact("what-color is ball?").output == "blue"

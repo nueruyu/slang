@@ -15,6 +15,7 @@ class Concept:
     shape: Shape = Shape("default")
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "vector", self.vector.sparse())
         if not isinstance(self.shape, Shape):
             raise ValueError("Expected a single shape")
         if self.specificity is not None and not 0 <= self.specificity <= 1:

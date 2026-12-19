@@ -17,7 +17,9 @@ def compare_vectors(
     left: Sequence[SemanticVector], right: Sequence[SemanticVector],
     weights: Mapping[str, float] | None,
 ) -> tuple[_Matrix, _Matrix]:
-    """Return covered agreement and specificity on the same axes."""
+    """Return union affinity and the specificity of shared active axes."""
+    left = tuple(v.sparse() for v in left)
+    right = tuple(v.sparse() for v in right)
     space = LocalSemanticSpace.from_vectors((*left, *right))
     scores = semantic_affinities(
         space.encode(left), space.encode(right), space.relevance(weights), space.ancestor_pairs(weights),

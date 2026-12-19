@@ -34,12 +34,7 @@ class Slot:
         if self.requires is None:
             return True
         return all(
-            axis in vector.coordinates
-            and (
-                vector.coordinates[axis] > 0
-                if value > 0
-                else vector.coordinates[axis] == value
-            )
+            (vector.coordinates.get(axis, 0.0) > 0) == (value > 0)
             for axis, value in self.requires.coordinates.items()
         )
 

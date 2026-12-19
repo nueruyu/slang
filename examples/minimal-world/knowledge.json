@@ -179,7 +179,6 @@
       "vector": {
         "nominal": 1,
         "physical_object": 1,
-        "location": 0,
         "sphere_shape": 1
       },
       "shape": "noun"
@@ -187,7 +186,6 @@
     "a": {
       "vector": {
         "nominal": 1,
-        "physical_object": 0,
         "location": 1,
         "place_a": 1
       },
@@ -196,7 +194,6 @@
     "b": {
       "vector": {
         "nominal": 1,
-        "physical_object": 0,
         "location": 1,
         "place_b": 1
       },
@@ -212,15 +209,13 @@
     "from": {
       "vector": {
         "relational": 1,
-        "origin": 1,
-        "destination": 0
+        "origin": 1
       },
       "shape": "origin_marker"
     },
     "to": {
       "vector": {
         "relational": 1,
-        "origin": 0,
         "destination": 1
       },
       "shape": "destination_marker"
@@ -264,7 +259,6 @@
       "vector": {
         "nominal": 1,
         "physical_object": 1,
-        "location": 0,
         "container_shape": 1
       },
       "shape": "noun"

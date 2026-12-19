@@ -2,15 +2,13 @@
   "from": {
     "vector": {
       "relational": 1,
-      "origin": 1,
-      "destination": 0
+      "origin": 1
     },
     "shape": "origin_marker"
   },
   "to": {
     "vector": {
       "relational": 1,
-      "origin": 0,
       "destination": 1
     },
     "shape": "destination_marker"

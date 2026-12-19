@@ -24,7 +24,7 @@ def test_weighted_disagreement_is_distinct_from_low_information() -> None:
     assert SemanticFit.compare(other, cat, weights).agreement == pytest.approx(0.1)
     local = LocalSemanticSpace.from_vectors([cat])
     scores = semantic_affinities(local.encode([cat]), local.encode([other]), local.relevance(weights))
-    assert scores.item() == pytest.approx(0.1 * 0.1)
+    assert scores.item() == pytest.approx(2 * 0.1 / (1 + 0.1))
 
 
 @pytest.mark.parametrize("weights", [{"a": 0.2, "b": 1.0}, {"a": 0.0, "b": 0.0}])
@@ -63,7 +63,7 @@ def test_unique_properties_reduce_shared_coverage_without_becoming_zero() -> Non
     local = LocalSemanticSpace.from_vectors([chair, table])
     rows = local.encode([chair, table])
     similarity = semantic_affinities(rows, rows, local.relevance(weights))
-    assert similarity[0, 1] == pytest.approx(0.2 / 2.2)
+    assert similarity[0, 1] == pytest.approx(2 * 0.2 / 2.4)
     assert similarity[1, 0] == similarity[0, 1]
     assert similarity[0, 0] == pytest.approx(1)
     assert SemanticFit.compare(chair, table, weights).agreement == 1

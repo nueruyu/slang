@@ -174,7 +174,6 @@ def candidate_support(
     clusters: Sequence[_Cluster],
     support: tuple[ContextEvidence, ...],
     vectors: Sequence[SemanticVector],
-    depth: int,
     policy: InferencePolicy,
     specificity: Specificity,
     lexical_ids: Sequence[str] | None,
@@ -189,14 +188,16 @@ def candidate_support(
         return ((0.0, ContextFit()),) * len(vectors)
     observations, strengths, fits = zip(*supported)
     if lexical_ids is not None:
-        affinity, details = specificity.compare_lexical(
-            [option.sources[0][1] for option in observations], lexical_ids,
-        )
+        # Lexical support belongs to the observed concept, even for identical vectors.
+        sources = [option.sources[0][1] for option in observations]
+        affinity = np.equal.outer(sources, lexical_ids).astype(float)
+        details = np.broadcast_to([specificity.weights[key] for key in lexical_ids], affinity.shape)
+        threshold = 1.0
     else:
         affinity, details = compare_vectors(
             [option.vector for option in observations], vectors, specificity.weights,
         )
-    threshold = policy.cluster_threshold if depth else policy.grounding_threshold
+        threshold = policy.cluster_threshold
     return candidate_evidence(np.asarray(strengths), fits, affinity, threshold, details)
 
 

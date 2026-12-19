@@ -1,12 +1,15 @@
 from dataclasses import replace
 from math import isclose
 
+import numpy as np
+
 from slang.inference import InferencePolicy
-from slang.inference._grounding import _Ancestry, context_support
+from slang.inference._grounding import _Ancestry, candidate_support, context_support
 from slang.inference._temporal import _Cluster, _Possibility, build_temporal_hierarchy
 from slang.inference._temporal_feedback import evaluate_temporal_feedback
 from slang.language import LexicalSense
 from slang.memory import certain
+from slang.scoring import ContextEvidence, ContextFit
 from slang.semantic import Specificity
 from slang.semantics import (
     CompositionProjection,
@@ -353,3 +356,22 @@ def test_shared_endpoints_pool_distinct_weights_and_keep_explicit_zero_evidence(
     assert (0, "zero") in matches.matches
     missing = index.match((certain("absent"), certain("output")), 2)
     assert (0, "absent") not in missing.matches
+
+
+def test_distinct_lexical_ids_never_pool_support_even_with_identical_properties():
+    vector = _vector(kind=1)
+    keys = ("first", "second", "unseen")
+    space = SemanticSpace([Concept("kind", _vector()), *(Concept(k, vector) for k in keys)])
+    specificity = Specificity(space, {k: (vector,) for k in keys}, 0)
+    clusters = tuple(
+        _Cluster((i,), (_Possibility(vector, 1, ((i, key),)),))
+        for i, key in enumerate(keys[:2])
+    )
+    evidence = tuple(
+        ContextEvidence(np.array([score]), (ContextFit(1, 1, 1),)) for score in (0.9, 0.1)
+    )
+    results = candidate_support(
+        clusters, evidence, (vector,) * 3, InferencePolicy(), specificity, keys,
+    )
+    np.testing.assert_allclose([score for score, _ in results], [0.9, 0.1, 0])
+    assert results[2][1] == ContextFit()

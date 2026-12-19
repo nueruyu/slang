@@ -13,12 +13,12 @@ def test_slot_count_alone_is_invalid(invalid):
         Shape("operator", declared_slots=invalid)
 
 
-def test_zero_is_explicit_and_repeated_occurrences_remain_distinct():
+def test_inactive_axes_have_no_effect_and_repeated_occurrences_remain_distinct():
     noun = Concept("n", SemanticVector({}))
     axis = Concept("property", SemanticVector({}))
     operator = Concept(
         "r",
-        SemanticVector({"property": 0}),
+        SemanticVector({"property": 0.5, "n": 0}),
         shape=Shape(
             "binary",
             declared_slots=(Slot("before", "default"), Slot("after", "default")),
@@ -33,7 +33,7 @@ def test_zero_is_explicit_and_repeated_occurrences_remain_distinct():
     )
     (effect,) = binding.contributions(space, exclude_roots=frozenset())
     assert effect.targets == targets
-    assert (effect.axis, effect.weight) == ("property", 0)
+    assert (effect.axis, effect.weight) == ("property", 0.5)
 
 
 def test_structural_inheritance_is_independent_of_semantic_projection():
@@ -77,8 +77,8 @@ def test_invalid_shape_references_are_rejected(tmp_path, shapes, reference, erro
         load_vocabulary(tmp_path)
 
 
-def test_required_axis_distinguishes_missing_from_explicit_zero():
+def test_zero_requirement_accepts_an_inactive_axis():
     slot = Slot("before", "noun", SemanticVector({"axis": 0}))
     assert slot.accepts_vector(SemanticVector({"axis": 0}))
-    assert not slot.accepts_vector(SemanticVector({}))
+    assert slot.accepts_vector(SemanticVector({}))
     assert not slot.accepts_vector(SemanticVector({"axis": 1}))

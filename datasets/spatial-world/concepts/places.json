@@ -2,53 +2,26 @@
   "kitchen": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
   "bedroom": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
   "garden": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
       "context_garden": 1
     },
     "shape": "noun"
@@ -56,179 +29,91 @@
   "cave": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 1,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_woodland": 1
     },
     "shape": "noun"
   },
   "stadium": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 1,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_sports": 1
     },
     "shape": "noun"
   },
   "workshop": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 1,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_industrial": 1
     },
     "shape": "noun"
   },
   "river": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 1,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_aquatic": 1
     },
     "shape": "noun"
   },
   "pond": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 1,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_aquatic": 1
     },
     "shape": "noun"
   },
   "office": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 1,
-      "context_household": 0,
-      "context_garden": 0
+      "context_office": 1
     },
     "shape": "noun"
   },
   "library": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 1,
-      "context_household": 0,
-      "context_garden": 0
+      "context_office": 1
     },
     "shape": "noun"
   },
   "harbor": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
       "context_aquatic": 1,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 1,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_industrial": 1
     },
     "shape": "noun"
   },
   "garage": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 1,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_industrial": 1
     },
     "shape": "noun"
   },
   "field": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
       "context_sports": 1,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
       "context_garden": 1
     },
     "shape": "noun"
@@ -236,143 +121,71 @@
   "forest": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 1,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_woodland": 1
     },
     "shape": "noun"
   },
   "wetland": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 1,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_aquatic": 1
     },
     "shape": "noun"
   },
   "bank_riverside": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 1,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_aquatic": 1
     },
     "shape": "noun"
   },
   "bank_building": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 1,
-      "context_household": 0,
-      "context_garden": 0
+      "context_office": 1
     },
     "shape": "noun"
   },
   "factory": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 1,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_industrial": 1
     },
     "shape": "noun"
   },
   "school": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 1,
-      "context_household": 0,
-      "context_garden": 0
+      "context_office": 1
     },
     "shape": "noun"
   },
   "studio": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 1,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_music": 1
     },
     "shape": "noun"
   },
   "park_place": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
       "context_garden": 1
     },
     "shape": "noun"
@@ -380,54 +193,25 @@
   "room": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
       "indoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
   "a": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
-      "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "outdoor": 1
     },
     "shape": "noun"
   },
   "b": {
     "vector": {
       "nominal": 1,
-      "physical_object": 0,
-      "movable": 0,
       "location": 1,
-      "outdoor": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "outdoor": 1
     },
     "shape": "noun"
   }

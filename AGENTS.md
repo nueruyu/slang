@@ -22,7 +22,9 @@
   candidate grouping in possibility and evidence integration in scoring.
   Keep search control in inference, mappings in language, knowledge and
   observations in memory, and wiring in the engine.
-- Distinguish missing coordinates from zero. Do not label uncalibrated scores as
+- Store concept coordinates sparsely. An omitted coordinate has value zero in
+  concept comparison. Keep constraints and missing observations distinct.
+  Do not label uncalibrated scores as
   probabilities or conflate semantic similarity with logical equivalence.
 - Use unit tests for individual operations and integration tests for behavior
   spanning boundaries. Keep test values understandable in place.

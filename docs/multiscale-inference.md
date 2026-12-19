@@ -37,14 +37,21 @@ universal language laws. There is no fixed response length in the engine.
 
 ## Local coordinates and temporal hierarchy
 
-Projection uses a weighted mean over known coordinates. The local dense NumPy matrix contains
-only relevant vectors and reachable composition/pattern coordinates. Missing
-is NaN, distinct from known zero. Semantic affinity multiplies three terms. On the intersection
-of known axes, compute specificity-weighted positive Jaccard and one minus the
-specificity-weighted mean squared error. Scale their product by the sum of specificity on comparable axes divided by
-the sum on the union of defined axes. This symmetric coverage distinguishes
-two objects with different unique properties even if every shared axis agrees.
-Directional coverage measures the fraction of requested coordinates known.
+Stored concept vectors omit zeros. Projection averages contributions from
+active coordinates. A missing observation or a missing request is distinct
+from an inactive coordinate. The local matrix also represents requests,
+so it retains the ability to encode missing cells separately.
+
+For symmetric concept affinity, let U be the union of active axes after
+excluding redundant shared ancestors. Read absent values as zero. For
+specificities s and activations a and b, compute weighted Dice:
+
+    mass = sum(s[i] * (a[i] + b[i]) for i in U)
+    affinity = 2 * sum(s[i] * min(a[i], b[i]) for i in U) / mass
+
+An empty or zero-weight union supplies no support. A one-sided coordinate
+affects the denominator. Adding any number of shared zeros has no effect.
+Directional matching against a request retains its own coverage calculation.
 
 ### Selecting resolutions
 
@@ -137,9 +144,11 @@ target, including those with no match anywhere. Dropping a match cannot
 increase support for a fixed set of requested anchors.
 An isolated perfect match with specificity 0.4 therefore contributes 0.4
 before decay. Report agreement separately as a specificity-weighted mean
-and coverage against all requested anchors. Within a resolution, pool observations
-supporting the same candidate by the mean of anchor and target comparison
-specificity. A positive overlap below threshold counts as a measured zero.
+and coverage against all requested anchors. For lexical candidates, match
+observations by concept ID only. Pool repeated occurrences using the mean
+of anchor and concept specificity. At coarser resolutions match projected
+groups by affinity. A positive overlap below the cluster threshold counts
+as a measured zero there.
 Pool raw resolution scores once by their comparison specificity, ignoring
 missing measurements. Use equal votes when all measured specificities are
 zero. Feedback estimates affect search only. A projection may still change
@@ -179,7 +188,7 @@ side brings the two peaks closer, move the more specific side first.
 Use the first comparable level and exclude redundant ancestors.
 
 For lexical comparisons only, add the concept itself with activation 1
-to its finest properties. Use this for both anchors and candidate matching.
+to its finest properties. Use this for anchor comparison and lexical diagnostics.
 Do not store identity edges or project them into higher levels.
 Two names with identical properties can still represent different observations.
 
@@ -189,10 +198,9 @@ one-sided axes and the common parent of distinct siblings. Apply the same
 rule to vector information by comparing the vector with itself.
 This exclusion is local to one resolution. Pool levels as before.
 
-For comparison specificity, weight the shared axes by the arithmetic
-mean of both activations. A known zero facing a positive value carries
-information. Two zeros do not contribute activation. Keep a measured
-disagreement separate from a missing comparison.
+For symmetric comparison specificity, weight shared active axes by
+the arithmetic mean of their activations. One-sided coordinates lower
+affinity without providing shared specificity.
 
 ## Iterative refinement of temporal possibilities
 

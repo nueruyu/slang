@@ -4,16 +4,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 1,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_sports": 1
     },
     "shape": "noun"
   },
@@ -22,16 +14,9 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
       "context_industrial": 1,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -40,16 +25,9 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
       "context_office": 1,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -58,16 +36,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -76,16 +46,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -94,15 +56,7 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
-      "context_aquatic": 0,
-      "context_woodland": 1,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_woodland": 1
     },
     "shape": "noun"
   },
@@ -111,16 +65,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 1,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_sports": 1
     },
     "shape": "noun"
   },
@@ -129,16 +75,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 1,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_industrial": 1
     },
     "shape": "noun"
   },
@@ -147,16 +85,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 1,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_music": 1
     },
     "shape": "noun"
   },
@@ -165,16 +95,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 1,
-      "context_household": 0,
-      "context_garden": 0
+      "context_office": 1
     },
     "shape": "noun"
   },
@@ -183,16 +105,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 1,
-      "context_household": 0,
-      "context_garden": 0
+      "context_office": 1
     },
     "shape": "noun"
   },
@@ -201,16 +115,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -219,14 +125,7 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "food": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
       "context_household": 1,
       "context_garden": 1
     },
@@ -237,14 +136,7 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "food": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
       "context_household": 1,
       "context_garden": 1
     },
@@ -255,16 +147,9 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
       "context_office": 1,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -273,16 +158,9 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
       "context_office": 1,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -291,16 +169,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 1,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_music": 1
     },
     "shape": "noun"
   },
@@ -309,16 +179,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 1,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_music": 1
     },
     "shape": "noun"
   },
@@ -327,16 +189,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 1,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 0,
-      "context_garden": 0
+      "context_industrial": 1
     },
     "shape": "noun"
   },
@@ -345,16 +199,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -363,16 +209,9 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
       "context_office": 1,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -381,16 +220,9 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
       "context_office": 1,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -399,16 +231,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 0,
-      "context_household": 1,
-      "context_garden": 0
+      "context_household": 1
     },
     "shape": "noun"
   },
@@ -417,16 +241,8 @@
       "nominal": 1,
       "physical_object": 1,
       "movable": 1,
-      "location": 0,
       "artifact": 1,
-      "context_aquatic": 0,
-      "context_woodland": 0,
-      "context_sports": 0,
-      "context_industrial": 0,
-      "context_music": 0,
-      "context_office": 1,
-      "context_household": 0,
-      "context_garden": 0
+      "context_office": 1
     },
     "shape": "noun"
   }

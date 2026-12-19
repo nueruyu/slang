@@ -28,8 +28,8 @@ class _EndpointIndex:
         self._endpoints: dict[tuple[str, int], _Endpoint] = {}
         self._patterns = patterns
         eligible = set(ids)
-        # Explicit zero coordinates are evidence too. Only disjoint axes can
-        # safely be omitted before computing coverage.
+        # Sparse concept vectors index only active coordinates. A disjoint
+        # observation cannot contribute directional coverage.
         postings: dict[tuple[int, str], set[str]] = defaultdict(set)
         depths = {pattern.depth for pattern in patterns}
         # Only semantic comparisons are shared. Slot structure, identity and

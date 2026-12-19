@@ -2,79 +2,69 @@
   "red": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "blue": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "green": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "yellow": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "black": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "white": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "orange_color": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "rose_color": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "gold_color": {
     "vector": {
       "adjectival": 1,
-      "color_value": 1,
-      "nominal": 0
+      "color_value": 1
     },
     "shape": "adjective"
   },
   "light_weight": {
     "vector": {
-      "adjectival": 1,
-      "weight": 0
+      "adjectival": 1
     },
     "shape": "adjective"
   },

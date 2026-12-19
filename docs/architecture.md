@@ -70,6 +70,12 @@ learning, exact joint posterior, or general deduction mechanism is provided.
 See [multiscale inference](multiscale-inference.md) for the actual equations
 and limitations.
 
+Concepts omit zero coordinates. Compare active coordinates on their union
+with specificity-weighted Dice. At lexical resolution only an observation of
+the same concept ID can directly support an answer. Similarity remains
+available for matching question context and for projected clusters.
+Slot requirements retain their keys, including a requested zero.
+
 The diagnostic `Specificity.compare` includes a virtual identity level for each concept.
 Use the first comparable properties. When properties are disjoint, advance
 the more specific side alone if this narrows the peak gap. Direct property

@@ -2,9 +2,7 @@
   "ball_event": {
     "vector": {
       "nominal": 1,
-      "event": 1,
-      "movable": 0,
-      "location": 0
+      "event": 1
     },
     "shape": "noun"
   },
@@ -18,36 +16,28 @@
   "glass_material": {
     "vector": {
       "nominal": 1,
-      "material": 1,
-      "movable": 0,
-      "location": 0
+      "material": 1
     },
     "shape": "noun"
   },
   "bank_institution": {
     "vector": {
       "nominal": 1,
-      "institution": 1,
-      "movable": 0,
-      "location": 0
+      "institution": 1
     },
     "shape": "noun"
   },
   "gold_metal": {
     "vector": {
       "nominal": 1,
-      "material": 1,
-      "movable": 0,
-      "location": 0
+      "material": 1
     },
     "shape": "noun"
   },
   "light_radiation": {
     "vector": {
       "nominal": 1,
-      "brightness": 1,
-      "movable": 0,
-      "location": 0
+      "brightness": 1
     },
     "shape": "noun"
   }
