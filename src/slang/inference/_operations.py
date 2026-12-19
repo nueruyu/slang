@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 
 from slang.scoring import operation_fit
-from slang.semantic import SemanticSpace, branch_affinity, membership
+from slang.semantic import SemanticSpace, branch_affinity, membership_levels
 
 from .slots import Formation
 
@@ -21,7 +21,11 @@ class Effect:
 class Requirement:
     concept: str
     axis: str
-    levels: tuple[float, ...]
+    observations: tuple[tuple[int, float], ...]
+
+    @property
+    def levels(self) -> tuple[float, ...]:
+        return tuple(value for _, value in self.observations)
 
 
 @dataclass(frozen=True)
@@ -62,12 +66,12 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         visited.add(node)
         children = node.arguments
         roles: dict[str, str] = {}
-        for child in children:
-            if child:
-                for key, value in visit(child).items():
-                    if key in roles:
-                        conflicts.add(key)
-                    roles[key] = value
+        bindings = [visit(child) if child else {} for child in children]
+        for bound in bindings:
+            for key, value in bound.items():
+                if key in roles:
+                    conflicts.add(key)
+                roles[key] = value
         op = node.source.binding.operation
         if op is None:
             return roles
@@ -78,7 +82,7 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
                     child.source if op.kind == "apply" else child.head
                 ).concept.id
                 requirements.append(
-                    Requirement(concept, axis, membership(space, concept, axis))
+                    Requirement(concept, axis, membership_levels(space, concept, axis))
                 )
 
         operand = children[op.operand] if op.operand is not None else node
@@ -116,7 +120,10 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         value = None
         if op.kind != "read":
             if op.role is not None:
-                value = roles.get(op.role)
+                scope = roles if op.operand is None else bindings[op.operand]
+                value = scope.get(op.role)
+                if op.role in roles and value is None:
+                    conflicts.add(op.role)
             elif op.operand is None:
                 value = node.source.concept.id
             elif operand:
@@ -125,6 +132,13 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         return {}
 
     visit(item)
+    writes = {}
+    for effect in effects.values():
+        if effect.kind == "read":
+            continue
+        key = (effect.target, effect.attribute)
+        if writes.setdefault(key, effect) != effect:
+            conflicts.add(effect.attribute)
     return Interpretation(
         item,
         tuple(effects.values()),

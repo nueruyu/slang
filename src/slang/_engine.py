@@ -3,7 +3,7 @@ from typing import Literal
 
 from .inference import Execution, Interpretation, execute, interpret
 from .inference.slots import Formation, SlotChart
-from .language import tokenize
+from .language import is_question, tokenize
 from .memory import Knowledge, Memory
 
 
@@ -61,7 +61,11 @@ class Engine:
         )
         if unknown:
             return TurnResult(None, (), "unknown_input", unknown)
-        result = execute(self.memory.state(self.knowledge), self.interpret(text))
+        result = execute(
+            self.memory.state(self.knowledge),
+            self.interpret(text),
+            question=is_question(text),
+        )
         output = ()
         if result.query:
             value = result.answer

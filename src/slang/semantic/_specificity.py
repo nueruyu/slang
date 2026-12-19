@@ -1,11 +1,9 @@
 from collections.abc import Mapping, Sequence
-from graphlib import TopologicalSorter
-from math import sqrt
 
 from ._comparison_cache import _ComparisonCache
 from ._comparisons import _Matrix, compare_vectors
 from ._fit import SemanticFit
-from ._hierarchy import _HierarchyWeights, redundant_axes
+from ._hierarchy import redundant_axes
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
@@ -19,15 +17,7 @@ class Specificity:
         projections: Mapping[str, tuple[SemanticVector, ...]],
         levels: int,
     ) -> None:
-        parents = {
-            a: {b for b, w in axis.vector.coordinates.items() if w > 0}
-            for a, axis in space.concepts.items()
-        }
-        automatic = hierarchy_specificity(parents)
-        self.weights = _HierarchyWeights({
-            name: axis.specificity if axis.specificity is not None else automatic[name]
-            for name, axis in space.concepts.items()
-        }, parents)
+        self.weights = space.weights
         # Identity is local to lexical comparisons. Never project it or add a graph edge.
         lexical = {
             key: (SemanticVector({**vectors[0].coordinates, key: 1.0}),)
@@ -111,32 +101,6 @@ class Specificity:
 
     def affinity(self, left: str, right: str) -> float:
         return self.compare(left, right).score
-
-
-def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:
-    """Blend hierarchy depth with specificity based on inclusive subtree size."""
-    for child, axes in parents.items():
-        for axis in axes:
-            if axis not in parents:
-                raise ValueError(f"Unknown parent {axis} for {child}")
-
-    # The virtual root has depth zero and is absent from the concept count.
-    order = tuple(TopologicalSorter(parents).static_order())
-    depth: dict[str, int] = {}
-    for child in order:
-        depth[child] = 1 + max((depth[p] for p in parents[child]), default=0)
-
-    descendants: dict[str, set[str]] = {}
-    weights = {}
-    for child in reversed(order):
-        covered = descendants.pop(child, set())
-        covered.add(child)
-        by_depth = 1 - 0.8 ** depth[child]
-        by_share = 1 - sqrt(len(covered) / len(parents))
-        weights[child] = (by_depth + by_share) / 2
-        for axis in parents[child]:
-            descendants.setdefault(axis, set()).update(covered)
-    return weights
 
 
 def vector_information(vector: SemanticVector, weights: Mapping[str, float] | None) -> float:

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from slang.memory import Address, Attribute, Patch, State
+from slang.memory import Address, Attribute, Evidence, Patch, State
 from slang.scoring import compatible_readings
 from slang.semantic import SemanticVector, combine_values
 
@@ -18,7 +18,9 @@ class Execution:
     unresolved: bool = False
 
 
-def execute(state: State, readings: tuple[Interpretation, ...]) -> Execution:
+def execute(
+    state: State, readings: tuple[Interpretation, ...], *, question: bool = False
+) -> Execution:
     viable = [r for r in readings if r.score > 0]
     supported = compatible_readings(
         [tuple(c.affinity for c in r.comparisons) for r in viable]
@@ -26,23 +28,38 @@ def execute(state: State, readings: tuple[Interpretation, ...]) -> Execution:
     viable = [r for r, keep in zip(viable, supported, strict=True) if keep]
     if not viable:
         return Execution(readings, unresolved=True)
-    questions = [
-        {(e.target, e.attribute) for e in r.effects if e.kind == "read"} for r in viable
-    ]
-    if any(questions):
-        if not all(questions):
-            return Execution(readings, unresolved=True)
-        return Execution(
-            readings, query=True, answer=state.resolve(set.union(*questions))
-        )
+    if question or any(e.kind == "read" for r in readings for e in r.effects):
+        return Execution(readings, query=True, answer=_query(state, viable))
 
     with state.heap.temporary():
         derived = {}
         options = [_evaluate(state, r.effects, derived) for r in viable]
-        common = state.publish(options)
-        return Execution(
-            readings, common, unresolved=any(p != dict(common) for p in options)
+        evidence = (
+            Evidence(r.score, tuple(c.affinity for c in r.comparisons)) for r in viable
         )
+        changes = state.publish(options, evidence=evidence)
+        return Execution(
+            readings, changes, unresolved=any(p != options[0] for p in options)
+        )
+
+
+def _query(state: State, readings: list[Interpretation]) -> Address | None:
+    keys = set()
+    for reading in readings:
+        reads = {(e.target, e.attribute) for e in reading.effects if e.kind == "read"}
+        if len(reads) != 1:
+            return None
+        conditions = [e for e in reading.effects if e.kind != "read"]
+        if all(
+            e.kind == "assign"
+            and e.value is not None
+            and state.resolve({(e.target, e.attribute)}) == e.value
+            for e in conditions
+        ):
+            keys.update(reads)
+    if len({axis for _, axis in keys}) != 1:
+        return None
+    return state.resolve(keys)
 
 
 def _evaluate(
