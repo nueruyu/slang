@@ -6,7 +6,41 @@ from slang.language import is_question
 from slang.memory import ConceptHeap, State
 
 
-@pytest.mark.parametrize("suffix", ["cup", "cup where?", "mouse", "cup is not red"])
+def _pending(state):
+    # Compaction may change allocation order. Compare every referenced
+    # construction and exclusion, preserving branches and evidence.
+    def identity(address):
+        if not isinstance(address, int):
+            return address
+        if group := state.heap.exclusions(address):
+            return frozenset((identity(k), identity(v)) for k, v in group)
+        return state.heap.origin(address)
+
+    return tuple(
+        {
+            frozenset(
+                ((identity(s), identity(k)), identity(v)) for (s, k), v in patch
+            ): support
+            for patch, support in group.items()
+        }
+        for group in state.pending
+    )
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "cup",
+        "cup where?",
+        "cup where",
+        "mouse",
+        "cup is not red",
+        "cup is red",
+        "cup is not not red",
+        "cup moves to garden",
+        "cup belongs in kitchen",
+    ],
+)
 def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     k = load_knowledge("datasets/spatial-world")
     engine = Engine(k)
@@ -15,25 +49,35 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     state = State(ConceptHeap(k.concepts))
     reference = execute(state, full, question=is_question(text))
     actual = engine.infer(text).execution
+    assert callable(actual._readings)
     if suffix == "cup":
-        assert callable(actual._readings)
         assert len(full) == 32
     assert actual.committed == reference.committed
     assert actual.answer == reference.answer
     assert actual.query == reference.query
     assert actual.unresolved == reference.unresolved
-    assert engine.memory.state(k).pending == state.pending
+    assert _pending(engine.memory.state(k)) == _pending(state)
     assert set(actual.readings) == set(full)
     assert actual.readings is actual.readings
 
 
-def test_packing_preserves_all_distinct_subjects_and_their_evidence():
+@pytest.mark.parametrize(
+    "suffix",
+    [
+        "cup at kitchen",
+        "cup is red",
+        "cup is not red",
+        "cup is not not red",
+        "cup where?",
+    ],
+)
+def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
     from slang.inference._packing import _PackedChart, _readings
     from slang.language import tokenize
 
     k = load_knowledge("datasets/spatial-world")
-    text = "light " * 5 + "cup at kitchen"
-    chart = _PackedChart(k)
+    text = "light " * 5 + suffix
+    chart = _PackedChart(k, allow_pruning=True)
     packed = _readings(k, tokenize(text), chart)
     exhaustive = Engine(k).interpret(text)
 
@@ -42,5 +86,6 @@ def test_packing_preserves_all_distinct_subjects_and_their_evidence():
 
     assert chart.collapsed
     assert len(packed) < len(exhaustive)
+    assert all(r.viable for r in packed)
     assert len(supported(packed)) == 3
     assert supported(packed) == supported(exhaustive)
