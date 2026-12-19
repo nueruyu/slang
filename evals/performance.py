@@ -62,6 +62,19 @@ def benchmark():
             "effect_sets": len({frozenset(r.effects) for r in readings}),
         }
 
+        statement = text + " is red"
+
+        def run_statement():
+            engine = Engine(knowledge)
+            result = engine.infer(statement)
+            return result, engine.memory.state(knowledge).pending
+
+        (result, pending), metrics = _measure(run_statement)
+        assert (
+            result.execution.unresolved and len(pending) == 1 and len(pending[0]) == 3
+        )
+        report[f"shared_target_{count}"] = {**metrics, "alternatives": len(pending[0])}
+
     engine = Engine(knowledge)
     for _ in range(1000):
         engine.interact("mouse is white")

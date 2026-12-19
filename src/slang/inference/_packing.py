@@ -4,7 +4,7 @@ from dataclasses import replace
 from functools import partial
 
 from slang.memory import Knowledge, State
-from slang.semantic import Composition, TurnProjections
+from slang.semantic import Composition, ResultKind, TurnProjections
 
 from ._execution import Execution, execute
 from ._operations import Interpretation, _interpret, interpret_all
@@ -12,9 +12,11 @@ from .slots import Formation, SlotChart
 
 
 class _PackedChart(SlotChart):
-    def __init__(self, knowledge: Knowledge):
+    def __init__(self, knowledge: Knowledge, *, allow_pruning: bool = False):
         super().__init__(knowledge)
         self.collapsed = False
+        self._allow_pruning = allow_pruning
+        self._safe: set[Formation] = set()
         self._projections = TurnProjections(knowledge.space)
         self._folded: dict[Formation, Interpretation] = {}
 
@@ -23,20 +25,53 @@ class _PackedChart(SlotChart):
         self._folded.clear()
         return super().add(word)
 
+    def _protected(self, item: Formation) -> bool:
+        op = item.source.binding.operation
+        if op and (op.kind not in {"assign", "compose", "read"} or op.role is not None):
+            return True
+        if any(slot.share_target for slot in item.shape.slots):
+            return True
+        exposed = item.exposed
+        return any(exposed.accepts(name) for name in self._knowledge.predicate_shapes)
+
     def _compact(self, items: set[Formation]) -> set[Formation]:
-        if len(items) < 2:
-            return items
         groups = {}
         kept = set()
         for item in items:
-            if item.arguments and None not in item.arguments and item.complete:
+            op = item.source.binding.operation
+            if not item.arguments:
+                if not op:
+                    self._safe.add(item)
+                kept.add(item)
+                continue
+
+            # A wrapping operation can inspect its operand as a predicate.
+            # Shared targets and non-idempotent operations retain their trees.
+            if self._protected(item):
+                kept.add(item)
+                continue
+            if self._allow_pruning and op and op.kind == "compose":
+                target = item.arguments[op.target]
+                inner = target.source.binding.operation if target else None
+                if inner and inner.result_kind in {
+                    ResultKind.STATEMENT,
+                    ResultKind.QUERY,
+                }:
+                    # A modifier cannot consume a statement or read as a value.
+                    self.collapsed = True
+                    continue
+            if not all(child in self._safe for child in item.arguments):
+                kept.add(item)
+                continue
+            if len(items) > 1:
                 # A parent can inspect the source, head and exposed shape.
                 # Preserve the order of distinct factors in the score product.
+                head = item.head
                 interface = (
                     item.source.concept.id,
                     item.source.position,
-                    item.head.concept.id,
-                    item.head.position,
+                    head.concept.id,
+                    head.position,
                     item.exposed.id,
                 )
                 # Refine a grammatical group only by its observable semantics.
@@ -58,28 +93,28 @@ class _PackedChart(SlotChart):
                     and not reading.comparisons
                 ):
                     self._folded[item] = reading
+            self._safe.add(item)
             kept.add(item)
         return kept
 
 
-def _packable(knowledge: Knowledge, words: tuple[str, ...]) -> bool:
+def _chart(
+    knowledge: Knowledge, words: tuple[str, ...], *, question: bool
+) -> SlotChart:
     senses = [knowledge.lexicon.lookup(w) for w in words]
     if sum(len(row) > 1 for row in senses) < 2:
-        return False
+        return SlotChart(knowledge)
     keys = {sense.concept_id for row in senses for sense in row}
     keys.update(
         key for entries in knowledge.implicit_bindings.values() for key, _ in entries
     )
-    for key in keys:
-        binding = knowledge.bindings.get(key)
-        if not binding:
-            continue
-        if any(slot.share_target for slot in binding.shape.slots):
-            return False
-        op = binding.operation
-        if op and (op.kind not in ("assign", "compose", "read") or op.role is not None):
-            return False
-    return True
+    kinds = {
+        b.operation.kind
+        for key in keys
+        if (b := knowledge.bindings.get(key)) and b.operation
+    }
+    # Even an invalid reading can mark a turn as a question.
+    return _PackedChart(knowledge, allow_pruning=question or "read" not in kinds)
 
 
 def _readings(
@@ -95,9 +130,7 @@ def _readings(
 def execute_turn(
     state: State, knowledge: Knowledge, words: tuple[str, ...], *, question: bool
 ) -> Execution:
-    chart = (
-        _PackedChart(knowledge) if _packable(knowledge, words) else SlotChart(knowledge)
-    )
+    chart = _chart(knowledge, words, question=question)
     result = execute(state, _readings(knowledge, words, chart), question=question)
     if isinstance(chart, _PackedChart) and chart.collapsed:
         # Reconstruct diagnostics from the immutable inputs, never replay writes.

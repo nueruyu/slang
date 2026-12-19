@@ -17,6 +17,14 @@ class Knowledge:
     bindings: Mapping[str, Binding] = field(default_factory=dict)
 
     @cached_property
+    def predicate_shapes(self) -> frozenset[str]:
+        return frozenset(
+            binding.shape.slots[op.operand].shape
+            for binding in self.bindings.values()
+            if (op := binding.operation) and op.kind in {"apply", "redirect", "negate"}
+        )
+
+    @cached_property
     def implicit_bindings(self) -> Mapping[str, tuple[tuple[str, int], ...]]:
         index = defaultdict(list)
         for key, binding in self.bindings.items():
