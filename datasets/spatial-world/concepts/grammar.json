@@ -1,25 +1,21 @@
 {
   "from": {
     "vector": {
-      "relational": 1,
       "origin": 1
     }
   },
   "to": {
     "vector": {
-      "relational": 1,
       "destination": 1
     }
   },
   "at": {
     "vector": {
-      "relational": 1,
       "current_location": 1
     }
   },
   "where": {
     "vector": {
-      "interrogative": 1,
       "location_query": 1
     }
   },
@@ -29,39 +25,30 @@
     }
   },
   "is": {
-    "vector": {
-      "verbal": 1,
-      "copula": 1
-    }
+    "vector": {}
   },
   "in": {
     "vector": {
-      "relational": 1,
       "current_location": 0.5
     }
   },
   "home_where": {
     "vector": {
-      "interrogative": 1,
       "home_query": 1
     }
   },
   "color_where": {
     "vector": {
-      "interrogative": 1,
       "color_query": 1
     }
   },
   "color_predicate": {
     "vector": {
-      "relational": 1,
       "color_relation": 1
     }
   },
   "the": {
-    "vector": {
-      "determiner": 1
-    }
+    "vector": {}
   },
   "negated_value": {
     "vector": {}

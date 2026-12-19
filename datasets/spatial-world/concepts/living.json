@@ -1,7 +1,6 @@
 {
   "child": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "person": 1,
@@ -11,7 +10,6 @@
   },
   "teacher": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "person": 1,
@@ -20,7 +18,6 @@
   },
   "alice": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "person": 1,
@@ -29,7 +26,6 @@
   },
   "bob": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "person": 1,
@@ -38,7 +34,6 @@
   },
   "dog": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -48,7 +43,6 @@
   },
   "cat": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -57,7 +51,6 @@
   },
   "horse": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -67,7 +60,6 @@
   },
   "bird": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -76,7 +68,6 @@
   },
   "fish": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -85,7 +76,6 @@
   },
   "bear": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -94,7 +84,6 @@
   },
   "bat_animal": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -103,7 +92,6 @@
   },
   "crane_bird": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -112,7 +100,6 @@
   },
   "bass_fish": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -121,7 +108,6 @@
   },
   "mouse_animal": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -130,7 +116,6 @@
   },
   "seal_animal": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -139,7 +124,6 @@
   },
   "plant_organism": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "plant_life": 1,
@@ -148,7 +132,6 @@
   },
   "rose_flower": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "plant_life": 1,
@@ -157,7 +140,6 @@
   },
   "frog": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,
@@ -167,7 +149,6 @@
   },
   "rabbit": {
     "vector": {
-      "nominal": 1,
       "physical_object": 1,
       "movable": 1,
       "animal": 1,

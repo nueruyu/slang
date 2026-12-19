@@ -31,7 +31,7 @@ def test_read_only_composition_preserves_both_scopes(engine):
             Effect("assign", "cup", "color_value", "red"),
             Effect("assign", "cup", "location", "kitchen"),
         }
-    assert engine.memory.context(10) == ()
+    assert engine.memory.state(engine.knowledge).heap.read("cup", "location") is None
 
 
 @pytest.mark.parametrize("phrase", ["from garden to kitchen", "to kitchen from garden"])
@@ -155,6 +155,6 @@ def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dial
 
 
 def test_operator_does_not_contribute_its_own_meaning(engine):
-    reading, = engine.compose("cup is red")
-    contributions = reading.contributions(engine.knowledge.space, exclude_roots=frozenset({"grammar"}))
-    assert {c.source.concept.id for c in contributions} == {"red"}
+    (reading,) = engine.interpret("cup is red")
+    assert reading.effects == (Effect("assign", "cup", "color_value", "red"),)
+    assert engine.knowledge.concepts["is"].vector.coordinates == {}

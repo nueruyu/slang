@@ -3,27 +3,15 @@
 This document records design intent. [Architecture](architecture.md) describes
 the implementation. Treat the experiments below as hypotheses.
 
-## Decisions
+## Current representation
 
-- A concept has a scalar specificity. Its sparse coordinates refer to other
-  concepts and give the strength of each property. These are distinct from
-  the probability of selecting an interpretation. At the finest resolution
-  a concept denotes itself with strength one, even without a stored self edge.
-- Compare near the most specific level both sides can support. For example,
-  when comparing "it" with "cat", a strong match on a broad property can
-  still contribute little to the answer. Missing coordinates remain unknown.
-  Aggregate properties with relevance weights and temporal elements with
-  importance weights. Avoid applying a relevance factor twice.
-- Keep alternative senses and alternative cluster boundaries separate.
-  A single sense can have several simultaneous properties. Split meanings
-  that compete for the same occurrence. Preserve uncertainty until output.
-  Low fit is not a logical contradiction and must not erase input history.
-- Temporal patterns describe recurring ordered shapes. Each element has
-  importance. Each connection has direction, a distance range and strength.
-  An ordered path suffices for storage initially. Overlapping paths can
-  represent a graph. A shared observation must retain a consistent sense
-  across a join. Keep temporal distance decay and a temporary dialogue
-  boundary guard while the pattern inventory is incomplete.
+Concepts supply sparse semantic features. Grammatical slots constrain
+adjacent constituents and preserve their order. Independent readings
+carry competing meanings through execution. A later assertion can
+supersede pending changes to the same attribute.
+
+The experiments below describe research questions, including approaches
+outside the current implementation.
 
 ## Experiments and acceptance criteria
 

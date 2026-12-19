@@ -6,7 +6,7 @@ from itertools import product
 
 from slang import Knowledge
 from slang.language import LexicalSense, Lexicon
-from slang.semantics import Concept, SemanticSpace, SemanticVector
+from slang.semantic import Concept, SemanticSpace, SemanticVector
 
 from .evaluation import Case
 

@@ -1,4 +1,4 @@
-"""Reuse symmetric lexical comparisons within one predictor."""
+"""Reuse symmetric lexical comparisons within a set of semantic profiles."""
 
 from collections import OrderedDict, defaultdict
 from collections.abc import Mapping, Sequence

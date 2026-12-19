@@ -3,13 +3,16 @@ from math import sqrt
 import pytest
 
 from slang.semantic import (
+    Concept,
     LocalSemanticSpace,
     SemanticFit,
+    SemanticSpace,
+    SemanticVector,
+    Specificity,
     compare_vectors,
     hierarchy_specificity,
     match_rows,
 )
-from slang.semantics import Concept, SemanticSpace, SemanticVector, Specificity
 
 
 def _axis(name: str, specificity: float | None, **parents: float) -> Concept:

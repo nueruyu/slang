@@ -1,35 +1,27 @@
 {
   "move": {
     "vector": {
-      "verbal": 1,
       "spatial_change": 1
     }
   },
   "belong": {
     "vector": {
-      "verbal": 1,
       "home_relation": 1
     }
   },
   "park_action": {
     "vector": {
-      "verbal": 1,
       "spatial_change": 1
     }
   },
   "book_reserve": {
-    "vector": {
-      "verbal": 1
-    }
+    "vector": {}
   },
   "box_action": {
-    "vector": {
-      "verbal": 1
-    }
+    "vector": {}
   },
   "move_object": {
     "vector": {
-      "verbal": 1,
       "spatial_change": 1
     }
   }

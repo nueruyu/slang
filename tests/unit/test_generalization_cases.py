@@ -17,11 +17,14 @@ def test_extension_preserves_the_original_model() -> None:
     base = load_knowledge(_MINIMAL / "knowledge.json")
     extended = extend_vocabulary(base, unused_per_kind=24)
 
-    assert extended.alignment_paths == base.alignment_paths
-    assert extended.composition_projection is base.composition_projection
-    assert extended.symbols is base.symbols
-    assert all(extended.concepts[key] == concept for key, concept in base.concepts.items())
-    assert all(extended.lexicon.lookup(word) == senses for word, senses in base.lexicon.entries.items())
+    assert all(extended.bindings[key] == value for key, value in base.bindings.items())
+    assert all(
+        extended.concepts[key] == concept for key, concept in base.concepts.items()
+    )
+    assert all(
+        extended.lexicon.lookup(word) == senses
+        for word, senses in base.lexicon.entries.items()
+    )
     assert len(extended.lexicon.entries) == len(base.lexicon.entries) + 8 + 48
 
     for word, exemplar in (("ring", "ball"), ("c", "a")):
@@ -91,4 +94,3 @@ def test_direction_probes_balance_the_same_objects_and_origins():
             {"text": f"{entity} move from {origin}", "output": None},
             {"text": question["text"], "output": "unknown"},
         ]
-

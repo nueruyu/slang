@@ -32,8 +32,7 @@ assert engine.interact("cup what-color?").output == "red"
 ```
 
 Use `--trace` to inspect effects, axis evidence, comparisons, conflicts,
-committed references and query results. Use `--observation-only` for the
-earlier observation predictor. Its scores never select a graph update.
+committed references and query results.
 Operation-based answers currently realize one lexical value. They do not
 generate full sentences.
 

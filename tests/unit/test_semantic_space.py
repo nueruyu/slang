@@ -1,6 +1,6 @@
 import pytest
 
-from slang.semantics import Concept, SemanticSpace, SemanticVector
+from slang.semantic import Concept, SemanticSpace, SemanticVector
 
 
 def test_abstraction_follows_multiple_axes_and_recurses() -> None:
@@ -71,3 +71,4 @@ def test_project_preserves_terminal_axes_at_mixed_depths() -> None:
     assert space.project(vector, 1).coordinates == {"parent": 0.8, "other": pytest.approx(0.4)}
     assert space.project(vector, 2).coordinates == {"root": 0.8, "other": pytest.approx(0.4)}
     assert space.project(vector, 8) == space.project(vector, 2)
+

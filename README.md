@@ -1,10 +1,8 @@
 # slang
 
-Experimental CPU-oriented language inference with explicit semantic, temporal
-and possibility spaces. Knowledge is editable and score contributions are
-inspectable. The engine estimates concepts at unobserved time positions using
-abstract temporal associations and multiscale context. It does not select a
-sentence schema, execute world-specific rules, or retrieve stored answers.
+An experimental CPU language engine with editable concepts, grammatical
+shapes and semantic operations. Complete readings produce independent
+changes to a dialogue graph. Queries resolve attribute references.
 
 Requires Python 3.11+ and uv.
 
@@ -19,15 +17,14 @@ uv run ruff check .
 uv run pytest
 ```
 
-The minimal example contains no concrete dialogue/answer pairs. Its separate
-evaluation fixture tests location-related continuations from a few abstract
-temporal associations. The spatial-world fixture retains the earlier gold
-outputs for diagnostic comparison. These are research experiments, not
-evidence of general language understanding.
+The minimal example contains no dialogue/answer pairs. The spatial-world
+suite keeps its original targets, including full sentences and one negative
+statement previously classified as unsupported. The engine currently
+renders one lexical value for a successful query.
 
 See [research direction](docs/research-direction.md),
 [semantic model](docs/semantic-model.md), [architecture](docs/architecture.md),
-[multiscale inference](docs/multiscale-inference.md) and [evaluation](docs/evaluation.md).
+[slots and operations](docs/concept-slots.md) and [evaluation](docs/evaluation.md).
 
 ## Build the English vocabulary
 
@@ -57,7 +54,7 @@ for sense in lexicon.lookup("cat"):
   separately from the single-token lexicon.
 - `examples.json` preserves source examples by synset for future pattern learning.
   This stage produces vocabulary fragments only. Dialogue needs additional
-  configuration and temporal patterns. Existing experiments keep their own data.
+  shapes, operations and bindings. Existing experiments keep their own data.
 
 The generated files adapt Princeton WordNet and Open English WordNet.
 See `source.json` for the revision and counts, and the accompanying

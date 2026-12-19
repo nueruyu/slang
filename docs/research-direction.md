@@ -71,4 +71,5 @@ slang investigates how explicit axes, multi-perspective abstraction, coarse-to-f
 
 - [Proposed semantic model](semantic-model.md)
 - [Initial experiment](initial-experiment.md)
-- [Multiscale inference](multiscale-inference.md)
+- [Slots and operations](concept-slots.md)
+

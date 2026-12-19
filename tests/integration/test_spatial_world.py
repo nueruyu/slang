@@ -5,15 +5,15 @@ from pathlib import Path
 import pytest
 
 from slang import Engine, load_knowledge
-from slang.inference import InferencePolicy
 from slang.language import LexicalSense, Lexicon
 
 _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"
 _CASES = json.loads((_MINIMAL / "cases/challenge/location.json").read_text())
 
+
 @pytest.mark.parametrize("case", _CASES, ids=lambda case: case["id"])
-def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
+def test_minimal_dialogue(case: dict) -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
     engine = Engine(knowledge)
     for turn in case["turns"]:
@@ -24,26 +24,14 @@ def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
         assert result.execution is not None
 
 
-def test_unrecognized_input_keeps_its_position() -> None:
+def test_unrecognized_input_does_not_execute() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     result = engine.interact("unrecognized ball")
 
     assert result.output == "unknown"
     assert result.termination == "unknown_input"
     assert result.unrecognized_words == ("unrecognized",)
-    assert () in engine.memory.context(32)
-
-
-def test_structured_dataset_uses_alignment_paths() -> None:
-    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
-    engine = Engine(knowledge, policy=InferencePolicy(observation_only=True, retrieval_limit=32))
-    result = engine.interact("notebook at office")
-
-    assert result.predictions
-    assert result.predictions[0].levels
-    assert result.termination in {"end", "abstained", "limit"}
-    assert knowledge.alignment_paths
-    assert not hasattr(knowledge, "background")
+    assert result.execution is None
 
 
 def test_color_question_distinguishes_gold_from_the_material() -> None:
@@ -63,14 +51,19 @@ def test_shared_copula_does_not_outweigh_the_queried_noun(target_first: bool) ->
     assert result.termination == "end"
 
 
-@pytest.mark.parametrize(("typical_first", "question", "answer"), [
-    (True, "fish home?", "pond"),
-    (False, "fish home?", "pond"),
-    (True, "fish where?", "river"),
-    (False, "fish where?", "river"),
-])
+@pytest.mark.parametrize(
+    ("typical_first", "question", "answer"),
+    [
+        (True, "fish home?", "pond"),
+        (False, "fish home?", "pond"),
+        (True, "fish where?", "river"),
+        (False, "fish where?", "river"),
+    ],
+)
 def test_relation_evidence_survives_both_observation_orders(
-    typical_first: bool, question: str, answer: str,
+    typical_first: bool,
+    question: str,
+    answer: str,
 ) -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     observations = ["fish belongs in pond", "fish at river"]
@@ -81,41 +74,26 @@ def test_relation_evidence_survives_both_observation_orders(
     assert result.termination == "end"
 
 
-@pytest.mark.parametrize(("event", "answer"), [
-    ("ball move to b from a", "b"),
-    pytest.param("ball move from a", "unknown"),
-])
-def test_location_is_constrained_by_the_observed_relation(event: str, answer: str) -> None:
+@pytest.mark.parametrize(
+    ("event", "answer"),
+    [
+        ("ball move to b from a", "b"),
+        pytest.param("ball move from a", "unknown"),
+    ],
+)
+def test_location_is_constrained_by_the_observed_relation(
+    event: str, answer: str
+) -> None:
     engine = Engine(load_knowledge(_MINIMAL / "knowledge.json"))
     assert engine.interact(event).output is None
     assert engine.interact("ball where?").output == answer
 
 
-def test_reordering_preserves_fine_support_and_blends_each_layout_once() -> None:
-    knowledge = load_knowledge(_MINIMAL / "knowledge.json")
-
-    def support(event: str) -> float:
-        engine = Engine(knowledge, policy=InferencePolicy(observation_only=True))
-        engine.interact(event)
-        answer = engine.interact("ball where?")
-        assert answer.output == "b"
-        prediction = answer.predictions[0]
-        # Coarse clusters can differ when constituents change places.
-        groups = [g for level in prediction.levels for g in level.retained
-                  if "b" in g.members and g.context_fit.agreement is not None]
-        mass = sum(g.context_fit.specificity for g in groups)
-        expected = sum(g.raw_support * g.context_fit.specificity for g in groups) / mass
-        assert prediction.candidates[0].context_support == pytest.approx(expected)
-        return groups[-1].raw_support
-
-    assert support("ball move from a to b") == support("ball move to b from a")
-
-
-def test_rejected_input_is_visible_in_history_but_cannot_ground_an_answer() -> None:
+def test_rejected_input_cannot_ground_an_answer() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     result = engine.interact("bedroom move to pond")
     assert result.output == "unknown"
-    assert engine.memory.context(32)[1][0].concept_id == "bedroom"
+    assert not result.execution.committed
     assert engine.interact("bedroom where?").output == "unknown"
 
 
@@ -126,67 +104,43 @@ def test_context_can_break_a_tie_between_supported_senses() -> None:
     assert engine.interact("crane belongs in wetland").output is None
 
 
-@pytest.mark.parametrize(("phrase", "expected"), [
-    pytest.param("ball move to the guitar", "unknown"),
-    ("ball move to the kitchen", None),
-    pytest.param("coin at the bank", "unknown"),
-])
-def test_input_evidence_skips_incomparable_modifiers(phrase: str, expected: str | None) -> None:
+@pytest.mark.parametrize(
+    ("phrase", "expected"),
+    [
+        pytest.param("ball move to the guitar", "unknown"),
+        ("ball move to the kitchen", None),
+        pytest.param("coin at the bank", "unknown"),
+    ],
+)
+def test_input_evidence_skips_incomparable_modifiers(
+    phrase: str, expected: str | None
+) -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     assert engine.interact(phrase).output == expected
 
 
-@pytest.mark.parametrize("minimum", [0.0, 0.7])
-def test_sparse_modifier_has_no_movable_evidence(minimum) -> None:
-    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
-    policy = InferencePolicy(observation_only=True, minimum_agreement=minimum)
-    prediction = Engine(knowledge, policy=policy).interact("blue move to kitchen").predictions[0]
-    assert prediction.refinements and prediction.candidates
-    # Neither requested coordinate is active. No explicit zero row is stored.
-    assert not any(t.concept_id == "blue" and "movable" in t.axes
-                   for t in prediction.interpretations)
-
-
 @pytest.mark.parametrize("multiple_senses", [False, True])
-def test_unexplained_input_should_abstain_even_with_permissive_completion(multiple_senses) -> None:
+def test_unexplained_input_should_abstain(multiple_senses) -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     if not multiple_senses:
-        knowledge = replace(knowledge, lexicon=Lexicon({
-            **knowledge.lexicon.entries, "move": (LexicalSense("move", 1),)
-        }))
-    engine = Engine(knowledge,
-                    policy=InferencePolicy(minimum_agreement=0.0))
+        knowledge = replace(
+            knowledge,
+            lexicon=Lexicon(
+                {**knowledge.lexicon.entries, "move": (LexicalSense("move", 1),)}
+            ),
+        )
+    engine = Engine(knowledge)
     assert engine.interact("blue move to kitchen").output == "unknown"
 
 
-def test_competing_patterns_do_not_veto_a_supported_explanation() -> None:
-    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
-    result = Engine(knowledge, policy=InferencePolicy(observation_only=True)).interact("ball move from a to b")
-    traces = [t for path in result.predictions[0].alternatives for t in path.interpretations]
-    assert not any(t.concept_id == "from" and "destination" in t.axes for t in traces)
-    assert any(t.concept_id == "from" and t.score > 0 for t in traces)
-    # Only the nominal half of the two requested axes is active.
-    event = next(t for t in traces if t.concept_id == "ball_event" and "movable" in t.axes)
-    assert event.fit.coverage == 0.5
-    assert event.fit.agreement == 1
-    assert any(t.concept_id == "ball_sphere" and t.score > 0 for t in traces)
-    assert result.output is None
+def test_binding_cannot_reach_across_turns():
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("cup")
+    engine.interact("move to kitchen")
+    assert engine.interact("cup where?").output == "unknown"
 
 
-def test_sequence_cannot_reach_across_a_turn_boundary() -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"), policy=InferencePolicy(observation_only=True))
-    engine.interact("blue")
-    result = engine.interact("move to kitchen")
-    traces = result.predictions[0].interpretations
-    # A local match with the first turn's output marker is valid. No cue may
-    # connect the two turns across the intervening end marker.
-    move = next(t.position for t in traces if t.concept_id == "move")
-    blue = next(t.position for t in traces if t.concept_id == "blue")
-    assert all(pos < move for t in traces if t.position == blue for pos in t.cue_positions)
-    assert all(pos > blue for t in traces if t.position >= move for pos in t.cue_positions)
-
-
-def test_nearby_senses_remain_in_the_observation() -> None:
+def test_nearby_senses_remain_independent() -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     entries = dict(knowledge.lexicon.entries)
     entries["bank"] = (
@@ -194,18 +148,23 @@ def test_nearby_senses_remain_in_the_observation() -> None:
         LexicalSense("bank_riverside", 0.49),
     )
     knowledge = replace(knowledge, lexicon=Lexicon(entries))
-    exact = InferencePolicy(feedback_iterations=0)
-    engine = Engine(knowledge, policy=exact)
+    engine = Engine(knowledge)
     engine.interact("coin at bank")
-    assert entries["bank"] in engine.memory.context(32)
+    state = engine.memory.state(knowledge)
+    assert len(state.pending[0]) == 2
+    assert state.heap.read("coin", "location") is None
 
 
-@pytest.mark.parametrize(("question", "answer"), [
-    ("mouse what-color?", "white"),
-    pytest.param("computer-mouse what-color?", "unknown"),
-])
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("mouse what-color?", "white"),
+        pytest.param("computer-mouse what-color?", "unknown"),
+    ],
+)
 def test_output_depends_on_agreement_across_retained_senses(
-    question: str, answer: str,
+    question: str,
+    answer: str,
 ) -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("mouse is white")
@@ -217,12 +176,10 @@ def test_rendering_fallback_does_not_inject_a_predicted_concept() -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
     engine = Engine(knowledge)
     result = engine.infer("unrecognized ball")
-    history = engine.memory.context(32)
     assert result.output is None and result.concepts == ()
     assert engine.render(result) == "unknown"
     assert engine.render(result, fallback="Please clarify") == "Please clarify"
-    assert engine.memory.context(32) == history
-    assert all(s.concept_id != knowledge.unknown_response for choices in history for s in choices)
+    assert result.execution is None
 
 
 def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
@@ -234,53 +191,18 @@ def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
     assert engine.render(result, fallback="Please clarify") == "unknown"
 
 
-def test_location_evidence_survives_a_difference_in_noun_sense() -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"), policy=InferencePolicy(observation_only=True))
-    engine.interact("key at office")
-    engine.interact("drum is at library")
-    prediction = engine.interact("where is key?").predictions[0]
-    mixed = next(
-        path for path in prediction.alternatives
-        if tuple(key for _, key in path.choices) == ("key_lock", "key_importance")
-    )
-    # Abstract overlap survives across senses but supports less than identity.
-    fine = next(item for item in mixed.levels[-1].retained if "office" in item.members)
-    consistent = next(
-        path for path in prediction.alternatives
-        if tuple(key for _, key in path.choices) == ("key_lock", "key_lock")
-    )
-    same = next(item for item in consistent.levels[-1].retained if "office" in item.members)
-    assert 0 < fine.raw_support < same.raw_support
-
-
-def test_weak_abstract_overlap_has_less_support_than_a_location_query() -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"), policy=InferencePolicy(observation_only=True))
-    engine.interact("fish at river")
-    prediction = engine.interact("fish home?").predictions[0]
-    candidates = {item.concept_id: item for item in prediction.candidates}
-    river = candidates["river"]
-    # Both cues have some shared axes. Coverage alone cannot tell them apart.
-    assert river.context_fit.coverage == 1
-    fine = next(group for group in prediction.levels[-1].retained if "river" in group.members)
-    assert fine.context_fit == river.context_fit
-    other = Engine(load_knowledge(_ROOT / "datasets/spatial-world"), policy=InferencePolicy(observation_only=True))
-    other.interact("fish at river")
-    location = other.interact("fish where?").predictions[0]
-    direct = next(group for group in location.levels[-1].retained if "river" in group.members)
-    assert 0 < fine.raw_support < direct.raw_support
-    assert candidates["unknown"].context_fit.agreement is None
-    assert candidates["unknown"].context_fit.coverage == 0
-
-
-@pytest.mark.parametrize(("history", "answer"), [
-    (("dog at garden", "dog at forest"), "forest"),
-    (("dog at forest", "dog at garden"), "garden"),
-    (("dog at garden", "dog at forest", "dog at garden"), "garden"),
-    (("the dog moved to the garden from the forest",), "garden"),
-    pytest.param(("the dog moved from the forest to the garden",), "garden"),
-    pytest.param(("dog move from forest",), "unknown"),
-    pytest.param(("dog at forest", "dog move from forest"), "unknown"),
-])
+@pytest.mark.parametrize(
+    ("history", "answer"),
+    [
+        (("dog at garden", "dog at forest"), "forest"),
+        (("dog at forest", "dog at garden"), "garden"),
+        (("dog at garden", "dog at forest", "dog at garden"), "garden"),
+        (("the dog moved to the garden from the forest",), "garden"),
+        pytest.param(("the dog moved from the forest to the garden",), "garden"),
+        pytest.param(("dog move from forest",), "unknown"),
+        pytest.param(("dog at forest", "dog move from forest"), "unknown"),
+    ],
+)
 def test_order_controls_current_location(history: tuple[str, ...], answer: str) -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     for observation in history:

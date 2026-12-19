@@ -23,16 +23,13 @@ def test_inactive_axes_have_no_effect_and_repeated_occurrences_remain_distinct()
     shape = Shape(
         "binary", declared_slots=(Slot("before", "default"), Slot("after", "default"))
     )
-    space = SemanticSpace([noun, axis, operator])
-    targets = (Occurrence(0, noun), Occurrence(2, noun))
+    assert operator.vector.coordinates == {axis.id: 0.5}
     binding = Formation(
         Occurrence(1, operator, Binding(shape)),
-        tuple(Formation(t, (), Shape("default")) for t in targets),
+        tuple(Formation(Occurrence(i, noun), (), Shape("default")) for i in (0, 2)),
         shape,
     )
-    (effect,) = binding.contributions(space, exclude_roots=frozenset())
-    assert effect.targets == targets
-    assert (effect.axis, effect.weight) == ("property", 0.5)
+    assert binding.arguments[0] != binding.arguments[1]
 
 
 def test_structural_inheritance_is_independent_of_semantic_projection():
@@ -65,8 +62,9 @@ def test_structural_inheritance_is_independent_of_semantic_projection():
 )
 def test_invalid_shape_references_are_rejected(tmp_path, shapes, reference, error):
     (tmp_path / "shapes.json").write_text(json.dumps(shapes))
+    (tmp_path / "bindings.json").write_text(json.dumps({"x": {"shape": reference}}))
     for section, data in [
-        ("concepts", {"x": {"vector": {}, "shape": reference}}),
+        ("concepts", {"x": {"vector": {}}}),
         ("lexicon", {}),
     ]:
         (tmp_path / section).mkdir()

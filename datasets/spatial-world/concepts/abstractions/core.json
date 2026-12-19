@@ -7,10 +7,6 @@
     "description": "Communicative meaning",
     "vector": {}
   },
-  "grammar": {
-    "description": "Grammatical meaning",
-    "vector": {}
-  },
   "entity": {
     "description": "Entity-related meaning",
     "vector": {
@@ -36,55 +32,11 @@
       "communication": 1
     }
   },
-  "nominal": {
-    "description": "Nominal usage",
-    "vector": {
-      "grammar": 1
-    }
-  },
-  "verbal": {
-    "description": "Verbal usage",
-    "vector": {
-      "grammar": 1
-    }
-  },
-  "relational": {
-    "description": "Relational word usage",
-    "vector": {
-      "grammar": 1,
-      "relation": 1
-    }
-  },
-  "interrogative": {
-    "description": "Interrogative usage",
-    "vector": {
-      "grammar": 1,
-      "speech_act": 1
-    }
-  },
   "unknown_response": {
     "description": "Response indicating lack of knowledge",
     "vector": {
       "speech_act": 1,
       "uncertainty": 1
-    }
-  },
-  "copula": {
-    "description": "copula usage",
-    "vector": {
-      "grammar": 1
-    }
-  },
-  "adjectival": {
-    "description": "adjectival usage",
-    "vector": {
-      "grammar": 1
-    }
-  },
-  "determiner": {
-    "description": "determiner usage",
-    "vector": {
-      "grammar": 1
     }
   },
   "uncertainty": {

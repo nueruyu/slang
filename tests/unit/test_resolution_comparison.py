@@ -1,8 +1,5 @@
 import numpy as np
-import pytest
 
-from slang.inference import InferencePolicy
-from slang.scoring import aggregate_context
 from slang.semantic import SemanticVector
 from slang.semantic._comparison_cache import _ComparisonCache
 
@@ -24,22 +21,6 @@ def test_profile_comparison_retains_nonshared_axes_and_skips_empty_levels() -> N
     # Reverse the order and mix hits with misses after eviction.
     reverse, info = cache.compare(("b", "opposed", "a"), ("a",))
     np.testing.assert_allclose((reverse * info)[:, 0], expected)
-
-
-def test_missing_evidence_cannot_increase_context_support() -> None:
-    def support(second: float) -> float:
-        scores = [np.array([[1.0, second]])]
-        information = [np.array([[1.0, 0.5 if second else 0.0]])]
-        return aggregate_context((1, 2), scores, np.array([1.0, 3.0]), information)[0].support.item()
-
-    assert support(0) == 0.25
-    assert support(1) == 0.625
-
-
-@pytest.mark.parametrize("schedule", [(-1,), (2, 1), (3,)])
-def test_temporal_composition_cannot_reverse_or_exceed_semantic_projection(schedule) -> None:
-    with pytest.raises(ValueError, match="Temporal projections"):
-        InferencePolicy(semantic_levels=2, temporal_projections=schedule)
 
 
 def test_short_profile_does_not_truncate_other_comparisons_in_the_batch() -> None:

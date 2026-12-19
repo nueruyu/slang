@@ -32,27 +32,6 @@ class SemanticSpace:
         if unknown:
             raise ValueError(f"Unknown concept references: {sorted(unknown)}")
 
-    def without_branches(
-        self, vector: SemanticVector, roots: frozenset[str]
-    ) -> SemanticVector:
-        """Exclude axes descended from a root through positive links."""
-        self.validate(vector)
-        self.validate(SemanticVector(dict.fromkeys(roots, 1.0)))
-
-        def excluded(axis: str) -> bool:
-            return any(
-                level.coordinates.keys() & roots
-                for level in self.abstraction_levels(SemanticVector({axis: 1.0}))
-            )
-
-        return SemanticVector(
-            {
-                axis: value
-                for axis, value in vector.coordinates.items()
-                if not excluded(axis)
-            }
-        )
-
     def abstract(self, vector: SemanticVector) -> SemanticVector:
         """Average defined coordinates using positive parent associations."""
         self.validate(vector)
