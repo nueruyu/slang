@@ -1,0 +1,100 @@
+"""Compile each complete interpretation independently, without writing memory."""
+
+from dataclasses import dataclass, replace
+
+from slang.scoring import operation_fit
+from slang.semantic import SemanticSpace, membership
+
+from .slots import Formation
+
+
+@dataclass(frozen=True)
+class Effect:
+    kind: str
+    target: str
+    attribute: str
+    value: str | None = None
+
+
+@dataclass(frozen=True)
+class Requirement:
+    concept: str
+    axis: str
+    levels: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class Interpretation:
+    formation: Formation
+    effects: tuple[Effect, ...]
+    requirements: tuple[Requirement, ...]
+    conflicts: frozenset[str]
+
+    @property
+    def score(self) -> float:
+        if self.conflicts:
+            return 0.0
+        return operation_fit(r.levels for r in self.requirements)
+
+
+def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
+    if not item.complete:
+        raise ValueError("Incomplete formation")
+    requirements = []
+    conflicts = set()
+    effects: dict[Formation, Effect] = {}
+    visited: set[Formation] = set()
+
+    def visit(node: Formation) -> dict[str, str]:
+        if node in visited:
+            return {}
+        visited.add(node)
+        children = node.arguments
+        roles: dict[str, str] = {}
+        for child in children:
+            if child:
+                for key, value in visit(child).items():
+                    if key in roles:
+                        conflicts.add(key)
+                    roles[key] = value
+        op = node.source.binding.operation
+        if op is None:
+            return roles
+        for index, axis in op.requires:
+            child = children[index]
+            if child:
+                concept = (child.source if op.kind == "apply" else child.head).concept.id
+                requirements.append(
+                    Requirement(concept, axis, membership(space, concept, axis))
+                )
+
+        operand = children[op.operand] if op.operand is not None else node
+        if op.kind == "bind":
+            assert op.role is not None
+            if operand:
+                roles[op.role] = operand.head.concept.id
+            return roles
+        if op.kind in {"apply", "redirect"}:
+            if op.kind == "redirect" and operand in effects:
+                effects[operand] = replace(effects[operand], attribute=op.attribute)
+            return roles
+
+        assert op.target is not None and op.attribute is not None
+        target = children[op.target]
+        if target is None:
+            return roles
+        value = None
+        if op.kind != "read":
+            if op.role is not None:
+                value = roles.get(op.role)
+            elif op.operand is None:
+                value = node.source.concept.id
+            elif operand:
+                value = operand.head.concept.id
+        effects[node] = Effect(op.kind, target.head.concept.id, op.attribute, value)
+        return {}
+
+    visit(item)
+    return Interpretation(
+        item, tuple(effects.values()), tuple(requirements), frozenset(conflicts)
+    )

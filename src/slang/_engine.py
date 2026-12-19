@@ -1,7 +1,7 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from .inference import InferencePolicy, Prediction, Predictor
+from .inference import InferencePolicy, Interpretation, Prediction, Predictor, interpret
 from .inference.slots import Formation, SlotChart
 from .language import tokenize
 from .memory import Knowledge, Memory, certain
@@ -45,6 +45,10 @@ class Engine:
         for word in tokenize(text):
             results = chart.add(word)
         return results
+
+    def interpret(self, text: str) -> tuple[Interpretation, ...]:
+        return tuple(interpret(item, self.knowledge.space)
+                     for item in self.compose(text) if item.complete)
 
     def _finish(
         self,
@@ -100,4 +104,3 @@ class Engine:
             context = (*context, certain(concept))[-self.policy.context_limit :]
 
         return self._finish((), tuple(predictions), "limit")
-
