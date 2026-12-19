@@ -1,7 +1,7 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from .inference import Execution, Interpretation, execute, interpret
+from .inference import Execution, Interpretation, execute_turn, interpret
 from .inference.slots import Formation, SlotChart
 from .language import is_question, tokenize
 from .memory import Knowledge, Memory
@@ -61,9 +61,10 @@ class Engine:
         )
         if unknown:
             return TurnResult(None, (), "unknown_input", unknown)
-        result = execute(
+        result = execute_turn(
             self.memory.state(self.knowledge),
-            self.interpret(text),
+            self.knowledge,
+            words,
             question=is_question(text),
         )
         output = ()

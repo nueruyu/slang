@@ -25,8 +25,14 @@ class Formation:
     arguments: tuple[Formation | None, ...]
     output: Shape = field(hash=False)
 
+    _hash: int = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        key = (self.source.concept.id, self.source.position, self.arguments)
+        object.__setattr__(self, "_hash", hash(key))
+
     def __hash__(self) -> int:
-        return hash((self.source.concept.id, self.source.position, self.arguments))
+        return self._hash
 
     @property
     def shape(self) -> Shape:
@@ -156,7 +162,10 @@ class SlotChart:
                     if result is not None and result not in items:
                         items.add(result)
                         pending.append((result, used | {key}))
-        return _Cell(items)
+        return _Cell(self._compact(items))
+
+    def _compact(self, items: set[Formation]) -> set[Formation]:
+        return items
 
     def add(self, word: str) -> frozenset[Formation]:
         end = self._end = self._end + 1
@@ -170,6 +179,8 @@ class SlotChart:
             items = set()
             for split in range(start + 1, end):
                 left, right = self._cells[start, split], self._cells[split, end]
+                if not left.items or not right.items:
+                    continue
                 items.update(left.join(right, "after"))
                 items.update(right.join(left, "before"))
             self._cells[start, end] = self._close(items)
