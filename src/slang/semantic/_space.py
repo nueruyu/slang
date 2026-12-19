@@ -8,6 +8,23 @@ from ._shape import Shape
 from ._vector import SemanticVector
 
 
+class _Levels:
+    """Grow a concept projection and its axis index together."""
+
+    def __init__(self, vector: SemanticVector):
+        self.vectors: list[SemanticVector] = []
+        self.axes: dict[str, list[tuple[int, float]]] = {}
+        self.finished = False
+        self.append(vector)
+
+    def append(self, vector: SemanticVector) -> None:
+        depth = len(self.vectors)
+        self.vectors.append(vector)
+        for axis, value in vector.coordinates.items():
+            self.axes.setdefault(axis, []).append((depth, value))
+        self.finished = not vector.coordinates
+
+
 class SemanticSpace:
     def __init__(
         self, concepts: Sequence[Concept], *, shapes: Sequence[Shape] = ()
@@ -21,13 +38,16 @@ class SemanticSpace:
         self._validate_abstraction_graph()
         registry = {shape.id: shape for shape in shapes}
         self.shapes = MappingProxyType(registry)
-        self._levels: dict[str, tuple[SemanticVector, ...]] = {}
+        self._levels: dict[str, _Levels] = {}
 
     @cached_property
     def _branch_score(self):
         # Bound the pair cache per vocabulary. Never retain a vocabulary globally.
         from ._membership import _branch_score
-        return lru_cache(maxsize=32768)(lambda left,right,root: _branch_score(self,left,right,root))
+
+        return lru_cache(maxsize=32768)(
+            lambda left, right, root: _branch_score(self, left, right, root)
+        )
 
     @cached_property
     def weights(self) -> _HierarchyWeights:
@@ -36,16 +56,38 @@ class SemanticSpace:
             for name, concept in self.concepts.items()
         }
         automatic = hierarchy_specificity(parents)
-        return _HierarchyWeights({
-            name: axis.specificity if axis.specificity is not None else automatic[name]
-            for name, axis in self.concepts.items()
-        }, parents)
+        return _HierarchyWeights(
+            {
+                name: axis.specificity
+                if axis.specificity is not None
+                else automatic[name]
+                for name, axis in self.concepts.items()
+            },
+            parents,
+        )
+
+    def _expand(self, key: str, until: str | None = None) -> _Levels:
+        if key not in self._levels:
+            self._levels[key] = _Levels(self.concepts[key].vector)
+        levels = self._levels[key]
+        while not levels.finished and until not in levels.axes:
+            projected = self._project_once(levels.vectors[-1], retain_terminal=False)
+            if not projected.coordinates:
+                levels.finished = True
+                break
+            levels.append(projected)
+        return levels
+
+    def has_axis(self, key: str, axis: str) -> bool:
+        """Presence can stop at its first witness."""
+        return axis in self._expand(key, until=axis).axes
+
+    def observations(self, key: str, axis: str) -> tuple[tuple[int, float], ...]:
+        """Scoring needs every observation, even after a successful presence check."""
+        return tuple(self._expand(key).axes.get(axis, ()))
 
     def concept_levels(self, key: str) -> tuple[SemanticVector, ...]:
-        """Cache only requested static meanings, local to this vocabulary."""
-        if key not in self._levels:
-            self._levels[key] = self.abstraction_levels(self.concepts[key].vector)
-        return self._levels[key]
+        return tuple(self._expand(key).vectors)
 
     def validate(self, vector: SemanticVector) -> None:
         unknown = {axis for axis in vector.coordinates if axis not in self.concepts}
