@@ -2,8 +2,15 @@
 
 from dataclasses import dataclass, replace
 
+from slang.memory import Address
 from slang.scoring import operation_fit
-from slang.semantic import SemanticSpace, branch_affinity, membership_levels
+from slang.semantic import (
+    Composition,
+    ResultKind,
+    SemanticSpace,
+    branch_affinity,
+    membership_levels,
+)
 
 from .slots import Formation
 
@@ -11,13 +18,13 @@ from .slots import Formation
 @dataclass(frozen=True)
 class Effect:
     kind: str
-    target: str
+    target: Address | Composition
     attribute: str
-    value: str | None = None
+    value: Address | Composition | None = None
     exclusion: str | None = None
 
     @property
-    def key(self) -> tuple[str, str]:
+    def key(self) -> tuple[Address | Composition, str]:
         return self.target, self.attribute
 
 
@@ -47,6 +54,7 @@ class Interpretation:
     requirements: tuple[Requirement, ...]
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
+    expression: Composition | None = None
 
     @property
     def viable(self) -> bool:
@@ -67,21 +75,48 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
     comparisons = []
     conflicts = set()
     effects: dict[Formation, Effect] = {}
-    visited: set[Formation] = set()
+    terms: dict[Formation, Composition] = {}
+    statements: set[Formation] = set()
 
-    def visit(node: Formation) -> dict[str, str]:
-        if node in visited:
+    def reference(node: Formation) -> str | Composition:
+        term = terms[node]
+        return term if term.properties else term.base
+
+    def visit(
+        node: Formation, *, predicate: bool = False
+    ) -> dict[str, str | Composition]:
+        if node in terms:
             return {}
-        visited.add(node)
         children = node.arguments
-        roles: dict[str, str] = {}
-        bindings = [visit(child) if child else {} for child in children]
+        roles: dict[str, str | Composition] = {}
+        op = node.source.binding.operation
+        bindings = [
+            visit(
+                child,
+                predicate=bool(
+                    op
+                    and op.kind in {"apply", "redirect", "negate"}
+                    and op.operand == index
+                ),
+            )
+            if child
+            else {}
+            for index, child in enumerate(children)
+        ]
+        result = node.shape.result
+        forwarded = children[result] if isinstance(result, int) else None
+        terms[node] = (
+            terms[forwarded] if forwarded else Composition(node.head.concept.id)
+        )
+        if forwarded in statements or (
+            op and op.result_kind in {ResultKind.STATEMENT, ResultKind.QUERY}
+        ):
+            statements.add(node)
         for bound in bindings:
             for key, value in bound.items():
                 if key in roles:
                     conflicts.add(key)
                 roles[key] = value
-        op = node.source.binding.operation
         if op is None:
             return roles
         for rules, source in ((op.requires, False), (op.requires_source, True)):
@@ -99,7 +134,7 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         if op.kind == "bind":
             assert op.role is not None
             if operand:
-                roles[op.role] = operand.head.concept.id
+                roles[op.role] = reference(operand)
             return roles
         if op.kind == "negate":
             if (
@@ -123,11 +158,19 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
                 return roles
             edge = effects[operand]
             if op.compare_on and edge.value is not None:
-                score = branch_affinity(space, edge.target, edge.value, op.compare_on)
+                left = (
+                    edge.target.base
+                    if isinstance(edge.target, Composition)
+                    else edge.target
+                )
+                right = (
+                    edge.value.base
+                    if isinstance(edge.value, Composition)
+                    else edge.value
+                )
+                score = branch_affinity(space, left, right, op.compare_on)
                 if score is not None:
-                    comparisons.append(
-                        Comparison(edge.target, edge.value, op.compare_on, score)
-                    )
+                    comparisons.append(Comparison(left, right, op.compare_on, score))
             effects[operand] = replace(edge, attribute=op.attribute)
             return roles
 
@@ -135,6 +178,19 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         target = children[op.target]
         if target is None:
             return roles
+        if op.kind == "compose" and not predicate:
+            # A completed statement or a read cannot become an expression
+            # merely because it forwards a grammatical noun.
+            if target in statements or terms[target].base != node.head.concept.id:
+                conflicts.add(op.attribute)
+                return {}
+            try:
+                terms[node] = terms[target].modified(
+                    op.attribute, node.source.concept.id
+                )
+            except ValueError:
+                conflicts.add(op.attribute)
+            return {}
         value = None
         if op.kind != "read":
             if op.role is not None:
@@ -145,8 +201,9 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
             elif op.operand is None:
                 value = node.source.concept.id
             elif operand:
-                value = operand.head.concept.id
-        effects[node] = Effect(op.kind, target.head.concept.id, op.attribute, value)
+                value = reference(operand)
+        kind = "assign" if op.kind == "compose" else op.kind
+        effects[node] = Effect(kind, reference(target), op.attribute, value)
         return {}
 
     visit(item)
@@ -157,6 +214,9 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         tuple(requirements),
         frozenset(conflicts),
         tuple(comparisons),
+        terms[item]
+        if not result and item not in statements and not conflicts
+        else None,
     )
 
 

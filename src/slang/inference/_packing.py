@@ -29,6 +29,7 @@ class _PackedChart(SlotChart):
                     item.head.concept.id,
                     item.head.position,
                     item.exposed.id,
+                    reading.expression,
                     frozenset(reading.effects),
                     tuple(dict.fromkeys(reading.requirements)),
                     reading.conflicts,
@@ -56,7 +57,7 @@ def _packable(knowledge: Knowledge, words: tuple[str, ...]) -> bool:
         if any(slot.share_target for slot in binding.shape.slots):
             return False
         op = binding.operation
-        if op and (op.kind not in ("assign", "read") or op.role is not None):
+        if op and (op.kind not in ("assign", "compose", "read") or op.role is not None):
             return False
     return True
 
