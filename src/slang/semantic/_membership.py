@@ -12,12 +12,7 @@ def membership(space: SemanticSpace, concept: str, axis: str) -> tuple[float, ..
 def membership_levels(
     space: SemanticSpace, concept: str, axis: str
 ) -> tuple[tuple[int, float], ...]:
-    levels = space.concept_levels(concept)
-    return tuple(
-        (depth, level.coordinates[axis])
-        for depth, level in enumerate(levels)
-        if axis in level.coordinates
-    )
+    return space.observations(concept, axis)
 
 
 def branch_affinity(
@@ -38,7 +33,7 @@ def _branch_score(
             {
                 axis: weight
                 for axis, weight in space.concepts[key].vector.coordinates.items()
-                if axis == root or membership(space, axis, root)
+                if axis == root or space.has_axis(axis, root)
             }
         )
 
