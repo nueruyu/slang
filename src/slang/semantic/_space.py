@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from functools import cached_property
+from functools import cached_property, lru_cache
 from types import MappingProxyType
 
 from ._concept import Concept
@@ -22,6 +22,12 @@ class SemanticSpace:
         registry = {shape.id: shape for shape in shapes}
         self.shapes = MappingProxyType(registry)
         self._levels: dict[str, tuple[SemanticVector, ...]] = {}
+
+    @cached_property
+    def _branch_score(self):
+        # Bound the pair cache per vocabulary. Never retain a vocabulary globally.
+        from ._membership import _branch_score
+        return lru_cache(maxsize=32768)(lambda left,right,root: _branch_score(self,left,right,root))
 
     @cached_property
     def weights(self) -> _HierarchyWeights:
