@@ -25,20 +25,21 @@ class Lexicon:
             if not isclose(sum(sense.prior for sense in senses), 1.0):
                 raise ValueError(f"Lexical priors for {word} must sum to one")
         self.entries = MappingProxyType(entries)
-        self.concept_ids = frozenset(
-            sense.concept_id for senses in entries.values() for sense in senses
-        )
+        preferred: dict[str, tuple[float, str]] = {}
+        for word, senses in entries.items():
+            for sense in senses:
+                candidate = (-sense.prior, word)
+                key = sense.concept_id
+                if key not in preferred or candidate < preferred[key]:
+                    preferred[key] = candidate
+        self._forms = {key: word for key, (_, word) in preferred.items()}
+        self.concept_ids = frozenset(self._forms)
 
     def lookup(self, word: str) -> tuple[LexicalSense, ...]:
         return self.entries.get(word, ())
 
     def realize(self, concept_id: str) -> str:
-        candidates = [
-            (sense.prior, word)
-            for word, senses in self.entries.items()
-            for sense in senses
-            if sense.concept_id == concept_id
-        ]
-        if not candidates:
-            raise ValueError(f"No surface form for concept {concept_id}")
-        return min(candidates, key=lambda item: (-item[0], item[1]))[1]
+        try:
+            return self._forms[concept_id]
+        except KeyError:
+            raise ValueError(f"No surface form for concept {concept_id}") from None
