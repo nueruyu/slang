@@ -137,6 +137,7 @@ def main() -> None:
             if result.execution:
                 trace["operations"] = [
                     {"score": r.score, "requirements": [asdict(q) for q in r.requirements],
+                     "comparisons": [asdict(c) for c in r.comparisons],
                      "conflicts": sorted(r.conflicts), "effects": [asdict(e) for e in r.effects]}
                     for r in result.execution.readings
                 ]

@@ -76,7 +76,8 @@ class ConceptHeap:
                     del self._edges[subject]
             else:
                 edges[key] = value
-        self._collect(roots)
+        if self._dynamic:
+            self._collect(roots)
 
     def _collect(self, roots: Iterable[Address]) -> None:
         # Keys can themselves be dynamic references. Trace cycles only once.

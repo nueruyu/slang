@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from slang.memory import Address, Attribute, Patch, State
+from slang.scoring import compatible_readings
 from slang.semantic import SemanticVector, combine_values
 
 from ._operations import Effect, Interpretation
@@ -19,6 +20,10 @@ class Execution:
 
 def execute(state: State, readings: tuple[Interpretation, ...]) -> Execution:
     viable = [r for r in readings if r.score > 0]
+    supported = compatible_readings(
+        [tuple(c.affinity for c in r.comparisons) for r in viable]
+    )
+    viable = [r for r, keep in zip(viable, supported, strict=True) if keep]
     if not viable:
         return Execution(readings, unresolved=True)
     questions = [
@@ -53,7 +58,11 @@ def _evaluate(
         current = patch[key] if key in patch else state.resolve({key})
         if effect.kind == "negate":
             assert effect.exclusion and effect.value
-            if current is None or current == effect.value or isinstance(current, int):
+            if (
+                current is None
+                or current == effect.value
+                or heap.read(current, effect.exclusion) is not None
+            ):
                 if effect not in derived:
                     derived[effect] = heap.derive(
                         SemanticVector({}), {effect.exclusion: effect.value}

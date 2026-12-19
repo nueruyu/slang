@@ -20,10 +20,16 @@ class State:
             raise ValueError("Missing interpretations")
         common = frozenset.intersection(*options)
         replaced = dict(common)
+        # A later write present in every branch supersedes prior alternatives
+        # even when the new value is still ambiguous.
+        overwritten = set.intersection(*(set(dict(option)) for option in options))
+        # A previous value cannot remain a root when all new readings replace it.
+        changes = dict.fromkeys(overwritten)
+        changes.update(replaced)
         groups = []
         for group in self.pending:
             remaining = frozenset(
-                frozenset((k, v) for k, v in branch if k not in replaced)
+                frozenset((k, v) for k, v in branch if k not in overwritten)
                 for branch in group
             )
             if any(remaining):
@@ -38,19 +44,20 @@ class State:
             for ref in (*key, value)
             if ref is not None
         )
-        self.heap.commit(replaced, roots)
+        self.heap.commit(changes, roots)
         self.pending = tuple(groups)
         return common
 
     def resolve(self, keys: set[Attribute]) -> Address | None:
         """A partial reference is usable only if every branch entails the value."""
-        for group in reversed(self.pending):
-            answers = [{v for k, v in branch if k in keys} for branch in group]
-            if any(answers):
-                if not all(answers):
-                    return None
-                values = set.union(*answers)
-                return values.pop() if len(values) == 1 else None
+        # Check independent groups without constructing a Cartesian product.
         values = {self.heap.read(*key) for key in keys}
         values.discard(None)
+        for group in self.pending:
+            answers = [{v for k, v in branch if k in keys} for branch in group]
+            if not any(answers):
+                continue
+            if not all(answers):
+                return None
+            values.update(set.union(*answers))
         return values.pop() if len(values) == 1 else None

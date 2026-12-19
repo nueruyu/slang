@@ -8,21 +8,11 @@ from slang import Engine, load_knowledge
 from slang.inference import InferencePolicy
 from slang.language import LexicalSense, Lexicon
 
-# Keep the original targets executable. An unexpected recovery requires
-# removing the mark so that subsequent regressions fail CI.
-_uncertainty = pytest.mark.xfail(strict=True, raises=AssertionError, reason="Unresolved input")
-
-
 _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"
 _CASES = json.loads((_MINIMAL / "cases/challenge/location.json").read_text())
 
-@pytest.mark.parametrize("case", [
-    pytest.param(
-        case, id=case["id"],
-    )
-    for case in _CASES
-])
+@pytest.mark.parametrize("case", _CASES, ids=lambda case: case["id"])
 def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
     knowledge = load_knowledge(_MINIMAL / "knowledge.json")
     engine = Engine(knowledge)
@@ -30,17 +20,7 @@ def test_abstract_patterns_without_concrete_answers(case: dict) -> None:
         result = engine.interact(turn["text"])
         if turn["output"] is None and result.output is not None:
             pytest.fail(f"Unexpected observation result for {turn['text']}")
-        assert result.output == turn["output"], (
-            turn["text"],
-            result.termination,
-            [
-                [
-                    (candidate.concept_id, candidate.score, candidate.pattern_score, candidate.context_support)
-                    for candidate in prediction.candidates[:3]
-                ]
-                for prediction in result.predictions
-            ],
-        )
+        assert result.output == turn["output"], (turn["text"], result.execution)
         assert result.execution is not None
 
 
@@ -139,7 +119,6 @@ def test_rejected_input_is_visible_in_history_but_cannot_ground_an_answer() -> N
     assert engine.interact("bedroom where?").output == "unknown"
 
 
-@_uncertainty
 def test_context_can_break_a_tie_between_supported_senses() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     result = engine.interact("crane belongs in harbor")

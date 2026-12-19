@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 
 from slang.scoring import operation_fit
-from slang.semantic import SemanticSpace, membership
+from slang.semantic import SemanticSpace, branch_affinity, membership
 
 from .slots import Formation
 
@@ -25,11 +25,20 @@ class Requirement:
 
 
 @dataclass(frozen=True)
+class Comparison:
+    left: str
+    right: str
+    axis: str
+    affinity: float
+
+
+@dataclass(frozen=True)
 class Interpretation:
     formation: Formation
     effects: tuple[Effect, ...]
     requirements: tuple[Requirement, ...]
     conflicts: frozenset[str]
+    comparisons: tuple[Comparison, ...] = ()
 
     @property
     def score(self) -> float:
@@ -42,6 +51,7 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
     if not item.complete:
         raise ValueError("Incomplete formation")
     requirements = []
+    comparisons = []
     conflicts = set()
     effects: dict[Formation, Effect] = {}
     visited: set[Formation] = set()
@@ -64,7 +74,9 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
         for index, axis in op.requires:
             child = children[index]
             if child:
-                concept = (child.source if op.kind == "apply" else child.head).concept.id
+                concept = (
+                    child.source if op.kind == "apply" else child.head
+                ).concept.id
                 requirements.append(
                     Requirement(concept, axis, membership(space, concept, axis))
                 )
@@ -85,7 +97,16 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
             return roles
         if op.kind in {"apply", "redirect"}:
             if op.kind == "redirect" and operand in effects:
-                effects[operand] = replace(effects[operand], attribute=op.attribute)
+                edge = effects[operand]
+                if op.compare_on and edge.value is not None:
+                    score = branch_affinity(
+                        space, edge.target, edge.value, op.compare_on
+                    )
+                    if score is not None:
+                        comparisons.append(
+                            Comparison(edge.target, edge.value, op.compare_on, score)
+                        )
+                effects[operand] = replace(edge, attribute=op.attribute)
             return roles
 
         assert op.target is not None and op.attribute is not None
@@ -105,5 +126,9 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
 
     visit(item)
     return Interpretation(
-        item, tuple(effects.values()), tuple(requirements), frozenset(conflicts)
+        item,
+        tuple(effects.values()),
+        tuple(requirements),
+        frozenset(conflicts),
+        tuple(comparisons),
     )

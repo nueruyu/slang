@@ -12,3 +12,26 @@ def test_weak_evidence_and_indirect_membership_are_visible():
     assert levels == (0.25, 0.75)
     assert operation_fit([levels]) == 0.5
     assert operation_fit([levels, ()]) == 0
+
+
+def test_compatibility_preserves_competing_positive_evidence():
+    from slang.scoring import compatible_readings
+
+    assert compatible_readings([(0.1,), (0.9,), (0.0,), ()]) == (True, True, False, True)
+    assert compatible_readings([(0.0,), ()]) == (True, True)
+
+
+def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
+    from slang.semantic import branch_affinity
+
+    space = SemanticSpace([
+        Concept("family", SemanticVector({})),
+        Concept("feature", SemanticVector({"family": 1})),
+        Concept("noise", SemanticVector({})),
+        Concept("a", SemanticVector({"feature": 0.25, "noise": 1})),
+        Concept("b", SemanticVector({"feature": 0.75})),
+    ])
+    assert branch_affinity(space, "a", "b", "family") == 0.5
+    assert branch_affinity(space, "a", "b", "noise") is None
+    for key, concept in space.concepts.items():
+        assert space.concept_levels(key) == space.abstraction_levels(concept.vector)

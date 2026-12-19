@@ -1,65 +1,88 @@
-# Concept slots
+# Concept slots and operations
 
-A word can name several independent concepts. Each concept has a semantic
-vector and one shape. A shape inherits slots from a single parent unless it
-declares its own list. An empty list explicitly clears the inherited slots.
+A lexical form can name several senses. Each sense ID independently binds
+a meaning, a grammar shape and an optional operation. The bindings table
+also covers implicit constituents. The grammar can be inspected without
+evaluating semantic constraints.
 
-## Inspect a phrase
+- A concept has a sparse, immutable vector. Updating an attribute leaves
+  that vector untouched.
+- A shape defines slot order, types, optionality, target sharing and the
+  exposed grammatical result. It inherits from at most one parent.
+- An operation declares how to use bound arguments, which axes to check
+  and which attribute to read or change. Slot numbers are zero-based.
+- A dialogue owns a heap. Both attribute keys and values are concept
+  addresses. Static addresses are vocabulary IDs. Temporary and retained
+  dynamic meanings use dialogue-local integers. These are logical addresses
+  and do not imply a particular tensor layout.
+
+## Inspect a turn
 
 ```python
 from slang import Engine, load_knowledge
-from slang.inference.slots import SlotChart
 
-world = load_knowledge("datasets/spatial-world")
-for reading in Engine(world).compose("red cup at kitchen"):
-    print(reading.source.concept.id, reading.head.concept.id, reading.complete)
+engine = Engine(load_knowledge("datasets/spatial-world"))
+for reading in engine.interpret("red cup at kitchen"):
+    print(reading.requirements, reading.effects, reading.score)
 
-chart = SlotChart(world)
-for word in "cup move from garden to kitchen".split():
-    readings = chart.add(word)
-    print(word, [(r.complete, tuple(r.vacancies)) for r in readings])
+engine.interact("red cup at kitchen")
+state = engine.memory.state(engine.knowledge)
+assert state.heap.read("cup", "location") == "kitchen"
+assert engine.interact("cup what-color?").output == "red"
 ```
 
-A formation records the source occurrence and its arguments in slot order.
-The two complete readings are `at(red(cup), kitchen)` and
-`red(at(cup, kitchen))`. Both expose the cup. The second keeps the whole
-relation as the modifier's argument. No contiguous constituent lets the
-modifier reach across the cup and the relation to the kitchen.
+Use `--trace` to inspect effects, axis evidence, comparisons, conflicts,
+committed references and query results. Use `--observation-only` for the
+earlier observation predictor. Its scores never select a graph update.
+Operation-based answers currently realize one lexical value. They do not
+generate full sentences.
 
-## Structural constraints
+## Formation and evaluation
 
-- A typed slot accepts its named shape or a subtype on the specified side.
-  Required slots on the same side fill in order. Either-side slots can
-  fill in either order. Positive required coordinates must be present and
-  positive. A zero requirement matches any inactive coordinate, including an omitted one.
-- A result shape names the type exposed to the next operation. A result
-  index forwards a required argument's head and exposed shape. A slot with
-  `share_target` can pass that same argument to an open predicate target.
-  The formation retains the original operands and their positions.
-- A concept without a word can start from a matching child. For example,
-  a route can contain an origin, destination or both. Empty routes are
-  never seeded. Each implicit concept can wrap a span once per closure chain.
-- Completion allows optional vacancies. After `cup move from garden`, the
-  open destination has path `(1, 1)`. Appending `to` leaves the required
-  place open at `(1, 1, 0)`. Earlier snapshots remain intact.
+The incremental chart indexes contiguous spans by exposed grammatical
+type and ancestors. A result index forwards its grammatical head.
+A predicate can share the enclosing subject. Implicit formations always
+start with a child. Repeated optional slots consume phrases in input order.
+Roles are resolved by bind operations, so the two orders of a preposition
+pair can produce the same assignment. Duplicate roles conflict.
 
-The chart caches contiguous spans and indexes exposed shapes and ancestors.
-Appending one token visits only spans ending at that token. There are
-quadratically many spans and cubically many split points. Ambiguity can
-still produce exponentially many trees. No beam discards alternatives.
+Both readings of `red cup at kitchen` yield the same attribute writes.
+A shared constituent executes once. A simple assignment takes its source
+sense as the value by default. An explicit operand selects a child.
+A requested role selects a bound value. An absent destination clears the
+current value when the change itself is complete. Redirection changes the
+attribute of the nested operation. A query never publishes modifiers.
 
-## Prediction and migration
+Each operand requirement measures its named axis across the abstraction
+levels where that axis occurs. Mean strength per requirement and the
+product across requirements give a diagnostic score. Missing evidence
+for a required axis gives zero. Positive scores survive without a winner
+threshold. A relation may request comparison on a semantic branch.
+Weighted Dice compares only those features. If another interpretation
+has positive support, disjoint features count against a reading. Missing
+features leave it undecided. Two positive readings stay separate.
 
-Replace slot counts with slot lists in the shape registry. Remove the
-separate temporal directory or inline pattern list. A semantic anchor
-and a constrained slot yield a directed alignment pair. Unanchored
-constructions with ordered semantic slots express longer observations,
-including dialogue boundaries. Semantic-only slots supply soft evidence
-to alignment and do not seed typed phrase candidates. Identical paths
-contribute once. The alignment kernel still handles omissions and noise.
+## Publication and lifetime
 
-The chart is read-only. Its trees and axis contributions are available for
-inspection. Prediction uses the slot-derived alignment paths and the
-existing lexical priors. It does not rank the trees or write their effects
-into memory. Splitting a word into senses can therefore change prediction
-even when those senses have identical vectors.
+Evaluate each reading against the same snapshot. Publish common writes
+and retain the remaining alternatives as a group per turn. Replacing an
+attribute across every branch supersedes older values. A query may use
+a shared result across ambiguous subjects when each branch supports it.
+A query for one specific subject cannot borrow the other subject's evidence.
+Unresolved groups are independent across turns. There is no general
+cross-turn constraint solver or inferred identity for two instances of the
+same noun. The sample worlds use a single subject per lexical sense.
+
+Addition and subtraction saturate each coordinate in [0, 1] and allocate
+a fresh meaning. Predicate negation can record one excluded value through
+a dynamic reference. It preserves a different known positive value.
+Repeated exclusions, double negation and arbitrary logical scope are
+outside this experiment. Dynamic values without a lexical realization
+remain available by reference and currently render as unknown.
+
+Temporary addresses are discarded at scope exit. Publication traces
+dynamic reachability through keys and values from static roots and pending
+branches, including cycles. Replacing Memory starts a fresh dialogue.
+The shape index and cached abstraction levels are vocabulary-local.
+Chart ambiguity can still grow exponentially. Dense GPU storage and
+cross-device execution have not been evaluated.
