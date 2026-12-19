@@ -12,7 +12,7 @@ from ._matrix import (
     symmetric_errors,
 )
 from ._membership import branch_affinity, membership, membership_levels
-from ._operation import Binding, Operation
+from ._operation import Binding, Operation, ResultKind
 from ._shape import Shape, Slot
 from ._space import SemanticSpace
 from ._specificity import Specificity, vector_information
@@ -31,6 +31,7 @@ __all__ = [
     "Concept",
     "Binding",
     "Operation",
+    "ResultKind",
     "LocalSemanticSpace",
     "SemanticSpace",
     "SemanticVector",

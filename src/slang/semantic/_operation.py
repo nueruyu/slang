@@ -1,8 +1,16 @@
 """Semantic operations are bound to grammatical slots by lexical sense."""
 
 from dataclasses import dataclass
+from enum import Enum
 
 from ._shape import Shape
+
+
+class ResultKind(Enum):
+    EXPRESSION = "expression"
+    STATEMENT = "statement"
+    QUERY = "query"
+    ROLE = "role"
 
 
 @dataclass(frozen=True)
@@ -16,8 +24,18 @@ class Operation:
     requires: tuple[tuple[int, str], ...] = ()
     requires_source: tuple[tuple[int, str], ...] = ()
 
+    @property
+    def result_kind(self) -> ResultKind:
+        if self.kind in {"compose", "negate"}:
+            return ResultKind.EXPRESSION
+        if self.kind == "read":
+            return ResultKind.QUERY
+        if self.kind == "bind":
+            return ResultKind.ROLE
+        return ResultKind.STATEMENT
+
     def validate(self, shape: Shape, axes: set[str]) -> None:
-        binary = {"assign", "add", "subtract"}
+        binary = {"compose", "assign", "add", "subtract"}
         if self.kind not in binary | {"bind", "redirect", "apply", "read", "negate"}:
             raise ValueError(f"Unknown operation {self.kind}")
         if self.kind in binary | {"read"} and self.target is None:
@@ -33,6 +51,14 @@ class Operation:
             raise ValueError("Missing role")
         if self.compare_on is not None and self.kind != "redirect":
             raise ValueError("Expected a relation with two operands")
+        if self.kind == "compose" and (
+            self.target != shape.result
+            or self.role is not None
+            or self.operand is not None
+        ):
+            raise ValueError(
+                "Composition must return its modified target and supply its own value"
+            )
         requirements = self.requires + self.requires_source
         for index in (self.target, self.operand, *(i for i, _ in requirements)):
             if index is not None and (
