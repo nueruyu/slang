@@ -1,6 +1,8 @@
 """Evaluate candidate effects against a single pre-turn snapshot."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 
 from slang.memory import Address, Attribute, Evidence, Patch, State
 from slang.scoring import compatible_readings
@@ -11,11 +13,15 @@ from ._operations import Effect, Interpretation
 
 @dataclass(frozen=True)
 class Execution:
-    readings: tuple[Interpretation, ...]
+    _readings: tuple[Interpretation, ...] | Callable[[], tuple[Interpretation, ...]]
     committed: Patch = frozenset()
     answer: Address | None = None
     query: bool = False
     unresolved: bool = False
+
+    @cached_property
+    def readings(self) -> tuple[Interpretation, ...]:
+        return self._readings() if callable(self._readings) else self._readings
 
 
 def execute(
