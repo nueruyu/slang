@@ -1,18 +1,12 @@
 {
   "move": {
-    "vector": {
-      "spatial_change": 1
-    }
+    "vector": {}
   },
   "belong": {
-    "vector": {
-      "home_relation": 1
-    }
+    "vector": {}
   },
   "park_action": {
-    "vector": {
-      "spatial_change": 1
-    }
+    "vector": {}
   },
   "book_reserve": {
     "vector": {}
@@ -21,8 +15,6 @@
     "vector": {}
   },
   "move_object": {
-    "vector": {
-      "spatial_change": 1
-    }
+    "vector": {}
   }
 }

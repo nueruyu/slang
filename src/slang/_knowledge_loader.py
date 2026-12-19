@@ -186,16 +186,18 @@ def _bindings(data: _VocabularyData, shapes: dict[str, Shape]) -> dict[str, Bind
     operations = {}
     for name, entry in data.get("operations", {}).items():
         fields = dict(entry)
-        requirements = fields.pop("requires", {})
-        operations[name] = Operation(
-            **fields, requires=tuple((int(i), axis) for i, axis in requirements.items())
-        )
+        for field in ("requires", "requires_source"):
+            requirements = fields.get(field, {})
+            if not isinstance(requirements, dict):
+                raise ValueError(f"Invalid {field} for {name}")
+            fields[field] = tuple((int(i), axis) for i, axis in requirements.items())
+        operations[name] = Operation(**fields)
     result = {}
     entries = data.get("bindings", {})
     axes = set(data["concepts"])
     for key, entry in entries.items():
         name = entry.get("shape")
-        if key not in axes or entry.keys() - {"shape", "operation"}:
+        if key not in axes or entry.keys() - {"shape", "operation", "implicit"}:
             raise ValueError(f"Invalid binding {key}")
         if not isinstance(name, str) or name not in shapes:
             raise ValueError(f"Expected a single known shape for concept {key}")
@@ -205,7 +207,9 @@ def _bindings(data: _VocabularyData, shapes: dict[str, Shape]) -> dict[str, Bind
                 raise ValueError("Unknown operation")
             operation = operations[entry["operation"]]
             operation.validate(shapes[name], axes)
-        result[key] = Binding(shapes[name], operation)
+        result[key] = Binding(
+            shapes[name], operation, implicit=entry.get("implicit", False)
+        )
     return result
 
 

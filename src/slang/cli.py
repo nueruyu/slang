@@ -52,6 +52,7 @@ def main() -> None:
                 trace["operations"] = [
                     {
                         "score": r.score,
+                        "viable": r.viable,
                         "requirements": [asdict(q) for q in r.requirements],
                         "comparisons": [asdict(c) for c in r.comparisons],
                         "conflicts": sorted(r.conflicts),
