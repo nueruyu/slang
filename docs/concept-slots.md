@@ -193,7 +193,26 @@ scale the observation separately from the specificity already used by
 the semantic comparison. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.
 
-Each unqualified subject binding shares the reading's mass equally.
+Each unqualified subject binding starts with an equal share of the reading's mass.
+After binding, a statement adds the dialogue's accumulated log evidence for
+each distinct target address once. Query readings use the same context for
+matching subjects without recording new evidence. Neither word spelling nor
+the attribute being changed identifies a subject.
+
+For one subject, let b be a binding's log prior before context and g the
+new comparison score for that subject. The turn contributes
+`logsumexp(b + g) - logsumexp(b)` over executable bindings of that subject.
+This averages alternative readings in weight space. It excludes lexical
+bias and previous context from the increment. A binding executable in
+several snapshots still contributes once. Discarding a dynamic address
+also discards its context.
+
+This is a forward update. For example, after `mouse belongs in office`,
+`mouse at garden` gives the device binding about 0.731 instead of 0.5.
+The earlier group's weights stay as recorded. Later bindings may select
+a different address, so both same- and different-subject histories remain.
+This does not resolve distinct individuals represented by one address.
+
 Independent groups combine by adding log weights. When mutually
 exclusive paths have the same result, log-sum-exp adds their mass.
 Chart compaction, projection and overwriting use this same rule.

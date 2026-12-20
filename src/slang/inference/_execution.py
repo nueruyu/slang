@@ -1,11 +1,13 @@
 """Evaluate candidate effects against a single pre-turn snapshot."""
 
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 from math import isfinite, log
 
 from slang.memory import (
+    Address,
     Attribute,
     Evidence,
     Patch,
@@ -15,7 +17,7 @@ from slang.memory import (
     members,
     pack,
 )
-from slang.scoring import log_score
+from slang.scoring import context_gain, log_score
 from slang.semantic import combine_values
 
 from ._answers import AnswerCandidate, answer_candidates
@@ -107,25 +109,54 @@ def _query(
     return Execution(all_readings, query=True, answer=answer, candidates=candidates)
 
 
+@dataclass(frozen=True)
+class _Plan:
+    support: Support
+    effects: tuple[Effect, ...]
+    initial: tuple[Effect, ...]
+    paths: dict[Address, tuple[float, float]]
+
+
+def _plans(
+    state: State, viable: list[Interpretation], confidence: float
+) -> list[_Plan]:
+    choices = subject_choices(state.heap, viable)
+    plans = []
+    for r in viable:
+        bindings = list(bind_writes(state.heap, r.effects, choices))
+        base = r.formation.log_prior - log(len(bindings))
+        weight = log_score(base, r.comparisons, confidence)
+        affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
+        for effects, initial in bindings:
+            targets = {
+                e.target: bound.target
+                for e, bound in zip(r.effects, effects, strict=True)
+            }
+            context = sum(state.heap.subject_context(t) for t in set(targets.values()))
+            evidence = Evidence(affinities, confidence, context)
+            support = Support(weight + context, frozenset({evidence}))
+            by_subject = defaultdict(list)
+            for c in r.comparisons:
+                if c.left in targets:
+                    by_subject[targets[c.left]].append(c)
+            paths = {
+                target: (base, log_score(0, tuple(by_subject[target]), confidence))
+                for target in set(targets.values())
+            }
+            plans.append(_Plan(support, effects, initial, paths))
+    return plans
+
+
 def _update(
     state: State,
     readings: tuple[Interpretation, ...],
     viable: list[Interpretation],
     confidence: float,
 ) -> Execution:
-    choices = subject_choices(state.heap, viable)
-    plans = []
-    for r in viable:
-        bindings = list(bind_writes(state.heap, r.effects, choices))
-        weight = log_score(r.formation.log_prior, r.comparisons, confidence) - log(
-            len(bindings)
-        )
-        affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
-        evidence = Evidence(affinities, confidence)
-        support = Support(weight, frozenset({evidence}))
-        plans.extend((support, effects, initial) for effects, initial in bindings)
-    inputs = {e.key for _, effects, _ in plans for e in effects if e.kind != "assign"}
-    inputs.update(e.key for _, _, initial in plans for e in initial)
+    plans = _plans(state, viable, confidence)
+    accepted = set()
+    inputs = {e.key for plan in plans for e in plan.effects if e.kind != "assign"}
+    inputs.update(e.key for plan in plans for e in plan.initial)
     snapshots = state.snapshots(
         inputs | state.inherited_inputs(inputs), correlated=True
     )
@@ -137,8 +168,9 @@ def _update(
         local = dict(before)
         inherited = {key: state.heap.read(*key, local) for key in inputs}
         start = len(branches)
-        for support, effects, initial in plans:
-            setup = _evaluate(state, inherited, initial, derived)
+        for index, plan in enumerate(plans):
+            effects = plan.effects
+            setup = _evaluate(state, inherited, plan.initial, derived)
             if setup is None:
                 return Execution(readings, unresolved=True)
             current = local | setup
@@ -155,6 +187,7 @@ def _update(
             writes = _evaluate(state, inherited | setup, effects, derived)
             if writes is None:
                 return Execution(readings, unresolved=True)
+            accepted.add(index)
             subjects.update(e.target for e in effects)
             patch = setup | writes
             # Drop empty bindings unless clearing would reveal an inherited member.
@@ -168,12 +201,22 @@ def _update(
             # Only pending inputs need to be published again as a correlated group.
             if len(snapshots) > 1:
                 patch = dict(before) | patch
-            branches.append((frozenset(patch.items()), prior.combine(support)))
+            branches.append((frozenset(patch.items()), prior.combine(plan.support)))
         if len(branches) == start:
             return Execution(readings, unresolved=True)
+    changes = (
+        state.publish_branches(branches, subjects=subjects) if changed else frozenset()
+    )
+    # A binding may execute in many pre-turn snapshots. It still supplies
+    # just one observation, and rejected bindings supply none.
+    paths = defaultdict(list)
+    for index in accepted:
+        for target, path in plans[index].paths.items():
+            paths[target].append(path)
+    for target, alternatives in paths.items():
+        state.heap.record_context(target, context_gain(alternatives))
     if not changed:
         return Execution(readings)
-    changes = state.publish_branches(branches, subjects=subjects)
     return Execution(
         readings, changes, unresolved=len({p for p, _ in branches}) > 1, published=True
     )
