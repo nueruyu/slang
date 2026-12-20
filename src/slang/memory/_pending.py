@@ -9,7 +9,7 @@ from typing import TypeAlias
 
 from slang.common import log_sum_exp
 
-from ._heap import Address, Attribute, ConceptHeap, Values, members
+from ._heap import Address, Attribute, ConceptHeap, Removals, Values, members
 
 Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 
@@ -18,7 +18,9 @@ Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 class Evidence:
     affinities: tuple[float, ...]
     confidence: float = 1.0
-    prior_context: float = 0.0
+    turn: int = 0
+    gains: frozenset[tuple[Address, float]] = frozenset()
+    log_prior: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -69,8 +71,19 @@ def _keys(group: Alternatives) -> set[Attribute]:
 def _refs(group: Alternatives):
     for patch in group:
         for key, value in patch:
-            yield from key
+            yield key[0]
+            yield key[1].axis if isinstance(key[1], Removals) else key[1]
             yield from members(value)
+
+
+def _observed(group: Alternatives):
+    return {
+        a
+        for support in group.values()
+        for e in support.evidence
+        if e.turn
+        for a, _ in e.gains
+    }
 
 
 class _Pending:
@@ -78,6 +91,7 @@ class _Pending:
         self._groups: dict[int, Alternatives] = {}
         self._next = 0
         self._index: dict[Attribute, set[int]] = defaultdict(set)
+        self._observations: dict[Address, set[int]] = defaultdict(set)
         self._roots: Counter[int] = Counter()
         self._view: tuple[Alternatives, ...] | None = ()
 
@@ -95,6 +109,16 @@ class _Pending:
 
     def relevant(self, keys: set[Attribute]) -> list[Alternatives]:
         return [self._groups[i] for i in sorted(self._ids(keys))]
+
+    def observations(self, subjects: set[Address]):
+        ids = {i for subject in subjects for i in self._observations.get(subject, ())}
+        return {
+            e
+            for i in ids
+            for s in self._groups[i].values()
+            for e in s.evidence
+            if e.turn
+        }
 
     def connected(self, keys: set[Attribute]) -> set[Attribute]:
         result = set(keys)
@@ -143,6 +167,12 @@ class _Pending:
         heap.commit(changes, roots, subjects=subjects)
         self._roots = roots
         for i, group in edits.items():
+            for subject in _observed(self._groups.get(i, {})):
+                self._observations[subject].remove(i)
+                if not self._observations[subject]:
+                    del self._observations[subject]
+            for subject in _observed(group):
+                self._observations[subject].add(i)
             for key in _keys(self._groups.get(i, {})):
                 ids = self._index[key]
                 ids.remove(i)

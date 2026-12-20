@@ -28,7 +28,7 @@ class Engine:
     def compose(self, text: str) -> frozenset[Formation]:
         chart = SlotChart(self.knowledge)
         results = frozenset()
-        for word in tokenize(text):
+        for word in tokenize(text, self.knowledge.question_marks):
             results = chart.add(word)
         return results
 
@@ -55,7 +55,7 @@ class Engine:
     def infer(
         self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
     ) -> TurnResult:
-        words = tokenize(text)
+        words = tokenize(text, self.knowledge.question_marks)
         unknown = tuple(
             word for word in words if not self.knowledge.lexicon.lookup(word)
         )
@@ -65,7 +65,7 @@ class Engine:
             self.memory.state(self.knowledge),
             self.knowledge,
             words,
-            question=is_question(text),
+            question=is_question(text, self.knowledge.question_marks),
             confidence=confidence,
             observation_id=observation_id,
         )

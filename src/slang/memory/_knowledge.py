@@ -16,6 +16,8 @@ class Knowledge:
 
     bindings: Mapping[str, Binding] = field(default_factory=dict)
 
+    question_marks: str = "?"
+
     @cached_property
     def predicate_shapes(self) -> frozenset[str]:
         return frozenset(
@@ -42,6 +44,8 @@ class Knowledge:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "bindings", MappingProxyType(dict(self.bindings)))
+        if not isinstance(self.question_marks, str):
+            raise ValueError("Expected a string of question marks")
         axes = set(self.concepts)
         for key, binding in self.bindings.items():
             if key not in axes:

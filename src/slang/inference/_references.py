@@ -4,7 +4,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from itertools import product
 
-from slang.memory import Address, Attribute, ConceptHeap
+from slang.memory import Address, Attribute, ConceptHeap, Removals
 from slang.semantic import Composition
 
 from ._operations import Effect, Interpretation
@@ -14,26 +14,30 @@ def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, 
     if isinstance(term, int):
         return (term,)
     if isinstance(term, Composition):
-        exact = heap.lookup(term)
-        if exact is not None:
-            return (exact,)
         # All direct labels constrain the same subject.
         indexes = [{label, *heap.instances(label)} for label in term.labels]
         return tuple(sorted(set.intersection(*indexes), key=repr)) if indexes else ()
     return (term, *heap.instances(term))
 
 
+def _condition(subject, axis, action, value):
+    return (subject, Removals(axis) if action == "remove" else axis), value
+
+
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
-    """Resolve exact names first. Otherwise require matching facts in each branch."""
+    """Match construction history and current facts without hiding other subjects."""
     for subject in _subjects(heap, read.target):
         filters: set[tuple[Attribute, Address | None]] = set()
         if isinstance(read.target, Composition):
             required = read.target.changes - heap.origin(subject).changes
-            if any(p.action != "include" for p in required):
-                continue
-            filters.update(((subject, p.axis), p.value) for p in required)
+            filters.update(
+                _condition(subject, p.axis, p.action, p.value) for p in required
+            )
         for condition in conditions:
-            if condition.kind not in {"assign", "include"} or condition.value is None:
+            if (
+                condition.kind not in {"assign", "include", "remove"}
+                or condition.value is None
+            ):
                 break
             target = subject if condition.target == read.target else condition.target
             value = condition.value
@@ -43,7 +47,7 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
                 value = heap.lookup(value)
             if target is None or value is None:
                 break
-            filters.add(((target, condition.attribute), value))
+            filters.add(_condition(target, condition.attribute, condition.kind, value))
         else:
             yield (subject, read.attribute), frozenset(filters)
 

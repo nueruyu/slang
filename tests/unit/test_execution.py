@@ -291,11 +291,17 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
             for target, affinity in [("item", 1.0), ("initial", 0.0)]
         )
         execute(state, alternatives)
-    group = state.pending[-1]
-    assert group[frozenset({(("item", "exclude"), "item")})].weight == pytest.approx(
-        exp(2) / (1 + exp(2))
+    result = execute(state, (reading(Effect("read", "item", "exclude")),))
+    assert {c.value: c.weight for c in result.candidates} == pytest.approx(
+        {"item": exp(2) / (1 + exp(2)), None: 1 / (1 + exp(2))}
     )
-    assert state.heap.subject_context("delta") == 0
+    assert all(
+        t != "delta"
+        for group in state.pending
+        for s in group.values()
+        for e in s.evidence
+        for t, _ in e.gains
+    )
 
 
 def test_rejected_assignment_cannot_reinforce_a_subject(state):
@@ -306,4 +312,16 @@ def test_rejected_assignment_cannot_reinforce_a_subject(state):
         comparisons=(Comparison("item", "property", "exclude", 1.0),),
     )
     assert execute(state, (rejected,)).unresolved
-    assert state.heap.subject_context("item") == 0
+    assert state.turn == 0 and not state.pending
+
+
+def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(state):
+    query = reading(Effect("read", *KEY))
+    statement = reading(Effect("include", *KEY, "delta"))
+    mixed = execute(state, (query, statement))
+    assert mixed.proposed == (statement.effects,)
+    assert [c.value for c in mixed.candidates] == ["initial"]
+    assert mixed.answer is None and state.heap.read(*KEY) == "initial"
+    invalid = replace(query, conflicts=frozenset({"invalid"}))
+    result = execute(state, (invalid, statement))
+    assert result.published and state.heap.read(*KEY) == {"initial", "delta"}

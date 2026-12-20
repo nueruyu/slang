@@ -43,16 +43,11 @@ class Interpretation:
 
 @dataclass(frozen=True)
 class _Predicate:
-    """Keep the input to an involution only while folding the expression."""
+    """Compose dictionary action transitions before lowering to primitives."""
 
     effects: tuple[Effect, ...]
-    operation: Operation | None = None
-    operand: "_Predicate | None" = None
 
     def apply(self, op: Operation) -> "_Predicate":
-        if op.involutive and op == self.operation:
-            assert self.operand is not None
-            return self.operand
         if not op.transforms and not op.attribute:
             return self
         edges = []
@@ -63,9 +58,12 @@ class _Predicate:
             edges.append(
                 replace(edge, kind=action, attribute=op.attribute or edge.attribute)
             )
-        if op.involutive:
-            return _Predicate(tuple(edges), op, self)
         return _Predicate(tuple(edges))
+
+
+def _lower(effect: Effect) -> Effect:
+    primitive, _, _ = effect.kind.partition(".")
+    return replace(effect, kind=primitive) if primitive != effect.kind else effect
 
 
 def _modifier(
@@ -94,10 +92,10 @@ def _open_predicate(node: Formation, space: SemanticSpace) -> _Predicate:
 
 
 def _properties(node: Formation, space: SemanticSpace) -> frozenset[Property]:
-    return frozenset(
-        Property(e.attribute, e.value, e.kind)
-        for e in _open_predicate(node, space).effects
-    )
+    edges = tuple(map(_lower, _open_predicate(node, space).effects))
+    if any(e.kind not in {"include", "remove"} for e in edges):
+        return frozenset()
+    return frozenset(Property(e.attribute, e.value, e.kind) for e in edges)
 
 
 def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
@@ -145,7 +143,11 @@ class _Compiler:
     def compile(self, item: Formation) -> Interpretation:
         self.visit(item)
         result = _compatible_effects(
-            tuple(edge for group in self.effects.values() for edge in group.effects),
+            tuple(
+                _lower(edge)
+                for group in self.effects.values()
+                for edge in group.effects
+            ),
             self.conflicts,
         )
         return Interpretation(
@@ -248,7 +250,7 @@ class _Compiler:
         ):
             self.conflicts.add(node.source.concept.id)
         elif op.result_kind is ResultKind.EXPRESSION and not predicate:
-            for edge in edges:
+            for edge in map(_lower, edges):
                 if (
                     forwarded in self.statements
                     or not isinstance(edge.value, str)

@@ -24,7 +24,6 @@ class Operation:
     action: str | None = None
     predicate: int | None = None
     transforms: tuple[tuple[str, str], ...] = ()
-    involutive: bool = False
     clear_on_missing: bool = False
 
     def transform(self, action: str) -> str | None:
@@ -44,16 +43,6 @@ class Operation:
             raise ValueError(
                 "Only assignment with an operand can clear a missing value"
             )
-        if (
-            type(self.involutive) is not bool
-            or self.involutive
-            and (
-                not self.transforms
-                or self.attribute is not None
-                or self.compare_on is not None
-            )
-        ):
-            raise ValueError("An involution must only transform actions")
         if not isinstance(self.result_kind, ResultKind):
             raise ValueError("Expected a result kind")
         if self.predicate is not None:
@@ -66,11 +55,21 @@ class Operation:
                 raise ValueError("A predicate provides its own action and operands")
             if self.result_kind not in {ResultKind.EXPRESSION, ResultKind.STATEMENT}:
                 raise ValueError("Expected expression or statement")
-            if any(a not in writes or b not in writes for a, b in self.transforms):
+            if any(
+                not isinstance(action, str)
+                or action.partition(".")[0] not in writes
+                or not all(action.split("."))
+                for pair in self.transforms
+                for action in pair
+            ):
                 raise ValueError("Invalid action mapping")
             if self.result_kind is ResultKind.EXPRESSION and (
                 not self.transforms
-                or any(b not in {"include", "remove"} for _, b in self.transforms)
+                or any(
+                    a in {"include", "remove"}
+                    and b.partition(".")[0] not in {"include", "remove"}
+                    for a, b in self.transforms
+                )
             ):
                 raise ValueError("Expression requires a set update")
         elif self.transforms or self.compare_on:

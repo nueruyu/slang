@@ -145,3 +145,26 @@ def test_missing_value_must_be_declared_to_clear_a_binding(engine, text):
     strict.interact("dog at garden")
     assert strict.interact(text).output == "unknown"
     assert strict.interact("dog where?").output == "garden"
+
+
+def test_question_mark_is_language_data(engine):
+    from dataclasses import replace
+
+    custom = Engine(replace(engine.knowledge, question_marks="？"))
+    query = custom.interact("cup at garden？")
+    assert query.execution.proposed
+    assert not query.execution.published
+    assert custom.interact("cup where？").output == "unknown"
+    custom.interact("cup at garden")
+    assert custom.interact("cup where？").output == "garden"
+
+
+def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(engine):
+    engine.interact("cup at garden")
+    engine.interact("cup is blue")
+    result = engine.interact("cup where what-color?")
+    assert result.output == "unknown"
+    assert {(c.attribute, c.value) for c in result.execution.candidates} == {
+        ("location", "garden"),
+        ("color_value", "blue"),
+    }

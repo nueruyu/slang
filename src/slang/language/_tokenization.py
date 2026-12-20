@@ -1,11 +1,12 @@
-_TERMINATORS = ".?!"
+_TERMINATORS = ".!"
 
 
-def is_question(text: str) -> bool:
+def is_question(text: str, marks: str = "?") -> bool:
     stripped = text.rstrip()
-    return "?" in stripped[len(stripped.rstrip(_TERMINATORS)) :]
+    suffix = stripped[len(stripped.rstrip(_TERMINATORS + marks)) :]
+    return any(c in marks for c in suffix)
 
 
-def tokenize(text: str) -> tuple[str, ...]:
+def tokenize(text: str, marks: str = "?") -> tuple[str, ...]:
     """The reference experiment assumes known, whitespace-delimited boundaries."""
-    return tuple(text.strip().rstrip(_TERMINATORS).split())
+    return tuple(text.strip().rstrip(_TERMINATORS + marks).split())
