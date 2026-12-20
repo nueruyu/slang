@@ -1,11 +1,13 @@
 """Resolve construction values only at the dialogue boundary."""
 
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
+from itertools import product
 
 from slang.memory import Address, Attribute, ConceptHeap
 from slang.semantic import Composition
 
-from ._operations import Effect
+from ._operations import Effect, Interpretation
 
 
 def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
@@ -46,21 +48,35 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
             yield (subject, read.attribute), frozenset(filters)
 
 
-def bare_target(heap: ConceptHeap, label: str) -> Address | None:
-    """Never choose an arbitrary member of a family for an unqualified write."""
-    instances = heap.instances(label)
-    if not instances:
-        return label
-    if len(instances) != 1 or heap.has_facts(label):
-        return None
-    subject = instances[0]
-    return subject if heap.has_facts(subject) else None
+def subject_choices(
+    heap: ConceptHeap, readings: Sequence[Interpretation]
+) -> dict[str, tuple[Address, ...]]:
+    """Freeze the same candidate addresses used by queries before allocating terms."""
+    labels = {
+        effect.target
+        for reading in readings
+        for effect in reading.effects
+        if isinstance(effect.target, str)
+    }
+    return {label: _subjects(heap, label) for label in labels}
 
 
 def bind_writes(
-    heap: ConceptHeap, effects: tuple[Effect, ...], bare: dict[str, Address | None]
-) -> tuple[tuple[Effect, ...], tuple[Effect, ...]] | None:
-    """Allocate only terms participating in writes. Initialize each new subject once."""
+    heap: ConceptHeap,
+    effects: tuple[Effect, ...],
+    choices: dict[str, tuple[Address, ...]],
+) -> Iterator[tuple[tuple[Effect, ...], tuple[Effect, ...]]]:
+    """Use one binding per distinct subject throughout a reading."""
+    labels = tuple(
+        dict.fromkeys(e.target for e in effects if isinstance(e.target, str))
+    )
+    for selected in product(*(choices[label] for label in labels)):
+        yield _bind(heap, effects, dict(zip(labels, selected, strict=True)))
+
+
+def _bind(
+    heap: ConceptHeap, effects: tuple[Effect, ...], bare: dict[str, Address]
+) -> tuple[tuple[Effect, ...], tuple[Effect, ...]]:
     bound = []
     initial = set()
 
@@ -76,8 +92,6 @@ def bind_writes(
         target = effect.target
         if isinstance(target, str):
             target = bare[target]
-            if target is None:
-                return None
         else:
             target = materialize(target)
         value = materialize(effect.value) if effect.value is not None else None
