@@ -10,13 +10,14 @@ from slang_core.memory import (
     Calculation,
     ConceptHeap,
     Expected,
+    Presence,
     Removals,
     Values,
 )
 from slang_core.relational import ACTIONS
 from slang_core.semantic import Composition
 
-from ._operations import Effect, Interpretation
+from ._operations import Effect, Interpretation, _compatible_effects
 
 
 def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
@@ -48,12 +49,10 @@ def _references(heap: ConceptHeap, term: _Term):
             if isinstance(term, Composition)
             else ()
         )
-        yield (
-            subject,
-            frozenset(
-                _condition(subject, p.attribute, p.kind, p.value) for p in required
-            ),
-        )
+        filters = {_condition(subject, p.attribute, p.kind, p.value) for p in required}
+        if subject in heap.conditional:
+            filters.add(((subject, Presence()), subject))
+        yield subject, frozenset(filters)
 
 
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
@@ -99,28 +98,56 @@ def bind_writes(
     local: Mapping[Attribute, Values],
 ) -> Iterator[tuple[tuple[Effect, ...], tuple[Effect, ...]]]:
     """Resolve each distinct subject once in the current pre-turn history."""
+    # Raw references must already exist. Only a construction may introduce
+    # a new instance in a world where it has not yet been observed.
+    for effect in effects:
+        if (
+            effect.value in heap.conditional
+            and local.get((effect.value, Presence())) is None
+        ):
+            return
     terms = tuple(dict.fromkeys(e.target for e in effects))
-    options = (
-        (
-            address
-            for address, filters in choices[term]
-            if heap.matches_all(filters, local)
-        )
-        for term in terms
-    )
+
+    def candidates(term):
+        if isinstance(term, Composition):
+            known = heap.lookup(term)
+            if known in heap.conditional and not heap.matches(
+                local.get((known, Presence())), known
+            ):
+                yield term
+                return
+        for address, filters in choices[term]:
+            if heap.matches_all(filters, local):
+                yield address
+
+    options = (candidates(t) for t in terms)
     for selected in product(*options):
-        yield _bind(heap, effects, dict(zip(terms, selected, strict=True)))
+        bound, initial = _bind(
+            heap, effects, dict(zip(terms, selected, strict=True)), local
+        )
+        conflicts = set()
+        checked = _compatible_effects(bound, conflicts)
+        if not conflicts:
+            yield checked, initial
 
 
 def _bind(
-    heap: ConceptHeap, effects: tuple[Effect, ...], selected: dict[_Term, _Term]
+    heap: ConceptHeap,
+    effects: tuple[Effect, ...],
+    selected: dict[_Term, _Term],
+    local: Mapping[Attribute, Values],
 ) -> tuple[tuple[Effect, ...], tuple[Effect, ...]]:
     bound = []
     initial = set()
 
     def materialize(term: Address | Composition) -> Address:
         address = heap.materialize(term)
-        if isinstance(term, Composition) and heap.is_temporary(address):
+        if isinstance(term, Composition) and (
+            heap.is_temporary(address)
+            or (
+                address in heap.conditional and local.get((address, Presence())) is None
+            )
+        ):
             initial.update(replace(p, target=address) for p in term.changes)
         return address
 

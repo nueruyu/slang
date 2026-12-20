@@ -18,12 +18,12 @@ def engine():
 def test_unsupported_turn_cannot_supply_an_answer_or_change_state(engine, text):
     engine.interact("cup is white")
     engine.interact("cup at bank")
-    state = engine.memory.state(engine.knowledge)
-    before = state.pending
+    state = engine.memory
+    before = state.branches
     result = engine.interact(text)
     assert result.output == "unknown"
     assert not result.execution.committed
-    assert state.pending == before
+    assert state.branches == before
     assert engine.interact("cup what-color?").output == "white"
 
 
@@ -93,20 +93,20 @@ def test_conditions_and_updates_share_the_same_history(
 ):
     for text in history:
         engine.interact(text)
-    state = engine.memory.state(engine.knowledge)
-    pending = state.pending
+    state = engine.memory
+    pending = state.branches
     assert engine.interact(question).output == expected
-    assert state.pending is pending
+    assert state.branches is pending
 
 
 def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     engine.interact("cup at bank")
-    state = engine.memory.state(engine.knowledge)
-    before = state.pending
+    state = engine.memory
+    before = state.branches
     assert len(before[0]) == 2
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
-    assert state.pending == before
+    assert state.branches == before
 
 
 def test_incomplete_predicates_do_not_execute(engine):
@@ -180,7 +180,7 @@ def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(e
 
 def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(engine):
     engine.interact("cup at kitchen")
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     before = state.turn
     assert engine.interact("cup at kitchen?").execution.verification == (1.0,)
     assert engine.interact("cup at garden?").execution.verification == (0.0,)
@@ -202,9 +202,9 @@ def test_mood_mapping_is_selected_by_the_bound_operation(engine):
 
 def test_verification_keeps_uncertain_bindings_without_committing(engine):
     engine.interact("mouse at garden")
-    state = engine.memory.state(engine.knowledge)
-    before = state.pending
+    state = engine.memory
+    before = state.branches
     result = engine.interact("computer-mouse at garden?")
     assert result.execution.verification == pytest.approx((0.5,))
     assert not result.execution.published
-    assert state.pending is before
+    assert state.branches is before

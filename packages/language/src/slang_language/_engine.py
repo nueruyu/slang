@@ -3,7 +3,7 @@ from typing import Literal
 
 from slang_core.inference import Execution, Interpretation, interpret_all
 from slang_core.inference.slots import Formation
-from slang_core.memory import Memory, members
+from slang_core.memory import ConceptHeap, Memory, members
 
 from ._knowledge import Knowledge
 from ._packing import execute_turn
@@ -27,7 +27,11 @@ class Engine:
         memory: Memory | None = None,
     ) -> None:
         self.knowledge = knowledge
-        self.memory = memory if memory is not None else Memory()
+        self.memory = (
+            memory if memory is not None else Memory(ConceptHeap(knowledge.concepts))
+        )
+        if not self.memory.heap.uses(knowledge.concepts):
+            raise ValueError("Cannot mix vocabularies within a dialogue")
 
     def compose(self, text: str) -> frozenset[Formation]:
         chart = SlotChart(self.knowledge)
@@ -66,7 +70,7 @@ class Engine:
         if unknown:
             return TurnResult(None, (), "unknown_input", unknown)
         result = execute_turn(
-            self.memory.state(self.knowledge),
+            self.memory,
             self.knowledge,
             words,
             question=is_question(text, self.knowledge.question_marks),

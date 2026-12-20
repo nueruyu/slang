@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from slang_core.inference import execute
-from slang_core.memory import ConceptHeap, State
+from slang_core.memory import ConceptHeap, Memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import is_question
 
@@ -30,7 +30,7 @@ def _pending(state):
             )
             for patch, support in group.items()
         }
-        for group in state.pending
+        for group in state.branches
     )
 
 
@@ -53,7 +53,7 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     engine = Engine(k)
     text = "light " * 5 + suffix
     full = engine.interpret(text)
-    state = State(ConceptHeap(k.concepts))
+    state = Memory(ConceptHeap(k.concepts))
     reference = execute(state, k.apply_mood(full, is_question(text)))
     actual = engine.infer(text).execution
     assert callable(actual._readings)
@@ -64,7 +64,7 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     assert actual.query == reference.query
     assert actual.unresolved == reference.unresolved
     for packed, exhaustive in zip(
-        _pending(engine.memory.state(k)), _pending(state), strict=True
+        _pending(engine.memory), _pending(state), strict=True
     ):
         assert packed.keys() == exhaustive.keys()
         for patch, support in packed.items():

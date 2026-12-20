@@ -54,7 +54,7 @@ def diagnostics() -> dict:
                         "termination": result.termination,
                         "changes": changes(execution.committed) if execution else [],
                         "unresolved": execution.unresolved if execution else True,
-                        "alternatives": len(engine.memory.state(knowledge).pending),
+                        "alternatives": len(engine.memory.branches),
                     }
                 )
     summary = {}

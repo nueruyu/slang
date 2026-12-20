@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from math import exp, log
 
 from slang_core.common import log_sum_exp
-from slang_core.memory import Address, Attribute, Expected, State, Values, members
+from slang_core.memory import Address, Attribute, Expected, Memory, Values, members
+from slang_core.possibility import paths as possibilities
 
 from ._context import projected_context, reference_evidence
 
@@ -24,7 +25,7 @@ class AnswerCandidate:
 
 
 def answer_candidates(
-    state: State, weighted_requests: list[tuple[list[_Request], float]]
+    state: Memory, weighted_requests: list[tuple[list[_Request], float]]
 ) -> tuple[AnswerCandidate, ...]:
     keys = set()
     for requests, _ in weighted_requests:
@@ -34,7 +35,8 @@ def answer_candidates(
     subjects = {k[0] for k in keys}
     observations = reference_evidence(state, subjects)
     paths = defaultdict(list)
-    for patch, support in state.snapshots(keys | state.inherited_inputs(keys)).items():
+    for branch in possibilities(state.snapshots(keys | state.inherited_inputs(keys))):
+        patch, support = branch.value, branch.support
         adjustment, context = projected_context(observations, support, subjects)
         history = support.log_weight + adjustment
         local = dict(patch)

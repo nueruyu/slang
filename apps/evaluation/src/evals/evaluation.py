@@ -8,7 +8,7 @@ from statistics import median
 from time import perf_counter
 from typing import NotRequired, TypedDict, cast
 
-from slang_core.memory import Memory, Patch
+from slang_core.memory import Patch
 from slang_language import Engine, Knowledge
 
 
@@ -32,7 +32,9 @@ class Case(TypedDict):
 
 
 def load_cases(directory: Path, split: str) -> tuple[Case, ...]:
-    root = directory / ("evaluation/language/en" if (directory / "evaluation").exists() else "cases")
+    root = directory / (
+        "evaluation/language/en" if (directory / "evaluation").exists() else "cases"
+    )
     if split != "all":
         root = root / split
     cases: list[Case] = []
@@ -80,7 +82,7 @@ def evaluate(
     setup_ms = (perf_counter() - started) * 1000.0
 
     for case in cases:
-        engine.memory = Memory()
+        engine = Engine(knowledge)
         case_ok = True
         for index, turn in enumerate(case["turns"]):
             start = perf_counter()

@@ -27,7 +27,14 @@ class Calculation:
 
 
 Expected: TypeAlias = Address | Calculation | None
-Axis: TypeAlias = Address | Removals
+
+
+@dataclass(frozen=True)
+class Presence:
+    """Identity is interned once, but existence is branch-local."""
+
+
+Axis: TypeAlias = Address | Removals | Presence
 Attribute: TypeAlias = tuple[Address, Axis]
 
 
@@ -56,12 +63,16 @@ class ConceptHeap:
         self._static_refs: Counter[int] = Counter()
         self._roots: frozenset[int] = frozenset()
         self._calculations: dict[int, Calculation] = {}
+        self.conditional: set[int] = set()
         self._origins: dict[int, Composition] = {}
         self._instances: dict[str, dict[int, None]] = {}
         self._interned: dict[Composition, int] = {}
         self._subjects: set[int] = set()
         self._next = 0
         self._temporary: set[int] | None = None
+
+    def uses(self, concepts: Mapping[str, Concept]) -> bool:
+        return concepts is self._static
 
     def meaning(self, address: Address) -> SemanticVector:
         if isinstance(address, str):
@@ -104,13 +115,29 @@ class ConceptHeap:
             if local is not None:
                 yield members(local)
                 continue
-            if isinstance(attribute, Removals):
+            if isinstance(attribute, (Removals, Presence)):
                 continue
             if isinstance(source, str):
                 declared = self._static[source].attributes
                 if attribute in declared:
                     yield declared[attribute]
             pending.extend(self.labels(source))
+
+    def declares(self, subject: Address, axis: Axis) -> bool:
+        """A static declaration stays present under any local override."""
+        if isinstance(axis, Removals):
+            return False
+        todo = [subject]
+        seen = set()
+        while todo:
+            key = todo.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            if isinstance(key, str) and axis in self._static[key].attributes:
+                return True
+            todo.extend(self.labels(key))
+        return False
 
     def has_attribute(
         self,
@@ -216,6 +243,7 @@ class ConceptHeap:
         )
 
     def _discard(self, address: int) -> None:
+        self.conditional.discard(address)
         if origin := self._origins.pop(address, None):
             del self._interned[origin]
             for label in origin.labels:

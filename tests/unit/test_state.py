@@ -1,7 +1,7 @@
 from itertools import product
 
 import pytest
-from slang_core.memory import ConceptHeap, State
+from slang_core.memory import ConceptHeap, Memory
 from slang_core.semantic import Concept, SemanticVector
 
 A, B = ("a", "key"), ("b", "key")
@@ -9,7 +9,7 @@ A, B = ("a", "key"), ("b", "key")
 
 @pytest.fixture
 def state():
-    return State(
+    return Memory(
         ConceptHeap(
             {x: Concept(x, SemanticVector({})) for x in ("a", "b", "key", "x", "y")}
         )
@@ -46,7 +46,7 @@ def test_pending_reference_is_live_until_superseded(state):
         state.publish([{A: value}, {}])
     assert state.heap.meaning(value).coordinates == {}
     state.publish([{A: "x"}])
-    assert not state.pending
+    assert not state.branches
     with pytest.raises(KeyError):
         state.heap.meaning(value)
 
@@ -67,7 +67,7 @@ def test_partial_overwrite_merges_support_without_losing_the_empty_branch(state)
         [{A: "x", B: "x"}, {A: "y", B: "x"}, {}], evidence=[weak, strong, weak]
     )
     state.publish([{A: "x"}])
-    (group,) = state.pending
+    (group,) = state.branches
     assert group[frozenset({(B, "x")})].evidence == {weak, strong}
     assert group[frozenset()].evidence == {weak}
     assert group[frozenset({(B, "x")})].weight == pytest.approx(2 / 3)
@@ -111,7 +111,7 @@ def test_mismatched_support_is_rejected_before_commit(state):
 
     with pytest.raises(ValueError):
         state.publish([{A: "x"}, {A: "y"}], evidence=[Evidence((0.25,))])
-    assert not state.pending and state.heap.read(*A) is None
+    assert not state.branches and state.heap.read(*A) is None
 
 
 def test_projected_histories_match_exhaustive_replay(state):
@@ -159,10 +159,10 @@ def test_partial_reads_match_projected_histories_after_each_update(state):
 
 def test_invalid_pending_update_leaves_index_and_roots_unchanged(state):
     state.publish([{A: "x"}, {B: "y"}])
-    original = state.pending
+    original = state.branches
     with pytest.raises(KeyError):
         state.publish([{A: "missing"}, {A: "x"}])
-    assert state.pending is original
+    assert state.branches is original
     assert len(state.snapshots({A}, correlated=True)) == 2
 
 
@@ -192,7 +192,7 @@ def test_simultaneous_values_are_distinct_from_alternatives(state):
 def test_inherited_reads_respect_correlation_between_labels():
     vocabulary = {i: Concept(i) for i in ("a", "b", "x", "y", "key")}
     vocabulary["item"] = Concept("item", frozenset({"a", "b"}))
-    state = State(ConceptHeap(vocabulary))
+    state = Memory(ConceptHeap(vocabulary))
     item = ("item", "key")
     state.publish([{A: "x", B: "y"}, {A: "y", B: "x"}])
     assert state.resolve({item}) == {"x", "y"}
@@ -230,3 +230,46 @@ def test_marginalization_preserves_weight_across_projection_and_overwrite(state)
         weights = {dict(p)[A]: s.weight for p, s in state.snapshots({A}).items()}
         assert weights == pytest.approx({"x": 0.7, "y": 0.3})
         state.publish([{B: "y"}])
+
+
+def test_equal_projections_preserve_distinct_evidence_paths(state):
+    from slang_core.possibility import Evidence, paths
+
+    first = Evidence((0.1,), turn=1)
+    second = Evidence((0.2,), turn=1)
+    state.publish([{A: "x", B: "y"}, {A: "y", B: "x"}], evidence=[first, second])
+    state.publish([{A: "x"}])
+    assert {tuple(sorted(dict(p).items())) for p in state.snapshots({A, B})} == {
+        ((A, "x"), (B, "x")),
+        ((A, "x"), (B, "y")),
+    }
+    state.publish(
+        [{A: "x", B: "x"}, {A: "x", B: "x"}, {}], evidence=[first, second, first]
+    )
+    for branch in paths(state.branches[-1]):
+        assert len(branch.support.evidence) == 1
+
+
+def test_shared_storage_matches_full_copy_for_correlated_updates(state):
+    from random import Random
+
+    random = Random(430)
+    keys = {A, B, ("x", "key")}
+    copies = [{}]
+    for _ in range(9):
+        options = [
+            {
+                k: random.choice(["x", "y", None])
+                for k in sorted(keys)
+                if random.randrange(2)
+            }
+            for _ in range(2)
+        ]
+        copies = [parent.copy() | change for parent in copies for change in options]
+        state.publish(options)
+        expected = {}
+        for copy in copies:
+            values = frozenset((k, copy.get(k)) for k in keys)
+            expected[values] = expected.get(values, 0) + 1 / len(copies)
+        actual = {p: w.weight for p, w in state.snapshots(keys).items()}
+        assert actual == pytest.approx(expected)

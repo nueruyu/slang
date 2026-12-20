@@ -12,13 +12,23 @@ from .slots import Formation
 
 @dataclass(frozen=True)
 class Interpretation:
-    formation: Formation
+    formation: Formation | None
     effects: tuple[Effect, ...]
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
     expression: Composition | frozenset[Effect] | None = None
 
     verifying: bool = field(default=False, kw_only=True)
+
+    @classmethod
+    def of(cls, *effects: Effect) -> "Interpretation":
+        conflicts = set()
+        checked = _compatible_effects(effects, conflicts)
+        return cls(None, checked, frozenset(conflicts))
+
+    @property
+    def log_prior(self) -> float:
+        return self.formation.log_prior if self.formation else 0.0
 
     @property
     def result_kind(self) -> ResultKind:
