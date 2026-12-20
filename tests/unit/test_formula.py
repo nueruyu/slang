@@ -1,7 +1,14 @@
 import pytest
 from slang_core.knowledge import attach_effect
 from slang_core.relational import Shape, Slot
-from slang_core.semantic import Concept, SemanticSpace, SemanticVector, intersection
+from slang_core.semantic import (
+    Composition,
+    Concept,
+    Meaning,
+    SemanticSpace,
+    SemanticVector,
+    intersection,
+)
 
 
 def test_overlap_preserves_specific_and_abstract_axes_without_changing_inputs():
@@ -18,9 +25,9 @@ def test_overlap_preserves_specific_and_abstract_axes_without_changing_inputs():
     b = SemanticVector({"cup": 1, "blue": 1})
     result = intersection(space, a, b)
     assert result.coordinates == {
-        "cup": 0.5 * space.weights["cup"],
-        "container": 0.5 * space.weights["container"],
-        "color": space.weights["color"],
+        "cup": 0.5,
+        "container": 0.5,
+        "color": 1,
     }
     assert result == intersection(space, b, a)
     assert a.coordinates == {"cup": 0.5, "red": 1}
@@ -34,7 +41,7 @@ def test_shared_ancestor_at_different_depths_is_counted_once():
     result = intersection(
         space, space.project_concept("leaf"), space.project_concept("root")
     )
-    assert result.coordinates == {"root": space.weights["root"]}
+    assert result.coordinates == {"root": 1}
 
 
 @pytest.mark.parametrize(
@@ -51,3 +58,46 @@ def test_formulas_require_known_operations_and_required_inputs(raw):
     )
     with pytest.raises(ValueError):
         attach_effect(shape, {"slots": {"a": {}, "b": {}}, "formula": raw}, set())
+
+
+def test_parent_attributes_are_inherited_edited_and_compared_by_axis():
+    space = SemanticSpace(
+        [
+            Concept("item", {"parent"}),
+            Concept("parent", {"base"}),
+            Concept("base", attributes={"finish": {"metal"}}),
+            Concept("finish"),
+            Concept("metal"),
+            Concept("matte"),
+        ]
+    )
+    item = Composition({"item"})
+    base = Meaning.from_term(space, item)
+    assert base.at(0).coordinates == {"item": 1}
+    assert base.at(1).coordinates == {"parent": 1}
+    assert base.at(0, "attribute", "finish").coordinates == {"metal": 1}
+    changed = item.modified("finish", "metal", "remove").modified("finish", "matte")
+    updated = Meaning.from_term(space, changed)
+    assert updated.at(0, "attribute", "finish").coordinates == {"matte": 1}
+    assert updated.at(0, "remove", "finish").coordinates == {"metal": 1}
+    assert base == Meaning.from_term(space, item)
+
+
+def test_specificity_changes_only_comparison_even_for_zero_weight():
+    from slang_core.scoring import meaning_affinity
+
+    def compare(weight):
+        space = SemanticSpace(
+            [Concept("shared", specificity=weight), Concept("other", specificity=1)]
+        )
+        a = Meaning.from_term(space, Composition({"shared", "other"}))
+        b = Meaning.from_term(space, "shared")
+        common = a.combine(b, "and")
+        assert common == b == common.combine(b, "and")
+        assert a.combine(common, "subtract").at(0).coordinates == {"other": 1}
+        return common, meaning_affinity(space, a, b)
+
+    low, low_score = compare(0)
+    high, high_score = compare(1)
+    assert low == high
+    assert low_score == 0 < high_score == pytest.approx(2 / 3)

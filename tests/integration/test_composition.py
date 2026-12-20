@@ -1,17 +1,55 @@
+from slang_core.scoring import meaning_affinity
 from slang_language import Engine, load_knowledge
 
 
-def test_recursive_projection_preserves_both_input_structures():
+def test_recursive_projection_keeps_attribute_arithmetic_at_each_depth():
     knowledge = load_knowledge("examples/composition/knowledge.json")
     engine = Engine(knowledge)
     space = knowledge.space
     (tree,) = engine.compose("red cup common blue cup")
-    assert tree.meaning(space).coordinates.keys() == {"cup", "container", "color"}
-    left, right = tree.arguments
-    assert left.meaning(space).coordinates == {"red": 1, "cup": 1}
-    assert right.meaning(space).coordinates == {"blue": 1, "cup": 1}
+    common = tree.meaning(space)
+    assert common.at(0).coordinates == {"cup": 1}
+    assert common.at(1).coordinates == {"container": 1}
+    assert not common.at(0, "attribute", "color").coordinates
+    assert common.at(1, "attribute", "color").coordinates == {"color": 1}
     (contrast,) = engine.compose("red cup contrast blue cup")
-    assert contrast.meaning(space).coordinates["red"] == 1
-    for nested in engine.compose("cup common box common cup"):
-        assert nested.meaning(space).coordinates.keys() == {"container"}
+    difference = contrast.meaning(space)
+    assert not difference.at(0).coordinates
+    assert difference.at(0, "attribute", "color").coordinates == {"red": 1, "blue": 1}
+    assert len(difference.levels) == 1
+    left, right = (child.meaning(space) for child in tree.arguments)
+    assert left.combine(common, "subtract").at(0, "attribute", "color").coordinates == {
+        "red": 1
+    }
+    assert right.combine(common, "subtract").at(
+        0, "attribute", "color"
+    ).coordinates == {"blue": 1}
+    nested = engine.compose("cup common box common cup")
+    assert nested
+    for formation in nested:
+        assert formation.meaning(space).at(1).coordinates == {"container": 1}
+    assert engine.memory.turn == 0
+
+
+def test_assignment_direction_and_modifier_survive_projection():
+    world = load_knowledge("datasets/spatial-world")
+    engine = Engine(world)
+
+    def project(text):
+        (reading,) = [r for r in engine.interpret(text) if r.viable]
+        return reading.formation.meaning(world.space)
+
+    forward = project("cup at kitchen")
+    reverse = project("kitchen at cup")
+    role = ("effect", "0", "assign", "location")
+    assert forward.at(0, *role, "target").coordinates == {"cup": 1}
+    assert reverse.at(0, *role, "value").coordinates == {"cup": 1}
+    assert forward.at(0, *role, "value").coordinates == {"kitchen": 1}
+    assert forward != reverse
+    assert meaning_affinity(world.space, forward, forward) == 1
+    assert meaning_affinity(world.space, forward, reverse) < 1
+    red = project("red cup at kitchen")
+    assert red.at(0, *role, "target", "attribute", "color_value").coordinates == {
+        "red": 1
+    }
     assert engine.memory.turn == 0
