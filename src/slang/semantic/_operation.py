@@ -24,12 +24,36 @@ class Operation:
     action: str | None = None
     predicate: int | None = None
     transforms: tuple[tuple[str, str], ...] = ()
+    involutive: bool = False
+    clear_on_missing: bool = False
 
     def transform(self, action: str) -> str | None:
         return dict(self.transforms).get(action) if self.transforms else action
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
         writes = {"assign", "include", "remove", "add", "subtract"}
+        if (
+            type(self.clear_on_missing) is not bool
+            or self.clear_on_missing
+            and (
+                self.action != "assign"
+                or self.result_kind is not ResultKind.STATEMENT
+                or (self.role is None and self.operand is None)
+            )
+        ):
+            raise ValueError(
+                "Only assignment with an operand can clear a missing value"
+            )
+        if (
+            type(self.involutive) is not bool
+            or self.involutive
+            and (
+                not self.transforms
+                or self.attribute is not None
+                or self.compare_on is not None
+            )
+        ):
+            raise ValueError("An involution must only transform actions")
         if not isinstance(self.result_kind, ResultKind):
             raise ValueError("Expected a result kind")
         if self.predicate is not None:

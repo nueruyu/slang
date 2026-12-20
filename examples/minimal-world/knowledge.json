@@ -368,7 +368,8 @@
       "target": 0,
       "attribute": "location",
       "operand": 1,
-      "role": "destination"
+      "role": "destination",
+      "clear_on_missing": true
     },
     "source": {
       "result_kind": "role",

@@ -89,18 +89,7 @@ def _update(
         plan = bind_writes(state.heap, r.effects, bare)
         if plan is None:
             return Execution(readings, unresolved=True)
-        effects, initial = plan
-        if all(
-            state.heap.has_attribute(e.target, e.attribute)
-            and (e.value is None or state.heap.has_attribute(e.value, e.attribute))
-            for e in effects
-            if e.kind == "assign"
-        ):
-            plans.append((r, effects, initial))
-    if not plans:
-        return Execution(readings, unresolved=True)
-    supported = _supported([r for r, _, _ in plans])
-    plans = list(compress(plans, supported))
+        plans.append((r, *plan))
     inputs = {e.key for _, effects, _ in plans for e in effects if e.kind != "assign"}
     inputs.update(e.key for _, _, initial in plans for e in initial)
     snapshots = state.snapshots(
@@ -108,17 +97,35 @@ def _update(
     )
     derived = {}
     branches = []
+    subjects = set()
     changed = False
     for before, prior in snapshots.items():
         local = dict(before)
         inherited = {key: state.heap.read(*key, local) for key in inputs}
+        eligible = []
         for r, effects, initial in plans:
             setup = _evaluate(state, inherited, initial, derived)
             if setup is None:
                 return Execution(readings, unresolved=True)
+            current = local | setup
+            if all(
+                state.heap.has_attribute(e.target, e.attribute, current)
+                and (
+                    e.value is None
+                    or state.heap.has_attribute(e.value, e.attribute, current)
+                )
+                for e in effects
+                if e.kind == "assign"
+            ):
+                eligible.append((r, effects, setup))
+        if not eligible:
+            return Execution(readings, unresolved=True)
+        supported = _supported([r for r, _, _ in eligible])
+        for r, effects, setup in compress(eligible, supported):
             writes = _evaluate(state, inherited | setup, effects, derived)
             if writes is None:
                 return Execution(readings, unresolved=True)
+            subjects.update(e.target for e in effects)
             patch = setup | writes
             # Drop empty bindings unless clearing would reveal an inherited member.
             for key, value in patch.items():
@@ -135,7 +142,7 @@ def _update(
             branches.append((frozenset(patch.items()), prior | {support}))
     if not changed:
         return Execution(readings)
-    changes = state.publish_branches(branches)
+    changes = state.publish_branches(branches, subjects=subjects)
     return Execution(readings, changes, unresolved=len({p for p, _ in branches}) > 1)
 
 
@@ -150,7 +157,7 @@ def _evaluate(
     for effect in effects:
         key = effect.key
         if effect.kind == "assign":
-            patch[key] = effect.value
+            patch[key] = effect.value if effect.value is not None else frozenset()
             continue
         current = before[key]
         if effect.kind in {"include", "remove"}:

@@ -126,3 +126,22 @@ def test_incomplete_predicates_do_not_execute(engine):
     for text in ("cup is not red", "cup is the"):
         assert changed.interact(text).termination == "abstained"
     assert changed.interact("cup what-color?").output == "white"
+
+
+@pytest.mark.parametrize("text", ["dog move", "dog move from garden"])
+def test_missing_value_must_be_declared_to_clear_a_binding(engine, text):
+    from dataclasses import replace
+
+    engine.interact("dog at garden")
+    assert engine.interact(text).output is None
+    assert engine.interact("dog where?").output == "unknown"
+
+    bindings = dict(engine.knowledge.bindings)
+    movement = bindings["move"]
+    bindings["move"] = replace(
+        movement, operation=replace(movement.operation, clear_on_missing=False)
+    )
+    strict = Engine(replace(engine.knowledge, bindings=bindings))
+    strict.interact("dog at garden")
+    assert strict.interact(text).output == "unknown"
+    assert strict.interact("dog where?").output == "garden"

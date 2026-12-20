@@ -197,3 +197,22 @@ def test_dynamic_members_supply_an_axis_without_affecting_the_label():
     assign = reading(Effect("assign", "peer", "axis", reference))
     assert execute(state, (assign,)).committed
     assert not execute(state, (assign,)).unresolved
+    address = state.heap.lookup(reference)
+    assert state.heap.read(address, "axis") == "item"
+    execute(state, (reading(Effect("assign", "peer", "axis", subject)),))
+    assert state.heap.lookup(reference) is None
+
+
+def test_clearing_an_inherited_value_does_not_reveal_it_again():
+    concepts = [
+        Concept("axis"),
+        Concept("parent", attributes={"axis": {"peer"}}),
+        Concept("peer"),
+        Concept("item", {"parent"}),
+    ]
+    state = State(ConceptHeap({c.id: c for c in concepts}))
+    assert state.heap.read("item", "axis") == "peer"
+    execute(state, (reading(Effect("assign", "item", "axis")),))
+    assert state.heap.read("item", "axis") is None
+    assert state.heap.has_attribute("item", "axis")
+    assert state.heap.read("parent", "axis") == "peer"
