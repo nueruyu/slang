@@ -17,7 +17,7 @@ from slang_core.memory import (
 from slang_core.relational import ACTIONS
 from slang_core.semantic import Composition
 
-from ._operations import Effect, Interpretation
+from ._operations import Effect, Interpretation, _compatible_effects
 
 
 def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
@@ -98,6 +98,14 @@ def bind_writes(
     local: Mapping[Attribute, Values],
 ) -> Iterator[tuple[tuple[Effect, ...], tuple[Effect, ...]]]:
     """Resolve each distinct subject once in the current pre-turn history."""
+    # Raw references must already exist. Only a construction may introduce
+    # a new instance in a world where it has not yet been observed.
+    for effect in effects:
+        if (
+            effect.value in heap.conditional
+            and local.get((effect.value, Presence())) is None
+        ):
+            return
     terms = tuple(dict.fromkeys(e.target for e in effects))
 
     def candidates(term):
@@ -114,7 +122,13 @@ def bind_writes(
 
     options = (candidates(t) for t in terms)
     for selected in product(*options):
-        yield _bind(heap, effects, dict(zip(terms, selected, strict=True)), local)
+        bound, initial = _bind(
+            heap, effects, dict(zip(terms, selected, strict=True)), local
+        )
+        conflicts = set()
+        checked = _compatible_effects(bound, conflicts)
+        if not conflicts:
+            yield checked, initial
 
 
 def _bind(

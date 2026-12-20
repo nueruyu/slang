@@ -1,4 +1,4 @@
-"""Semantic operations are bound to grammatical slots by lexical sense."""
+"""Relational operations on bound slots."""
 
 from dataclasses import dataclass
 from enum import Enum
@@ -14,6 +14,13 @@ class Action:
     member: str | None = None
     replacement: bool = False
 
+    def edit(self, values, removed, member):
+        if not self.edits_member:
+            raise ValueError("Expected a membership operation")
+        if self.member == "include":
+            return values | {member}, removed - {member}
+        return values - {member}, removed | {member}
+
     @property
     def edits_member(self) -> bool:
         return self.member is not None and not self.replacement
@@ -21,7 +28,7 @@ class Action:
 
 ACTIONS = MappingProxyType(
     {
-        "change": Action("include", replacement=True),
+        "clear": Action(replacement=True),
         "assign": Action("include", replacement=True),
         "include": Action("include"),
         "remove": Action("remove"),
@@ -56,8 +63,8 @@ class Operation:
         writes = ACTIONS.keys()
         if self.result_kind is ResultKind.VERIFY:
             raise ValueError("Verification is a read mode")
-        if self.action == "change" and not self.role:
-            raise ValueError("A change needs a result relation")
+        if self.action == "clear" and (self.role or self.operand is not None):
+            raise ValueError("Clearing takes no operand")
         if not isinstance(self.result_kind, ResultKind):
             raise ValueError("Expected a result kind")
         if self.predicate is not None:

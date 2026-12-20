@@ -100,11 +100,16 @@ def _inputs(state, plans, dependencies):
         if ref is not None and not state.heap.declares(ref, e.attribute)
     }
     inputs.update(state.branch_inputs(required) | state.inherited_inputs(required))
-    return inputs, initial_keys
+    return inputs
 
 
 def _try_plan(state, plan, inherited, local, derived):
-    setup = _evaluate(state, inherited, plan.initial, derived, initialize=True)
+    initial = {
+        edge.key: state.heap.initial_values(*edge.key, local) for edge in plan.initial
+    }
+    setup = _evaluate(
+        state, inherited | initial, plan.initial, derived, initialize=True
+    )
     if setup is None:
         return None
     current = local | setup
@@ -138,10 +143,12 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
     }
     for reading in viable:
         for e in reading.effects:
-            if (
-                isinstance(e.value, Composition)
-                and (ref := state.heap.lookup(e.value)) in state.heap.conditional
-            ):
+            ref = (
+                state.heap.lookup(e.value)
+                if isinstance(e.value, Composition)
+                else e.value
+            )
+            if ref in state.heap.conditional:
                 filters.add((ref, Presence()))
     dependencies = state.branch_inputs(filters) | state.inherited_inputs(filters)
 
@@ -154,7 +161,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
         c: _plans(state, viable, confidence, choices, dict(c)) for c in contexts
     }
     plans = [plan for group in by_context.values() for plan in group]
-    inputs, initial_keys = _inputs(state, plans, dependencies)
+    inputs = _inputs(state, plans, dependencies)
     snapshots = state.snapshots(
         inputs | state.inherited_inputs(inputs), correlated=True
     )
@@ -166,8 +173,6 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
     for before, prior in snapshots.items():
         local = dict(before)
         inherited = {key: state.heap.read(*key, local) for key in inputs}
-        for key in initial_keys:
-            inherited[key] = state.heap.initial_values(*key, local)
         start = len(branches)
         for plan in by_context[context(before)]:
             patch = _try_plan(state, plan, inherited, local, derived)
@@ -220,16 +225,7 @@ def _evaluate(
             if effect.value is None:
                 return None
             values = members(patch.get(key, current))
-            updated = (
-                values | {effect.value}
-                if effect.kind == "include"
-                else values - {effect.value}
-            )
-            removed = (
-                previous | {effect.value}
-                if effect.kind == "remove"
-                else previous - {effect.value}
-            )
+            updated, removed = action.edit(values, previous, effect.value)
             if removed != previous:
                 patch[history] = pack(removed)
             if updated != values or initialize:

@@ -2,12 +2,66 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 
 from slang_core.inference.slots import Formation, Occurrence
-from slang_core.relational import Shape
+from slang_core.relational import Shape, Slot
 
 from ._knowledge import Knowledge
+
+
+@dataclass(frozen=True, eq=False)
+class _TextFormation(Formation):
+    # Different contiguous partitions can bind exactly the same arguments.
+    # Preserve their span splits without duplicating an executable tree.
+    partitions: frozenset[tuple[int, int, int]] = field(
+        default_factory=frozenset, compare=False, repr=False
+    )
+    packed_log_prior: float | None = field(default=None, compare=False, repr=False)
+
+    def _prior_terms(self, seen):
+        if self.packed_log_prior is None:
+            yield from super()._prior_terms(seen)
+        elif self.source.key is None or self.source.key not in seen:
+            seen.add(self.source.key)
+            yield self.packed_log_prior
+
+    def openings(self, side: str) -> Iterator[tuple[int, Slot]]:
+        for index, slot in enumerate(self.shape.slots):
+            if self.arguments[index] is not None:
+                continue
+            if slot.relation in (side, "either"):
+                yield index, slot
+                if slot.relation == side and (
+                    not slot.optional or self.shape.slots.count(slot) > 1
+                ):
+                    break
+
+    def shared_openings(self, side: str) -> Iterator[tuple[tuple[int, ...], Slot]]:
+        """Expose an unfilled predicate through a chain sharing an open target."""
+        target = self.shape.result
+        if not isinstance(target, int) or self.arguments[target] is not None:
+            return
+        for index, slot in self.openings(side):
+            if slot.share_target:
+                yield (index,), slot
+        for i, arg in enumerate(self.arguments):
+            slot = self.shape.slots[i]
+            if arg and slot.share_target and slot.relation in (side, "either"):
+                for path, opening in arg.shared_openings(side):
+                    yield (i, *path), opening
+
+    def bind_path(self, path: tuple[int, ...], child: Formation) -> Formation | None:
+        index = path[0]
+        if len(path) == 1:
+            return self.bind(index, child)
+        inner = self.arguments[index].bind_path(path[1:], child)
+        if inner is None or not inner.exposed.accepts(self.shape.slots[index].shape):
+            return None
+        return replace(
+            self,
+            arguments=self.arguments[:index] + (inner,) + self.arguments[index + 1 :],
+        )
 
 
 def _lineage(shape: Shape | None) -> Iterator[str]:
@@ -64,7 +118,7 @@ class SlotChart:
             if isinstance(shape.result, str)
             else shape
         )
-        return Formation(
+        return _TextFormation(
             Occurrence(position, concept, shape, prior),
             (None,) * shape.slot_count,
             output,

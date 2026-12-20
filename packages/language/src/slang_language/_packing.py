@@ -1,7 +1,6 @@
 """Merge interchangeable subtrees only for idempotent reads and writes."""
 
 from dataclasses import replace
-from functools import partial
 
 from slang_core.common import log_sum_exp
 from slang_core.inference import (
@@ -34,11 +33,14 @@ class _PackedChart(SlotChart):
         return super().add(word)
 
     def _protected(self, item: Formation) -> bool:
-        op = item.source.shape.operation
-        if op and (
-            op.predicate is not None
-            or op.role is not None
-            or op.result_kind is ResultKind.STATEMENT
+        ops = item.shape.operations
+        if any(
+            (
+                op.predicate is not None
+                or op.role is not None
+                or op.result_kind is ResultKind.STATEMENT
+            )
+            for op in ops
         ):
             return True
         if any(slot.share_target for slot in item.shape.slots):
@@ -51,9 +53,9 @@ class _PackedChart(SlotChart):
         merged = {}
         kept = set()
         for item in items:
-            op = item.source.shape.operation
+            ops = item.shape.operations
             if not item.arguments:
-                if not op:
+                if not ops:
                     self._safe.add(item)
                 kept.add(item)
                 continue
@@ -63,9 +65,10 @@ class _PackedChart(SlotChart):
             if self._protected(item):
                 kept.add(item)
                 continue
+            op = next(iter(ops), None)
             if op and op.result_kind is ResultKind.EXPRESSION and op.target is not None:
                 target = item.arguments[op.target]
-                inner = target.source.shape.operation if target else None
+                inner = next(iter(target.shape.operations), None) if target else None
                 if inner and inner.result_kind in {
                     ResultKind.STATEMENT,
                     ResultKind.QUERY,
@@ -81,9 +84,9 @@ class _PackedChart(SlotChart):
                 head = item.head
                 interface = (
                     item.source.concept.id,
-                    item.source.position,
+                    item.source.key,
                     head.concept.id,
-                    head.position,
+                    head.key,
                     item.exposed.id,
                 )
                 # Refine a grammatical group only by its observable semantics.
@@ -144,12 +147,16 @@ def execute_turn(
     chart = _chart(knowledge, words)
     result = execute(
         state,
-        _readings(knowledge, words, chart),
-        verify=knowledge.verifications(question),
+        knowledge.apply_mood(_readings(knowledge, words, chart), question),
         confidence=confidence,
         observation_id=observation_id,
     )
     if isinstance(chart, _PackedChart) and chart.collapsed:
         # Reconstruct diagnostics from the immutable inputs, never replay writes.
-        return replace(result, _readings=partial(_readings, knowledge, words))
+        return replace(
+            result,
+            _readings=lambda: knowledge.apply_mood(
+                _readings(knowledge, words), question
+            ),
+        )
     return result

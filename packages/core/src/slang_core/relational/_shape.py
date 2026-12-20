@@ -35,8 +35,8 @@ class Shape:
     implicit: bool = False
 
     @property
-    def operation(self) -> Operation | None:
-        return next((slot.effect for slot in self.slots if slot.effect), None)
+    def operations(self) -> tuple[Operation, ...]:
+        return tuple(slot.effect for slot in self.slots if slot.effect)
 
     def with_effect(self, operation: Operation) -> Shape:
         index = next(
@@ -49,7 +49,7 @@ class Shape:
         return replace(
             self,
             declared_slots=tuple(
-                replace(slot, effect=operation if i == index else None)
+                replace(slot, effect=operation) if i == index else slot
                 for i, slot in enumerate(self.slots)
             ),
         )
@@ -68,8 +68,6 @@ class Shape:
             raise ValueError("Expected a tuple of slots")
         if type(self.implicit) is not bool or (self.implicit and not slots):
             raise ValueError("An implicit shape needs a slot")
-        if sum(s.effect is not None for s in slots) > 1:
-            raise ValueError("Multiple effect owners on one shape")
         object.__setattr__(self, "slots", slots)
         for index, slot in enumerate(slots):
             if slot.share_target and (

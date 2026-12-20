@@ -1,5 +1,6 @@
 """Read domain definitions independently of a surface vocabulary."""
 
+from dataclasses import replace
 from typing import NotRequired, TypedDict
 
 from .relational import Operation, ResultKind, Shape
@@ -58,15 +59,28 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
     owners = [
         (name, body["effect"]) for name, body in slots.items() if "effect" in body
     ]
-    if len(owners) != 1:
-        raise ValueError("Expected one effect owner")
-    owner, raw = owners[0]
+    for owner, raw in owners:
+        index = indexes[owner]
+        op = _operation(index, raw, indexes)
+        op.validate(shape, axes)
+        shape = replace(
+            shape,
+            declared_slots=tuple(
+                replace(slot, effect=op) if i == index else slot
+                for i, slot in enumerate(shape.slots)
+            ),
+        )
+    return shape
+
+
+def _operation(index, raw, indexes):
     fields = dict(raw)
     if fields.keys() - {
         "result_kind",
         "action",
         "attribute",
         "operand",
+        "target",
         "role",
         "compare_role",
         "compare_on",
@@ -82,13 +96,20 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
         fields["operand"] = indexes[ref]
     if "transforms" in fields:
         fields["transforms"] = tuple(fields["transforms"].items())
-    index = indexes[owner]
-    if kind is ResultKind.ROLE:
+    if "target" in fields:
+        ref = fields["target"]
+        if (
+            ref not in indexes
+            or "operand" in fields
+            or kind is not ResultKind.STATEMENT
+        ):
+            raise ValueError("Expected a local target for an operand slot")
+        fields["target"] = indexes[ref]
+        fields["operand"] = index
+    elif kind is ResultKind.ROLE:
         fields["operand"] = index
     elif fields.pop("transform", False):
         fields["predicate"] = index
     else:
         fields["target"] = index
-    op = Operation(kind, **fields)
-    op.validate(shape, axes)
-    return shape.with_effect(op)
+    return Operation(kind, **fields)
