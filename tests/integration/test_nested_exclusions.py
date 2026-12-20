@@ -1,7 +1,6 @@
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.semantic import Property
+from slang_core.semantic import Property
+from slang_language import Engine, load_knowledge
 
 
 @pytest.fixture
@@ -143,7 +142,7 @@ def test_removal_filter_keeps_branch_specific_targets(engine):
 
 
 def test_replacement_resets_removal_history_for_that_attribute(engine):
-    from slang.memory import Removals
+    from slang_core.memory import Removals
 
     heap = engine.memory.state(engine.knowledge).heap
     engine.interact("cup at kitchen")

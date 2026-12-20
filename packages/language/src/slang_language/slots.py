@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterator
+from dataclasses import replace
+
+from slang_core.inference.slots import Formation, Occurrence
+from slang_core.semantic import Binding, Shape
+
+from ._knowledge import Knowledge
+
+
+def _lineage(shape: Shape | None) -> Iterator[str]:
+    while shape is not None:
+        yield shape.id
+        shape = shape.parent
+
+
+class _Cell:
+    def __init__(self, items: set[Formation]):
+        self.items = frozenset(items)
+        self.by_shape = defaultdict(list)
+        for item in items:
+            for name in _lineage(item.exposed):
+                self.by_shape[name].append(item)
+
+    def join(
+        self, other: _Cell, side: str
+    ) -> Iterator[tuple[Formation, Formation, Formation]]:
+        for item in self.items:
+            for i, slot in item.openings(side):
+                for child in other.by_shape.get(slot.shape, ()):
+                    if result := item.bind(i, child):
+                        yield result, item, child
+            if not any(item.arguments):
+                continue
+            for path, slot in item.shared_openings(side):
+                if len(path) > 1:
+                    for child in other.by_shape.get(slot.shape, ()):
+                        if result := item.bind_path(path, child):
+                            yield result, item, child
+
+
+class SlotChart:
+    """Reuse earlier spans when a token arrives. Never seed an empty span."""
+
+    def __init__(self, knowledge: Knowledge):
+        self._knowledge = knowledge
+        self._cells: dict[tuple[int, int], _Cell] = {}
+        self._end = 0
+        self._implicit = knowledge.implicit_bindings
+
+    def _seed(self, key: str, position: int | None, prior: float = 1.0) -> Formation:
+        concept = self._knowledge.concepts[key]
+        binding = self._knowledge.bindings.get(key, Binding())
+        shape = binding.shape
+        output = (
+            self._knowledge.space.shapes[shape.result]
+            if isinstance(shape.result, str)
+            else shape
+        )
+        return Formation(
+            Occurrence(position, concept, binding, prior),
+            (None,) * shape.slot_count,
+            output,
+        )
+
+    def _close(self, items: set[Formation]) -> _Cell:
+        pending = [(item, frozenset()) for item in items]
+        while pending:
+            child, used = pending.pop()
+            for name in _lineage(child.exposed):
+                for key, i in self._implicit.get(name, ()):
+                    if key in used:
+                        continue
+                    result = self._seed(key, None).bind(i, child)
+                    if result is not None and result not in items:
+                        items.add(result)
+                        pending.append((result, used | {key}))
+        return _Cell(self._compact(items))
+
+    def _compact(self, items: set[Formation]) -> set[Formation]:
+        return items
+
+    def add(self, word: str) -> frozenset[Formation]:
+        end = self._end = self._end + 1
+        self._cells[end - 1, end] = self._close(
+            {
+                self._seed(sense.concept_id, end - 1, sense.prior)
+                for sense in self._knowledge.lexicon.lookup(word)
+            }
+        )
+        for start in range(end - 2, -1, -1):
+            partitions = defaultdict(set)
+            for split in range(start + 1, end):
+                left, right = self._cells[start, split], self._cells[split, end]
+                if not left.items or not right.items:
+                    continue
+                for results in (left.join(right, "after"), right.join(left, "before")):
+                    for result, parent, child in results:
+                        paths = partitions[result]
+                        paths.update(parent.partitions)
+                        paths.update(child.partitions)
+                        if any(slot.share_target for slot in parent.shape.slots):
+                            paths.add((start, split, end))
+            items = {
+                replace(item, partitions=frozenset(paths)) if paths else item
+                for item, paths in partitions.items()
+            }
+            self._cells[start, end] = self._close(items)
+        return self._cells[0, end].items

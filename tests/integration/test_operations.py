@@ -1,8 +1,7 @@
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.inference import Effect
-from slang.semantic import Composition
+from slang_core.inference import Effect
+from slang_core.semantic import Composition
+from slang_language import Engine, load_knowledge
 
 
 @pytest.fixture(scope="module")
@@ -108,7 +107,7 @@ def test_a_question_cannot_execute_its_modifiers():
 def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     from dataclasses import replace
 
-    from slang.semantic import (
+    from slang_core.semantic import (
         Binding,
         Concept,
         Operation,
@@ -192,13 +191,13 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
     directory = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", directory)
     for filename, names in [("objects", ["cup"]), ("properties", ["red", "blue"])]:
-        path = directory / f"concepts/{filename}.json"
+        path = directory / f"core/concepts/{filename}.json"
         concepts = json.loads(path.read_text())
         for name in names:
             concepts[name].setdefault("attributes", {})["attribute"] = []
         path.write_text(json.dumps(concepts))
-    operations = directory / "operations.json"
-    bindings = directory / "bindings.json"
+    operations = directory / "language/en/operations.json"
+    bindings = directory / "language/en/bindings.json"
     rules = json.loads(operations.read_text())
     senses = json.loads(bindings.read_text())
     # Change both the name and output axis. A destination alone leaves
@@ -226,7 +225,7 @@ def test_remapping_is_checked_at_each_nested_scope(tmp_path):
 
     directory = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", directory)
-    path = directory / "operations.json"
+    path = directory / "language/en/operations.json"
     rules = json.loads(path.read_text())
     rules["exclude"]["transforms"] = {"include": "remove", "remove": "remove"}
     path.write_text(json.dumps(rules))
@@ -247,7 +246,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     import json
     import shutil
 
-    from slang.semantic import Property
+    from slang_core.semantic import Property
 
     world = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", world)
@@ -261,11 +260,11 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
             "attributes": {"color_value": ["red", "blue"], "weight": ["light_weight"]},
         },
     }
-    (world / "concepts/probe.json").write_text(json.dumps(concepts))
-    (world / "lexicon/probe.json").write_text(
+    (world / "core/concepts/probe.json").write_text(json.dumps(concepts))
+    (world / "language/en/lexicon/probe.json").write_text(
         json.dumps({"prism": [{"concept": "prism", "prior": 1}]})
     )
-    path = world / "bindings.json"
+    path = world / "language/en/bindings.json"
     bindings = json.loads(path.read_text())
     bindings["prism"] = {"shape": "adjective", "operation": "modify"}
     path.write_text(json.dumps(bindings))

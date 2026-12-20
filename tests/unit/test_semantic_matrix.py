@@ -1,6 +1,5 @@
 import numpy as np
-
-from slang.semantic import (
+from slang_core.semantic import (
     Concept,
     LocalSemanticSpace,
     SemanticSpace,
@@ -80,7 +79,7 @@ def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
 
 
 def test_affinity_counts_one_sided_mass_and_ignores_inactive_axes():
-    from slang.semantic import semantic_affinities
+    from slang_core.semantic import semantic_affinities
 
     local = LocalSemanticSpace(("first", "second"))
     rows = local.encode(
@@ -99,7 +98,7 @@ def test_affinity_counts_one_sided_mass_and_ignores_inactive_axes():
 
 
 def test_weighted_affinity_matches_sparse_union_formula():
-    from slang.semantic import compare_vectors
+    from slang_core.semantic import compare_vectors
 
     weights = {"x": 0.7, "y": 0.3, "z": 0.4}
     vectors = (

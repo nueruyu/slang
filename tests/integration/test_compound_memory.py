@@ -1,7 +1,6 @@
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.semantic import Composition
+from slang_core.semantic import Composition
+from slang_language import Engine, load_knowledge
 
 
 @pytest.fixture

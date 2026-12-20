@@ -1,8 +1,7 @@
 from math import sqrt
 
 import pytest
-
-from slang.semantic import (
+from slang_core.semantic import (
     Concept,
     LocalSemanticSpace,
     SemanticFit,

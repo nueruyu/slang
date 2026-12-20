@@ -1,13 +1,12 @@
 import pytest
-
-from slang.language import LexicalSense, Lexicon
-from slang.semantic import (
+from slang_core.semantic import (
     Concept,
     SemanticSpace,
     SemanticVector,
     branch_affinity,
     compare_vectors,
 )
+from slang_language.language import LexicalSense, Lexicon
 
 
 def test_reverse_lookup_preserves_priority_and_spelling_ties():
@@ -42,7 +41,7 @@ def test_branch_kernel_matches_matrix_with_shared_ancestors(size):
 
 
 def test_axis_presence_stops_early_but_scoring_resumes_at_the_next_depth(monkeypatch):
-    from slang.semantic import membership_levels
+    from slang_core.semantic import membership_levels
 
     root = Concept("root", SemanticVector({}))
     mid = Concept("mid", SemanticVector({"root": 1}))

@@ -1,7 +1,6 @@
 import numpy as np
-
-from slang.semantic import SemanticVector
-from slang.semantic._comparison_cache import _ComparisonCache
+from slang_core.semantic import SemanticVector
+from slang_core.semantic._comparison_cache import _ComparisonCache
 
 
 def test_profile_comparison_retains_nonshared_axes_and_skips_empty_levels() -> None:

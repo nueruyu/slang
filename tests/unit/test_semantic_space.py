@@ -1,6 +1,5 @@
 import pytest
-
-from slang.semantic import Concept, SemanticSpace, SemanticVector
+from slang_core.semantic import Concept, SemanticSpace, SemanticVector
 
 
 def test_abstraction_follows_multiple_axes_and_recurses() -> None:

@@ -1,8 +1,7 @@
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.inference import Effect
-from slang.semantic import Composition
+from slang_core.inference import Effect
+from slang_core.semantic import Composition
+from slang_language import Engine, load_knowledge
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +48,7 @@ def test_attribute_values_do_not_become_labels_of_the_subject(engine):
 def test_projected_levels_are_shared_without_conflating_equal_vector_names(
     engine, monkeypatch
 ):
-    from slang.semantic import TurnProjections
+    from slang_core.semantic import TurnProjections
 
     space = engine.knowledge.space
     blue = Composition(frozenset({"cup"})).modified("color_value", "blue")
@@ -78,7 +77,7 @@ def test_projected_levels_are_shared_without_conflating_equal_vector_names(
 
 
 def test_compound_branch_comparison_uses_evaluated_meaning(engine):
-    from slang.semantic import TurnProjections, branch_affinity
+    from slang_core.semantic import TurnProjections, branch_affinity
 
     space = engine.knowledge.space
     turn = TurnProjections(space)

@@ -3,9 +3,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.language import LexicalSense, Lexicon
+from slang_language import Engine, load_knowledge
+from slang_language.language import LexicalSense, Lexicon
 
 _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"

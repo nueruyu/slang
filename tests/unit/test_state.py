@@ -1,9 +1,8 @@
 from itertools import product
 
 import pytest
-
-from slang.memory import ConceptHeap, State
-from slang.semantic import Concept, SemanticVector
+from slang_core.memory import ConceptHeap, State
+from slang_core.semantic import Concept, SemanticVector
 
 A, B = ("a", "key"), ("b", "key")
 
@@ -60,7 +59,7 @@ def test_ambiguous_replacement_reports_removal(state):
 
 
 def test_partial_overwrite_merges_support_without_losing_the_empty_branch(state):
-    from slang.memory import Evidence
+    from slang_core.memory import Evidence
 
     weak = Evidence((0.1,))
     strong = Evidence((0.9,))
@@ -108,7 +107,7 @@ def test_dynamic_attribute_key_survives_publication(state, pending):
 
 
 def test_mismatched_support_is_rejected_before_commit(state):
-    from slang.memory import Evidence
+    from slang_core.memory import Evidence
 
     with pytest.raises(ValueError):
         state.publish([{A: "x"}, {A: "y"}], evidence=[Evidence((0.25,))])
@@ -218,7 +217,7 @@ def test_every_member_of_a_pending_set_stays_live_until_replaced(state):
 def test_marginalization_preserves_weight_across_projection_and_overwrite(state):
     from math import log
 
-    from slang.memory import Support
+    from slang_core.memory import Support
 
     state.publish_branches(
         [

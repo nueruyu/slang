@@ -1,9 +1,8 @@
 from pathlib import Path
 
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.inference.slots import SlotChart
+from slang_language import Engine, load_knowledge
+from slang_language.slots import SlotChart
 
 
 @pytest.fixture(scope="module")
@@ -97,7 +96,7 @@ def test_lexical_senses_share_shapes_independently_of_meaning(world):
 
 
 def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
-    from slang.inference.slots import _Cell
+    from slang_language.slots import _Cell
 
     def exhaustive(self, other, side):
         for item in self.items:
@@ -160,7 +159,7 @@ def test_grammar_leaves_semantic_constraints_to_operations(world, text):
 def test_implicit_composition_is_independent_of_dictionary_membership(world):
     from dataclasses import replace
 
-    from slang.language import LexicalSense, Lexicon
+    from slang_language.language import LexicalSense, Lexicon
 
     word = "path"
     with_alias = replace(

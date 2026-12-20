@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from evals.evaluation import evaluate
-from slang import load_knowledge
+from slang_language import load_knowledge
 
 _MINIMAL = Path(__file__).resolve().parents[2] / "examples/minimal-world/knowledge.json"
 

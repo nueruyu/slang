@@ -1,4 +1,4 @@
-from slang.semantic import SemanticVector, combine_values
+from slang_core.semantic import SemanticVector, combine_values
 
 
 def test_bounded_arithmetic_does_not_mutate_shared_operands():

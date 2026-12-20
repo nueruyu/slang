@@ -1,6 +1,5 @@
 import pytest
-
-from slang.semantic import (
+from slang_core.semantic import (
     AxisStatistics,
     Concept,
     SemanticSpace,

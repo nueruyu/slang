@@ -1,6 +1,5 @@
 import pytest
-
-from slang.semantic import Operation, ResultKind, Shape, Slot
+from slang_core.semantic import Operation, ResultKind, Shape, Slot
 
 
 def test_operation_result_is_independent_of_lexical_names():
@@ -17,8 +16,8 @@ def test_operation_result_is_independent_of_lexical_names():
 
 
 def test_exact_construction_survives_state_changes_and_expires_with_last_reference():
-    from slang.memory import ConceptHeap
-    from slang.semantic import Composition, Concept, SemanticVector
+    from slang_core.memory import ConceptHeap
+    from slang_core.semantic import Composition, Concept, SemanticVector
 
     concepts = {
         name: Concept(name, SemanticVector(coords))
@@ -51,7 +50,7 @@ def test_exact_construction_survives_state_changes_and_expires_with_last_referen
 
 
 def test_modifiers_are_canonical_and_do_not_overwrite_each_other():
-    from slang.semantic import Composition
+    from slang_core.semantic import Composition
 
     x = Composition(frozenset({"x"}))
     a = x.modified("a", "v")
@@ -61,7 +60,7 @@ def test_modifiers_are_canonical_and_do_not_overwrite_each_other():
 
 
 def test_membership_maps_preserve_scope_without_matching_the_wrappers():
-    from slang.semantic import compose_action
+    from slang_core.semantic import compose_action
 
     first = Operation(
         ResultKind.EXPRESSION, predicate=0, transforms=(("include", "remove"),)

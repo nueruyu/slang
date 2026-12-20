@@ -7,8 +7,8 @@ from evals.spatial_cases import (
     held_out_cases,
     scale_cases,
 )
-from slang import load_knowledge
-from slang.language import tokenize
+from slang_language import load_knowledge
+from slang_language.language import tokenize
 
 _MINIMAL = Path(__file__).resolve().parents[2] / "examples/minimal-world"
 
