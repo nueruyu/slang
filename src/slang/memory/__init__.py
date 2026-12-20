@@ -1,7 +1,8 @@
 from ._heap import Address, Attribute, ConceptHeap
 from ._knowledge import Knowledge
 from ._memory import Memory
-from ._state import Evidence, Patch, State
+from ._pending import Evidence, Patch
+from ._state import State
 
 __all__ = [
     "State",
