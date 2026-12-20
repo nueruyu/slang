@@ -151,11 +151,20 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
 def test_relation_comparison_works_in_either_order(first):
     engine = Engine(load_knowledge("datasets/spatial-world"))
     second = "cave" if first == "stadium" else "stadium"
-    for place in (first, second):
-        assert engine.interact(f"bat belongs in {place}").output is None
-    assert engine.interact("baseball-bat home?").output == "stadium"
     state = engine.memory.state(engine.knowledge)
-    assert state.heap.read("bat_animal", "home_relation") == "cave"
+    for place in (first, second):
+        result = engine.interact(f"bat belongs in {place}")
+        assert result.execution.unresolved and not result.execution.committed
+        options = state.pending[-1]
+        assert len(options) == 2
+        for subject, typical in [("bat_animal", "cave"), ("bat_equipment", "stadium")]:
+            patch = frozenset({((subject, "home_relation"), place)})
+            (support,) = options[patch]
+            assert support.affinities == (1.0 if place == typical else 0.0,)
+    assert engine.interact("baseball-bat home?").output == "unknown"
+    assert state.heap.read("bat_animal", "home_relation") is None
+    engine.interact("baseball-bat belongs in stadium")
+    assert engine.interact("baseball-bat home?").output == "stadium"
     assert state.heap.read("bat_equipment", "location") is None
 
 

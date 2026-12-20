@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 
 from slang.memory import Address
+from slang.scoring import Comparison
 from slang.semantic import (
     Composition,
     Operation,
@@ -10,7 +11,6 @@ from slang.semantic import (
     ResultKind,
     SemanticSpace,
     TurnProjections,
-    branch_affinity,
 )
 
 from .slots import Formation
@@ -26,14 +26,6 @@ class Effect:
     @property
     def key(self) -> tuple[Address | Composition, str]:
         return self.target, self.attribute
-
-
-@dataclass(frozen=True)
-class Comparison:
-    left: str | Composition
-    right: str | Composition
-    axis: str
-    affinity: float
 
 
 @dataclass(frozen=True)
@@ -272,21 +264,14 @@ class _Compiler:
         return {}
 
     def _compare(self, edge: Effect, axis: str) -> None:
-        if isinstance(edge.value, (str, Composition)):
-            left, right = edge.target, edge.value
-            if isinstance(edge.target, Composition) or isinstance(
-                edge.value, Composition
-            ):
-                score = branch_affinity(
-                    self.space,
-                    self.projections.vector(edge.target),
-                    self.projections.vector(edge.value),
-                    axis,
-                )
-            else:
-                score = branch_affinity(self.space, left, right, axis)
-            if score is not None:
-                self.comparisons.append(Comparison(left, right, axis, score))
+        if isinstance(edge.target, (str, Composition)) and isinstance(
+            edge.value, (str, Composition)
+        ):
+            comparison = Comparison.compare(
+                self.projections, edge.target, edge.value, axis
+            )
+            if comparison is not None:
+                self.comparisons.append(comparison)
 
 
 def _compatible_effects(

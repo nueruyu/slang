@@ -176,9 +176,12 @@ For `red cup`, level zero contains `cup` and the next level contains
 the labels of `cup`. Color values do not become subject coordinates.
 A relation may request comparison on a semantic branch with `compare_on`.
 Weighted Dice compares the selected features using vocabulary specificity.
-If another interpretation
-has positive support, disjoint features count against a reading. Missing
-features leave it undecided. Two positive readings stay separate.
+A zero affinity records disjoint observed features. A missing comparison
+means the relevant features were unavailable. Neither excludes a reading.
+For example, both senses of `mouse` remain possible after
+`mouse belongs in office`. Their respective affinities stay with the
+pending writes. A shared answer to `mouse home?` is available even when
+`computer-mouse home?` has no agreed answer.
 
 ## Publication and lifetime
 

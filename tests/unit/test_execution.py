@@ -236,3 +236,20 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
         frozenset({(target, "property"), (target, "exclude")})
         for target in ("item", subject)
     }
+
+
+def test_query_cannot_ignore_a_disagreeing_zero_affinity_reading(state):
+    from slang.scoring import Comparison
+
+    state.publish([{("exclude", "property"): "delta"}])
+    strong = replace(
+        reading(Effect("read", *KEY)),
+        comparisons=(Comparison("item", "initial", "property", 1.0),),
+    )
+    weak = replace(
+        reading(Effect("read", "exclude", "property")),
+        comparisons=(Comparison("exclude", "delta", "property", 0.0),),
+    )
+    assert execute(state, (strong,)).answer == "initial"
+    assert execute(state, (weak,)).answer == "delta"
+    assert execute(state, (strong, weak)).answer is None

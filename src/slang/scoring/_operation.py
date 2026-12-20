@@ -1,15 +1,31 @@
-from collections.abc import Sequence
+from dataclasses import dataclass
+
+from slang.semantic import Composition, TurnProjections, branch_affinity
 
 
-def compatible_readings(comparisons: Sequence[tuple[float, ...]]) -> tuple[bool, ...]:
-    """Avoid treating absent information as a contradiction.
+@dataclass(frozen=True)
+class Comparison:
+    left: str | Composition
+    right: str | Composition
+    axis: str
+    affinity: float
 
-    Only disambiguate when positive evidence exists. Two positive supports
-    remain alternatives regardless of the gap between them.
-    """
-    supported = tuple(all(x > 0 for x in evidence) for evidence in comparisons)
-    if any(
-        evidence and keep for evidence, keep in zip(comparisons, supported, strict=True)
-    ):
-        return supported
-    return (True,) * len(comparisons)
+    @classmethod
+    def compare(
+        cls,
+        projections: TurnProjections,
+        left: str | Composition,
+        right: str | Composition,
+        axis: str,
+    ) -> "Comparison | None":
+        """Measure context without deciding which readings can execute."""
+        if isinstance(left, str) and isinstance(right, str):
+            score = branch_affinity(projections.space, left, right, axis)
+        else:
+            score = branch_affinity(
+                projections.space,
+                projections.vector(left),
+                projections.vector(right),
+                axis,
+            )
+        return None if score is None else cls(left, right, axis, score)

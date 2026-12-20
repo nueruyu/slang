@@ -102,11 +102,25 @@ def test_rejected_input_cannot_ground_an_answer() -> None:
     assert engine.interact("bedroom where?").output == "unknown"
 
 
-def test_context_can_break_a_tie_between_supported_senses() -> None:
+def test_context_distinguishes_senses_without_discarding_either() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
-    result = engine.interact("crane belongs in harbor")
-    assert result.output == "unknown"
-    assert engine.interact("crane belongs in wetland").output is None
+    for place in ("harbor", "wetland"):
+        result = engine.interact(f"crane belongs in {place}")
+        assert result.execution.unresolved and not result.execution.committed
+    harbor, wetland = engine.memory.state(engine.knowledge).pending
+    assert len(harbor) == len(wetland) == 2
+    assert all(e.affinities[0] > 0 for group in harbor.values() for e in group)
+    assert {e.affinities for group in wetland.values() for e in group} == {
+        (0.0,),
+        (1.0,),
+    }
+
+
+def test_ambiguous_subject_can_answer_only_what_the_alternatives_share():
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("mouse belongs in office")
+    assert engine.interact("mouse home?").output == "office"
+    assert engine.interact("computer-mouse home?").output == "unknown"
 
 
 @pytest.mark.parametrize(
