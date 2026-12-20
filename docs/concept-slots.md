@@ -121,6 +121,18 @@ axis on subsequent reads. Other axes continue to inherit. Removing one
 member of a set leaves the others intact. No operation mutates a label
 source through inheritance.
 
+A reference assignment checks the final attribute on both the bound
+subject and the referenced concept before comparing eligible readings.
+An empty declaration such as `"attributes": {"location": []}` suffices.
+Declarations on labels, construction members and local bindings count.
+The assigned value is the address of the referenced concept. Its own
+attribute value is never copied. A clear has only a subject to check.
+The diagnostic tree retains the grammatical readings even when none can
+write. An ineligible reading contributes no updates or pending branches.
+
+An inclusion unions one member into the current set. With no previous
+attribute, it creates the first local binding. It has no assignment check.
+
 A shared constituent executes once. A simple assignment takes its source
 sense as the value by default. An explicit operand selects a child.
 A requested role selects a bound value from the specified operand.

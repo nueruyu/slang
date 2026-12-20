@@ -3,14 +3,21 @@
     "description": "Physical object",
     "labels": [
       "entity"
-    ]
+    ],
+    "attributes": {
+      "location": [],
+      "home_relation": []
+    }
   },
   "movable": {
     "description": "Entity capable of changing location",
     "labels": [
       "entity",
       "spatial"
-    ]
+    ],
+    "attributes": {
+      "location": []
+    }
   },
   "living": {
     "description": "Living entity",
