@@ -1,4 +1,4 @@
-"""Pure projections over bound inputs. The source tree remains available."""
+"""Summary for single-vector callers. Nested arithmetic keeps each level."""
 
 from __future__ import annotations
 
@@ -30,5 +30,5 @@ def intersection(
             strength = fsum(min(x[i], y[i]) for i in common) / len(common)
         else:
             strength = min(fsum(x.values()) / len(x), fsum(y.values()) / len(y))
-        shared[axis] = strength * space.weights[axis]
+        shared[axis] = strength
     return SemanticVector(shared).sparse()
