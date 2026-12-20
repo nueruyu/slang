@@ -89,5 +89,8 @@ class Engine:
                 else (self.knowledge.unknown_response,)
             )
         return TurnResult(
-            None, output, "abstained" if result.unresolved else "end", execution=result
+            None,
+            output,
+            "abstained" if result.unresolved and not result.published else "end",
+            execution=result,
         )

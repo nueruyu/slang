@@ -1,11 +1,48 @@
-# Structured knowledge and evaluation
+# Testing and evaluation
 
-The spatial world separates core concepts and shapes under `core/`, text
-settings, shapes and lexical entries under `language/en/`, and frozen cases
-under `evaluation/language/en/`. The minimal example keeps the definitions
-together in one JSON file.
+Ruff and pytest are required checks. Unit tests verify individual rules.
+Integration tests cover the guarantees of the combined system, including
+ambiguous inputs. For example, a published statement is accepted silently
+even when multiple branches remain. A question without an agreed answer
+still renders the unknown response. Numeric assertions use explicit
+evidence fixtures. A real-world intuition about the best interpretation
+belongs in the evaluation dataset.
 
-## Commands
+## Current measurements
+
+```sh
+uv run python -m evals.measure
+uv run python -m evals.measure --split challenge --reports reports/challenge
+```
+
+Each case starts with fresh memory. The engine receives only the input text.
+CI uploads JSON reports without accuracy thresholds. Invalid evaluation data
+and execution errors still fail the job.
+
+- `evaluation/inference/en` contains dialogues and semantic targets.
+  `accept` checks a successful statement, `retain` additionally requires
+  publication of alternatives, `reject` requires abstention or an unknown
+  input without publication, and `unknown` checks an unresolved answer to
+  a recognized question. A specified `answer_concept` tests the agreed
+  value before rendering. Retired color syntax is excluded.
+- `reports/inference.json` separates these outcomes from rank. Query scores
+  aggregate mass by answer value, including unanswered mass as a competitor.
+  For a subject target, marginalize the current fact across branches for each
+  vocabulary subject. Multiple simultaneous facts can have support.
+  Rank is one plus the number of strictly stronger candidates. Missing targets
+  have no rank. Tied leaders do not count as unique first. Margin is target
+  weight minus the strongest competing weight. A `probe` tracks one candidate
+  across contexts and can specify a baseline case for the same question.
+  These probes do not assert a correct answer or contribute to rank accuracy.
+  Weights are relative and uncalibrated. Timings cover inference only. Peak
+  Python allocations cover a separate replay of the suite including loading.
+- `evaluation/generation/en` links reference sentences to case IDs and
+  one-based turn numbers. `reports/generation.json` measures exact output
+  only when the semantic answer was correct. Other references are reported
+  as skipped. The current renderer returns lexical values. This metric does
+  not judge paraphrases.
+
+## Frozen comparison
 
 ```sh
 uv run python -m evals.run datasets/spatial-world
@@ -14,28 +51,14 @@ uv run python -m evals.generalization --report reports/generalization.json
 uv run python -m evals.diagnostics
 ```
 
-The first two commands run independent dialogues with fresh memory for
-each case. Review exact text, silence, unknown responses and explicit
-answer concepts separately. A correct one-word value can fail a full
-sentence target. The negative statement in the frozen set still expects
-unknown although the engine now supports set difference.
-
-The frozen set retains the old `ball color blue` replacement target.
-The standalone predicate was retired. The integration suite verifies
-that an unrecognized word cannot replace an existing color.
-
-Reference assignment requires an attribute shared by both endpoints.
-Physical objects and places inherit an empty location declaration.
-The frozen suite still expects abstention for a bedroom moving to a pond
-and a ball moving to a guitar. Both pairs share the attribute. Run
-`uv run pytest --runxfail` to reproduce these two mismatches. The strict
-markers flag any change that makes those targets pass. Keep the original
-diagnostic and dialogue targets for comparisons across revisions.
-
-The report counts complete interpretations, committed attribute updates
-and unresolved executions. Each failed turn records the actual concepts,
-termination and published changes. Use the CLI with `--trace` to inspect
-comparisons, conflicts and effects.
+The spatial replay reads unchanged targets from `evaluation/legacy/language/en`.
+The legacy directory also holds the pre-split result summary and diagnostics.
+The old suite mixes answer wording, silence and uncertainty. It includes the
+retired color predicate, a negative statement now supported, and conflicting
+response expectations for accepted ambiguous statements. Compare changes
+by category. The historical diagnostics still measure the old text policy.
+The current inference suite records both movement rejection cases and a
+follow-up query about the room. No rejection rule is imposed by the tests.
 
 ## Generalization and diagnostics
 

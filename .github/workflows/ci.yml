@@ -17,11 +17,14 @@ jobs:
       - run: uv sync
       - run: uv run ruff check .
       - run: uv run pytest
-      - run: uv run python -m evals.run datasets/spatial-world
+      - name: Measure inference and generation without accuracy thresholds
+        run: uv run python -m evals.measure
+      - name: Replay frozen targets
+        run: uv run python -m evals.run datasets/spatial-world > reports/legacy.json
       - run: uv run python -m evals.run examples/minimal-world/knowledge.json
       - run: uv run python -m evals.generalization --report reports/generalization.json
       - run: uv run python -m evals.diagnostics
       - uses: actions/upload-artifact@v4
         with:
-          name: operation-generalization
+          name: evaluation-reports
           path: reports/*.json

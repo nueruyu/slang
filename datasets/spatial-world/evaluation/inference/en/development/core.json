@@ -1,0 +1,325 @@
+[
+  {
+    "id": "empty-location",
+    "tags": [
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "ball where?",
+        "expect": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "destination-update",
+    "tags": [
+      "memory",
+      "movement"
+    ],
+    "turns": [
+      {
+        "text": "ball move to a",
+        "expect": "accept"
+      },
+      {
+        "text": "ball where?",
+        "answer_concept": "a"
+      },
+      {
+        "text": "ball move from a to b",
+        "expect": "accept"
+      },
+      {
+        "text": "ball where?",
+        "answer_concept": "b"
+      }
+    ]
+  },
+  {
+    "id": "interleaved-entities",
+    "tags": [
+      "memory",
+      "movement"
+    ],
+    "turns": [
+      {
+        "text": "alice went to kitchen",
+        "expect": "accept"
+      },
+      {
+        "text": "bob goes to garden",
+        "expect": "accept"
+      },
+      {
+        "text": "where is alice?",
+        "answer_concept": "kitchen"
+      },
+      {
+        "text": "where is bob?",
+        "answer_concept": "garden"
+      },
+      {
+        "text": "alice moved to bedroom",
+        "expect": "accept"
+      },
+      {
+        "text": "where is alice?",
+        "answer_concept": "bedroom"
+      },
+      {
+        "text": "bob where?",
+        "answer_concept": "garden"
+      }
+    ]
+  },
+  {
+    "id": "explicit-statement",
+    "tags": [
+      "memory",
+      "paraphrase"
+    ],
+    "turns": [
+      {
+        "text": "cup at kitchen",
+        "expect": "accept"
+      },
+      {
+        "text": "cup where?",
+        "answer_concept": "kitchen"
+      }
+    ]
+  },
+  {
+    "id": "copula-location",
+    "tags": [
+      "paraphrase",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "dog is at garden",
+        "expect": "accept"
+      },
+      {
+        "text": "dog where?",
+        "answer_concept": "garden"
+      }
+    ]
+  },
+  {
+    "id": "definite-movement",
+    "tags": [
+      "paraphrase",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "the ball moved to the kitchen",
+        "expect": "accept"
+      },
+      {
+        "text": "where is the ball?",
+        "answer_concept": "kitchen"
+      }
+    ]
+  },
+  {
+    "id": "entity-aliases",
+    "tags": [
+      "synonym",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "crate goes to garage",
+        "expect": "accept"
+      },
+      {
+        "text": "box where?",
+        "answer_concept": "garage"
+      },
+      {
+        "text": "kid moved to school",
+        "expect": "accept"
+      },
+      {
+        "text": "where is child?",
+        "answer_concept": "school"
+      }
+    ]
+  },
+  {
+    "id": "color-memory",
+    "tags": [
+      "attribute",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "ball is red",
+        "expect": "accept"
+      },
+      {
+        "text": "ball what-color?",
+        "answer_concept": "red"
+      }
+    ]
+  },
+  {
+    "id": "orange-senses",
+    "tags": [
+      "polysemy",
+      "attribute"
+    ],
+    "turns": [
+      {
+        "text": "orange at kitchen",
+        "expect": "accept"
+      },
+      {
+        "text": "orange is orange",
+        "expect": "accept"
+      },
+      {
+        "text": "orange where?",
+        "answer_concept": "kitchen"
+      },
+      {
+        "text": "orange what-color?",
+        "answer_concept": "orange_color"
+      }
+    ]
+  },
+  {
+    "id": "separate-relations",
+    "tags": [
+      "memory",
+      "attribute"
+    ],
+    "turns": [
+      {
+        "text": "book at office",
+        "expect": "accept"
+      },
+      {
+        "text": "book is green",
+        "expect": "accept"
+      },
+      {
+        "text": "book where?",
+        "answer_concept": "office"
+      },
+      {
+        "text": "book what-color?",
+        "answer_concept": "green"
+      }
+    ]
+  },
+  {
+    "id": "typical-vs-current",
+    "tags": [
+      "memory",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "fish belongs in pond",
+        "expect": "accept"
+      },
+      {
+        "text": "fish at river",
+        "expect": "accept"
+      },
+      {
+        "text": "fish home?",
+        "answer_concept": "pond"
+      },
+      {
+        "text": "fish where?",
+        "answer_concept": "river"
+      }
+    ]
+  },
+  {
+    "id": "bat-context",
+    "tags": [
+      "polysemy",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "bat belongs in cave",
+        "expect": "accept",
+        "subject": "bat_animal",
+        "attribute": "home_relation",
+        "value": "cave"
+      },
+      {
+        "text": "bat belongs in stadium",
+        "expect": "accept",
+        "subject": "bat_equipment",
+        "attribute": "home_relation",
+        "value": "stadium"
+      },
+      {
+        "text": "baseball-bat home?",
+        "answer_concept": "stadium"
+      }
+    ]
+  },
+  {
+    "id": "plant-senses",
+    "tags": [
+      "polysemy",
+      "movement"
+    ],
+    "turns": [
+      {
+        "text": "plant at garden",
+        "expect": "accept"
+      },
+      {
+        "text": "hammer at plant",
+        "expect": "accept"
+      },
+      {
+        "text": "where is plant?",
+        "answer_concept": "garden"
+      },
+      {
+        "text": "hammer where?",
+        "answer_concept": "factory"
+      }
+    ]
+  },
+  {
+    "id": "unknown-property",
+    "tags": [
+      "memory",
+      "attribute"
+    ],
+    "turns": [
+      {
+        "text": "guitar what-color?",
+        "expect": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "unknown-token",
+    "tags": [
+      "rejection"
+    ],
+    "turns": [
+      {
+        "text": "zzq move to garden",
+        "expect": "reject"
+      },
+      {
+        "text": "ball move to kitchn",
+        "expect": "reject"
+      }
+    ]
+  }
+]

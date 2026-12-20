@@ -39,7 +39,17 @@ def test_label_membership_does_not_gate_a_bound_slot(engine, strength):
 
 def test_pending_support_stays_with_the_compared_subject(engine):
     space = modified_space(
-        engine, {"harbor": {"context_aquatic": 0.01, "location": 0.5, "outdoor": 0.5}}
+        engine,
+        {
+            "crane_bird": {"context_aquatic": 1, "context_industrial": 0},
+            "crane_machine": {"context_aquatic": 0, "context_industrial": 1},
+            "harbor": {
+                "context_aquatic": 0.01,
+                "context_industrial": 1,
+                "location": 0.5,
+                "outdoor": 0.5,
+            },
+        },
     )
     readings = tuple(
         interpret(f, space)

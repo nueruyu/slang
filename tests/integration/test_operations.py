@@ -147,7 +147,7 @@ def test_relation_comparison_works_in_either_order(first):
         assert result.execution.unresolved and not result.execution.committed
         options = state.branches[-1]
         assert len(options) == 2
-        for subject, typical in [("bat_animal", "cave"), ("bat_equipment", "stadium")]:
+        for subject in ("bat_animal", "bat_equipment"):
             patch = frozenset({((subject, "home_relation"), place)})
             (support,) = options[patch].evidence
             (reading,) = (
@@ -156,7 +156,7 @@ def test_relation_comparison_works_in_either_order(first):
             (comparison,) = (
                 c for c in reading.comparisons if c.axis == "typical_context"
             )
-            assert comparison.affinity == (1.0 if place == typical else 0.0)
+            assert comparison.left == subject and comparison.right == place
             assert support.affinities == tuple(
                 c.affinity for c in dict.fromkeys(reading.comparisons)
             )

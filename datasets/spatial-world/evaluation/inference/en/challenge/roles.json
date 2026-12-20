@@ -1,0 +1,32 @@
+[
+  {
+    "id": "object-destination",
+    "turns": [
+      {
+        "text": "ball move to the guitar",
+        "expect": "reject"
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-destination",
+    "turns": [
+      {
+        "text": "coin at the bank",
+        "expect": "retain"
+      }
+    ]
+  },
+  {
+    "id": "weak-context",
+    "turns": [
+      {
+        "text": "crane belongs in harbor",
+        "expect": "retain",
+        "subject": "crane_machine",
+        "attribute": "home_relation",
+        "value": "harbor"
+      }
+    ]
+  }
+]

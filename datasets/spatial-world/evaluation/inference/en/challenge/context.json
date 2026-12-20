@@ -1,0 +1,51 @@
+[
+  {
+    "id": "no-context",
+    "turns": [
+      {
+        "text": "mouse move from office to kitchen",
+        "expect": "retain"
+      },
+      {
+        "text": "computer-mouse where?",
+        "probe": "kitchen"
+      }
+    ]
+  },
+  {
+    "id": "consistent-context",
+    "turns": [
+      {
+        "text": "computer-mouse at office",
+        "expect": "accept"
+      },
+      {
+        "text": "mouse move from office to kitchen",
+        "expect": "retain"
+      },
+      {
+        "text": "computer-mouse where?",
+        "probe": "kitchen",
+        "baseline": "no-context"
+      }
+    ]
+  },
+  {
+    "id": "opposing-context",
+    "turns": [
+      {
+        "text": "computer-mouse at garden",
+        "expect": "accept"
+      },
+      {
+        "text": "mouse move from office to kitchen",
+        "expect": "retain"
+      },
+      {
+        "text": "computer-mouse where?",
+        "probe": "kitchen",
+        "baseline": "no-context"
+      }
+    ]
+  }
+]

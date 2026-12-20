@@ -33,7 +33,9 @@ class Case(TypedDict):
 
 def load_cases(directory: Path, split: str) -> tuple[Case, ...]:
     root = directory / (
-        "evaluation/language/en" if (directory / "evaluation").exists() else "cases"
+        "evaluation/legacy/language/en"
+        if (directory / "evaluation").exists()
+        else "cases"
     )
     if split != "all":
         root = root / split

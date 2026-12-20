@@ -2,13 +2,26 @@ from dataclasses import replace
 from math import exp, log
 
 import pytest
+from slang_core.semantic import SemanticSpace
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
 
 @pytest.fixture(scope="module")
 def world():
-    return load_knowledge("datasets/spatial-world")
+    # Specify both evidence and distractors in the fixture. Numeric
+    # invariants must not depend on learned or edited world associations.
+    knowledge = load_knowledge("datasets/spatial-world")
+    concepts = dict(knowledge.concepts)
+    for left, right, axis in (
+        ("mouse_device", "office", "context_office"),
+        ("mouse_animal", "forest", "context_woodland"),
+    ):
+        concepts[left] = replace(
+            concepts[left], labels={"physical_object", "movable", axis}
+        )
+        concepts[right] = replace(concepts[right], labels={"location", axis})
+    return replace(knowledge, space=SemanticSpace(tuple(concepts.values())))
 
 
 def weights(engine, question):

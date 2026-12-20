@@ -56,6 +56,6 @@ language package assembles those core operations for text. Both apps
 consume package APIs. The evaluation module remains named evals.
 
 The spatial world separates core/concepts, language/en and
-evaluation/language/en. The single-file minimal example is a portable
+evaluation/{inference,generation,legacy}. The single-file minimal example is a portable
 fixture. The starting reference on 8eaaa05 was 47 of 103 frozen spatial
 turns, 12 of 12 minimal turns, 343 tests passing and two strict xfails.

@@ -11,16 +11,17 @@ uv sync
 uv run slang examples/minimal-world/knowledge.json --trace
 uv run slang datasets/spatial-world --trace
 uv run python -m evals.run examples/minimal-world/knowledge.json
+uv run python -m evals.measure
 uv run python -m evals.run datasets/spatial-world
 uv run python -m evals.generalization --report reports/generalization.json
 uv run ruff check .
 uv run pytest
 ```
 
-The minimal example contains no dialogue/answer pairs. The spatial-world
-suite keeps its original targets, including full sentences and one negative
-statement previously classified as unsupported. The engine currently
-renders the agreed set of lexical values for a successful query.
+Pytest checks deterministic behavior. `evals.measure` reports inference
+and conditional generation separately. `evals.run datasets/spatial-world`
+replays the frozen historical targets. A statement stored as alternatives
+is accepted silently. An unanswered question renders the unknown response.
 
 See [research direction](docs/research-direction.md),
 [semantic model](docs/semantic-model.md), [architecture](docs/architecture.md),

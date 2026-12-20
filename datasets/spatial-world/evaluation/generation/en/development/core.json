@@ -1,0 +1,107 @@
+[
+  {
+    "case": "destination-update",
+    "turn": 2,
+    "expected": "sphere at a"
+  },
+  {
+    "case": "destination-update",
+    "turn": 4,
+    "expected": "sphere at b"
+  },
+  {
+    "case": "interleaved-entities",
+    "turn": 3,
+    "expected": "alice at kitchen"
+  },
+  {
+    "case": "interleaved-entities",
+    "turn": 4,
+    "expected": "bob at garden"
+  },
+  {
+    "case": "interleaved-entities",
+    "turn": 6,
+    "expected": "alice at bedroom"
+  },
+  {
+    "case": "interleaved-entities",
+    "turn": 7,
+    "expected": "bob at garden"
+  },
+  {
+    "case": "explicit-statement",
+    "turn": 2,
+    "expected": "cup at kitchen"
+  },
+  {
+    "case": "copula-location",
+    "turn": 2,
+    "expected": "dog at garden"
+  },
+  {
+    "case": "definite-movement",
+    "turn": 2,
+    "expected": "sphere at kitchen"
+  },
+  {
+    "case": "entity-aliases",
+    "turn": 2,
+    "expected": "crate at garage"
+  },
+  {
+    "case": "entity-aliases",
+    "turn": 4,
+    "expected": "child at school"
+  },
+  {
+    "case": "color-memory",
+    "turn": 2,
+    "expected": "sphere is red"
+  },
+  {
+    "case": "orange-senses",
+    "turn": 3,
+    "expected": "orange at kitchen"
+  },
+  {
+    "case": "orange-senses",
+    "turn": 4,
+    "expected": "orange is orange"
+  },
+  {
+    "case": "separate-relations",
+    "turn": 3,
+    "expected": "volume at office"
+  },
+  {
+    "case": "separate-relations",
+    "turn": 4,
+    "expected": "volume is green"
+  },
+  {
+    "case": "typical-vs-current",
+    "turn": 3,
+    "expected": "fish belong in pond"
+  },
+  {
+    "case": "typical-vs-current",
+    "turn": 4,
+    "expected": "fish at river"
+  },
+  {
+    "case": "bat-context",
+    "turn": 3,
+    "expected": "baseball-bat belong in stadium"
+  },
+  {
+    "case": "plant-senses",
+    "turn": 3,
+    "expected": "plant at garden"
+  },
+  {
+    "case": "plant-senses",
+    "turn": 4,
+    "expected": "hammer at factory"
+  }
+]
