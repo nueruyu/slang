@@ -18,7 +18,7 @@ from slang.scoring import compatible_readings
 from slang.semantic import combine_values
 
 from ._operations import Effect, Interpretation
-from ._references import bare_target, bind_writes, requests_for
+from ._references import bind_writes, requests_for, subject_choices
 
 
 @dataclass(frozen=True)
@@ -77,19 +77,12 @@ def _query(state: State, readings: list[Interpretation]) -> Values:
 def _update(
     state: State, readings: tuple[Interpretation, ...], viable: list[Interpretation]
 ) -> Execution:
-    # Bind all bare targets against the same pre-turn set of addresses.
-    bare = {
-        effect.target: bare_target(state.heap, effect.target)
-        for reading in viable
-        for effect in reading.effects
-        if isinstance(effect.target, str)
-    }
-    plans = []
-    for r in viable:
-        plan = bind_writes(state.heap, r.effects, bare)
-        if plan is None:
-            return Execution(readings, unresolved=True)
-        plans.append((r, *plan))
+    choices = subject_choices(state.heap, viable)
+    plans = [
+        (r, effects, initial)
+        for r in viable
+        for effects, initial in bind_writes(state.heap, r.effects, choices)
+    ]
     inputs = {e.key for _, effects, _ in plans for e in effects if e.kind != "assign"}
     inputs.update(e.key for _, _, initial in plans for e in initial)
     snapshots = state.snapshots(

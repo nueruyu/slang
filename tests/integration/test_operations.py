@@ -93,7 +93,7 @@ def test_consensus_is_committed_without_crossing_alternatives():
         "bank_riverside",
     }
     assert engine.interact("cup where?").output == "unknown"
-    engine.interact("cup at garden")
+    engine.interact("red cup at garden")
     assert not state.pending
     assert engine.interact("cup where?").output == "garden"
 

@@ -44,9 +44,19 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     assert engine.interact("cup what-color?").output == "unknown"
     engine.interact("red cup is not red")
     assert engine.interact("cup where?").output == "unknown"
-    assert engine.interact("cup at school").termination == "abstained"
     assert engine.interact("red cup where?").output == "kitchen"
     assert engine.interact("blue cup where?").output == "garden"
+    assert engine.interact("cup at school").termination == "abstained"
+    state = engine.memory.state(engine.knowledge)
+    red, blue = state.heap.instances("cup")
+    assert state.heap.read(red, "location") == "kitchen"
+    assert state.heap.read(blue, "location") == "garden"
+    (alternatives,) = state.pending
+    assert set(alternatives) == {
+        frozenset({((target, "location"), "school")}) for target in ("cup", red, blue)
+    }
+    assert engine.interact("red cup where?").output == "unknown"
+    assert engine.interact("blue cup where?").output == "unknown"
     assert engine.interact("cup what-color?").output == "blue"
 
 
@@ -69,11 +79,16 @@ def test_modifiers_are_preserved_through_transfer_and_implicit_roles(engine):
 def test_existing_bare_facts_and_a_compound_do_not_authorize_guessing(engine):
     engine.interact("cup at kitchen")
     engine.interact("red cup at garden")
-    assert engine.interact("cup at school").termination == "abstained"
     assert engine.interact("red cup where?").output == "garden"
-    assert (
-        engine.memory.state(engine.knowledge).heap.read("cup", "location") == "kitchen"
-    )
+    assert engine.interact("cup at school").termination == "abstained"
+    state = engine.memory.state(engine.knowledge)
+    (red,) = state.heap.instances("cup")
+    assert state.heap.read("cup", "location") == "kitchen"
+    assert state.heap.read(red, "location") == "garden"
+    assert engine.interact("red cup where?").output == "unknown"
+    engine.interact("red cup at garden")
+    assert engine.interact("red cup where?").output == "garden"
+    assert engine.interact("cup where?").output == "unknown"
 
 
 def test_modifier_order_and_selective_negation(engine):
@@ -119,3 +134,21 @@ def test_inheritance_precedes_negation_without_changing_the_source(engine):
     assert engine.interact("not red cup what-color?").output == "blue"
     heap = engine.memory.state(engine.knowledge).heap
     assert heap.read("cup", "color_value") == {"red", "blue"}
+
+
+@pytest.mark.parametrize("prior_color", [False, True])
+def test_one_compound_and_its_label_are_distinct_write_candidates(engine, prior_color):
+    if prior_color:
+        engine.interact("cup is red")
+    engine.interact("red cup at kitchen")
+    result = engine.interact("cup is blue")
+    assert result.execution.unresolved and not result.execution.committed
+    state = engine.memory.state(engine.knowledge)
+    (red,) = state.heap.instances("cup")
+    (options,) = state.pending
+    both = frozenset({"red", "blue"})
+    assert set(options) == {
+        frozenset({(("cup", "color_value"), both if prior_color else "blue")}),
+        frozenset({((red, "color_value"), both)}),
+    }
+    assert engine.interact("red cup where?").output == "kitchen"

@@ -216,3 +216,23 @@ def test_clearing_an_inherited_value_does_not_reveal_it_again():
     assert state.heap.read("item", "axis") is None
     assert state.heap.has_attribute("item", "axis")
     assert state.heap.read("parent", "axis") == "peer"
+
+
+def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
+    from slang.semantic import Composition
+
+    term = Composition({"item"}).modified("property", "delta")
+    execute(state, (reading(Effect("assign", term, "exclude", "initial")),))
+    subject = state.heap.lookup(term)
+    edits = reading(
+        Effect("include", "item", "property", "item"),
+        Effect("include", "item", "exclude", "delta"),
+    )
+    result = execute(state, (edits,))
+    assert result.unresolved
+    (options,) = state.pending
+    assert len(options) == 2
+    assert {frozenset(dict(branch)) for branch in options} == {
+        frozenset({(target, "property"), (target, "exclude")})
+        for target in ("item", subject)
+    }

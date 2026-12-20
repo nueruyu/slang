@@ -156,9 +156,13 @@ A trailing question mark or a read operation makes the turn read-only.
 Queries support a single attribute across alternative subjects. An exact
 construction identifies the subject even after a property changes. Without
 an exact name, modifiers filter candidates using construction properties
-and current facts in the branch that supplies the answer. Bare writes
-target a single known subject. A choice between multiple known subjects
-causes abstention.
+and current facts in the branch that supplies the answer. For an unqualified name, a write considers the same addresses as a
+query: the named concept and each existing construction with that direct
+label. Candidate addresses are captured before this turn creates any
+new terms. All edits of one subject in a reading share the same address.
+Different resulting patches remain alternatives, including when there
+is only one known construction. An exact construction can still be
+addressed explicitly.
 The complete value set must agree in every branch. Values from competing
 interpretations are never combined into a single set. Unsupported questions, including
 multiple reads and yes/no questions, return unknown.
