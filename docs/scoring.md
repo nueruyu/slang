@@ -83,34 +83,46 @@ The CLI exposes candidate and pending weights with `--trace`.
 
 ## Recursive projection experiment
 
-`Formation.meaning(space)` projects a complete tree without executing its
-effects. The default adds the source and child coordinates with saturation.
-The tree retains roles, order and original operands even when different
-trees project to the same vector. A structure can supply a binary
-`formula` over required slot names, for example
-`["subtract", "a", ["and", "a", "b"]]`. Formulas can nest. Subtraction
-removes activation and never asserts a negative fact.
+`Formation.meaning(space)` projects a complete reading without committing
+any edits. Each level maps a role path to a sparse, unweighted vector.
+The empty path holds the direct labels at depth zero and their ancestors
+at higher resolutions. Inherited attribute values and local modifications
+occupy separate paths. Explicit removals stay distinct from missing values.
+The low-level `Composition.vector` returns just the direct labels.
 
-For `and`, intersect each shared coordinate by minimum at corresponding
-levels, average repeated matches and multiply by the axis specificity once.
-When a shared axis occurs only at unequal depths, compare its two mean
-activations so a projected category can still match an instance. This
-weighted operation can attenuate repeated intersections. It is not a
-Boolean conjunction or a proof of identity.
+For statements, use the compiled operation to distinguish target and value.
+For example, reversing the operands of a location assignment exchanges
+their roles. The original formation retains the complete slot structure.
+A projection describes the operation before memory resolution.
 
-Try the [fixture](../examples/composition/knowledge.json) with the following code.
+A structure can combine required slots with nested formulas such as
+`["subtract", "a", ["and", "a", "b"]]`. At each depth and path, AND
+takes the minimum and arithmetic saturates to [0, 1]. Missing coordinates
+are zero. Nested operations never re-project a combined vector. The
+separate `intersection` helper summarizes two flat input vectors and
+can align unequal depths by axis. This summary is not a formula operand.
+
+Only comparison weights these results. `meaning_affinity` computes twice
+the mass of the intersection divided by the total mass of both operands.
+Mass uses the specificity of each axis, averaging repeated appearances
+of the same axis in the same role across depths. This diagnostic does
+not change the dialogue ranking policy.
+
+Try the [fixture](../examples/composition/knowledge.json).
 
 ```python
+from slang_core.scoring import meaning_affinity
 from slang_language import Engine, load_knowledge
 
-knowledge = load_knowledge("examples/composition/knowledge.json")
-engine = Engine(knowledge)
-for tree in engine.compose("red cup common blue cup"):
-    print(tree.meaning(knowledge.space).coordinates)
+world = load_knowledge("examples/composition/knowledge.json")
+engine = Engine(world)
+(tree,) = engine.compose("red cup common blue cup")
+common = tree.meaning(world.space)
+assert common.at(0).coordinates == {"cup": 1}
+assert common.at(1, "attribute", "color").coordinates == {"color": 1}
+a, b = (child.meaning(world.space) for child in tree.arguments)
+print(meaning_affinity(world.space, a, b))
 ```
 
-The common projection includes cup, container and color. The contrast
-formula emphasizes the two colors but can retain some cup activation
-because the weighted intersection is weaker than the original coordinate.
-These projections test operations on meanings. They do not establish
-causality or change which facts a statement publishes.
+The contrast formula leaves only red and blue on the color path at
+depth zero. No cup or container activation survives subtraction.

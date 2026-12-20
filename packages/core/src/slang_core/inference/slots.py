@@ -7,14 +7,8 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from math import fsum, log
 
-from slang_core.relational import Formula, Shape
-from slang_core.semantic import (
-    Concept,
-    SemanticSpace,
-    SemanticVector,
-    combine_values,
-    intersection,
-)
+from slang_core.relational import Shape
+from slang_core.semantic import Concept, Meaning, SemanticSpace
 
 __all__ = ["Formation", "Occurrence"]
 
@@ -91,29 +85,11 @@ class Formation:
             return child.exposed
         return self.output
 
-    def meaning(self, space: SemanticSpace) -> SemanticVector:
-        """Project a phrase or a larger structure without executing its effects."""
-        if not self.complete:
-            raise ValueError("Cannot project an incomplete formation")
-        arguments = {
-            i: child.meaning(space)
-            for i, child in enumerate(self.arguments) if child is not None
-        }
+    def meaning(self, space: SemanticSpace) -> Meaning:
+        """Project the bound operations without publishing any memory updates."""
+        from ._projection import project
 
-        def evaluate(term: Formula | int) -> SemanticVector:
-            if isinstance(term, int):
-                return arguments[term]
-            left, right = evaluate(term.left), evaluate(term.right)
-            if term.operation == "and":
-                return intersection(space, left, right)
-            return combine_values(left, right, term.operation)
-
-        if self.shape.formula is not None:
-            return evaluate(self.shape.formula)
-        result = space.project_concept(self.source.concept.id)
-        for child in arguments.values():
-            result = combine_values(result, child, "add")
-        return result
+        return project(self, space)
 
     def bind(self, index: int, child: Formation) -> Formation | None:
         if self.arguments[index] is not None:

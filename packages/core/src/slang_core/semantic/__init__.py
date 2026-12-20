@@ -5,6 +5,7 @@ from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
 from ._hierarchy import hierarchy_specificity
 from ._intersection import intersection
+from ._meaning import Meaning
 from ._membership import branch_affinity, membership, membership_levels, shared_levels
 from ._optimization import AdaptiveComparison
 from ._optimization._comparisons import compare_vectors
@@ -36,6 +37,7 @@ __all__ = [
     "vector_information",
     "AxisStatistics",
     "intersection",
+    "Meaning",
     "Concept",
     "Composition",
     "Effect",

@@ -50,6 +50,7 @@ class Composition:
         return replace(self, changes=remaining | {change})
 
     def vector(self, concepts: Mapping[str, Concept]) -> SemanticVector:
+        """Direct label coordinates only. Meaning.from_term also projects attributes."""
         for label in self.labels:
             if label not in concepts:
                 raise KeyError(label)
