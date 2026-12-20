@@ -24,7 +24,7 @@ for standalone semantic analysis can still be loaded with `load_vocabulary`.
   from the rules they implement.
 - `language` maps surface forms and senses. `learning` runs the independent
   vocabulary context experiment.
-- `scoring` records contextual affinity for each reading without filtering alternatives.
+- `scoring` combines sense priors and contextual evidence in log space without filtering alternatives.
 - `memory` owns static knowledge, the dialogue heap and pending patches.
   It does not retain a token stream.
 - `inference` owns composition, interpretation and execution. `Engine`

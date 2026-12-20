@@ -3,8 +3,11 @@
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from math import exp
 from types import MappingProxyType
 from typing import TypeAlias
+
+from slang.common import log_sum_exp
 
 from ._heap import Address, Attribute, ConceptHeap, Values, members
 
@@ -14,16 +17,48 @@ Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 @dataclass(frozen=True)
 class Evidence:
     affinities: tuple[float, ...]
+    confidence: float = 1.0
 
 
-Alternatives: TypeAlias = Mapping[Patch, frozenset[Evidence]]
+@dataclass(frozen=True)
+class Support:
+    """Relative mass and distinct evidence for paths sharing one patch."""
+
+    log_weight: float = 0.0
+    evidence: frozenset[Evidence] = frozenset()
+
+    @property
+    def weight(self) -> float:
+        return exp(self.log_weight)
+
+    def combine(self, other: "Support") -> "Support":
+        return Support(
+            self.log_weight + other.log_weight, self.evidence | other.evidence
+        )
 
 
-def _group(options: Iterable[tuple[Patch, Iterable[Evidence]]]) -> Alternatives:
-    grouped = defaultdict(set)
-    for branch, support in options:
-        grouped[branch].update(support)
-    return MappingProxyType({p: frozenset(s) for p, s in grouped.items()})
+Alternatives: TypeAlias = Mapping[Patch, Support]
+
+
+def _group(options: Iterable[tuple[Patch, Support]]) -> Alternatives:
+    """Add exclusive paths, including paths made identical by projection."""
+    grouped = defaultdict(list)
+    for patch, support in options:
+        grouped[patch].append(support)
+    if not grouped:
+        return MappingProxyType({})
+    totals = {
+        p: log_sum_exp(s.log_weight for s in paths) for p, paths in grouped.items()
+    }
+    scale = log_sum_exp(totals.values())
+    return MappingProxyType(
+        {
+            p: Support(
+                totals[p] - scale, frozenset(e for s in paths for e in s.evidence)
+            )
+            for p, paths in grouped.items()
+        }
+    )
 
 
 def _keys(group: Alternatives) -> set[Attribute]:

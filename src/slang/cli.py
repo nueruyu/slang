@@ -59,6 +59,7 @@ def main() -> None:
             if result.execution:
                 trace["operations"] = [
                     {
+                        "log_prior": r.formation.log_prior,
                         "partitions": sorted(r.formation.partitions),
                         "viable": r.viable,
                         "comparisons": [asdict(c) for c in r.comparisons],
@@ -71,6 +72,22 @@ def main() -> None:
                 trace["committed"] = list(result.execution.committed)
                 trace["unresolved"] = result.execution.unresolved
                 trace["answer"] = result.execution.answer
+                trace["answer_candidates"] = [
+                    {"value": c.value, "weight": c.weight, "log_weight": c.log_weight}
+                    for c in result.execution.candidates
+                ]
+                trace["pending"] = [
+                    [
+                        {
+                            "patch": list(patch),
+                            "weight": support.weight,
+                            "log_weight": support.log_weight,
+                            "evidence": support.evidence,
+                        }
+                        for patch, support in group.items()
+                    ]
+                    for group in engine.memory.state(engine.knowledge).pending
+                ]
             print(
                 json.dumps(trace, default=_trace_value, ensure_ascii=False, indent=2),
                 file=sys.stderr,

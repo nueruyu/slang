@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from math import fsum
 
 from slang.semantic import Composition, TurnProjections, branch_affinity
 
@@ -29,3 +30,10 @@ class Comparison:
                 axis,
             )
         return None if score is None else cls(left, right, axis, score)
+
+
+def log_score(
+    log_prior: float, comparisons: tuple[Comparison, ...], confidence: float
+) -> float:
+    """Combine each distinct observation once, independent of its derivations."""
+    return log_prior + confidence * fsum(c.affinity for c in dict.fromkeys(comparisons))

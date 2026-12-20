@@ -4,13 +4,14 @@ from collections.abc import Iterable, Mapping
 
 from ._conditions import Conditions, _resolve_filtered
 from ._heap import Address, Attribute, ConceptHeap, Values, members, pack
-from ._pending import Alternatives, Evidence, Patch, _group, _Pending
+from ._pending import Alternatives, Evidence, Patch, Support, _group, _Pending
 
 
 class State:
     def __init__(self, heap: ConceptHeap):
         self.heap = heap
         self._pending = _Pending()
+        self.observation_ids: set[str] = set()
 
     @property
     def pending(self) -> tuple[Alternatives, ...]:
@@ -30,13 +31,15 @@ class State:
             for p in updates
         ]
         support = (
-            [() for _ in patches] if evidence is None else [(e,) for e in evidence]
+            [Support() for _ in patches]
+            if evidence is None
+            else [Support(evidence=frozenset({e})) for e in evidence]
         )
         return self.publish_branches(zip(patches, support, strict=True))
 
     def publish_branches(
         self,
-        branches: Iterable[tuple[Patch, Iterable[Evidence]]],
+        branches: Iterable[tuple[Patch, Support]],
         *,
         subjects: set[Address] | None = None,
     ) -> Patch:
@@ -51,7 +54,7 @@ class State:
                 changes[key] = None
 
         new = (
-            _group((p - common, s) for p, s in options.items())
+            (_group((p - common, s) for p, s in options.items()) if common else options)
             if len(options) > 1
             else None
         )
@@ -67,11 +70,11 @@ class State:
         back only the computed value would detach it from the original branch.
         """
         if not keys:
-            return {frozenset(): frozenset()}
+            return {frozenset(): Support()}
         if correlated:
             keys = self._pending.connected(keys)
         initial = frozenset((k, self.heap.local(*k)) for k in keys)
-        states: Alternatives = {initial: frozenset()}
+        states: Alternatives = {initial: Support()}
         for group in self._pending.relevant(keys):
             projected = _group(
                 (frozenset((k, v) for k, v in branch if k in keys), support)
@@ -80,7 +83,10 @@ class State:
             if not any(projected):
                 continue
             states = _group(
-                (frozenset((dict(before) | dict(update)).items()), prior | support)
+                (
+                    frozenset((dict(before) | dict(update)).items()),
+                    prior.combine(support),
+                )
                 for before, prior in states.items()
                 for update, support in projected.items()
             )

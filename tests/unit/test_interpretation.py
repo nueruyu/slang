@@ -65,7 +65,7 @@ def test_pending_support_stays_with_the_compared_subject(engine):
         affinity = expected[comparison.left]
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})
-        (support,) = group[patch]
+        (support,) = group[patch].evidence
         assert support.affinities == pytest.approx((affinity,))
 
 

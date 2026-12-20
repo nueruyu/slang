@@ -73,3 +73,23 @@ def test_branch_includes_root_and_indirect_descendants():
     )
     for key in ("direct", "indirect"):
         assert branch_affinity(space, key, key, "root") == 1.0
+
+
+def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observations():
+    from math import exp, log
+
+    import pytest
+
+    from slang.common import log_sum_exp
+    from slang.scoring import Comparison, log_score
+
+    a = b = log(0.5)
+    fact = Comparison("a", "x", "context", 1.0)
+    for count in range(1, 4):
+        a = log_score(a, (fact, fact), 1.0)
+        b = log_score(b, (), 1.0)
+        assert exp(a - log_sum_exp([a, b])) == pytest.approx(1 / (1 + exp(-count)))
+    for _ in range(3):
+        b = log_score(b, (Comparison("b", "y", "context", 1.0),), 1.0)
+    assert a == b
+    assert log_sum_exp([10000.0, 10000.0]) == pytest.approx(10000 + log(2))
