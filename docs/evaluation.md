@@ -37,3 +37,11 @@ Diagnostics cover reversed prepositions, missing destinations, departure
 after arrival, ambiguous senses and incompatible arguments. They record
 changes and pending groups in `reports/diagnostics.json`. Frozen targets
 remain visible even when a capability changes.
+
+## Performance probes
+
+Run `uv run python -m evals.performance` on both revisions in the same
+environment. Medians cover five calls. Peak Python allocations are measured
+in a separate call. The ambiguous input includes repeated lexical choices.
+The report checks the full reading count after timing the normal turn.
+Timing is diagnostic and is never used as an accuracy threshold.
