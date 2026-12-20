@@ -1,5 +1,6 @@
 """One address space per dialogue. Static vocabulary is shared read-only."""
 
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import TypeAlias
@@ -16,6 +17,8 @@ class ConceptHeap:
         self._dynamic: dict[int, SemanticVector] = {}
         self._edges: dict[Address, dict[Address, Address]] = {}
         self._exclusions: set[int] = set()
+        self._static_refs: Counter[int] = Counter()
+        self._roots: frozenset[int] = frozenset()
         self._next = 0
         self._temporary: set[int] | None = None
 
@@ -82,29 +85,59 @@ class ConceptHeap:
             self.meaning(key)
             if value is not None:
                 self.meaning(value)
+        external = frozenset(root for root in roots if isinstance(root, int))
+        dirty = external != self._roots
+        self._roots = external
         for (subject, key), value in changes.items():
+            previous = self.read(subject, key)
+            if previous == value:
+                continue
             edges = self._edges.setdefault(subject, {})
+            if isinstance(subject, str):
+                # Each static edge owns a reference to both its key and value.
+                if isinstance(key, int) and (previous is None or value is None):
+                    self._adjust(key, 1 if previous is None else -1)
+                    dirty = True
+                if isinstance(previous, int):
+                    self._adjust(previous, -1)
+                    dirty = True
+                if isinstance(value, int):
+                    self._adjust(value, 1)
+                    dirty = True
+            elif (
+                isinstance(key, int)
+                or isinstance(previous, int)
+                or isinstance(value, int)
+            ):
+                dirty = True
             if value is None:
                 edges.pop(key, None)
                 if not edges:
                     del self._edges[subject]
             else:
                 edges[key] = value
-        if self._dynamic:
-            self._collect(roots)
+        if dirty and self._dynamic:
+            self._collect()
 
-    def _collect(self, roots: Iterable[Address]) -> None:
-        # Keys can themselves be dynamic references. Trace cycles only once.
-        pending = [s for s in self._edges if isinstance(s, str)]
-        pending.extend(roots)
-        live: set[Address] = set()
+    def _adjust(self, address: int, delta: int) -> None:
+        self._static_refs[address] += delta
+        if not self._static_refs[address]:
+            del self._static_refs[address]
+
+    def _collect(self) -> None:
+        pending = list(self._static_refs)
+        pending.extend(self._roots)
+        live: set[int] = set()
         while pending:
             subject = pending.pop()
             if subject in live:
                 continue
             live.add(subject)
             for key, value in self._edges.get(subject, {}).items():
-                pending.extend((key, value))
+                if isinstance(key, int):
+                    pending.append(key)
+                if isinstance(value, int):
+                    pending.append(value)
         if self._temporary is not None:
             self._temporary.difference_update(live)
             live.update(self._temporary)
