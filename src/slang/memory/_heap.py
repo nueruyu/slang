@@ -18,6 +18,15 @@ class Removals:
     axis: str
 
 
+@dataclass(frozen=True)
+class Calculation:
+    """The operation and operand that produced a derived value."""
+
+    kind: str
+    operand: Address
+
+
+Expected: TypeAlias = Address | Calculation | None
 Axis: TypeAlias = Address | Removals
 Attribute: TypeAlias = tuple[Address, Axis]
 
@@ -46,6 +55,7 @@ class ConceptHeap:
         self._edges: dict[Address, dict[Axis, frozenset[Address]]] = {}
         self._static_refs: Counter[int] = Counter()
         self._roots: frozenset[int] = frozenset()
+        self._calculations: dict[int, Calculation] = {}
         self._origins: dict[int, Composition] = {}
         self._instances: dict[str, dict[int, None]] = {}
         self._interned: dict[Composition, int] = {}
@@ -140,13 +150,18 @@ class ConceptHeap:
             not isinstance(key, Removals) for key in self._edges.get(address, {})
         )
 
-    def allocate(self, meaning: SemanticVector) -> int:
+    def allocate(
+        self, meaning: SemanticVector, *, calculation: Calculation | None = None
+    ) -> int:
         if self._temporary is None:
             raise RuntimeError("Allocate inside a temporary scope")
         address = self._next
         self._next += 1
         self._dynamic[address] = meaning.sparse()
         self._temporary.add(address)
+        if calculation is not None:
+            self.meaning(calculation.operand)
+            self._calculations[address] = calculation
         return address
 
     def compose(self, expression: Composition) -> Address:
@@ -185,9 +200,20 @@ class ConceptHeap:
     def materialize(self, value: Address | Composition) -> Address:
         return self.compose(value) if isinstance(value, Composition) else value
 
-    @staticmethod
-    def matches(actual: Values, expected: Address | None) -> bool:
+    def matches(self, actual: Values, expected: Expected) -> bool:
+        if isinstance(expected, Calculation):
+            return any(self._calculations.get(v) == expected for v in members(actual))
         return not members(actual) if expected is None else expected in members(actual)
+
+    def matches_all(
+        self,
+        conditions: Iterable[tuple[Attribute, Expected]],
+        local: Mapping[Attribute, Values],
+    ) -> bool:
+        return all(
+            self.matches(self.read(*key, local), expected)
+            for key, expected in conditions
+        )
 
     def _discard(self, address: int) -> None:
         if origin := self._origins.pop(address, None):
@@ -197,6 +223,7 @@ class ConceptHeap:
                 del index[address]
                 if not index:
                     del self._instances[label]
+        self._calculations.pop(address, None)
         del self._dynamic[address]
         self._edges.pop(address, None)
 
@@ -284,6 +311,9 @@ class ConceptHeap:
             if subject in live:
                 continue
             live.add(subject)
+            calculation = self._calculations.get(subject)
+            if calculation and isinstance(calculation.operand, int):
+                pending.append(calculation.operand)
             for key, value in self._edges.get(subject, {}).items():
                 if isinstance(key, int):
                     pending.append(key)

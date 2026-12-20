@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from math import exp, log
 
 from slang.common import log_sum_exp
-from slang.memory import Address, Attribute, State, Values, members
+from slang.memory import Address, Attribute, Expected, State, Values, members
 
 from ._context import projected_context, reference_evidence
 
-_Request = tuple[Attribute, frozenset[tuple[Attribute, Address | None]]]
+_Request = tuple[Attribute, frozenset[tuple[Attribute, Expected]]]
 
 
 @dataclass(frozen=True)
@@ -42,10 +42,7 @@ def answer_candidates(
         for requests, log_prior in weighted_requests:
             values = []
             for key, filters in requests:
-                if all(
-                    state.heap.matches(state.heap.read(*k, local), v)
-                    for k, v in filters
-                ):
+                if state.heap.matches_all(filters, local):
                     value = state.heap.read(*key, local)
                     if value is not None:
                         values.append((value, context[key[0]]))

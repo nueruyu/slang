@@ -2,14 +2,39 @@
 
 from dataclasses import dataclass
 from enum import Enum
+from types import MappingProxyType
 
 from ._shape import Shape
+
+
+@dataclass(frozen=True)
+class Action:
+    """An attribute edit separates membership from the scope of replacement."""
+
+    member: str | None = None
+    replacement: bool = False
+
+    @property
+    def edits_member(self) -> bool:
+        return self.member is not None and not self.replacement
+
+
+ACTIONS = MappingProxyType(
+    {
+        "assign": Action("include", replacement=True),
+        "include": Action("include"),
+        "remove": Action("remove"),
+        "add": Action(),
+        "subtract": Action(),
+    }
+)
 
 
 class ResultKind(Enum):
     EXPRESSION = "expression"
     STATEMENT = "statement"
     QUERY = "query"
+    VERIFY = "verify"
     ROLE = "role"
 
 
@@ -25,12 +50,22 @@ class Operation:
     predicate: int | None = None
     transforms: tuple[tuple[str, str], ...] = ()
     clear_on_missing: bool = False
+    result_by_mood: tuple[tuple[str, ResultKind], ...] = ()
 
-    def transform(self, action: str) -> str | None:
-        return dict(self.transforms).get(action) if self.transforms else action
+    def result_for(self, mood: str) -> ResultKind:
+        return dict(self.result_by_mood).get(mood, self.result_kind)
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
-        writes = {"assign", "include", "remove", "add", "subtract"}
+        writes = ACTIONS.keys()
+        if self.result_kind is ResultKind.VERIFY or any(
+            self.result_kind is not ResultKind.STATEMENT
+            or mood not in {"plain", "question"}
+            or result not in (ResultKind.STATEMENT, ResultKind.VERIFY)
+            for mood, result in self.result_by_mood
+        ):
+            raise ValueError(
+                "Only statement bindings can switch between assertion and verification"
+            )
         if (
             type(self.clear_on_missing) is not bool
             or self.clear_on_missing
@@ -56,20 +91,14 @@ class Operation:
             if self.result_kind not in {ResultKind.EXPRESSION, ResultKind.STATEMENT}:
                 raise ValueError("Expected expression or statement")
             if any(
-                not isinstance(action, str)
-                or action.partition(".")[0] not in writes
-                or not all(action.split("."))
+                not isinstance(action, str) or action not in writes
                 for pair in self.transforms
                 for action in pair
             ):
                 raise ValueError("Invalid action mapping")
             if self.result_kind is ResultKind.EXPRESSION and (
                 not self.transforms
-                or any(
-                    a in {"include", "remove"}
-                    and b.partition(".")[0] not in {"include", "remove"}
-                    for a, b in self.transforms
-                )
+                or any(not ACTIONS[b].edits_member for _, b in self.transforms)
             ):
                 raise ValueError("Expression requires a set update")
         elif self.transforms or self.compare_on:
@@ -97,7 +126,7 @@ class Operation:
                 or self.attribute is not None
                 or self.role
                 or self.operand is not None
-                or self.action not in {"include", "remove"}
+                or not ACTIONS[self.action].edits_member
             ):
                 raise ValueError(
                     "Composition must apply source attributes to its result slot"
@@ -120,6 +149,30 @@ class Operation:
         ):
             if axis is not None and axis not in axes:
                 raise ValueError(f"Unknown operation axis {axis}")
+
+
+def compose_action(kind: str, operations: tuple[Operation, ...]) -> str | None:
+    """Apply maps to membership while preserving the scope of a positive edit.
+
+    A direct mapping of a whole action replaces its scope too. Membership
+    maps change only the predicate, even when several wrappers intervene.
+    """
+    scope = None
+    for op in operations:
+        if not op.transforms:
+            continue
+        mapping = dict(op.transforms)
+        action = ACTIONS.get(kind)
+        if action and action.replacement:
+            scope = None if kind in mapping else kind
+            if scope:
+                kind = action.member
+        kind = mapping.get(kind)
+        if kind is None:
+            return None
+        if not ACTIONS[kind].edits_member:
+            scope = None
+    return scope if scope and ACTIONS[scope].member == kind else kind
 
 
 @dataclass(frozen=True)

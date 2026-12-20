@@ -218,6 +218,12 @@ def _bindings(data: _VocabularyData, shapes: dict[str, Shape]) -> dict[str, Bind
         if not isinstance(mapping, dict):
             raise ValueError(f"Expected an action mapping for {name}")
         fields["transforms"] = tuple(mapping.items())
+        moods = fields.get("result_by_mood", {})
+        if not isinstance(moods, dict):
+            raise ValueError(f"Expected a mood mapping for {name}")
+        fields["result_by_mood"] = tuple(
+            (mood, ResultKind(result)) for mood, result in moods.items()
+        )
         operations[name] = Operation(**fields)
     result = {}
     entries = data.get("bindings", {})

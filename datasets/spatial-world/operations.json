@@ -1,6 +1,7 @@
 {
   "change": {
     "result_kind": "statement",
+    "result_by_mood": {"question": "verify"},
     "action": "assign",
     "target": 0,
     "attribute": "location",
@@ -20,6 +21,7 @@
   },
   "position": {
     "result_kind": "statement",
+    "result_by_mood": {"question": "verify"},
     "action": "assign",
     "target": 0,
     "attribute": "location",
@@ -33,6 +35,7 @@
   },
   "transfer": {
     "result_kind": "statement",
+    "result_by_mood": {"question": "verify"},
     "action": "assign",
     "target": 1,
     "attribute": "location",
@@ -42,6 +45,7 @@
   },
   "typical": {
     "result_kind": "statement",
+    "result_by_mood": {"question": "verify"},
     "predicate": 1,
     "attribute": "home_relation",
     "compare_on": "typical_context"
@@ -63,13 +67,12 @@
     "predicate": 0,
     "transforms": {
       "include": "remove",
-      "assign": "remove.replacement",
-      "remove.replacement": "assign",
       "remove": "include"
     }
   },
   "apply_predicate": {
     "result_kind": "statement",
+    "result_by_mood": {"question": "verify"},
     "predicate": 1
   },
   "modify": {

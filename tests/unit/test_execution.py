@@ -325,3 +325,26 @@ def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(
     invalid = replace(query, conflicts=frozenset({"invalid"}))
     result = execute(state, (invalid, statement))
     assert result.published and state.heap.read(*KEY) == {"initial", "delta"}
+
+
+@pytest.mark.parametrize("kind,other", [("add", "subtract"), ("subtract", "add")])
+def test_calculation_conditions_match_the_derivation_of_the_current_value(
+    state, kind, other
+):
+    query = Effect("read", "item", "exclude")
+    state.publish([{query.key: "initial"}])
+    calculation = Effect(kind, *KEY, "delta")
+    filtered = reading(query, calculation)
+    assert execute(state, (filtered,)).answer is None
+    execute(state, (reading(calculation),))
+    assert execute(state, (filtered,)).answer == "initial"
+    assert (
+        execute(state, (reading(query, replace(calculation, kind=other)),)).answer
+        is None
+    )
+    assert (
+        execute(state, (reading(query, replace(calculation, value="initial")),)).answer
+        is None
+    )
+    state.publish([{KEY: "delta"}])
+    assert execute(state, (filtered,)).answer is None
