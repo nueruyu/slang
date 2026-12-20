@@ -6,6 +6,9 @@
           "result_kind": "statement",
           "action": "clear",
           "attribute": "location"
+        },
+        "weights": {
+          "spatial": 1
         }
       },
       "path": {
@@ -16,6 +19,9 @@
           "role": "destination",
           "compare_role": "origin",
           "target": "subject"
+        },
+        "weights": {
+          "spatial": 1
         }
       }
     }
@@ -26,6 +32,9 @@
         "effect": {
           "result_kind": "relation",
           "role": "origin"
+        },
+        "weights": {
+          "spatial": 1
         }
       }
     }
@@ -36,6 +45,9 @@
         "effect": {
           "result_kind": "relation",
           "role": "destination"
+        },
+        "weights": {
+          "spatial": 1
         }
       }
     }
@@ -48,9 +60,16 @@
           "action": "assign",
           "attribute": "location",
           "operand": "location"
+        },
+        "weights": {
+          "spatial": 1
         }
       },
-      "location": {}
+      "location": {
+        "weights": {
+          "spatial": 1
+        }
+      }
     }
   },
   "ask_position": {
@@ -60,18 +79,28 @@
           "result_kind": "query",
           "action": "read",
           "attribute": "location"
+        },
+        "weights": {
+          "spatial": 1
         }
       }
     }
   },
   "transfer": {
     "slots": {
-      "actor": {},
+      "actor": {
+        "weights": {
+          "spatial": 1
+        }
+      },
       "subject": {
         "effect": {
           "result_kind": "statement",
           "action": "clear",
           "attribute": "location"
+        },
+        "weights": {
+          "spatial": 1
         }
       },
       "path": {
@@ -82,19 +111,29 @@
           "role": "destination",
           "compare_role": "origin",
           "target": "subject"
+        },
+        "weights": {
+          "spatial": 1
         }
       }
     }
   },
   "typical": {
     "slots": {
-      "subject": {},
+      "subject": {
+        "weights": {
+          "spatial": 1
+        }
+      },
       "predicate": {
         "effect": {
           "result_kind": "statement",
           "attribute": "home_relation",
           "compare_on": "typical_context",
           "transform": true
+        },
+        "weights": {
+          "spatial": 1
         }
       }
     }
@@ -106,6 +145,9 @@
           "result_kind": "query",
           "action": "read",
           "attribute": "home_relation"
+        },
+        "weights": {
+          "spatial": 1
         }
       }
     }

@@ -1,7 +1,8 @@
 from collections.abc import Sequence
-from functools import cached_property, lru_cache
+from functools import cached_property
 from types import MappingProxyType
 
+from ._affinity import SparseComparison, VectorComparison
 from ._composition import Composition
 from ._concept import Concept
 from ._hierarchy import _HierarchyWeights, hierarchy_specificity
@@ -26,7 +27,10 @@ class _Levels:
 
 
 class SemanticSpace:
-    def __init__(self, concepts: Sequence[Concept]) -> None:
+    def __init__(
+        self, concepts: Sequence[Concept], *, comparison: VectorComparison | None = None
+    ) -> None:
+        self.comparison = comparison or SparseComparison()
         by_id = {concept.id: concept for concept in concepts}
         if len(by_id) != len(concepts) or any(not key for key in by_id):
             raise ValueError("Concept identifiers must be nonempty and unique")
@@ -62,15 +66,6 @@ class SemanticSpace:
                 pending.extend(concept.labels)
             self._properties[key] = tuple(sorted(pairs))
         return self._properties[key]
-
-    @cached_property
-    def _branch_score(self):
-        # Bound the pair cache per vocabulary. Never retain a vocabulary globally.
-        from ._membership import _branch_score
-
-        return lru_cache(maxsize=32768)(
-            lambda left, right, root: _branch_score(self, left, right, root)
-        )
 
     @cached_property
     def weights(self) -> _HierarchyWeights:
@@ -197,6 +192,27 @@ class TurnProjections:
                 self._vectors[signature] = _Levels(vector)
             self._terms[term] = self._vectors[signature]
         return self._terms[term]
+
+    def comparison_vector(self, term: str | Composition) -> SemanticVector:
+        """Align a modified concept with its base at the same resolution."""
+        if isinstance(term, Composition) and len(term.labels) == 1:
+            term = next(iter(term.labels))
+        return self.vector(term)
+
+    def attribute(self, term: str | Composition, axis: str) -> SemanticVector:
+        """Project value identities separately from the subject's labels."""
+        names = (term,) if isinstance(term, str) else term.labels
+        values = {
+            v for key in names for a, v in self.space.properties(key) if a == axis
+        }
+        if isinstance(term, Composition):
+            for edit in term.changes:
+                if edit.attribute == axis:
+                    if edit.kind == "include":
+                        values.add(edit.value)
+                    elif edit.kind == "remove":
+                        values.discard(edit.value)
+        return SemanticVector(dict.fromkeys(sorted(values), 1.0))
 
     def vector(self, term: str | Composition) -> SemanticVector:
         if isinstance(term, str):

@@ -1,44 +1,12 @@
 """Index immutable alternatives by attribute and keep publication order."""
 
 from collections import Counter, defaultdict
-from collections.abc import Mapping
-from typing import TypeAlias
 
-from slang_core.possibility import Support
-from slang_core.possibility import group as _group
-
-from ._heap import Address, Attribute, ConceptHeap, Presence, Removals, Values, members
-
-Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
+from .._heap import Address, Attribute, ConceptHeap
+from .._storage import Alternatives, _keys, _observed, _refs, _remaining
 
 
-Alternatives: TypeAlias = Mapping[Patch, Support]
-
-
-def _keys(group: Alternatives) -> set[Attribute]:
-    return {k for patch in group for k, _ in patch}
-
-
-def _refs(group: Alternatives):
-    for patch in group:
-        for key, value in patch:
-            yield key[0]
-            if not isinstance(key[1], Presence):
-                yield key[1].axis if isinstance(key[1], Removals) else key[1]
-            yield from members(value)
-
-
-def _observed(group: Alternatives):
-    return {
-        a
-        for support in group.values()
-        for e in support.evidence
-        if e.turn
-        for a, _ in e.gains
-    }
-
-
-class _BranchIndex:
+class BranchIndex:
     def __init__(self):
         self._groups: dict[int, Alternatives] = {}
         self._next = 0
@@ -96,11 +64,7 @@ class _BranchIndex:
     ):
         edits = {}
         for i in self._ids(overwritten):
-            remaining = _group(
-                (frozenset((k, v) for k, v in branch if k not in overwritten), scores)
-                for branch, scores in self._groups[i].items()
-            )
-            edits[i] = remaining if any(remaining) else {}
+            edits[i] = _remaining(self._groups[i], overwritten)
         if new:
             edits[self._next] = new
         # Validate new references before changing either index. Old groups

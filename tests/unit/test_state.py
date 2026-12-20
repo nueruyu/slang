@@ -1,7 +1,7 @@
 from itertools import product
 
 import pytest
-from slang_core.memory import ConceptHeap, Memory
+from slang_core.memory import ConceptHeap, new_memory
 from slang_core.semantic import Concept, SemanticVector
 
 A, B = ("a", "key"), ("b", "key")
@@ -9,7 +9,7 @@ A, B = ("a", "key"), ("b", "key")
 
 @pytest.fixture
 def state():
-    return Memory(
+    return new_memory(
         ConceptHeap(
             {x: Concept(x, SemanticVector({})) for x in ("a", "b", "key", "x", "y")}
         )
@@ -192,7 +192,7 @@ def test_simultaneous_values_are_distinct_from_alternatives(state):
 def test_inherited_reads_respect_correlation_between_labels():
     vocabulary = {i: Concept(i) for i in ("a", "b", "x", "y", "key")}
     vocabulary["item"] = Concept("item", frozenset({"a", "b"}))
-    state = Memory(ConceptHeap(vocabulary))
+    state = new_memory(ConceptHeap(vocabulary))
     item = ("item", "key")
     state.publish([{A: "x", B: "y"}, {A: "y", B: "x"}])
     assert state.resolve({item}) == {"x", "y"}

@@ -104,3 +104,31 @@ def test_context_gain_marginalizes_exclusive_paths_for_one_address():
     expected = log((0.1 * exp(1) + 0.3) / 0.4)
     assert context_gain(paths) == pytest.approx(expected)
     assert context_gain(paths * 2) == pytest.approx(expected)
+
+
+def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance():
+    from slang_core.inference import interpret
+    from slang_core.inference.slots import Formation, Occurrence
+    from slang_core.relational import Shape, Slot
+    from slang_core.scoring import log_score
+
+    concepts = [
+        Concept("feature"),
+        Concept("first", {"feature"}),
+        Concept("second", {"feature"}),
+    ]
+    space = SemanticSpace(concepts)
+    point = Shape("point")
+    child = Formation(Occurrence(1, concepts[2], point), (), point)
+
+    def score(weights):
+        pair = Shape(
+            "pair", declared_slots=(Slot("adjacent", "point", weights=weights),)
+        )
+        node = Formation(Occurrence(0, concepts[1], pair), (child,), pair)
+        reading = interpret(node, space)
+        return log_score(0, reading.comparisons, 1)
+
+    assert score(()) > 0
+    assert score((("feature", 0.25),)) == 0.25
+    assert score((("feature", 0.75),)) == 0.75

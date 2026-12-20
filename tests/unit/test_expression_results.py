@@ -83,3 +83,20 @@ def test_compound_branch_comparison_uses_evaluated_meaning(engine):
     turn = TurnProjections(space)
     assert branch_affinity(space, "cup", "red", "color_value") is None
     assert branch_affinity(space, turn.vector(RED), "red", "color_value") is None
+
+
+def test_property_edits_affect_only_relevant_comparisons(engine):
+    from slang_core.scoring import Comparison
+    from slang_core.semantic import TurnProjections
+
+    projections = TurnProjections(engine.knowledge.space)
+    blue = Composition({"cup"}).modified("color_value", "blue")
+    assert Comparison.compare(projections, "red", RED, "color_value").affinity == 1
+    assert Comparison.compare(projections, "red", blue, "color_value").affinity == 0
+    for term in ("cup", RED, blue):
+        (score,) = Comparison.connection(projections, "at", term, (("spatial", 1),))
+        assert score.affinity > 0
+        if term == "cup":
+            base = score.affinity
+        else:
+            assert score.affinity == base

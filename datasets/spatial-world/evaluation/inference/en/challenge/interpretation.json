@@ -1,0 +1,426 @@
+[
+  {
+    "id": "crane-context",
+    "tags": [
+      "polysemy",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "crane belongs in wetland",
+        "expect": "accept",
+        "subject": "crane_bird",
+        "attribute": "home_relation",
+        "value": "wetland"
+      },
+      {
+        "text": "crane belongs in factory",
+        "expect": "accept",
+        "subject": "crane_machine",
+        "attribute": "home_relation",
+        "value": "factory"
+      }
+    ]
+  },
+  {
+    "id": "bass-context",
+    "tags": [
+      "polysemy",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "bass belongs in pond",
+        "expect": "accept",
+        "subject": "bass_fish",
+        "attribute": "home_relation",
+        "value": "pond"
+      },
+      {
+        "text": "bass belongs in studio",
+        "expect": "accept",
+        "subject": "bass_instrument",
+        "attribute": "home_relation",
+        "value": "studio"
+      }
+    ]
+  },
+  {
+    "id": "mouse-context",
+    "tags": [
+      "polysemy",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "mouse belongs in forest",
+        "expect": "accept",
+        "subject": "mouse_animal",
+        "attribute": "home_relation",
+        "value": "forest"
+      },
+      {
+        "text": "mouse belongs in office",
+        "expect": "accept",
+        "subject": "mouse_device",
+        "attribute": "home_relation",
+        "value": "office"
+      }
+    ]
+  },
+  {
+    "id": "seal-context",
+    "tags": [
+      "polysemy",
+      "relation"
+    ],
+    "turns": [
+      {
+        "text": "seal belongs in river",
+        "expect": "accept",
+        "subject": "seal_animal",
+        "attribute": "home_relation",
+        "value": "river"
+      },
+      {
+        "text": "seal belongs in office",
+        "expect": "accept",
+        "subject": "seal_stamp",
+        "attribute": "home_relation",
+        "value": "office"
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-bank",
+    "tags": [
+      "polysemy",
+      "ambiguity"
+    ],
+    "turns": [
+      {
+        "text": "coin at bank",
+        "expect": "retain"
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-bat-location",
+    "tags": [
+      "polysemy",
+      "ambiguity"
+    ],
+    "turns": [
+      {
+        "text": "bat at room",
+        "expect": "retain"
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-crane-query",
+    "tags": [
+      "polysemy",
+      "ambiguity"
+    ],
+    "turns": [
+      {
+        "text": "where is crane?",
+        "expect": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-mouse-color",
+    "tags": [
+      "polysemy",
+      "ambiguity"
+    ],
+    "turns": [
+      {
+        "text": "mouse is white",
+        "expect": "retain"
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-light",
+    "tags": [
+      "polysemy"
+    ],
+    "turns": [
+      {
+        "text": "light at room",
+        "expect": "accept"
+      },
+      {
+        "text": "light where?",
+        "answer_concept": "room"
+      }
+    ]
+  },
+  {
+    "id": "color-vs-object",
+    "tags": [
+      "polysemy",
+      "attribute"
+    ],
+    "turns": [
+      {
+        "text": "rose is rose",
+        "expect": "accept"
+      },
+      {
+        "text": "rose what-color?",
+        "answer_concept": "rose_color"
+      },
+      {
+        "text": "coin is gold",
+        "expect": "accept"
+      },
+      {
+        "text": "coin what-color?",
+        "answer_concept": "gold_color"
+      }
+    ]
+  },
+  {
+    "id": "location-vs-action",
+    "tags": [
+      "polysemy"
+    ],
+    "turns": [
+      {
+        "text": "rabbit at park",
+        "expect": "accept"
+      },
+      {
+        "text": "rabbit where?",
+        "answer_concept": "park_place"
+      }
+    ]
+  },
+  {
+    "id": "other-nouns",
+    "tags": [
+      "polysemy"
+    ],
+    "turns": [
+      {
+        "text": "glass at kitchen",
+        "expect": "accept"
+      },
+      {
+        "text": "key at office",
+        "expect": "accept"
+      },
+      {
+        "text": "glass where?",
+        "answer_concept": "kitchen"
+      },
+      {
+        "text": "key where?",
+        "answer_concept": "office"
+      }
+    ]
+  },
+  {
+    "id": "unseen-combinations",
+    "tags": [
+      "composition",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "notebook travel to harbor",
+        "expect": "accept"
+      },
+      {
+        "text": "rabbit move from forest to school",
+        "expect": "accept"
+      },
+      {
+        "text": "drum is at library",
+        "expect": "accept"
+      },
+      {
+        "text": "where is notebook?",
+        "answer_concept": "harbor"
+      },
+      {
+        "text": "rabbit where?",
+        "answer_concept": "school"
+      },
+      {
+        "text": "drum where?",
+        "answer_concept": "library"
+      }
+    ]
+  },
+  {
+    "id": "non-typical-current-location",
+    "tags": [
+      "relation",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "fish moved to office",
+        "expect": "accept"
+      },
+      {
+        "text": "where is fish?",
+        "answer_concept": "office"
+      }
+    ]
+  },
+  {
+    "id": "nonlocal-context",
+    "tags": [
+      "relation",
+      "polysemy"
+    ],
+    "turns": [
+      {
+        "text": "bat belongs in field",
+        "expect": "accept"
+      },
+      {
+        "text": "crane belongs in harbor",
+        "expect": "retain"
+      }
+    ]
+  },
+  {
+    "id": "longer-known-pattern",
+    "tags": [
+      "composition",
+      "paraphrase"
+    ],
+    "turns": [
+      {
+        "text": "the teacher is at the library",
+        "expect": "accept"
+      },
+      {
+        "text": "where is the teacher?",
+        "answer_concept": "library"
+      },
+      {
+        "text": "the dog moves to the forest",
+        "expect": "accept"
+      },
+      {
+        "text": "dog where?",
+        "answer_concept": "forest"
+      }
+    ]
+  },
+  {
+    "id": "incompatible-slot-types",
+    "tags": [
+      "rejection"
+    ],
+    "turns": [
+      {
+        "text": "blue move to kitchen",
+        "expect": "reject"
+      },
+      {
+        "text": "bedroom move to pond",
+        "expect": "reject"
+      },
+      {
+        "text": "bedroom where?",
+        "expect": "unknown"
+      },
+      {
+        "text": "ball move to guitar",
+        "expect": "reject"
+      },
+      {
+        "text": "coin is hard",
+        "expect": "reject"
+      },
+      {
+        "text": "ball where kitchen",
+        "expect": "reject"
+      }
+    ]
+  },
+  {
+    "id": "unsupported-natural-language",
+    "tags": [
+      "coverage",
+      "rejection"
+    ],
+    "turns": [
+      {
+        "text": "the child picked up the ball",
+        "expect": "reject"
+      },
+      {
+        "text": "where did the child go",
+        "expect": "reject"
+      },
+      {
+        "text": "ball and box at kitchen",
+        "expect": "reject"
+      },
+      {
+        "text": "ball is not red",
+        "expect": "accept"
+      }
+    ]
+  },
+  {
+    "id": "rejected-input-does-not-update",
+    "tags": [
+      "rejection",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "dog at garden",
+        "expect": "accept"
+      },
+      {
+        "text": "dog move to red",
+        "expect": "reject"
+      },
+      {
+        "text": "dog where?",
+        "answer_concept": "garden"
+      }
+    ]
+  },
+  {
+    "id": "distinct-color-values",
+    "tags": [
+      "attribute",
+      "memory"
+    ],
+    "turns": [
+      {
+        "text": "chair is black",
+        "expect": "accept"
+      },
+      {
+        "text": "table is yellow",
+        "expect": "accept"
+      },
+      {
+        "text": "chair what-color?",
+        "answer_concept": "black"
+      },
+      {
+        "text": "table what-color?",
+        "answer_concept": "yellow"
+      },
+      {
+        "text": "table where?",
+        "expect": "unknown"
+      }
+    ]
+  }
+]

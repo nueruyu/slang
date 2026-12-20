@@ -1,62 +1,89 @@
 # Architecture
 
-The engine follows one path for both example worlds. A vocabulary used
-for standalone semantic analysis can still be loaded with `load_vocabulary`.
+Run `uv sync` at the repository root. Arrows show direct dependencies
+between workspace components. Neither package imports an app.
 
-1. The language package tokenizes the turn and returns all lexical senses.
-2. The slot chart assembles contiguous phrases using grammatical shapes.
-3. Inference folds expressions into construction values. Only statements
-   supply updates. Semantic comparison and scoring evaluate the relevant
-   axes separately. Operator tokens stay in the diagnostic tree.
-4. Execution reads the current state or evaluates independent patches
-   against the same snapshot. Memory publishes shared changes and keeps
-   unresolved alternatives grouped by turn.
-5. The engine renders the agreed set of references through the lexicon.
-   Rendering never mutates knowledge.
+```mermaid
+flowchart TD
+    subgraph apps["apps"]
+        cli["cli"]
+        evaluation["evaluation"]
+    end
+    subgraph packages["packages"]
+        language["language"]
+        core["core"]
+    end
+    cli --> language
+    evaluation --> language
+    evaluation --> core
+    language --> core
+```
 
-[Slots and operations](concept-slots.md) describes the rules and examples.
-[Semantic model](semantic-model.md) covers labels, attributes and numerical projections.
+| Component | Responsibility |
+| --- | --- |
+| [core](../packages/core) | Concepts, shapes, scoring, interpretations, execution and branch-local memory |
+| [language](../packages/language) | Lexicon, token order, grammar, ellipsis, chart search, question mode and rendering |
+| [cli](../apps/cli) | Interactive sessions and traces |
+| [evaluation](../apps/evaluation) | The `evals` commands, benchmarks, targets and reports |
 
-## Dependencies
+For text, `Engine` finds possible formations and uses the core to bind
+their slots and compute effects. A formation links a source occurrence
+to its arguments. The adapter interprets positions and applies question
+mode before execution. The core can also accept interpretations directly.
 
-- `semantic` owns meanings, shape and operation definitions, projections,
-  vector comparisons and specificity. Numerical kernels stay separate
-  from the rules they implement.
-- `language` maps surface forms and senses. `learning` runs the independent
-  vocabulary context experiment.
-- `scoring` combines sense priors and contextual evidence in log space without filtering alternatives.
-- `memory` owns static knowledge, the dialogue heap and pending patches.
-  It does not retain a token stream.
-- `inference` owns composition, interpretation and execution. `Engine`
-  connects them to language and memory.
+## Using core without text
 
-## Migration
+A non-text caller can supply two readings directly. For assignment,
+both the target and the value must support the attribute. An empty set
+declares the axis without giving it an initial value.
 
-Operation definitions now declare a result kind and either a direct action,
-a role binding or a predicate slot. Migrate old `kind` and `property_update`
-entries to the schema in [slots and operations](concept-slots.md). Existing
-vocabulary vectors can still be loaded. Remove `requires` and
-`requires_source` from operations. Both are rejected at load time.
-Move direct expression attributes and values to the source concept.
-Use `Interpretation.viable` for conflicts and `comparisons` for semantic
-evidence. The requirement trace and operation score have been removed.
+```python
+from slang_core.inference import Effect, Interpretation, Observation, observe
+from slang_core.memory import ConceptHeap, new_memory
+from slang_core.semantic import Concept
 
-The observation predictor, control symbols and standalone alignment
-definitions have been removed. The former policy, prediction traces and
-CLI tuning flags are no longer available. Use `TurnResult.execution` for
-diagnostics. Store shape references under `bindings`. The directory manifest
-contains `unknown_response` and optional `question_marks`. Retire legacy projection, alignment and
-axis fragments before loading. See [evaluation](evaluation.md) for commands.
+concepts = {
+    name: Concept(name, attributes={"location": frozenset()})
+    for name in ("cup", "kitchen", "garden")
+}
+concepts["location"] = Concept("location")
+memory = new_memory(ConceptHeap(concepts))
+observation = Observation((
+    Interpretation.of(Effect("assign", "cup", "location", "kitchen")),
+    Interpretation.of(Effect("assign", "cup", "location", "garden")),
+), id="sample-1")
+result = observe(memory, observation)
+assert result.published and result.unresolved
+```
 
-## Workspace
+Use one memory per independent session.
+An `Observation.id` is an optional nonempty string used for deduplication.
+An `Occurrence.key` identifies a source within a formation and can be any
+hashable value, including a coordinate tuple. See the [conceptual model](conceptual-model.md)
+for the meaning of alternatives.
 
-Run uv commands at the repository root. The workspace installs slang-core,
-slang-language, slang-cli and slang-evaluation. Core has no dependency on
-the vocabulary, tokenizer, text chart, CLI or evaluation harness. The
-language package assembles those core operations for text. Both apps
-consume package APIs. The evaluation module remains named evals.
+## Execution strategies
 
-The spatial world separates core/concepts, language/en and
-evaluation/language/en. The single-file minimal example is a portable
-fixture. The starting reference on 8eaaa05 was 47 of 103 frozen spatial
-turns, 12 of 12 minimal turns, 343 tests passing and two strict xfails.
+| Contract | Reference | Optimized |
+| --- | --- | --- |
+| `VectorComparison` | `SparseComparison` | `AdaptiveComparison` can use a local matrix |
+| `BranchStorage` | `Memory(heap, BranchList())` scans branches | `new_memory(heap)` uses `BranchIndex` and an indexed resolver |
+| `CandidateSearch` in language | Scan the chart | Look up compatible shapes in an index |
+
+Keep indexing, batching, caching and chart packing in private
+`_optimization` modules. Compare each strategy against small reference
+cases. Preserve compatible alternatives, their [weights](scoring.md)
+and unanswered mass, even when the rendered output stays the same.
+
+## Storage and lifetime
+
+A memory can represent independent choices as separate groups. A read
+projects the relevant groups onto the requested attributes. Dependent edits
+also follow correlations through earlier groups. Identical projected states
+can share storage while retaining distinct evidence. A connected group can
+still grow exponentially.
+
+Temporary addresses expire at scope exit. Publication traces dynamic
+references from static roots, published compound subjects and pending
+branches, including cycles. Vocabulary indexes and abstraction caches
+belong to the vocabulary and can outlive a session.

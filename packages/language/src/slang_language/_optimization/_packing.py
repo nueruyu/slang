@@ -1,28 +1,59 @@
 """Merge interchangeable subtrees only for idempotent reads and writes."""
 
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+from functools import cached_property, lru_cache
 
 from slang_core.common import log_sum_exp
 from slang_core.inference import (
     Execution,
     Interpretation,
-    _interpret,
+    accepts_target,
+    compile_shared,
     execute,
     interpret_all,
 )
 from slang_core.inference.slots import Formation
 from slang_core.memory import Memory
 from slang_core.relational import ResultKind
+from slang_core.scoring import Comparison
 from slang_core.semantic import Composition, TurnProjections
 
-from ._knowledge import Knowledge
-from .slots import SlotChart
+from .._knowledge import Knowledge
+from ..slots import SlotChart, _TextFormation
+from ._index import ShapeIndex
+
+
+@dataclass(frozen=True, eq=False)
+class _PackedFormation(_TextFormation):
+    packed_log_prior: float | None = field(default=None, compare=False, repr=False)
+
+    def _prior_terms(self, seen):
+        if self.packed_log_prior is None:
+            yield from super()._prior_terms(seen)
+        elif self.source.key is None or self.source.key not in seen:
+            seen.add(self.source.key)
+            yield self.packed_log_prior
+
+    @cached_property
+    def complete(self):
+        return super().complete
+
+    @cached_property
+    def head(self):
+        return super().head
+
+    @cached_property
+    def exposed(self):
+        return super().exposed
 
 
 class _PackedChart(SlotChart):
+    formation_type = _PackedFormation
+
     def __init__(self, knowledge: Knowledge):
-        super().__init__(knowledge)
+        super().__init__(knowledge, ShapeIndex)
         self.collapsed = False
+        self._connection = lru_cache(maxsize=1024)(Comparison.connection)
         self._safe: set[Formation] = set()
         self._projections = TurnProjections(knowledge.space)
         self._folded: dict[Formation, Interpretation] = {}
@@ -65,17 +96,9 @@ class _PackedChart(SlotChart):
             if self._protected(item):
                 kept.add(item)
                 continue
-            op = next(iter(ops), None)
-            if op and op.result_kind is ResultKind.EXPRESSION and op.target is not None:
-                target = item.arguments[op.target]
-                inner = next(iter(target.shape.operations), None) if target else None
-                if inner and inner.result_kind in {
-                    ResultKind.STATEMENT,
-                    ResultKind.QUERY,
-                }:
-                    # A modifier cannot consume a statement or read as a value.
-                    self.collapsed = True
-                    continue
+            if not accepts_target(item):
+                self.collapsed = True
+                continue
             if not all(child in self._safe for child in item.arguments):
                 kept.add(item)
                 continue
@@ -92,12 +115,15 @@ class _PackedChart(SlotChart):
                 # Refine a grammatical group only by its observable semantics.
                 # Distinct construction values may have identical projected axes.
                 seen = groups.setdefault(interface, {})
-                reading = _interpret(item, self._projections, self._folded)
+                reading = compile_shared(
+                    item, self._projections, self._folded, self._connection
+                )
                 key = (
                     reading.expression,
                     frozenset(reading.effects),
-                    reading.comparisons,
+                    frozenset(reading.comparisons),
                     reading.conflicts,
+                    reading.expectations,
                 )
                 if key in seen:
                     self.collapsed = True
@@ -107,7 +133,7 @@ class _PackedChart(SlotChart):
                 seen[key] = item
                 if (
                     isinstance(reading.expression, Composition)
-                    and not reading.comparisons
+                    and not reading.expectations
                 ):
                     self._folded[item] = reading
             self._safe.add(item)
@@ -121,7 +147,7 @@ class _PackedChart(SlotChart):
 def _chart(knowledge: Knowledge, words: tuple[str, ...]) -> SlotChart:
     senses = [knowledge.lexicon.lookup(w) for w in words]
     if sum(len(row) > 1 for row in senses) < 2:
-        return SlotChart(knowledge)
+        return SlotChart(knowledge, ShapeIndex)
     return _PackedChart(knowledge)
 
 

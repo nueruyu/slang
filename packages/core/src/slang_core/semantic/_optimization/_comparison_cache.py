@@ -5,8 +5,8 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
+from .._vector import SemanticVector
 from ._comparisons import _Matrix, compare_profiles
-from ._vector import SemanticVector
 
 _Pair = tuple[str, str]
 _Evidence = tuple[float, float]
@@ -20,7 +20,9 @@ class _ComparisonCache:
     """One LRU per immutable semantic profile set. Never build a vocabulary square."""
 
     def __init__(
-        self, profiles: Mapping[str, tuple[SemanticVector, ...]], weights: Mapping[str, float],
+        self,
+        profiles: Mapping[str, tuple[SemanticVector, ...]],
+        weights: Mapping[str, float],
         capacity: int = 32768,
     ) -> None:
         self._profiles = profiles
@@ -28,7 +30,9 @@ class _ComparisonCache:
         self._capacity = capacity
         self._cache: OrderedDict[_Pair, _Evidence] = OrderedDict()
 
-    def compare(self, left: Sequence[str], right: Sequence[str]) -> tuple[_Matrix, _Matrix]:
+    def compare(
+        self, left: Sequence[str], right: Sequence[str]
+    ) -> tuple[_Matrix, _Matrix]:
         results: dict[_Pair, _Evidence] = {}
         pending: set[_Pair] = set()
         missing: dict[str, list[str]] = defaultdict(list)
@@ -51,7 +55,9 @@ class _ComparisonCache:
             blocks[tuple(cols)].append(a)
         for cols, rows in blocks.items():
             scores, details = compare_profiles(
-                [self._profiles[k] for k in rows], [self._profiles[k] for k in cols], self._weights,
+                [self._profiles[k] for k in rows],
+                [self._profiles[k] for k in cols],
+                self._weights,
             )
             for i, a in enumerate(rows):
                 for j, b in enumerate(cols):

@@ -3,10 +3,11 @@ from typing import Literal
 
 from slang_core.inference import Execution, Interpretation, interpret_all
 from slang_core.inference.slots import Formation
-from slang_core.memory import ConceptHeap, Memory, members
+from slang_core.memory import ConceptHeap, Memory, members, new_memory
 
 from ._knowledge import Knowledge
-from ._packing import execute_turn
+from ._optimization._index import ShapeIndex
+from ._optimization._packing import execute_turn
 from .language import is_question, tokenize
 from .slots import SlotChart
 
@@ -28,13 +29,15 @@ class Engine:
     ) -> None:
         self.knowledge = knowledge
         self.memory = (
-            memory if memory is not None else Memory(ConceptHeap(knowledge.concepts))
+            memory
+            if memory is not None
+            else new_memory(ConceptHeap(knowledge.concepts))
         )
         if not self.memory.heap.uses(knowledge.concepts):
             raise ValueError("Cannot mix vocabularies within a dialogue")
 
     def compose(self, text: str) -> frozenset[Formation]:
-        chart = SlotChart(self.knowledge)
+        chart = SlotChart(self.knowledge, ShapeIndex)
         results = frozenset()
         for word in tokenize(text, self.knowledge.question_marks):
             results = chart.add(word)
@@ -86,5 +89,8 @@ class Engine:
                 else (self.knowledge.unknown_response,)
             )
         return TurnResult(
-            None, output, "abstained" if result.unresolved else "end", execution=result
+            None,
+            output,
+            "abstained" if result.unresolved and not result.published else "end",
+            execution=result,
         )

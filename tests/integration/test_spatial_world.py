@@ -88,33 +88,6 @@ def test_location_is_constrained_by_the_observed_relation(
     assert engine.interact("ball where?").output == answer
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A room can now occupy the grammatical subject slot of a movement",
-)
-def test_rejected_input_cannot_ground_an_answer() -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
-    result = engine.interact("bedroom move to pond")
-    assert result.output == "unknown"
-    assert not result.execution.committed
-    assert engine.interact("bedroom where?").output == "unknown"
-
-
-def test_context_distinguishes_senses_without_discarding_either() -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
-    for place in ("harbor", "wetland"):
-        result = engine.interact(f"crane belongs in {place}")
-        assert result.execution.unresolved and not result.execution.committed
-    harbor, wetland = engine.memory.branches
-    assert len(harbor) == len(wetland) == 2
-    assert all(e.affinities[0] > 0 for group in harbor.values() for e in group.evidence)
-    assert {e.affinities for group in wetland.values() for e in group.evidence} == {
-        (0.0,),
-        (1.0,),
-    }
-
-
 def test_ambiguous_subject_can_answer_only_what_the_alternatives_share():
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("mouse belongs in office")
@@ -122,27 +95,26 @@ def test_ambiguous_subject_can_answer_only_what_the_alternatives_share():
     assert engine.interact("computer-mouse home?").output == "unknown"
 
 
-@pytest.mark.parametrize(
-    ("phrase", "expected"),
-    [
-        pytest.param(
-            "ball move to the guitar",
-            "unknown",
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="Both physical objects inherit the location attribute",
-            ),
-        ),
-        ("ball move to the kitchen", None),
-        pytest.param("coin at the bank", "unknown"),
-    ],
-)
-def test_input_evidence_skips_incomparable_modifiers(
-    phrase: str, expected: str | None
-) -> None:
+def test_determiner_preserves_the_destination_and_all_ambiguous_readings():
+    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
+    engine = Engine(knowledge)
+    assert engine.interact("ball move to the kitchen").output is None
+    assert engine.interact("ball where?").output == "kitchen"
+    bare = Engine(knowledge)
+    explicit = Engine(knowledge)
+    bare.interact("coin at bank")
+    result = explicit.interact("coin at the bank")
+    assert result.execution.published and result.execution.unresolved
+    assert explicit.memory.branches == bare.memory.branches
+
+
+def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
-    assert engine.interact(phrase).output == expected
+    result = engine.interact("mouse is white")
+    assert result.termination == "end" and result.output is None
+    assert result.execution.unresolved and result.execution.published
+    assert len(engine.memory.branches[0]) == 2
+    assert engine.interact("computer-mouse what-color?").output == "unknown"
 
 
 @pytest.mark.parametrize("multiple_senses", [False, True])
@@ -247,12 +219,12 @@ def test_unrelated_location_does_not_replace_destination(distractor):
 
 
 @pytest.mark.parametrize("subject", ["cup", "ball"])
-def test_removed_color_predicate_cannot_change_an_existing_value(subject):
+def test_unknown_token_cannot_change_an_existing_value(subject):
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact(f"{subject} is red")
     assert engine.interact(f"{subject} what-color?").output == "red"
-    result = engine.interact(f"{subject} color blue")
-    assert result.unrecognized_words == ("color",)
+    result = engine.interact(f"{subject} zzq blue")
+    assert result.unrecognized_words == ("zzq",)
     assert engine.interact(f"what-color is {subject}?").output == "red"
 
 

@@ -2,7 +2,7 @@ from itertools import permutations
 
 import pytest
 from slang_core.inference import Effect, Interpretation, Observation, observe
-from slang_core.memory import ConceptHeap, Memory, Presence
+from slang_core.memory import ConceptHeap, Presence, new_memory
 from slang_core.semantic import Composition, Concept
 
 
@@ -11,7 +11,7 @@ def memory():
         k: Concept(k, attributes={"color": frozenset(), "link": frozenset()})
         for k in ("item", "other", "color", "link", "red", "blue", "x", "y")
     }
-    return Memory(ConceptHeap(concepts))
+    return new_memory(ConceptHeap(concepts))
 
 
 RED = Composition({"item"}).modified("color", "red")
@@ -77,3 +77,39 @@ def test_non_writing_interpretation_preserves_prior_world():
     assert {
         dict(p)[key]: s.weight for p, s in state.snapshots({key}).items()
     } == pytest.approx({"y": 0.5, None: 0.5})
+
+
+def test_indexed_reads_match_scan_after_every_turn():
+    from random import Random
+
+    from slang_core.memory import BranchList, Memory
+
+    random = Random(2026)
+    indexed = memory()
+    reference = Memory(
+        ConceptHeap(
+            {
+                k: Concept(k)
+                for k in ("item", "other", "color", "link", "red", "blue", "x", "y")
+            }
+        ),
+        BranchList(),
+    )
+    keys = {("item", "color"), ("other", "color"), ("other", "link")}
+    for _ in range(12):
+        branches = [
+            {
+                k: random.choice(("red", "blue", None))
+                for k in sorted(keys)
+                if random.randrange(2)
+            }
+            for _ in range(2)
+        ]
+        for state in (reference, indexed):
+            state.publish(branches)
+        assert reference.resolve(keys) == indexed.resolve(keys)
+        requests = [(("other", "link"), frozenset({(("item", "color"), "blue")}))]
+        assert reference.resolve_filtered(requests) == indexed.resolve_filtered(
+            requests
+        )
+        assert reference.snapshots(keys) == indexed.snapshots(keys)

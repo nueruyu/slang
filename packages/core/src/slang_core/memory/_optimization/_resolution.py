@@ -3,10 +3,9 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from ._branches import Alternatives
-from ._heap import Attribute, ConceptHeap, Expected, Values, members
-
-Conditions = frozenset[tuple[Attribute, Expected]]
+from .._heap import Attribute, ConceptHeap, Values, members
+from .._memory import Memory
+from .._storage import Alternatives, Conditions
 
 
 @dataclass(frozen=True)
@@ -69,3 +68,52 @@ def _resolve_filtered(
             return None
         answers.update(matches)
     return answers.pop() if len(answers) == 1 else None
+
+
+class IndexedMemory(Memory):
+    """Use a backwards search when inheritance is independent of the branch."""
+
+    def resolve_filtered(self, requests: list[tuple[Attribute, Conditions]]) -> Values:
+        keys = {k for k, _ in requests}
+        keys.update(k for _, conditions in requests for k, _ in conditions)
+        if self.inherited_inputs(keys):
+            return super().resolve_filtered(requests)
+        return _resolve_filtered(
+            self.heap, requests, self._branches.relevant(keys), keys
+        )
+
+    def resolve(self, keys: set[Attribute]) -> Values:
+        """Require one agreed set and at least one witness in every history."""
+        # Every surviving write is possible: later groups that always replace
+        # its key have already removed it during publication.
+        groups = self._branches.relevant(keys)
+        values = set()
+        for group in groups:
+            for branch in group:
+                for key, value in branch:
+                    if key in keys and members(value):
+                        values.add(value)
+                        if len(values) > 1:
+                            return None
+        if self.inherited_inputs(keys):
+            return super().resolve(keys)
+        values.update(self.heap.read(*key) for key in keys)
+        values.discard(None)
+        if len(values) != 1:
+            return None
+
+        # Search backwards for a history with no witness. A clear masks an
+        # earlier value. Merge histories needing the same subset of keys.
+        missing = {frozenset(keys)}
+        for group in reversed(groups):
+            missing = {
+                needed.difference(patch)
+                for patch in map(dict, group)
+                for needed in missing
+                if not any(members(patch.get(k)) for k in needed)
+            }
+            if not missing:
+                break
+        if any(all(self.heap.read(*k) is None for k in needed) for needed in missing):
+            return None
+        return values.pop()

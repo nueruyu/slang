@@ -17,7 +17,8 @@ from slang_core.memory import (
 from slang_core.relational import ACTIONS
 from slang_core.semantic import Composition
 
-from ._operations import Effect, Interpretation, _compatible_effects
+from ._effects import _compatible_effects
+from ._operations import Effect, Interpretation
 
 
 def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:

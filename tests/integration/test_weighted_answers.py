@@ -2,13 +2,26 @@ from dataclasses import replace
 from math import exp, log
 
 import pytest
+from slang_core.semantic import SemanticSpace
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
 
 @pytest.fixture(scope="module")
 def world():
-    return load_knowledge("datasets/spatial-world")
+    # Specify both evidence and distractors in the fixture. Numeric
+    # invariants must not depend on learned or edited world associations.
+    knowledge = load_knowledge("datasets/spatial-world")
+    concepts = dict(knowledge.concepts)
+    for left, right, axis in (
+        ("mouse_device", "office", "context_office"),
+        ("mouse_animal", "forest", "context_woodland"),
+    ):
+        concepts[left] = replace(
+            concepts[left], labels={"physical_object", "movable", axis}
+        )
+        concepts[right] = replace(concepts[right], labels={"location", axis})
+    return replace(knowledge, space=SemanticSpace(tuple(concepts.values())))
 
 
 def weights(engine, question):
@@ -279,8 +292,19 @@ def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
     )
     engine.interact("cup at garden")
     engine.interact("cup is red")
-    result = engine.interact("cup lookup?")
+    result = engine.interact("cup lookup?", confidence=0)
     assert result.output == "unknown"
     assert {
         (c.attribute, c.value): c.weight for c in result.execution.candidates
     } == pytest.approx({("location", "garden"): 0.7, ("color_value", "red"): 0.3})
+    scored = engine.interact("cup lookup?").execution
+    assert all(r.comparisons for r in scored.readings)
+    masses = {
+        r.effects[0].attribute: exp(
+            r.log_prior + sum(c.affinity * c.importance for c in r.comparisons)
+        )
+        for r in scored.readings
+    }
+    assert {c.attribute: c.weight for c in scored.candidates} == pytest.approx(
+        {k: v / sum(masses.values()) for k, v in masses.items()}
+    )

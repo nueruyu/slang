@@ -7,6 +7,7 @@ from slang_core.relational import ACTIONS, Operation, ResultKind, compose_action
 from slang_core.scoring import Comparison
 from slang_core.semantic import Composition, Effect, SemanticSpace, TurnProjections
 
+from ._effects import _compatible_effects
 from .slots import Formation
 
 
@@ -17,6 +18,7 @@ class Interpretation:
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
     expression: Composition | frozenset[Effect] | None = None
+    expectations: tuple[Effect, ...] = ()
 
     verifying: bool = field(default=False, kw_only=True)
 
@@ -111,24 +113,36 @@ def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
     projections = TurnProjections(space)
     for item in items:
         if item.complete:
-            results.append(_interpret(item, projections))
+            results.append(compile_formation(item, projections))
         elif value := _properties(item, space):
             results.append(Interpretation(item, (), frozenset(), expression=value))
     return tuple(results)
 
 
 def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
-    return _interpret(item, TurnProjections(space))
+    return compile_formation(item, TurnProjections(space))
 
 
-def _interpret(
+def compile_formation(
     item: Formation,
     projections: TurnProjections,
-    folded: dict[Formation, Interpretation] | None = None,
 ) -> Interpretation:
     if not item.complete:
         raise ValueError("Incomplete formation")
-    return _Compiler(projections, folded).compile(item)
+    return _Compiler(projections).compile(item)
+
+
+def accepts_target(item: Formation) -> bool:
+    """Modifiers require a value, even when a read forwards a nominal shape."""
+    for op in item.shape.operations:
+        if op.result_kind is ResultKind.EXPRESSION and op.target is not None:
+            child = item.arguments[op.target]
+            if child and any(
+                inner.result_kind in {ResultKind.STATEMENT, ResultKind.QUERY}
+                for inner in child.shape.operations
+            ):
+                return False
+    return True
 
 
 class _Compiler:
@@ -137,12 +151,13 @@ class _Compiler:
     def __init__(
         self,
         projections: TurnProjections,
-        folded: dict[Formation, Interpretation] | None,
+        connection=Comparison.connection,
     ):
         self.projections = projections
         self.space = projections.space
-        self.folded = folded
+        self.connection = connection
         self.comparisons: list[Comparison] = []
+        self.expectations = []
         self.conflicts: set[str] = set()
         self.effects: dict[Formation, _Predicate] = {}
         self.terms: dict[Formation, Composition] = {}
@@ -162,6 +177,7 @@ class _Compiler:
             self.terms[item]
             if not result and item not in self.statements and not self.conflicts
             else None,
+            tuple(self.expectations),
         )
 
     def reference(self, node: Formation) -> str | Composition:
@@ -172,11 +188,6 @@ class _Compiler:
         self, node: Formation, *, predicate: bool = False
     ) -> dict[str, str | Composition]:
         if node in self.terms:
-            return {}
-        if self.folded and not predicate and node in self.folded:
-            previous = self.folded[node]
-            assert isinstance(previous.expression, Composition)
-            self.terms[node] = previous.expression
             return {}
         children = node.arguments
         roles: dict[str, str | Composition] = {}
@@ -190,6 +201,16 @@ class _Compiler:
             else {}
             for index, child in enumerate(children)
         ]
+        for slot, child in zip(node.shape.slots, children, strict=True):
+            if child is not None:
+                self.comparisons.extend(
+                    self.connection(
+                        self.projections,
+                        node.source.concept.id,
+                        self.reference(child),
+                        slot.weights,
+                    )
+                )
         result = node.shape.result
         forwarded = children[result] if isinstance(result, int) else None
         self.terms[node] = (
@@ -245,35 +266,69 @@ class _Compiler:
             target = children[op.target]
             if target is None:
                 return
-            value = None
-            if op.result_kind is not ResultKind.QUERY and op.action != "clear":
-                if op.role is not None:
-                    scope = roles if op.operand is None else bindings[op.operand]
-                    value = scope.get(op.role)
-                    if op.role in roles and value is None:
-                        self.conflicts.add(op.role)
-                        return
-                elif op.operand is None:
-                    value = node.source.concept.id
-                elif operand := children[op.operand]:
-                    value = self.reference(operand)
-                if value is None:
-                    if optional:
-                        return
-                    self.conflicts.add(node.source.concept.id)
-                    return
-            group = _Predicate(
-                (
-                    Effect(
-                        op.action,
-                        self.reference(target),
-                        op.attribute,
-                        value,
-                    ),
-                )
-            )
+            group = self._direct(node, op, target, roles, bindings, optional)
+            if group is None:
+                return
+        self._apply(node, op, group, forwarded, predicate)
+        return
 
+    def _direct(
+        self,
+        node: Formation,
+        op: Operation,
+        target: Formation,
+        roles,
+        bindings,
+        optional,
+    ) -> _Predicate | None:
+        value = None
+        if op.result_kind is not ResultKind.QUERY and op.action != "clear":
+            if op.role is not None:
+                scope = roles if op.operand is None else bindings[op.operand]
+                if op.compare_role and op.compare_role in scope:
+                    self.expectations.append(
+                        Effect(
+                            "read",
+                            self.reference(target),
+                            op.attribute,
+                            scope[op.compare_role],
+                        )
+                    )
+                value = scope.get(op.role)
+                if op.role in roles and value is None:
+                    self.conflicts.add(op.role)
+            elif op.operand is None:
+                value = node.source.concept.id
+            elif operand := node.arguments[op.operand]:
+                value = self.reference(operand)
+            if value is None:
+                if optional or op.role in self.conflicts:
+                    return None
+                self.conflicts.add(node.source.concept.id)
+                return None
+        return _Predicate(
+            (
+                Effect(
+                    op.action,
+                    self.reference(target),
+                    op.attribute,
+                    value,
+                ),
+            )
+        )
+
+    def _apply(
+        self,
+        node: Formation,
+        op: Operation,
+        group: _Predicate,
+        forwarded: Formation | None,
+        predicate: bool,
+    ) -> None:
         edges = group.effects
+        if op.compare_on and op.predicate is None:
+            for edge in edges:
+                self._compare(edge, op.compare_on)
 
         if not edges or any(
             edge.value is None and edge.kind not in {"read", "assign", "clear"}
@@ -283,7 +338,8 @@ class _Compiler:
         elif op.result_kind is ResultKind.EXPRESSION and not predicate:
             for edge in edges:
                 if (
-                    forwarded in self.statements
+                    not accepts_target(node)
+                    or forwarded in self.statements
                     or not isinstance(edge.value, str)
                     or edge.kind not in ACTIONS
                     or not ACTIONS[edge.kind].edits_member
@@ -311,30 +367,3 @@ class _Compiler:
             )
             if comparison is not None:
                 self.comparisons.append(comparison)
-
-
-def _compatible_effects(
-    effects: tuple[Effect, ...], conflicts: set[str]
-) -> tuple[Effect, ...]:
-    """Simultaneous writes must agree regardless of traversal order."""
-    # A reset removes previous knowledge. A simultaneous replacement
-    # supplies the new value independently of slot traversal order.
-    filled = {e.key for e in effects if e.kind == "assign"}
-    effects = tuple(
-        replace(e, kind="assign") if e.kind == "clear" else e
-        for e in effects
-        if e.kind != "clear" or e.key not in filled
-    )
-    writes = {}
-    for effect in effects:
-        if effect.kind == "read":
-            continue
-        # A whole-axis write overlaps every member. Set operations
-        # modify only one member, independently of the others.
-        targets = writes.setdefault(effect.key, {})
-        member = effect.value if ACTIONS[effect.kind].edits_member else None
-        if targets and (member is None or None in targets) and member not in targets:
-            conflicts.add(effect.attribute)
-        if targets.setdefault(member, effect) != effect:
-            conflicts.add(effect.attribute)
-    return effects

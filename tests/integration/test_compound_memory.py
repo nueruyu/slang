@@ -48,7 +48,12 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     result = engine.interact("blue cup where?")
     assert result.output == "unknown"
     assert {c.value for c in result.execution.candidates} == {"garden", "kitchen"}
-    assert engine.interact("cup at school").termination == "abstained"
+    result = engine.interact("cup at school")
+    assert (
+        result.output is None
+        and result.execution.unresolved
+        and result.execution.published
+    )
     state = engine.memory
     red, blue = state.heap.instances("cup")
     assert state.heap.read(red, "location") == "kitchen"
@@ -82,7 +87,12 @@ def test_existing_bare_facts_and_a_compound_do_not_authorize_guessing(engine):
     engine.interact("cup at kitchen")
     engine.interact("red cup at garden")
     assert engine.interact("red cup where?").output == "garden"
-    assert engine.interact("cup at school").termination == "abstained"
+    result = engine.interact("cup at school")
+    assert (
+        result.output is None
+        and result.execution.unresolved
+        and result.execution.published
+    )
     state = engine.memory
     (red,) = state.heap.instances("cup")
     assert state.heap.read("cup", "location") == "kitchen"

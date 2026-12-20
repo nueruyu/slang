@@ -3,9 +3,9 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from ._hierarchy import _HierarchyWeights
-from ._space import SemanticSpace
-from ._vector import SemanticVector
+from .._hierarchy import _HierarchyWeights
+from .._space import SemanticSpace
+from .._vector import SemanticVector
 
 _FloatMatrix = NDArray[np.float64]
 

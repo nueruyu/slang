@@ -1,0 +1,77 @@
+[
+  {
+    "case": "ambiguous-light",
+    "turn": 2,
+    "expected": "lamp at room"
+  },
+  {
+    "case": "color-vs-object",
+    "turn": 2,
+    "expected": "rose is rose"
+  },
+  {
+    "case": "color-vs-object",
+    "turn": 4,
+    "expected": "coin is gold"
+  },
+  {
+    "case": "location-vs-action",
+    "turn": 2,
+    "expected": "rabbit at park"
+  },
+  {
+    "case": "other-nouns",
+    "turn": 3,
+    "expected": "glass at kitchen"
+  },
+  {
+    "case": "other-nouns",
+    "turn": 4,
+    "expected": "key at office"
+  },
+  {
+    "case": "unseen-combinations",
+    "turn": 4,
+    "expected": "notebook at harbor"
+  },
+  {
+    "case": "unseen-combinations",
+    "turn": 5,
+    "expected": "rabbit at school"
+  },
+  {
+    "case": "unseen-combinations",
+    "turn": 6,
+    "expected": "drum at library"
+  },
+  {
+    "case": "non-typical-current-location",
+    "turn": 2,
+    "expected": "fish at office"
+  },
+  {
+    "case": "longer-known-pattern",
+    "turn": 2,
+    "expected": "teacher at library"
+  },
+  {
+    "case": "longer-known-pattern",
+    "turn": 4,
+    "expected": "dog at forest"
+  },
+  {
+    "case": "rejected-input-does-not-update",
+    "turn": 3,
+    "expected": "dog at garden"
+  },
+  {
+    "case": "distinct-color-values",
+    "turn": 3,
+    "expected": "chair is black"
+  },
+  {
+    "case": "distinct-color-values",
+    "turn": 4,
+    "expected": "table is yellow"
+  }
+]

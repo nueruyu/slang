@@ -5,15 +5,14 @@ from collections.abc import Iterable, Mapping
 from slang_core.possibility import Evidence, Support
 from slang_core.possibility import group as _group
 
-from ._branches import Alternatives, Patch, _BranchIndex
-from ._conditions import Conditions, _resolve_filtered
-from ._heap import Address, Attribute, ConceptHeap, Presence, Values, members, pack
+from ._heap import Address, Attribute, ConceptHeap, Presence, Values, pack
+from ._storage import Alternatives, BranchStorage, Conditions, Patch
 
 
 class Memory:
-    def __init__(self, heap: ConceptHeap):
+    def __init__(self, heap: ConceptHeap, storage: BranchStorage):
         self.heap = heap
-        self._branches = _BranchIndex()
+        self._branches = storage
         self.turn = 0
         self.observation_ids: set[str] = set()
 
@@ -134,7 +133,10 @@ class Memory:
                     todo.append(key)
         return self.branch_inputs(ancestors)
 
-    def _inherited_answer(self, requests, keys, parents):
+    def resolve_filtered(self, requests: list[tuple[Attribute, Conditions]]) -> Values:
+        keys = {k for k, _ in requests}
+        keys.update(k for _, conditions in requests for k, _ in conditions)
+        parents = self.inherited_inputs(keys)
         answers = set()
         for patch in self.snapshots(keys | parents):
             local = dict(patch)
@@ -149,49 +151,5 @@ class Memory:
             answers.update(matches)
         return answers.pop() if len(answers) == 1 else None
 
-    def resolve_filtered(self, requests: list[tuple[Attribute, Conditions]]) -> Values:
-        keys = {k for k, _ in requests}
-        keys.update(k for _, conditions in requests for k, _ in conditions)
-        if parents := self.inherited_inputs(keys):
-            return self._inherited_answer(requests, keys, parents)
-        return _resolve_filtered(
-            self.heap, requests, self._branches.relevant(keys), keys
-        )
-
     def resolve(self, keys: set[Attribute]) -> Values:
-        """Require one agreed set and at least one witness in every history."""
-        # Every surviving write is possible: later groups that always replace
-        # its key have already removed it during publication.
-        groups = self._branches.relevant(keys)
-        values = set()
-        for group in groups:
-            for branch in group:
-                for key, value in branch:
-                    if key in keys and members(value):
-                        values.add(value)
-                        if len(values) > 1:
-                            return None
-        if parents := self.inherited_inputs(keys):
-            return self._inherited_answer(
-                [(key, frozenset()) for key in keys], keys, parents
-            )
-        values.update(self.heap.read(*key) for key in keys)
-        values.discard(None)
-        if len(values) != 1:
-            return None
-
-        # Search backwards for a history with no witness. A clear masks an
-        # earlier value. Merge histories needing the same subset of keys.
-        missing = {frozenset(keys)}
-        for group in reversed(groups):
-            missing = {
-                needed.difference(patch)
-                for patch in map(dict, group)
-                for needed in missing
-                if not any(members(patch.get(k)) for k in needed)
-            }
-            if not missing:
-                break
-        if any(all(self.heap.read(*k) is None for k in needed) for needed in missing):
-            return None
-        return values.pop()
+        return self.resolve_filtered([(key, frozenset()) for key in keys])

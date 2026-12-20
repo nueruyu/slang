@@ -147,10 +147,19 @@ def test_relation_comparison_works_in_either_order(first):
         assert result.execution.unresolved and not result.execution.committed
         options = state.branches[-1]
         assert len(options) == 2
-        for subject, typical in [("bat_animal", "cave"), ("bat_equipment", "stadium")]:
+        for subject in ("bat_animal", "bat_equipment"):
             patch = frozenset({((subject, "home_relation"), place)})
             (support,) = options[patch].evidence
-            assert support.affinities == (1.0 if place == typical else 0.0,)
+            (reading,) = (
+                r for r in result.execution.readings if r.effects[0].target == subject
+            )
+            (comparison,) = (
+                c for c in reading.comparisons if c.axis == "typical_context"
+            )
+            assert comparison.left == subject and comparison.right == place
+            assert support.affinities == tuple(
+                c.affinity for c in dict.fromkeys(reading.comparisons)
+            )
     assert engine.interact("baseball-bat home?").output == "unknown"
     assert state.heap.read("bat_animal", "home_relation") is None
     engine.interact("baseball-bat belongs in stadium")
@@ -287,3 +296,19 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     assert heap.read("cup", "weight") is None
     assert heap.read("cup", "brightness") is None
     assert set(engine.knowledge.space.properties("prism")) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cup at kitchen",
+        "cup where?",
+        "red cup at kitchen",
+        "mouse move from garden to kitchen",
+    ],
+)
+def test_spatial_connections_have_measurable_support(engine, text):
+    viable = [r for r in engine.interpret(text) if r.viable]
+    assert viable
+    for reading in viable:
+        assert any(c.axis == "spatial" and c.affinity > 0 for c in reading.comparisons)

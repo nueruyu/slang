@@ -88,7 +88,7 @@ class Operation:
                 or any(not ACTIONS[b].edits_member for _, b in self.transforms)
             ):
                 raise ValueError("Expression requires a set update")
-        elif self.transforms or self.compare_on:
+        elif self.transforms:
             raise ValueError("Missing predicate slot")
         elif self.result_kind is ResultKind.ROLE:
             if (

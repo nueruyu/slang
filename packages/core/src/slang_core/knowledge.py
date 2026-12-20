@@ -49,28 +49,31 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
 def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
     """Resolve local slot names once, before any candidates are generated."""
     if set(structure) != {"slots"} or any(
-        set(s) - {"effect"} for s in structure["slots"].values()
+        set(s) - {"effect", "weights"} for s in structure["slots"].values()
     ):
         raise ValueError("Unexpected structure or slot fields")
     slots = structure["slots"]
     indexes = {s.name: i for i, s in enumerate(shape.slots)}
     if slots.keys() != indexes.keys():
         raise ValueError(f"Slot mismatch for {shape.id}")
-    owners = [
-        (name, body["effect"]) for name, body in slots.items() if "effect" in body
-    ]
-    for owner, raw in owners:
-        index = indexes[owner]
-        op = _operation(index, raw, indexes)
-        op.validate(shape, axes)
-        shape = replace(
-            shape,
-            declared_slots=tuple(
-                replace(slot, effect=op) if i == index else slot
-                for i, slot in enumerate(shape.slots)
-            ),
-        )
-    return shape
+
+    def compile_slot(index, slot):
+        rule = slots[slot.name]
+        weights = rule.get("weights", {})
+        if not isinstance(weights, dict) or weights.keys() - axes:
+            raise ValueError("Invalid comparison axes")
+        op = slot.effect
+        if "effect" in rule:
+            op = _operation(index, rule["effect"], indexes)
+            op.validate(shape, axes)
+        return replace(slot, effect=op, weights=tuple(weights.items()))
+
+    return replace(
+        shape,
+        declared_slots=tuple(
+            compile_slot(i, slot) for i, slot in enumerate(shape.slots)
+        ),
+    )
 
 
 def _operation(index, raw, indexes):

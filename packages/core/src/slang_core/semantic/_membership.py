@@ -1,5 +1,3 @@
-from ._comparisons import compare_vectors
-from ._hierarchy import redundant_axes
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
@@ -27,7 +25,7 @@ def branch_affinity(
         return _branch_score(space, left, right, root)
     if left > right:
         left, right = right, left
-    return space._branch_score(left, right, root)
+    return _branch_score(space, left, right, root)
 
 
 def _branch_score(
@@ -49,17 +47,25 @@ def _branch_score(
     a, b = project(left), project(right)
     if not a.coordinates or not b.coordinates:
         return None
-    # NumPy sums short contiguous rows sequentially. Keep its sorted axis
-    # order and arithmetic for the scalar kernel as well.
-    x, y = a.coordinates, b.coordinates
-    axes = x.keys() | y.keys()
-    if len(axes) < 8:
-        weights = space.weights
-        shared = mass = 0.0
-        for axis in sorted(axes - redundant_axes(x, y, weights)):
-            u, v = x.get(axis, 0.0), y.get(axis, 0.0)
-            shared += min(u, v) * weights[axis]
-            mass += (u + v) * weights[axis]
-        return 2 * shared / mass if mass else 0.0
-    scores, _ = compare_vectors([a], [b], space.weights)
-    return float(scores[0, 0])
+    return space.comparison.affinity(a, b, space.weights)
+
+
+def shared_levels(
+    space: SemanticSpace, left: SemanticVector, right: SemanticVector, axis: str
+):
+    """Keep only coordinates under the selected axis at every resolution."""
+
+    def restrict(vector):
+        return SemanticVector(
+            {
+                k: v
+                for k, v in vector.coordinates.items()
+                if k == axis or space.has_axis(k, axis)
+            }
+        )
+
+    for a, b in zip(space.abstraction_levels(left), space.abstraction_levels(right)):
+        x, y = restrict(a), restrict(b)
+        if not x.coordinates or not y.coordinates:
+            break
+        yield x, y
