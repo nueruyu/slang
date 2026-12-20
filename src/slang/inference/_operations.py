@@ -6,6 +6,8 @@ from slang.memory import Address
 from slang.scoring import operation_fit
 from slang.semantic import (
     Composition,
+    Exclusion,
+    Property,
     ResultKind,
     SemanticSpace,
     branch_affinity,
@@ -20,7 +22,7 @@ class Effect:
     kind: str
     target: Address | Composition
     attribute: str
-    value: Address | Composition | None = None
+    value: Address | Composition | Exclusion | None = None
     exclusion: str | None = None
 
     @property
@@ -54,7 +56,7 @@ class Interpretation:
     requirements: tuple[Requirement, ...]
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
-    expression: Composition | None = None
+    expression: Composition | Property | None = None
 
     @property
     def viable(self) -> bool:
@@ -66,6 +68,32 @@ class Interpretation:
         if self.conflicts:
             return 0.0
         return operation_fit(r.levels for r in dict.fromkeys(self.requirements))
+
+
+def _unbound(node: Formation) -> Property | None:
+    """A unary predicate may be evaluated as a value before receiving a subject."""
+    op = node.source.binding.operation
+    if op is None or op.result_kind is not ResultKind.EXPRESSION:
+        return None
+    slot = node.shape.result
+    if not isinstance(slot, int) or node.arguments[slot] is not None:
+        return None
+    if op.kind == "compose" and len(node.arguments) == 1:
+        return Property(op.attribute, node.source.concept.id)
+    if op.kind == "negate" and (child := node.arguments[op.operand]):
+        if inner := _unbound(child):
+            return Property(inner.axis, Exclusion(op.role, inner.value))
+    return None
+
+
+def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
+    results = []
+    for item in items:
+        if item.complete:
+            results.append(interpret(item, space))
+        elif value := _unbound(item):
+            results.append(Interpretation(item, (), (), frozenset(), expression=value))
+    return tuple(results)
 
 
 def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
@@ -137,16 +165,29 @@ def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
                 roles[op.role] = reference(operand)
             return roles
         if op.kind == "negate":
+            inner = effects.pop(operand, None)
             if (
-                operand not in effects
-                or effects[operand].kind != "assign"
-                or effects[operand].value is None
+                inner is None
+                or inner.kind not in {"assign", "negate"}
+                or inner.value is None
+                or forwarded in statements
             ):
                 conflicts.add(op.role)
+                return roles
+            value = inner.value
+            if inner.kind == "negate":
+                value = Exclusion(inner.exclusion, value)
+            if predicate:
+                effects[node] = replace(
+                    inner, kind="negate", exclusion=op.role, value=value
+                )
             else:
-                inner = effects[operand]
-                effects[node] = replace(inner, kind="negate", exclusion=op.role)
-                del effects[operand]
+                try:
+                    terms[node] = terms[node].modified(
+                        inner.attribute, Exclusion(op.role, value)
+                    )
+                except ValueError:
+                    conflicts.add(inner.attribute)
             return roles
         if op.kind == "apply":
             if operand not in effects:

@@ -126,16 +126,15 @@ def _evaluate(
         if effect.kind == "negate":
             if effect.exclusion is None or effect.value is None:
                 return None
-            if heap.positive(current) is not None and current != effect.value:
-                continue
             if (
-                current is not None
-                and heap.read(current, effect.exclusion) == effect.value
+                heap.positive(current) is not None
+                and current != effect.value
+                and not heap.exclusions(effect.value)
             ):
                 continue
-            if effect not in derived:
-                derived[effect] = heap.exclude(effect.exclusion, effect.value)
-            patch[key] = derived[effect]
+            negative = heap.exclude(effect.exclusion, effect.value, current)
+            if negative != current:
+                patch[key] = negative
             continue
         current = heap.positive(current)
         if current is None or effect.value is None:

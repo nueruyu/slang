@@ -6,7 +6,7 @@ from functools import partial
 from slang.memory import Knowledge, State
 
 from ._execution import Execution, execute
-from ._operations import Interpretation, interpret
+from ._operations import Interpretation, interpret, interpret_all
 from .slots import Formation, SlotChart
 
 
@@ -69,7 +69,7 @@ def _readings(
     items = frozenset()
     for word in words:
         items = chart.add(word)
-    return tuple(interpret(item, knowledge.space) for item in items if item.complete)
+    return interpret_all(items, knowledge.space)
 
 
 def execute_turn(
