@@ -15,6 +15,7 @@ from slang_core.memory import (
 )
 from slang_core.relational import ResultKind
 from slang_core.scoring import log_score
+from slang_core.semantic import Reference
 
 from ._answers import AnswerCandidate, answer_candidates
 from ._operations import Effect, Interpretation
@@ -146,28 +147,37 @@ def _query(
         multiple |= len(reads) > 1
         for read in reads:
             options = list(requests_for(state.heap, read, conditions))
-            by_axis[read.attribute].append((options, weight))
+            by_axis[read.attribute].append(
+                (options, weight, isinstance(read.target, Reference))
+            )
     if not by_axis:
         return Execution(all_readings, query=True)
-    masses = {axis: log_sum_exp(w for _, w in rows) for axis, rows in by_axis.items()}
+    masses = {
+        axis: log_sum_exp(w for _, w, _ in rows) for axis, rows in by_axis.items()
+    }
     scale = log_sum_exp(masses.values())
     candidates = []
     answer = None
     for axis, weighted in by_axis.items():
-        requests = [request for options, _ in weighted for request in options]
+        requests = [request for options, _, _ in weighted for request in options]
         keys = {key for key, _ in requests}
-        agreed = (
-            state.resolve_filtered(requests)
-            if any(filters for _, filters in requests)
-            else state.resolve(keys)
-        )
-        if not multiple and len(by_axis) == 1:
-            answer = agreed
-        options = (
-            (AnswerCandidate(agreed, 0.0),)
-            if agreed is not None
-            else answer_candidates(state, weighted)
-        )
+        # A reference can bind an existing subject whose requested value
+        # is unknown. A witness for another subject cannot settle that read.
+        if any(reference for _, _, reference in weighted):
+            options = answer_candidates(state, weighted)
+        else:
+            agreed = (
+                state.resolve_filtered(requests)
+                if any(filters for _, filters in requests)
+                else state.resolve(keys)
+            )
+            options = (
+                (AnswerCandidate(agreed, 0.0),)
+                if agreed is not None
+                else answer_candidates(state, weighted)
+            )
+        if not multiple and len(by_axis) == 1 and len(options) == 1:
+            answer = options[0].value
         candidates.extend(
             replace(c, attribute=axis, log_weight=c.log_weight + masses[axis] - scale)
             for c in options

@@ -13,6 +13,7 @@ from slang_core.memory import (
     Presence,
     Removals,
     Values,
+    members,
 )
 from slang_core.relational import ACTIONS
 from slang_core.semantic import Composition, Reference
@@ -117,6 +118,19 @@ def subject_choices(heap: ConceptHeap, readings: Sequence[Interpretation]) -> _C
     return choices
 
 
+def _compatible_description(heap, subject, changes, local):
+    """A missing property can be learned. Explicit exclusions still constrain it."""
+    for change in changes:
+        values = members(heap.read(subject, change.attribute, local))
+        removed = members(heap.read(subject, Removals(change.attribute), local))
+        if change.kind == "include":
+            if change.value in removed or (values and change.value not in values):
+                return False
+        elif change.kind == "remove" and change.value in values:
+            return False
+    return True
+
+
 def bind_writes(
     heap: ConceptHeap,
     effects: tuple[Effect, ...],
@@ -143,7 +157,15 @@ def bind_writes(
                 yield term
                 return
         for address, filters in choices[term]:
-            if heap.matches_all(filters, local):
+            if isinstance(term, Reference):
+                if (
+                    address in heap.conditional
+                    and local.get((address, Presence())) is None
+                ):
+                    continue
+                if _compatible_description(heap, address, term.changes, local):
+                    yield address
+            elif heap.matches_all(filters, local):
                 yield address
 
     options = (candidates(t) for t in terms)
@@ -169,7 +191,8 @@ def _bind(
     def materialize(term, binding):
         address = heap.materialize(binding)
         if isinstance(term, Composition) and (
-            heap.is_temporary(address)
+            isinstance(term, Reference)
+            or heap.is_temporary(address)
             or (
                 address in heap.conditional and local.get((address, Presence())) is None
             )

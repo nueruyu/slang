@@ -127,10 +127,10 @@ either end. No reference operation depends on English or on token order.
 
 For an open subject the vocabulary label itself is not an extra individual.
 Candidate addresses must have the requested labels (including inherited
-labels) and satisfy modifier conditions in that branch. These are strict
-conditions for now. Each occurrence gets one fresh option per description
+labels). Reads require evidence for modifiers. Writes may supply missing
+attributes on a compatible subject in just that branch. Each occurrence gets one fresh option per description
 on writes. Shared uses of an occurrence bind together. Queries never
-introduce an address. Presence and subsequent changes stay correlated.
+introduce an address. An eligible subject with no answer contributes unknown mass. Presence and subsequent changes stay correlated.
 
 With `red cup at kitchen` then `red cup at garden`, one branch moves the
 cup and the other introduces a second cup. Each has half the mass without

@@ -17,7 +17,11 @@ def test_different_occurrences_with_the_same_description_and_a_shared_operand():
     assert state.heap.read(left, "link") == right
     assert state.heap.read(right, "color") == "red"
     check = Interpretation.of(Effect("read", Reference({"item"}), "link"))
-    assert observe(state, Observation((check,))).answer == right
+    result = observe(state, Observation((check,)))
+    assert result.answer is None
+    assert {c.value: c.weight for c in result.candidates} == {right: 0.5, None: 0.5}
+    specific = Interpretation.of(Effect("read", left, "link"))
+    assert observe(state, Observation((specific,))).answer == right
 
 
 def test_failed_writes_release_fresh_candidates():

@@ -120,6 +120,7 @@ class _PackedChart(SlotChart):
                 )
                 key = (
                     reading.expression,
+                    reading.meaning,
                     frozenset(reading.effects),
                     frozenset(reading.comparisons),
                     reading.conflicts,

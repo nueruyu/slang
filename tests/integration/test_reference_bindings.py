@@ -100,3 +100,34 @@ def test_later_evidence_changes_weights_without_erasing_either_reading(engine):
     assert len(outcomes) == 3
     assert outcomes["office", "garden"] > outcomes["kitchen", "office"] > 0
     assert outcomes["office",] > 0
+
+
+def test_unknown_modifier_can_be_learned_without_merging_histories(engine):
+    engine.interact("cup at kitchen")
+    engine.interact("red cup at garden")
+    assert locations(engine.memory) == {("garden",): 0.5, ("kitchen", "garden"): 0.5}
+    first, second = engine.memory.heap.instances("cup")
+    keys = {(s, k) for s in (first, second) for k in ("color", "location")}
+    assert {
+        (dict(p)[first, "color"], dict(p)[second, "color"], dict(p)[first, "location"])
+        for p in engine.memory.snapshots(keys)
+    } == {("red", None, "garden"), (None, "red", "kitchen")}
+
+
+def test_qualified_reference_learns_unknown_but_respects_conflict(engine):
+    engine.interact("cup at kitchen")
+    engine.interact("that red cup at garden")
+    assert locations(engine.memory) == {("garden",): 1}
+    assert engine.interact("red cup where?").output == "garden"
+    engine.interact("that blue cup at office")
+    assert locations(engine.memory) == {("garden",): 1}
+
+
+def test_unanswered_referent_is_not_eliminated(engine):
+    engine.interact("cup at kitchen")
+    engine.interact("ball is red")
+    result = engine.interact("it where?")
+    assert result.output == "unknown"
+    assert {c.value: c.weight for c in result.execution.candidates} == pytest.approx(
+        {"kitchen": 0.5, None: 0.5}
+    )

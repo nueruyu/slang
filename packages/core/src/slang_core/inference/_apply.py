@@ -18,7 +18,12 @@ from ._operations import Effect
 
 def apply_plan(state, plan, inherited, local, derived):
     initial = {
-        edge.key: state.heap.initial_values(*edge.key, local) for edge in plan.initial
+        edge.key: (
+            state.heap.initial_values(*edge.key, local)
+            if state.heap.is_temporary(edge.target)
+            else inherited[edge.key]
+        )
+        for edge in plan.initial
     }
     setup = _evaluate(
         state, inherited | initial, plan.initial, derived, initialize=True
@@ -38,7 +43,11 @@ def apply_plan(state, plan, inherited, local, derived):
         return None
     patch = setup | writes
     for edge in plan.initial:
-        patch[edge.target, Presence()] = edge.target
+        if state.heap.is_temporary(edge.target) or (
+            edge.target in state.heap.conditional
+            and local.get((edge.target, Presence())) is None
+        ):
+            patch[edge.target, Presence()] = edge.target
     for edge in plan.effects:
         for address in (edge.target, edge.value):
             if state.heap.is_temporary(address):

@@ -128,6 +128,12 @@ def prepare(state, viable, confidence):
         for _, conditions in refs
         for key, _ in conditions
     }
+    for term, options in choices.items():
+        if isinstance(term, Reference):
+            for address, _ in options:
+                for change in term.changes:
+                    filters.add((address, change.attribute))
+                    filters.add((address, Removals(change.attribute)))
     for reading in viable:
         for expected in reading.expectations:
             if isinstance(expected.value, Reference):

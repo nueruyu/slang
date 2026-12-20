@@ -5,11 +5,20 @@ def combine_values(
     left: SemanticVector, right: SemanticVector, kind: str
 ) -> SemanticVector:
     """Saturating arithmetic on active coordinates within one interpretation."""
+    a, b = left.coordinates, right.coordinates
+    return SemanticVector(
+        {
+            key: combine_strength(a.get(key, 0), b.get(key, 0), kind)
+            for key in a.keys() | b.keys()
+        }
+    ).sparse()
+
+
+def combine_strength(left: float, right: float, kind: str) -> float:
     if kind == "and":
-        a, b = left.coordinates, right.coordinates
-        return SemanticVector({k: min(a[k], b[k]) for k in a.keys() & b.keys()}).sparse()
-    sign = {"add": 1, "subtract": -1}[kind]
-    result = dict(left.coordinates)
-    for axis, value in right.coordinates.items():
-        result[axis] = min(1.0, max(0.0, result.get(axis, 0.0) + sign * value))
-    return SemanticVector(result).sparse()
+        return min(left, right)
+    if kind == "add":
+        return min(1.0, left + right)
+    if kind == "subtract":
+        return max(0.0, left - right)
+    raise ValueError("Unknown semantic operation")
