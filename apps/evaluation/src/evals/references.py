@@ -12,14 +12,23 @@ from slang_language.language import Lexicon
 from .measure import ranking
 
 
+def fixed_descriptions(knowledge: Knowledge, shape_id: str = "noun") -> Knowledge:
+    """Closed control for experiments explicitly assuming stable identities."""
+    return _resolution(knowledge, shape_id, "open", None)
+
+
 def open_descriptions(knowledge: Knowledge, shape_id: str) -> Knowledge:
+    return _resolution(knowledge, shape_id, None, "open")
+
+
+def _resolution(knowledge, shape_id, source, target):
     """Vary one shape in memory. Leave explicit bindings and the source data intact."""
     if shape_id not in knowledge.shapes:
         raise ValueError(f"Unknown shape {shape_id}")
 
     def resolve(shape):
-        if shape and shape.id == shape_id and shape.resolution is None:
-            return replace(shape, resolution="open")
+        if shape and shape.id == shape_id and shape.resolution == source:
+            return replace(shape, resolution=target)
         return shape
 
     return replace(
@@ -112,7 +121,7 @@ def main():
         for case in json.loads(path.read_text())
     ]
     reports = {
-        "baseline": evaluate(world, cases),
+        "baseline": evaluate(fixed_descriptions(world, args.shape), cases),
         "open": evaluate(open_descriptions(world, args.shape), cases),
     }
     for name, report in reports.items():

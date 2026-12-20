@@ -28,14 +28,18 @@ def ranking(weights, target):
     }
 
 
-def _answer(result, target):
+def _answer(engine, result, target):
     execution = result.execution
     weights = defaultdict(float)
     if execution and execution.query:
         for candidate in execution.candidates:
             # A set of simultaneous values is one candidate, not several chances.
-            weights[candidate.value] += candidate.weight
-    resolved = bool(execution and execution.query and execution.answer == target)
+            weights[engine.answer_label(candidate.value)] += candidate.weight
+    resolved = bool(
+        execution
+        and execution.query
+        and engine.answer_label(execution.answer) == target
+    )
     return {"kind": "answer", "matched": resolved, **ranking(weights, target)}
 
 
@@ -43,14 +47,18 @@ def _subjects(engine, turn):
     # Include committed writes as well as pending alternatives. Explicit
     # subject targets in this dataset are vocabulary IDs, not heap addresses.
     axis, value = turn["attribute"], turn["value"]
-    keys = {(s, axis) for s in engine.knowledge.concepts}
     weights = defaultdict(float)
-    # Each marginal needs only its own key, even when the snapshot of
-    # all subjects would be an exponential product of independent choices.
-    for key in keys:
-        for patch, support in engine.memory.snapshots({key}).items():
-            if value in members(dict(patch)[key]):
-                weights[key[0]] += support.weight
+    # Sum each label once per world, even if two of its instances match.
+    heap = engine.memory.heap
+    for label in engine.knowledge.concepts:
+        keys = {(s, axis) for s in (label, *heap.instances(label))}
+        for patch, support in engine.memory.snapshots(keys).items():
+            if any(
+                engine.answer_label(v) == value
+                for _, values in patch
+                for v in members(values)
+            ):
+                weights[label] += support.weight
     return ranking(weights, turn["subject"])
 
 
@@ -92,7 +100,7 @@ def _score(engine, turn, result):
     target = turn.get("answer_concept", turn.get("probe"))
     if target not in engine.knowledge.concepts:
         raise ValueError(f"Unknown target {target}")
-    row = _answer(result, target)
+    row = _answer(engine, result, target)
     if "probe" in turn:
         row["kind"] = "probe"
         del row["matched"]

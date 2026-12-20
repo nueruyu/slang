@@ -41,15 +41,33 @@ def test_assignment_direction_and_modifier_survive_projection():
 
     forward = project("cup at kitchen")
     reverse = project("kitchen at cup")
-    role = ("effect", "0", "assign", "location")
-    assert forward.at(0, *role, "target").coordinates == {"cup": 1}
-    assert reverse.at(0, *role, "value").coordinates == {"cup": 1}
-    assert forward.at(0, *role, "value").coordinates == {"kitchen": 1}
+    role = ("slot",)
+    assert forward.at(0, *role, "subject").coordinates == {"cup": 1}
+    assert reverse.at(0, *role, "location").coordinates == {"cup": 1}
+    assert forward.at(0, *role, "location").coordinates == {"kitchen": 1}
     assert forward != reverse
     assert meaning_affinity(world.space, forward, forward) == 1
     assert meaning_affinity(world.space, forward, reverse) < 1
     red = project("red cup at kitchen")
-    assert red.at(0, *role, "target", "attribute", "color_value").coordinates == {
+    assert red.at(0, *role, "subject", "attribute", "color_value").coordinates == {
         "red": 1
     }
     assert engine.memory.turn == 0
+
+
+def test_operations_with_identical_writes_retain_their_distinct_meanings():
+    world = load_knowledge("datasets/spatial-world")
+    engine = Engine(world)
+    position, move = (
+        next(r for r in engine.interpret(text) if r.viable)
+        for text in ("cup at kitchen", "cup move to kitchen")
+    )
+    from dataclasses import replace
+
+    (at,) = position.effects
+    (moved,) = move.effects
+    # The destination occurs at a different input position.
+    assert at == replace(moved, value=replace(moved.value, key=at.value.key))
+    assert position.meaning.at(0).coordinates == {"at": 1}
+    assert move.meaning.at(0).coordinates == {"move": 1}
+    assert meaning_affinity(world.space, position.meaning, move.meaning) < 1

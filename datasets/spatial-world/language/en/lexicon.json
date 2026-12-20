@@ -87,17 +87,20 @@
   "ball": [
     {
       "concept": "ball_sphere",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "ball_event",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "box": [
     {
       "concept": "box_object",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "box_action",
@@ -107,7 +110,8 @@
   "book": [
     {
       "concept": "book_object",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "book_reserve",
@@ -117,7 +121,8 @@
   "key": [
     {
       "concept": "key_lock",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "key_importance",
@@ -128,67 +133,80 @@
   "bat": [
     {
       "concept": "bat_animal",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "bat_equipment",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "crane": [
     {
       "concept": "crane_bird",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "crane_machine",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bass": [
     {
       "concept": "bass_fish",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "bass_instrument",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "mouse": [
     {
       "concept": "mouse_animal",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "mouse_device",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "seal": [
     {
       "concept": "seal_animal",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "seal_stamp",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "glass": [
     {
       "concept": "glass_vessel",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "glass_material",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "orange": [
     {
       "concept": "orange_fruit",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "orange_color",
@@ -197,13 +215,15 @@
     },
     {
       "concept": "orange_color",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "rose": [
     {
       "concept": "rose_flower",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "rose_color",
@@ -212,7 +232,8 @@
     },
     {
       "concept": "rose_color",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "gold": [
@@ -223,41 +244,49 @@
     },
     {
       "concept": "gold_metal",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "gold_color",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "plant": [
     {
       "concept": "plant_organism",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "factory",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bank": [
     {
       "concept": "bank_building",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "bank_riverside",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "bank_institution",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "park": [
     {
       "concept": "park_place",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "park_action",
@@ -268,11 +297,13 @@
   "light": [
     {
       "concept": "lamp",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "light_radiation",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     },
     {
       "concept": "light_weight",
@@ -375,343 +406,400 @@
   "child": [
     {
       "concept": "child",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "teacher": [
     {
       "concept": "teacher",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "alice": [
     {
       "concept": "alice",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bob": [
     {
       "concept": "bob",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "dog": [
     {
       "concept": "dog",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "cat": [
     {
       "concept": "cat",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "horse": [
     {
       "concept": "horse",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bird": [
     {
       "concept": "bird",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "fish": [
     {
       "concept": "fish",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bear": [
     {
       "concept": "bear",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "frog": [
     {
       "concept": "frog",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "rabbit": [
     {
       "concept": "rabbit",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "kid": [
     {
       "concept": "child",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "sphere": [
     {
       "concept": "ball_sphere",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "crate": [
     {
       "concept": "box_object",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "volume": [
     {
       "concept": "book_object",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "cup": [
     {
       "concept": "cup",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "rock": [
     {
       "concept": "rock",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "baseball-bat": [
     {
       "concept": "bat_equipment",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "hoist": [
     {
       "concept": "crane_machine",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bass-guitar": [
     {
       "concept": "bass_instrument",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "computer-mouse": [
     {
       "concept": "mouse_device",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "stamp": [
     {
       "concept": "seal_stamp",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "apple": [
     {
       "concept": "apple",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "phone": [
     {
       "concept": "phone",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "lamp": [
     {
       "concept": "lamp",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "drum": [
     {
       "concept": "drum",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "guitar": [
     {
       "concept": "guitar",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "hammer": [
     {
       "concept": "hammer",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bottle": [
     {
       "concept": "bottle",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "chair": [
     {
       "concept": "chair",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "table": [
     {
       "concept": "table",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "coin": [
     {
       "concept": "coin",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "notebook": [
     {
       "concept": "notebook",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "kitchen": [
     {
       "concept": "kitchen",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bedroom": [
     {
       "concept": "bedroom",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "garden": [
     {
       "concept": "garden",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "cave": [
     {
       "concept": "cave",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "stadium": [
     {
       "concept": "stadium",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "workshop": [
     {
       "concept": "workshop",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "river": [
     {
       "concept": "river",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "pond": [
     {
       "concept": "pond",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "office": [
     {
       "concept": "office",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "library": [
     {
       "concept": "library",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "harbor": [
     {
       "concept": "harbor",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "garage": [
     {
       "concept": "garage",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "field": [
     {
       "concept": "field",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "forest": [
     {
       "concept": "forest",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "wetland": [
     {
       "concept": "wetland",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "riverside": [
     {
       "concept": "bank_riverside",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "bank-building": [
     {
       "concept": "bank_building",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "factory": [
     {
       "concept": "factory",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "school": [
     {
       "concept": "school",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "studio": [
     {
       "concept": "studio",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "room": [
     {
       "concept": "room",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "a": [
     {
       "concept": "a",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "b": [
     {
       "concept": "b",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "red": [
@@ -722,7 +810,8 @@
     },
     {
       "concept": "red",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "blue": [
@@ -733,7 +822,8 @@
     },
     {
       "concept": "blue",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "green": [
@@ -744,7 +834,8 @@
     },
     {
       "concept": "green",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "yellow": [
@@ -755,7 +846,8 @@
     },
     {
       "concept": "yellow",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "black": [
@@ -766,7 +858,8 @@
     },
     {
       "concept": "black",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
     }
   ],
   "white": [
@@ -777,7 +870,39 @@
     },
     {
       "concept": "white",
-      "shape": "noun"
+      "shape": "noun",
+      "structure": "description"
+    }
+  ],
+  "it": [
+    {
+      "concept": "reference",
+      "shape": "noun",
+      "structure": "reference"
+    }
+  ],
+  "that": [
+    {
+      "concept": "reference",
+      "shape": "noun",
+      "structure": "reference"
+    },
+    {
+      "concept": "reference",
+      "shape": "determiner",
+      "structure": "qualify"
+    }
+  ],
+  "this": [
+    {
+      "concept": "reference",
+      "shape": "noun",
+      "structure": "reference"
+    },
+    {
+      "concept": "reference",
+      "shape": "determiner",
+      "structure": "qualify"
     }
   ]
 }

@@ -198,5 +198,19 @@
         }
       }
     }
+  },
+  "description": {
+    "slots": {},
+    "resolution": "open"
+  },
+  "reference": {
+    "slots": {},
+    "resolution": "refer"
+  },
+  "qualify": {
+    "slots": {
+      "target": {}
+    },
+    "resolution": "refer"
   }
 }

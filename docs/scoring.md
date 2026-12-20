@@ -11,18 +11,16 @@ positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
 Arithmetic addition and subtraction clamp each coordinate to [0, 1].
 
-For two projections, omit redundant ancestors and treat missing
-coordinates as zero. With specificity weights `w`, affinity is
-`2 * sum(w * min(x, y)) / sum(w * (x + y))`, or zero for zero mass.
-Shared specificity averages the weights of shared axes using their
-combined activation. This discounts agreement on broad categories.
+Within one role, match axes by identity across abstraction depths.
+Missing coordinates have zero strength. For specificity weights `w`,
+affinity is `2 * sum(w * min(x, y)) / sum(w * (x + y))`, or zero
+for zero mass.
 
-- For explicit slot weights, compare attribute values on each requested
-  axis when both are available. Otherwise pool the corresponding branch
-  levels by shared specificity. The slot weight sets importance.
+- An explicit slot axis compares available attribute values first.
+  Otherwise compare inherited features under that axis, including
+  the axis itself. The slot weight sets importance.
 - Without explicit weights, a source with properties selects its own axes.
-  Otherwise average affinity times shared specificity across corresponding
-  nonempty levels.
+  Otherwise compare the source meaning with the compiled operand meaning.
 - A missing comparison supplies no evidence. An explicit origin comparison
   adds one log unit for agreement or subtracts one for disagreement,
   scaled by confidence. Unknown origins contribute zero.
@@ -81,7 +79,7 @@ paths accumulates their mass. The rendered response
 still requires agreement. No confidence cutoff is implied.
 The CLI exposes candidate and pending weights with `--trace`.
 
-## Recursive projection experiment
+## Compiled meaning
 
 `Formation.meaning(space)` projects a complete reading without committing
 any edits. Each level maps a role path to a sparse, unweighted vector.
@@ -90,23 +88,25 @@ at higher resolutions. Inherited attribute values and local modifications
 occupy separate paths. Explicit removals stay distinct from missing values.
 The low-level `Composition.vector` returns just the direct labels.
 
-For statements, use the compiled operation to distinguish target and value.
+The compiler retains each operation concept and nests arguments under slot names.
 For example, reversing the operands of a location assignment exchanges
 their roles. The original formation retains the complete slot structure.
 A projection describes the operation before memory resolution.
 
 A structure can combine required slots with nested formulas such as
-`["subtract", "a", ["and", "a", "b"]]`. At each depth and path, AND
+`["subtract", "a", ["and", "a", "b"]]`. Within each role path, AND
 takes the minimum and arithmetic saturates to [0, 1]. Missing coordinates
-are zero. Nested operations never re-project a combined vector. The
-separate `intersection` helper summarizes two flat input vectors and
-can align unequal depths by axis. This summary is not a formula operand.
+are zero. Nested operations never re-project a combined vector. Depth counts hops from a particular input. Match the same inherited
+axis even at unequal depths. For example, cup AND container retains
+container. Repeated paths to an axis contribute their mean at the
+shortest depth. The flat vector helper uses the same operation.
 
 Only comparison weights these results. `meaning_affinity` computes twice
 the mass of the intersection divided by the total mass of both operands.
 Mass uses the specificity of each axis, averaging repeated appearances
-of the same axis in the same role across depths. This diagnostic does
-not change the dialogue ranking policy.
+of the same axis in the same role across depths. Slot scoring uses the compiled operand meaning,
+restricted to the requested branch when the slot declares one.
+Explicit attribute comparisons remain confined to their value axes.
 
 Try the [fixture](../examples/composition/knowledge.json).
 

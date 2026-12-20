@@ -11,8 +11,8 @@ def test_project_only_after_agreement_and_keep_exact_metric_independent():
             "turns": [
                 {"text": "cup at kitchen"},
                 {"text": "cup where?", "answer_concept": "kitchen"},
-                {"text": "ball at kitchen"},
-                {"text": "it where?", "answer_concept": "kitchen"},
+                {"text": "cup at kitchen"},
+                {"text": "cup where?", "answer_concept": "kitchen"},
             ],
         }
     ]
@@ -24,8 +24,8 @@ def test_project_only_after_agreement_and_keep_exact_metric_independent():
     engine = Engine(expanded)
     engine.interact("cup at kitchen")
     assert engine.interact("cup where?").output == "kitchen"
-    engine.interact("ball at kitchen")
-    assert engine.interact("it where?").output == "unknown"
+    engine.interact("cup at kitchen")
+    assert engine.interact("cup where?").output == "unknown"
 
 
 def test_unanswered_world_prevents_label_consensus():
@@ -44,3 +44,16 @@ def test_unanswered_world_prevents_label_consensus():
     assert not row["label_consensus"]
     assert row["weight"] == 0.5
     assert row["tied"]
+
+
+def test_unrestricted_reference_includes_unlocated_operands():
+    world = load_knowledge("datasets/spatial-world")
+    engine = Engine(world)
+    engine.interact("cup at kitchen")
+    engine.interact("ball is red")
+    result = engine.interact("it where?")
+    assert result.output == "unknown"
+    assert {engine.answer_label(c.value) for c in result.execution.candidates} == {
+        None,
+        "kitchen",
+    }

@@ -1,11 +1,12 @@
 import pytest
+from evals.references import fixed_descriptions
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
 
 
 @pytest.fixture
 def engine():
-    return Engine(load_knowledge("datasets/spatial-world"))
+    return Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
 
 
 def test_expression_alone_does_not_write_or_retain_a_subject(engine):

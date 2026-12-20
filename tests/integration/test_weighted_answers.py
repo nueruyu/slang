@@ -2,6 +2,7 @@ from dataclasses import replace
 from math import exp, log
 
 import pytest
+from evals.references import fixed_descriptions
 from slang_core.semantic import SemanticSpace
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
@@ -11,7 +12,7 @@ from slang_language.language import LexicalSense, Lexicon
 def world():
     # Specify both evidence and distractors in the fixture. Numeric
     # invariants must not depend on learned or edited world associations.
-    knowledge = load_knowledge("datasets/spatial-world")
+    knowledge = fixed_descriptions(load_knowledge("datasets/spatial-world"))
     concepts = dict(knowledge.concepts)
     for left, right, axis in (
         ("mouse_device", "office", "context_office"),

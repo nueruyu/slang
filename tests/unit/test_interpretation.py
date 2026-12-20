@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 import pytest
+from evals.references import fixed_descriptions
 from slang_core.inference import Effect, execute, interpret
 from slang_core.memory import ConceptHeap, new_memory
 from slang_core.semantic import SemanticSpace, SemanticVector
@@ -9,7 +10,7 @@ from slang_language import Engine, load_knowledge
 
 @pytest.fixture(scope="module")
 def engine():
-    return Engine(load_knowledge("datasets/spatial-world"))
+    return Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
 
 
 def modified_space(engine, changes):

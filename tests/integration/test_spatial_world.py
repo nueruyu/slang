@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from evals.references import fixed_descriptions
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
@@ -64,7 +65,9 @@ def test_relation_evidence_survives_both_observation_orders(
     question: str,
     answer: str,
 ) -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     observations = ["fish belongs in pond", "fish at river"]
     for text in observations if typical_first else reversed(observations):
         assert engine.interact(text).output is None
@@ -105,7 +108,13 @@ def test_determiner_preserves_the_destination_and_all_ambiguous_readings():
     bare.interact("coin at bank")
     result = explicit.interact("coin at the bank")
     assert result.execution.published and result.execution.unresolved
-    assert explicit.memory.branches == bare.memory.branches
+
+    def distribution(session):
+        answers = session.interact("coin where?").execution.candidates
+        return {session.answer_label(c.value): c.weight for c in answers}
+
+    assert distribution(explicit) == pytest.approx(distribution(bare))
+    assert len(distribution(bare)) == 2
 
 
 def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
@@ -202,7 +211,9 @@ def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
     ],
 )
 def test_order_controls_current_location(history: tuple[str, ...], answer: str) -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     for observation in history:
         result = engine.interact(observation)
         if result.output is not None or result.termination != "end":
@@ -229,7 +240,9 @@ def test_unknown_token_cannot_change_an_existing_value(subject):
 
 
 def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     engine.interact("kitchen at garden")
     result = engine.interact("ball move to kitchen")
     assert result.execution.committed == {(("ball_sphere", "location"), "kitchen")}
@@ -239,3 +252,38 @@ def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
     assert engine.interact("ball move to red").output == "unknown"
     assert engine.interact("ball where?").output == "kitchen"
     assert engine.interact("kitchen where?").output == "garden"
+
+
+def test_open_nouns_keep_both_locations_and_the_unknown_identity():
+    world = load_knowledge(_ROOT / "datasets/spatial-world")
+    engine = Engine(world)
+    engine.interact("cup at kitchen")
+    update = engine.interact("red cup at garden")
+    assert update.execution.unresolved
+    answer = engine.interact("cup where?")
+    assert answer.output == "unknown"
+    assert {
+        engine.answer_label(c.value): c.weight for c in answer.execution.candidates
+    } == pytest.approx({"kitchen": 0.25, "garden": 0.75})
+
+
+@pytest.mark.parametrize("word", ["it", "this", "that"])
+def test_standard_vocabulary_substitutes_an_existing_referent(word):
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("cup is red")
+    engine.interact(f"{word} at garden")
+    assert engine.interact("that red cup where?").output == "garden"
+    assert len(engine.memory.heap.instances("cup")) == 1
+
+
+def test_destination_can_itself_be_an_existing_or_new_individual():
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("kitchen at garden")
+    engine.interact("cup at kitchen")
+    result = engine.interact("cup where?")
+    assert result.output == "unknown"
+    candidates = result.execution.candidates
+    assert len(candidates) == 2
+    assert {engine.answer_label(c.value) for c in candidates} == {"kitchen"}
+    assert {c.weight for c in candidates} == {0.5}
+    assert engine.interact("kitchen where?").output == "unknown"

@@ -1,4 +1,5 @@
 import pytest
+from evals.references import fixed_descriptions
 from slang_core.inference import Effect
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
@@ -6,7 +7,7 @@ from slang_language import Engine, load_knowledge
 
 @pytest.fixture(scope="module")
 def engine():
-    return Engine(load_knowledge("datasets/spatial-world"))
+    return Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
 
 
 RED = Composition(frozenset({"cup"})).modified("color_value", "red")

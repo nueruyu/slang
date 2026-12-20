@@ -1,4 +1,5 @@
 import pytest
+from evals.references import fixed_descriptions
 from slang_core.inference import Effect
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
@@ -6,7 +7,7 @@ from slang_language import Engine, load_knowledge
 
 @pytest.fixture(scope="module")
 def engine():
-    return Engine(load_knowledge("datasets/spatial-world"))
+    return Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
 
 
 @pytest.mark.parametrize(
@@ -67,7 +68,7 @@ def test_semantic_labels_do_not_reject_grammatical_readings(engine, text):
 
 
 def test_removing_the_last_member_leaves_no_value():
-    engine = Engine(load_knowledge("datasets/spatial-world"))
+    engine = Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
     engine.interact("cup is red")
     engine.interact("cup is not red")
     heap = engine.memory.heap
@@ -78,7 +79,7 @@ def test_removing_the_last_member_leaves_no_value():
 
 
 def test_consensus_is_committed_without_crossing_alternatives():
-    engine = Engine(load_knowledge("datasets/spatial-world"))
+    engine = Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
     result = engine.interact("red cup at bank")
     state = engine.memory
     assert result.execution.unresolved
@@ -98,7 +99,7 @@ def test_consensus_is_committed_without_crossing_alternatives():
 
 
 def test_a_question_cannot_execute_its_modifiers():
-    engine = Engine(load_knowledge("datasets/spatial-world"))
+    engine = Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
     engine.interact("cup is blue")
     engine.interact("red cup where?")
     assert engine.interact("cup what-color?").output == "blue"
@@ -110,7 +111,7 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     from slang_core.relational import Operation, ResultKind
     from slang_core.semantic import Concept, SemanticSpace, SemanticVector
 
-    base = load_knowledge("datasets/spatial-world")
+    base = fixed_descriptions(load_knowledge("datasets/spatial-world"))
     concepts = dict(base.concepts)
     concepts["red"] = Concept(
         "red", SemanticVector({"color_value": 0.3}), attributes={"color_value": {"red"}}
@@ -139,7 +140,7 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
 
 @pytest.mark.parametrize("first", ["cave", "stadium"])
 def test_relation_comparison_works_in_either_order(first):
-    engine = Engine(load_knowledge("datasets/spatial-world"))
+    engine = Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
     second = "cave" if first == "stadium" else "stadium"
     state = engine.memory
     for place in (first, second):
@@ -168,7 +169,7 @@ def test_relation_comparison_works_in_either_order(first):
 
 
 def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dialogue():
-    knowledge = load_knowledge("datasets/spatial-world")
+    knowledge = fixed_descriptions(load_knowledge("datasets/spatial-world"))
     engine = Engine(knowledge)
     engine.interact("cup at garden")
     assert Engine(knowledge).interact("cup where?").output == "unknown"
@@ -209,7 +210,7 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
         if mapping:
             rule["transforms"] = mapping
         operations.write_text(json.dumps(rules))
-        engine = Engine(load_knowledge(directory))
+        engine = Engine(fixed_descriptions(load_knowledge(directory)))
         engine.interact("cup is red")
         engine.interact("cup is blue")
         heap = engine.memory.heap
@@ -230,14 +231,14 @@ def test_remapping_is_checked_at_each_nested_scope(tmp_path):
         "remove": "remove",
     }
     path.write_text(json.dumps(rules))
-    engine = Engine(load_knowledge(directory))
+    engine = Engine(fixed_descriptions(load_knowledge(directory)))
     engine.interact("cup is red")
     engine.interact("cup is not not red")
     assert engine.interact("cup what-color?").output == "unknown"
 
     del rules["exclude"]["slots"]["predicate"]["effect"]["transforms"]["remove"]
     path.write_text(json.dumps(rules))
-    engine = Engine(load_knowledge(directory))
+    engine = Engine(fixed_descriptions(load_knowledge(directory)))
     engine.interact("cup is red")
     assert engine.interact("cup is not not red").termination == "abstained"
     assert engine.interact("cup what-color?").output == "red"
@@ -268,7 +269,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
         {"concept": "prism", "shape": "adjective", "structure": "modify"}
     ]
     path.write_text(json.dumps(entries))
-    engine = Engine(load_knowledge(world))
+    engine = Engine(fixed_descriptions(load_knowledge(world)))
     expected = {
         ("color_value", "red"),
         ("color_value", "blue"),

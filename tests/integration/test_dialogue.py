@@ -1,10 +1,11 @@
 import pytest
+from evals.references import fixed_descriptions
 from slang_language import Engine, load_knowledge
 
 
 @pytest.fixture
 def engine():
-    return Engine(load_knowledge("datasets/spatial-world"))
+    return Engine(fixed_descriptions(load_knowledge("datasets/spatial-world")))
 
 
 @pytest.mark.parametrize(

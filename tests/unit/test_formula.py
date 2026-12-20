@@ -101,3 +101,17 @@ def test_specificity_changes_only_comparison_even_for_zero_weight():
     high, high_score = compare(1)
     assert low == high
     assert low_score == 0 < high_score == pytest.approx(2 / 3)
+
+
+def test_alignment_uses_shared_ancestor_regardless_of_hop_count():
+    from slang_core.scoring import Comparison, meaning_affinity
+    from slang_core.semantic import TurnProjections
+
+    space = SemanticSpace([Concept("cup", {"container"}), Concept("container")])
+    cup, container = (Meaning.from_term(space, key) for key in ("cup", "container"))
+    for a, b in ((cup, container), (container, cup)):
+        assert a.combine(b, "and") == container
+        assert 0 < meaning_affinity(space, a, b) < 1
+    assert cup.combine(container, "subtract").levels == (cup.levels[0],)
+    (score,) = Comparison.connection(TurnProjections(space), "cup", "container")
+    assert score.affinity == meaning_affinity(space, cup, container)

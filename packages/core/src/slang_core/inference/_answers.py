@@ -25,10 +25,10 @@ class AnswerCandidate:
 
 
 def answer_candidates(
-    state: Memory, weighted_requests: list[tuple[list[_Request], float]]
+    state: Memory, weighted_requests: list[tuple[list[_Request], float, bool]]
 ) -> tuple[AnswerCandidate, ...]:
     keys = set()
-    for requests, _ in weighted_requests:
+    for requests, _, _ in weighted_requests:
         for key, filters in requests:
             keys.add(key)
             keys.update(k for k, _ in filters)
@@ -41,12 +41,12 @@ def answer_candidates(
         history = support.log_weight + adjustment
         local = dict(patch)
         matches = defaultdict(list)
-        for requests, log_prior in weighted_requests:
+        for requests, log_prior, reference in weighted_requests:
             values = []
             for key, filters in requests:
                 if state.heap.matches_all(filters, local):
                     value = state.heap.read(*key, local)
-                    if value is not None:
+                    if reference or value is not None:
                         values.append((value, context[key[0]]))
             for value, gain in values:
                 matches[value].append(log_prior - log(len(values)) + gain)

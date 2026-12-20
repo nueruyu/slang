@@ -87,9 +87,12 @@ class Formation:
 
     def meaning(self, space: SemanticSpace) -> Meaning:
         """Project the bound operations without publishing any memory updates."""
-        from ._projection import project
+        from ._operations import interpret
 
-        return project(self, space)
+        meaning = interpret(self, space).meaning
+        if meaning is None:
+            raise ValueError("Cannot project conflicting operations")
+        return meaning
 
     def bind(self, index: int, child: Formation) -> Formation | None:
         if self.arguments[index] is not None:

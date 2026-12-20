@@ -41,9 +41,9 @@ and execution errors still fail the job.
   publication of alternatives, `reject` requires abstention or an unknown
   input without publication, and `unknown` checks an unresolved answer to
   a recognized question. A specified `answer_concept` tests the agreed
-  value before rendering. Retired color syntax is excluded.
+  address by its single direct label before rendering. Retired color syntax is excluded.
 - `reports/inference.json` separates these outcomes from rank. Query scores
-  aggregate mass by answer value, including unanswered mass as a competitor.
+  aggregate mass by answer label, including unanswered mass as a competitor.
   For a subject target, marginalize the current fact across branches for each
   vocabulary subject. Multiple simultaneous facts can have support.
   Rank is one plus the number of strictly stronger candidates. Missing targets
@@ -111,10 +111,11 @@ uv run python -m evals.references --split development --report reports/dev-refer
 uv run python -m evals.references --split challenge --report reports/challenge-references.json
 ```
 
-Replay the same cases twice. The second run assigns open resolution to
-unmarked uses of one shape (`--shape noun` by default), including operands.
-Explicit policies are preserved. This is an ablation, not a change to the
-primary dataset. Only turns with `answer_concept` contribute to this report.
+Replay the same cases twice. The spatial world uses open nouns by default,
+including operands. The fixed control disables introduction for this shape
+(`--shape noun` by default). The open run also enables introduction for
+unmarked uses. Both keep explicit references. Tests that require a fixed
+subject or inspect vocabulary addresses use the fixed control explicitly. Only turns with `answer_concept` contribute to this report.
 
 - `exact_id` retains the original vocabulary-ID check.
 - `agreed_address_with_label` requires a single resolved answer with the

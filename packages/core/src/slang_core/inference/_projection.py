@@ -1,54 +1,42 @@
-"""Project semantic operations, including the roles of their operands."""
+"""Compose bound operations independently of their memory effects."""
 
-from slang_core.relational import Formula
+from slang_core.relational import Formula, ResultKind
 from slang_core.semantic import Composition, Meaning, SemanticSpace
 
-from ._operations import interpret
 from .slots import Formation
 
 
-def project(tree: Formation, space: SemanticSpace) -> Meaning:
-    if not tree.complete:
-        raise ValueError("Cannot project an incomplete formation")
+def project(
+    tree: Formation,
+    space: SemanticSpace,
+    term: Composition,
+    children: dict[Formation, Meaning],
+) -> Meaning:
     if tree.shape.formula is not None:
-        arguments = {
-            i: project(child, space)
-            for i, child in enumerate(tree.arguments)
-            if child is not None
-        }
 
-        def evaluate(term: Formula | int) -> Meaning:
-            if isinstance(term, int):
-                return arguments[term]
-            return evaluate(term.left).combine(evaluate(term.right), term.operation)
+        def evaluate(part: Formula | int) -> Meaning:
+            if isinstance(part, int):
+                return children[tree.arguments[part]]
+            return evaluate(part.left).combine(evaluate(part.right), part.operation)
 
         return evaluate(tree.shape.formula)
 
-    reading = interpret(tree, space)
-    if not reading.viable:
-        raise ValueError("Cannot project conflicting effects")
-    if reading.effects:
-        result = Meaning(())
-        for category, edges in (
-            ("effect", reading.effects),
-            ("expect", reading.expectations),
-        ):
-            for index, edge in enumerate(edges):
-                prefix = (category, str(index), edge.kind, edge.attribute)
-                for role, term in (("target", edge.target), ("value", edge.value)):
-                    if term is not None:
-                        part = Meaning.from_term(space, term).under(*prefix, role)
-                        result = result.combine(part, "add")
-        return result
-    if isinstance(reading.expression, Composition) and (
-        reading.expression.changes or not tree.arguments
+    if not tree.shape.operations and isinstance(tree.shape.result, int):
+        target = tree.arguments[tree.shape.result]
+        if target is not None:
+            return children[target]
+
+    if not tree.arguments or (
+        term.changes
+        and tree.shape.operations
+        and all(op.result_kind is ResultKind.EXPRESSION for op in tree.shape.operations)
     ):
-        return Meaning.from_term(space, reading.expression)
+        return Meaning.from_term(space, term)
 
     result = Meaning.from_term(space, tree.source.concept.id)
     for index, child in enumerate(tree.arguments):
         if child is not None:
             slot = tree.shape.slots[index]
-            part = project(child, space).under("slot", slot.name or str(index))
+            part = children[child].under("slot", slot.name or str(index))
             result = result.combine(part, "add")
     return result
