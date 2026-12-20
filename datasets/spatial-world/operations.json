@@ -5,7 +5,8 @@
     "target": 0,
     "attribute": "location",
     "operand": 1,
-    "role": "destination"
+    "role": "destination",
+    "clear_on_missing": true
   },
   "source": {
     "result_kind": "role",
@@ -36,7 +37,8 @@
     "target": 1,
     "attribute": "location",
     "operand": 2,
-    "role": "destination"
+    "role": "destination",
+    "clear_on_missing": true
   },
   "typical": {
     "result_kind": "statement",
@@ -59,6 +61,7 @@
   "exclude": {
     "result_kind": "expression",
     "predicate": 0,
+    "involutive": true,
     "transforms": {
       "include": "remove",
       "assign": "remove",

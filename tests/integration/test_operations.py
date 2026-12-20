@@ -219,6 +219,7 @@ def test_remapping_is_checked_at_each_nested_scope(tmp_path):
     shutil.copytree("datasets/spatial-world", directory)
     path = directory / "operations.json"
     rules = json.loads(path.read_text())
+    rules["exclude"].pop("involutive")
     rules["exclude"]["transforms"] = {"include": "remove", "remove": "remove"}
     path.write_text(json.dumps(rules))
     engine = Engine(load_knowledge(directory))

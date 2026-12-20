@@ -83,3 +83,33 @@ def test_color_nouns_do_not_resolve_a_symmetric_copula_by_word_order(engine):
     assert result.execution.unresolved
     assert not result.execution.committed
     assert len(engine.memory.state(engine.knowledge).pending[0]) == 2
+
+
+@pytest.mark.parametrize("depth", [2, 4])
+def test_repeated_involution_restores_replacement_and_its_checks(engine, depth):
+    engine.interact("dog at garden")
+    prefix = "is " + "not " * depth + "at "
+    for subject, value in [("dog", "red"), ("blue", "kitchen")]:
+        result = engine.interact(subject + " " + prefix + value)
+        assert result.execution.unresolved and not result.execution.committed
+    assert engine.interact("dog where?").output == "garden"
+    assert engine.interact("blue where?").output == "unknown"
+    result = engine.interact("dog " + prefix + "kitchen")
+    assert result.execution.committed == {(("dog", "location"), "kitchen")}
+    assert engine.interact("dog where?").output == "kitchen"
+
+
+def test_removed_local_member_cannot_supply_an_axis_from_its_construction(engine):
+    engine.interact("red cup at garden")
+    heap = engine.memory.state(engine.knowledge).heap
+    (subject,) = heap.instances("cup")
+    assert heap.has_attribute(subject, "color_value")
+    engine.interact("red cup is not red")
+    assert not heap.has_attribute(subject, "color_value")
+    assert heap.read(subject, "location") == "garden"
+
+
+def test_restored_assignment_cannot_be_used_as_a_set_modifier(engine):
+    (reading,) = engine.interpret("not not at kitchen dog")
+    assert not reading.viable
+    assert reading.expression is None

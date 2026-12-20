@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TypeAlias
 
-from ._heap import Attribute, ConceptHeap, Values, members
+from ._heap import Address, Attribute, ConceptHeap, Values, members
 
 Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 
@@ -80,6 +80,7 @@ class _Pending:
         changes,
         overwritten: set[Attribute],
         new: Alternatives | None,
+        subjects: set[Address] | None,
     ):
         edits = {}
         for i in self._ids(overwritten):
@@ -103,7 +104,7 @@ class _Pending:
                 r for r in _refs(self._groups.get(i, {})) if isinstance(r, int)
             )
         roots = self._roots + delta if delta else self._roots
-        heap.commit(changes, roots)
+        heap.commit(changes, roots, subjects=subjects)
         self._roots = roots
         for i, group in edits.items():
             for key in _keys(self._groups.get(i, {})):

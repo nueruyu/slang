@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping
 
 from ._conditions import Conditions, _resolve_filtered
-from ._heap import Attribute, ConceptHeap, Values, members, pack
+from ._heap import Address, Attribute, ConceptHeap, Values, members, pack
 from ._pending import Alternatives, Evidence, Patch, _group, _Pending
 
 
@@ -35,7 +35,10 @@ class State:
         return self.publish_branches(zip(patches, support, strict=True))
 
     def publish_branches(
-        self, branches: Iterable[tuple[Patch, Iterable[Evidence]]]
+        self,
+        branches: Iterable[tuple[Patch, Iterable[Evidence]]],
+        *,
+        subjects: set[Address] | None = None,
     ) -> Patch:
         options = _group(branches)
         if not options:
@@ -52,7 +55,7 @@ class State:
             if len(options) > 1
             else None
         )
-        self._pending.commit(self.heap, changes, overwritten, new)
+        self._pending.commit(self.heap, changes, overwritten, new, subjects)
         return frozenset(changes.items())
 
     def snapshots(

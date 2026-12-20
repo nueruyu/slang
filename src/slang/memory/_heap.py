@@ -58,8 +58,13 @@ class ConceptHeap:
         values = self._edges.get(subject, {}).get(attribute)
         return pack(values) if values else values
 
-    def has_attribute(self, subject: Address, attribute: Address) -> bool:
-        """An empty declaration still supplies an axis. Never follow its values."""
+    def _bindings(
+        self,
+        subject: Address,
+        attribute: Address,
+        overrides: Mapping[Attribute, Values] | None,
+    ) -> Iterator[frozenset[Address]]:
+        """Yield present bindings, including empty declarations, through labels."""
         pending = [subject]
         seen = set()
         while pending:
@@ -67,19 +72,26 @@ class ConceptHeap:
             if source in seen:
                 continue
             seen.add(source)
-            if attribute in self._edges.get(source, {}):
-                return True
+            key = source, attribute
+            local = (
+                overrides[key] if overrides and key in overrides else self.local(*key)
+            )
+            if local is not None:
+                yield members(local)
+                continue
             if isinstance(source, str):
-                if attribute in self._static[source].attributes:
-                    return True
-            elif source in self._origins:
-                if any(
-                    p.axis == attribute and p.action == "include"
-                    for p in self._origins[source].changes
-                ):
-                    return True
+                declared = self._static[source].attributes
+                if attribute in declared:
+                    yield declared[attribute]
             pending.extend(self.labels(source))
-        return False
+
+    def has_attribute(
+        self,
+        subject: Address,
+        attribute: Address,
+        overrides: Mapping[Attribute, Values] | None = None,
+    ) -> bool:
+        return next(self._bindings(subject, attribute, overrides), None) is not None
 
     def read(
         self,
@@ -87,26 +99,11 @@ class ConceptHeap:
         attribute: Address,
         overrides: Mapping[Attribute, Values] | None = None,
     ) -> Values:
-        """An operator's result replaces the input it evaluated on this subject."""
-        seen = set()
-        pending = [subject]
-        values = set()
-        while pending:
-            source = pending.pop()
-            if source in seen:
-                continue
-            seen.add(source)
-            key = (source, attribute)
-            local = (
-                overrides[key] if overrides and key in overrides else self.local(*key)
-            )
-            if local is not None:
-                values.update(members(local))
-                continue
-            if isinstance(source, str):
-                values.update(self._static[source].attributes.get(attribute, ()))
-            pending.extend(self.labels(source))
-        return pack(values)
+        return pack(
+            value
+            for binding in self._bindings(subject, attribute, overrides)
+            for value in binding
+        )
 
     def is_temporary(self, address: Address) -> bool:
         return self._temporary is not None and address in self._temporary
@@ -187,7 +184,11 @@ class ConceptHeap:
             self._temporary = None
 
     def commit(
-        self, changes: Mapping[Attribute, Values], roots: Iterable[Address] = ()
+        self,
+        changes: Mapping[Attribute, Values],
+        roots: Iterable[Address] = (),
+        *,
+        subjects: set[Address] | None = None,
     ) -> None:
         """Validate a whole patch before publication. None removes a binding."""
         roots = tuple(roots)
@@ -231,10 +232,10 @@ class ConceptHeap:
             # A statement about a compound publishes that subject. Derived
             # values and temporary expressions do not own their lifetime.
             if subject in self._origins:
-                if edges:
-                    self._subjects.add(subject)
-                else:
+                if not edges:
                     self._subjects.discard(subject)
+                elif subjects is None or subject in subjects:
+                    self._subjects.add(subject)
                 dirty = True
         if dirty and self._dynamic:
             self._collect()

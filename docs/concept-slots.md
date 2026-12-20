@@ -98,8 +98,11 @@ argument bindings. The chart retains their partitions on one formation.
 A trace triple gives the zero-based start, split and exclusive end of
 a shared span. Different argument bindings remain separate readings.
 The spatial dictionary maps inclusion and assignment to removal, and
-removal to inclusion. Changing this map changes both bound and unbound
-expressions. The interpreter does not count occurrences of a word.
+removal to inclusion. With `"involutive": true`, applying the same
+transformation twice restores the original action. A second negation
+of an assignment therefore restores replacement and both endpoint
+checks. The input to the transformation lives only during expression
+evaluation. Ordinary maps still apply independently at every level.
 
 Color words have a noun sense with an initial color attribute in addition
 to the modifier sense. Each prior for a color sense is split evenly
@@ -124,7 +127,10 @@ source through inheritance.
 A reference assignment checks the final attribute on both the bound
 subject and the referenced concept before comparing eligible readings.
 An empty declaration such as `"attributes": {"location": []}` suffices.
-Declarations on labels, construction members and local bindings count.
+Declarations on labels and current local bindings count. A new compound
+is initialized before the check on either side. Its original construction
+identifies it on future turns but does not supply a deleted attribute.
+A compound used only as a reference expires with its last reference.
 The assigned value is the address of the referenced concept. Its own
 attribute value is never copied. A clear has only a subject to check.
 The diagnostic tree retains the grammatical readings even when none can
@@ -138,8 +144,11 @@ sense as the value by default. An explicit operand selects a child.
 A requested role selects a bound value from the specified operand.
 A binding in another slot cannot supply it. Conflicting writes to one
 attribute invalidate that interpretation, regardless of traversal order.
-Edits of distinct set members commute. An absent
-destination clears the current value when the change itself is complete.
+Edits of distinct set members commute. An assignment can explicitly set
+`"clear_on_missing": true` to make a missing operand clear the current
+value, including an inherited one. This is how movement without a
+destination makes the current position unknown. Other assignments
+require an operand when a role or operand slot is specified.
 Redirection changes the attribute of the nested operation. An absent
 nested effect invalidates the reading.
 

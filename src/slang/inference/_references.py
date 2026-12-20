@@ -63,22 +63,24 @@ def bind_writes(
     """Allocate only terms participating in writes. Initialize each new subject once."""
     bound = []
     initial = set()
+
+    def materialize(term: Address | Composition) -> Address:
+        address = heap.materialize(term)
+        if isinstance(term, Composition) and heap.is_temporary(address):
+            initial.update(
+                Effect(p.action, address, p.axis, p.value) for p in term.changes
+            )
+        return address
+
     for effect in effects:
         target = effect.target
-        if isinstance(target, Composition):
-            address = heap.compose(target)
-            if heap.is_temporary(address):
-                initial.update(
-                    Effect(p.action, address, p.axis, p.value) for p in target.changes
-                )
-            target = address
-        elif isinstance(target, str):
+        if isinstance(target, str):
             target = bare[target]
             if target is None:
                 return None
-        value = effect.value
-        if value is not None:
-            value = heap.materialize(value)
+        else:
+            target = materialize(target)
+        value = materialize(effect.value) if effect.value is not None else None
         bound.append(
             replace(effect, target=target, value=value)
             if target != effect.target or value != effect.value
