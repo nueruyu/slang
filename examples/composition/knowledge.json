@@ -1,0 +1,48 @@
+{
+  "concepts": {
+    "color": {"labels": []},
+    "red": {"labels": ["color"]},
+    "blue": {"labels": ["color"]},
+    "container": {"labels": []},
+    "cup": {"labels": ["container"]},
+    "box": {"labels": ["container"]},
+    "common": {"labels": []},
+    "contrast": {"labels": []},
+    "unknown": {"labels": []}
+  },
+  "shapes": {
+    "value": {},
+    "object": {"parent": "value"},
+    "modifier": {
+      "result": "target",
+      "slots": {"target": {"shape": "object", "relation": "after"}}
+    },
+    "binary": {
+      "result": "value",
+      "slots": {
+        "a": {"shape": "value", "relation": "before"},
+        "b": {"shape": "value", "relation": "after"}
+      }
+    }
+  },
+  "structures": {
+    "common": {
+      "slots": {"a": {}, "b": {}},
+      "formula": ["and", "a", "b"]
+    },
+    "contrast": {
+      "slots": {"a": {}, "b": {}},
+      "formula": ["add", ["subtract", "a", ["and", "a", "b"]], ["subtract", "b", ["and", "a", "b"]]]
+    }
+  },
+  "lexicon": {
+    "red": [{"concept": "red", "shape": "modifier"}],
+    "blue": [{"concept": "blue", "shape": "modifier"}],
+    "cup": [{"concept": "cup", "shape": "object"}],
+    "box": [{"concept": "box", "shape": "object"}],
+    "common": [{"concept": "common", "shape": "binary", "structure": "common"}],
+    "contrast": [{"concept": "contrast", "shape": "binary", "structure": "contrast"}],
+    "unknown": [{"concept": "unknown"}]
+  },
+  "unknown_response": "unknown"
+}

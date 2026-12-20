@@ -80,3 +80,37 @@ weights, splitting among matching subjects. The same answer in separate
 paths accumulates their mass. The rendered response
 still requires agreement. No confidence cutoff is implied.
 The CLI exposes candidate and pending weights with `--trace`.
+
+## Recursive projection experiment
+
+`Formation.meaning(space)` projects a complete tree without executing its
+effects. The default adds the source and child coordinates with saturation.
+The tree retains roles, order and original operands even when different
+trees project to the same vector. A structure can supply a binary
+`formula` over required slot names, for example
+`["subtract", "a", ["and", "a", "b"]]`. Formulas can nest. Subtraction
+removes activation and never asserts a negative fact.
+
+For `and`, intersect each shared coordinate by minimum at corresponding
+levels, average repeated matches and multiply by the axis specificity once.
+When a shared axis occurs only at unequal depths, compare its two mean
+activations so a projected category can still match an instance. This
+weighted operation can attenuate repeated intersections. It is not a
+Boolean conjunction or a proof of identity.
+
+Try the [fixture](../examples/composition/knowledge.json) with the following code.
+
+```python
+from slang_language import Engine, load_knowledge
+
+knowledge = load_knowledge("examples/composition/knowledge.json")
+engine = Engine(knowledge)
+for tree in engine.compose("red cup common blue cup"):
+    print(tree.meaning(knowledge.space).coordinates)
+```
+
+The common projection includes cup, container and color. The contrast
+formula emphasizes the two colors but can retain some cup activation
+because the weighted intersection is weaker than the original coordinate.
+These projections test operations on meanings. They do not establish
+causality or change which facts a statement publishes.

@@ -5,6 +5,8 @@ from functools import cached_property
 from math import isfinite
 from typing import TYPE_CHECKING
 
+from ._formula import Formula
+
 if TYPE_CHECKING:
     from ._operation import Operation
 
@@ -38,6 +40,7 @@ class Shape:
     result: int | str | None = None
     slots: tuple[Slot, ...] = field(init=False)
     implicit: bool = False
+    formula: Formula | None = None
 
     @cached_property
     def operations(self) -> tuple[Operation, ...]:
@@ -74,6 +77,10 @@ class Shape:
         if type(self.implicit) is not bool or (self.implicit and not slots):
             raise ValueError("An implicit shape needs a slot")
         object.__setattr__(self, "slots", slots)
+        if self.formula is not None:
+            for i in self.formula.inputs():
+                if i >= len(slots) or slots[i].optional:
+                    raise ValueError("Formula requires a bound slot")
         for index, slot in enumerate(slots):
             if slot.share_target and (
                 type(self.result) is not int or index == self.result
