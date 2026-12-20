@@ -1,7 +1,7 @@
 import ast
 from pathlib import Path
 
-from slang import __file__ as package_file
+from slang_core import __file__ as package_file
 
 
 def test_space_dependencies() -> None:
@@ -9,11 +9,10 @@ def test_space_dependencies() -> None:
     allowed = {
         "common": set(),
         "semantic": {"common"},
-        "language": {"semantic"},
-        "learning": {"semantic", "language"},
+
         "scoring": {"common", "semantic"},
-        "memory": {"language", "semantic", "common"},
-        "inference": {"common", "memory", "language", "semantic", "scoring"},
+        "memory": {"semantic", "common"},
+        "inference": {"common", "memory", "semantic", "scoring"},
     }
     for package, dependencies in allowed.items():
         for path in (root / package).glob("*.py"):
@@ -28,8 +27,8 @@ def test_space_dependencies() -> None:
                 else:
                     continue
                 for name in names:
-                    if name == "slang" or name.startswith("slang."):
-                        assert name in {f"slang.{dep}" for dep in dependencies}, (
+                    if name.startswith(("slang", "evals")):
+                        assert name in {f"slang_core.{dep}" for dep in dependencies}, (
                             path,
                             name,
                         )

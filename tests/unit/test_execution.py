@@ -1,11 +1,10 @@
 from dataclasses import replace
 
 import pytest
-
-from slang.inference import Effect, Interpretation, execute
-from slang.inference.slots import Formation, Occurrence
-from slang.memory import ConceptHeap, State
-from slang.semantic import Concept, SemanticVector, Shape
+from slang_core.inference import Effect, Interpretation, execute
+from slang_core.inference.slots import Formation, Occurrence
+from slang_core.memory import ConceptHeap, State
+from slang_core.semantic import Concept, SemanticVector, Shape
 
 KEY = ("item", "property")
 
@@ -63,7 +62,7 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
     ("kind", "expected"), [("add", (0.8, 0.4)), ("subtract", (0.4, 0.0))]
 )
 def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expected):
-    from slang.memory import Evidence
+    from slang_core.memory import Evidence
 
     label = ("item", "exclude")
     weak, strong = Evidence((0.2,)), Evidence((0.8,))
@@ -137,7 +136,7 @@ def test_include_combines_each_alternative_with_its_own_input(state):
 
 
 def test_a_query_requires_all_labels_on_one_subject(state):
-    from slang.semantic import Composition
+    from slang_core.semantic import Composition
 
     partial = Composition({"item"}).modified("property", "initial")
     both = Composition({"item", "delta"}).modified("property", "initial")
@@ -182,7 +181,7 @@ def test_reference_assignment_needs_the_same_axis_at_both_ends():
 
 
 def test_dynamic_members_supply_an_axis_without_affecting_the_label():
-    from slang.semantic import Composition
+    from slang_core.semantic import Composition
 
     concepts = [Concept(name) for name in ("item", "axis", "value", "peer")]
     state = State(ConceptHeap({c.id: c for c in concepts}))
@@ -219,7 +218,7 @@ def test_clearing_an_inherited_value_does_not_reveal_it_again():
 
 
 def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
-    from slang.semantic import Composition
+    from slang_core.semantic import Composition
 
     term = Composition({"item"}).modified("property", "delta")
     execute(state, (reading(Effect("assign", term, "exclude", "initial")),))
@@ -239,7 +238,7 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
 
 
 def test_query_cannot_ignore_a_disagreeing_zero_affinity_reading(state):
-    from slang.scoring import Comparison
+    from slang_core.scoring import Comparison
 
     state.publish([{("exclude", "property"): "delta"}])
     strong = replace(
@@ -258,7 +257,7 @@ def test_query_cannot_ignore_a_disagreeing_zero_affinity_reading(state):
 def test_derived_updates_keep_the_weight_of_their_parent_history(state):
     from math import log
 
-    from slang.memory import Support
+    from slang_core.memory import Support
 
     state.publish_branches(
         [
@@ -280,7 +279,7 @@ def test_derived_updates_keep_the_weight_of_their_parent_history(state):
 def test_distinct_comparisons_accumulate_across_attributes(state):
     from math import exp
 
-    from slang.scoring import Comparison
+    from slang_core.scoring import Comparison
 
     for axis, value in [("property", "delta"), ("exclude", "item")]:
         alternatives = tuple(
@@ -305,7 +304,7 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
 
 
 def test_rejected_assignment_cannot_reinforce_a_subject(state):
-    from slang.scoring import Comparison
+    from slang_core.scoring import Comparison
 
     rejected = replace(
         reading(Effect("assign", "item", "exclude", "property")),

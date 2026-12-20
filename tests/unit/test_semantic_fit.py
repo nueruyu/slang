@@ -1,6 +1,5 @@
 import pytest
-
-from slang.semantic import SemanticFit, SemanticVector
+from slang_core.semantic import SemanticFit, SemanticVector
 
 
 def test_agreement_only_compares_explicit_expectations() -> None:
@@ -50,7 +49,7 @@ def test_specificity_is_independent_of_agreement_and_coverage() -> None:
 
 
 def test_batch_and_single_semantic_matches_agree() -> None:
-    from slang.semantic import LocalSemanticSpace, SemanticFit, match_rows
+    from slang_core.semantic import LocalSemanticSpace, SemanticFit, match_rows
 
     target = SemanticVector({"a": 1, "b": 0.5})
     rows = (target, SemanticVector({"a": 0}), SemanticVector({"b": 1}), SemanticVector({"c": 1}))

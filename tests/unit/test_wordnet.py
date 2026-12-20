@@ -3,9 +3,8 @@ from math import sqrt
 from pathlib import Path
 
 import pytest
-
-from slang import load_vocabulary, wordnet
-from slang.semantic import hierarchy_specificity
+from slang_core.semantic import hierarchy_specificity
+from slang_language import load_vocabulary, wordnet
 
 
 def test_build_vocabulary_from_source(

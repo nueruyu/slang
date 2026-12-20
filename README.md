@@ -35,7 +35,7 @@ working tree, then regenerates `data/generated/wordnet`. Both directories are
 ignored by Git. Use `--data-dir PATH` to change the data root.
 
 ```python
-from slang import load_vocabulary
+from slang_language import load_vocabulary
 
 space, lexicon = load_vocabulary("data/generated/wordnet")
 for sense in lexicon.lookup("cat"):

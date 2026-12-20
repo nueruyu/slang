@@ -1,10 +1,16 @@
 import json
 
 import pytest
-
-from slang import load_vocabulary
-from slang.inference.slots import Formation, Occurrence
-from slang.semantic import Binding, Concept, SemanticSpace, SemanticVector, Shape, Slot
+from slang_core.inference.slots import Formation, Occurrence
+from slang_core.semantic import (
+    Binding,
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+    Shape,
+    Slot,
+)
+from slang_language import load_vocabulary
 
 
 @pytest.mark.parametrize("invalid", [True, -1, 1.5, "1"])
@@ -79,7 +85,7 @@ def test_semantic_constraints_cannot_leak_into_grammar():
 
 
 def test_operation_is_validated_against_grammar_and_vocabulary():
-    from slang.semantic import Operation, ResultKind
+    from slang_core.semantic import Operation, ResultKind
 
     shape = Shape("modifier", declared_slots=(Slot("after", "noun"),))
     with pytest.raises(ValueError, match="slot"):

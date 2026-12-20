@@ -1,6 +1,5 @@
 import pytest
-
-from slang import Engine, load_knowledge
+from slang_language import Engine, load_knowledge
 
 
 @pytest.fixture
@@ -107,7 +106,7 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
 def test_incomplete_predicates_do_not_execute(engine):
     from dataclasses import replace
 
-    from slang.semantic import ResultKind
+    from slang_core.semantic import ResultKind
 
     bindings = dict(engine.knowledge.bindings)
     red = bindings["red"]
@@ -183,7 +182,7 @@ def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(en
 def test_mood_mapping_is_selected_by_the_bound_operation(engine):
     from dataclasses import replace
 
-    from slang.semantic import ResultKind
+    from slang_core.semantic import ResultKind
 
     bindings = dict(engine.knowledge.bindings)
     at = bindings["at"]

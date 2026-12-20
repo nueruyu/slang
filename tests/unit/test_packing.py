@@ -1,11 +1,10 @@
 from dataclasses import replace
 
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.inference import execute
-from slang.language import is_question
-from slang.memory import ConceptHeap, State
+from slang_core.inference import execute
+from slang_core.memory import ConceptHeap, State
+from slang_language import Engine, load_knowledge
+from slang_language.language import is_question
 
 
 def _pending(state):
@@ -94,8 +93,8 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     ],
 )
 def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
-    from slang.inference._packing import _PackedChart, _readings
-    from slang.language import tokenize
+    from slang_language._packing import _PackedChart, _readings
+    from slang_language.language import tokenize
 
     k = load_knowledge("datasets/spatial-world")
     text = "light " * 5 + suffix

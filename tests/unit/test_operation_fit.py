@@ -1,4 +1,4 @@
-from slang.semantic import Concept, SemanticSpace, SemanticVector, membership
+from slang_core.semantic import Concept, SemanticSpace, SemanticVector, membership
 
 
 def test_weak_evidence_and_indirect_membership_are_visible():
@@ -15,9 +15,9 @@ def test_weak_evidence_and_indirect_membership_are_visible():
 
 
 def test_context_distinguishes_disjoint_features_from_missing_evidence():
-    from slang import load_knowledge
-    from slang.scoring import Comparison
-    from slang.semantic import TurnProjections
+    from slang_core.scoring import Comparison
+    from slang_core.semantic import TurnProjections
+    from slang_language import load_knowledge
 
     projections = TurnProjections(load_knowledge("datasets/spatial-world").space)
     axis = "typical_context"
@@ -27,7 +27,7 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
 
 
 def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
-    from slang.semantic import branch_affinity
+    from slang_core.semantic import branch_affinity
 
     space = SemanticSpace(
         [
@@ -45,7 +45,7 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
 
 
 def test_specificity_changes_the_relative_weight_of_branch_features():
-    from slang.semantic import branch_affinity
+    from slang_core.semantic import branch_affinity
 
     space = SemanticSpace(
         [
@@ -60,7 +60,7 @@ def test_specificity_changes_the_relative_weight_of_branch_features():
 
 
 def test_branch_includes_root_and_indirect_descendants():
-    from slang.semantic import branch_affinity
+    from slang_core.semantic import branch_affinity
 
     space = SemanticSpace(
         [
@@ -79,9 +79,8 @@ def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observa
     from math import exp, log
 
     import pytest
-
-    from slang.common import log_sum_exp
-    from slang.scoring import Comparison, log_score
+    from slang_core.common import log_sum_exp
+    from slang_core.scoring import Comparison, log_score
 
     a = b = log(0.5)
     fact = Comparison("a", "x", "context", 1.0)
@@ -99,8 +98,7 @@ def test_context_gain_marginalizes_exclusive_paths_for_one_address():
     from math import exp, log
 
     import pytest
-
-    from slang.scoring import context_gain
+    from slang_core.scoring import context_gain
 
     paths = [(log(0.1), 1.0), (log(0.3), 0.0)]
     expected = log((0.1 * exp(1) + 0.3) / 0.4)

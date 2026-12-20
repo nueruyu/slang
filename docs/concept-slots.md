@@ -20,7 +20,7 @@ evaluating semantic constraints.
 ## Inspect a turn
 
 ```python
-from slang import Engine, load_knowledge
+from slang_language import Engine, load_knowledge
 
 engine = Engine(load_knowledge("datasets/spatial-world"))
 for reading in engine.interpret("red cup at kitchen"):
@@ -230,7 +230,7 @@ A repeated explicit observation ID is ignored within the dialogue.
 Omitting the ID treats each input as a fresh observation.
 
 ```python
-from slang import Engine, load_knowledge
+from slang_language import Engine, load_knowledge
 
 engine = Engine(load_knowledge("datasets/spatial-world"))
 engine.interact("mouse belongs in office", observation_id="observation-1")

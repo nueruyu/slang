@@ -1,7 +1,6 @@
 import pytest
-
-from slang.memory import ConceptHeap
-from slang.semantic import Concept, SemanticVector
+from slang_core.memory import ConceptHeap
+from slang_core.semantic import Concept, SemanticVector
 
 
 def test_temporary_scope_promotes_transitive_references_and_collects_cycles():
@@ -67,7 +66,7 @@ def test_removing_a_dynamic_edge_collects_only_its_unreachable_descendants():
 
 
 def test_calculation_evidence_keeps_a_dynamic_operand_only_while_needed():
-    from slang.memory import Calculation
+    from slang_core.memory import Calculation
 
     heap = ConceptHeap({key: Concept(key) for key in ("item", "axis")})
     vector = SemanticVector({})

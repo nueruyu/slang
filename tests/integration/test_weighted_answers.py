@@ -2,9 +2,8 @@ from dataclasses import replace
 from math import exp, log
 
 import pytest
-
-from slang import Engine, load_knowledge
-from slang.language import LexicalSense, Lexicon
+from slang_language import Engine, load_knowledge
+from slang_language.language import LexicalSense, Lexicon
 
 
 @pytest.fixture(scope="module")
@@ -97,7 +96,7 @@ def test_invalid_confidence_cannot_change_memory(world, confidence):
 
 
 def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
-    from slang.memory import Support
+    from slang_core.memory import Support
 
     engine = Engine(world)
     state = engine.memory.state(world)
