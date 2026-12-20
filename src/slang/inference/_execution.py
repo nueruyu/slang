@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
-from itertools import compress
 
 from slang.memory import (
     Attribute,
@@ -14,7 +13,6 @@ from slang.memory import (
     members,
     pack,
 )
-from slang.scoring import compatible_readings
 from slang.semantic import combine_values
 
 from ._operations import Effect, Interpretation
@@ -41,21 +39,12 @@ def execute(
     if not viable:
         return Execution(readings, unresolved=True)
     query = question or any(e.kind == "read" for r in readings for e in r.effects)
-    if query or not any(r.effects for r in viable):
-        supported = list(compress(viable, _supported(viable)))
-        if query:
-            return Execution(readings, query=True, answer=_query(state, supported))
-        return Execution(
-            readings, unresolved=len({r.expression for r in supported}) > 1
-        )
+    if query:
+        return Execution(readings, query=True, answer=_query(state, viable))
+    if not any(r.effects for r in viable):
+        return Execution(readings, unresolved=len({r.expression for r in viable}) > 1)
     with state.heap.temporary():
         return _update(state, readings, viable)
-
-
-def _supported(viable: list[Interpretation]) -> tuple[bool, ...]:
-    return compatible_readings(
-        [tuple(c.affinity for c in r.comparisons) for r in viable]
-    )
 
 
 def _query(state: State, readings: list[Interpretation]) -> Values:
@@ -95,13 +84,13 @@ def _update(
     for before, prior in snapshots.items():
         local = dict(before)
         inherited = {key: state.heap.read(*key, local) for key in inputs}
-        eligible = []
+        start = len(branches)
         for r, effects, initial in plans:
             setup = _evaluate(state, inherited, initial, derived)
             if setup is None:
                 return Execution(readings, unresolved=True)
             current = local | setup
-            if all(
+            if not all(
                 state.heap.has_attribute(e.target, e.attribute, current)
                 and (
                     e.value is None
@@ -110,11 +99,7 @@ def _update(
                 for e in effects
                 if e.kind == "assign"
             ):
-                eligible.append((r, effects, setup))
-        if not eligible:
-            return Execution(readings, unresolved=True)
-        supported = _supported([r for r, _, _ in eligible])
-        for r, effects, setup in compress(eligible, supported):
+                continue
             writes = _evaluate(state, inherited | setup, effects, derived)
             if writes is None:
                 return Execution(readings, unresolved=True)
@@ -133,6 +118,8 @@ def _update(
                 patch = dict(before) | patch
             support = Evidence(tuple(c.affinity for c in r.comparisons))
             branches.append((frozenset(patch.items()), prior | {support}))
+        if len(branches) == start:
+            return Execution(readings, unresolved=True)
     if not changed:
         return Execution(readings)
     changes = state.publish_branches(branches, subjects=subjects)

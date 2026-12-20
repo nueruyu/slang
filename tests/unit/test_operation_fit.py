@@ -14,16 +14,16 @@ def test_weak_evidence_and_indirect_membership_are_visible():
     assert membership(space, "property", "child") == ()
 
 
-def test_compatibility_preserves_competing_positive_evidence():
-    from slang.scoring import compatible_readings
+def test_context_distinguishes_disjoint_features_from_missing_evidence():
+    from slang import load_knowledge
+    from slang.scoring import Comparison
+    from slang.semantic import TurnProjections
 
-    assert compatible_readings([(0.1,), (0.9,), (0.0,), ()]) == (
-        True,
-        True,
-        False,
-        True,
-    )
-    assert compatible_readings([(0.0,), ()]) == (True, True)
+    projections = TurnProjections(load_knowledge("datasets/spatial-world").space)
+    axis = "typical_context"
+    assert Comparison.compare(projections, "mouse_animal", "office", axis).affinity == 0
+    assert Comparison.compare(projections, "mouse_device", "office", axis).affinity == 1
+    assert Comparison.compare(projections, "red_noun", "office", axis) is None
 
 
 def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():

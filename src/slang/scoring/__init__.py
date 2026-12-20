@@ -1,3 +1,3 @@
-from ._operation import compatible_readings
+from ._operation import Comparison
 
-__all__ = ["compatible_readings"]
+__all__ = ["Comparison"]
