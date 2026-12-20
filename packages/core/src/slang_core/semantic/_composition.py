@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Hashable, Mapping
+from dataclasses import dataclass, replace
 
 from ._concept import Concept
 from ._vector import SemanticVector
@@ -47,10 +47,23 @@ class Composition:
         remaining = frozenset(
             p for p in self.changes if (p.attribute, p.value) != (axis, value)
         )
-        return Composition(self.labels, remaining | {change})
+        return replace(self, changes=remaining | {change})
 
     def vector(self, concepts: Mapping[str, Concept]) -> SemanticVector:
         for label in self.labels:
             if label not in concepts:
                 raise KeyError(label)
         return SemanticVector(dict.fromkeys(sorted(self.labels), 1.0))
+
+
+@dataclass(frozen=True)
+class Reference(Composition):
+    """A description to resolve in memory, scoped to one occurrence."""
+
+    key: Hashable = None
+    introduce: bool = False
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.introduce and not self.labels:
+            raise ValueError("A new concept needs a description")

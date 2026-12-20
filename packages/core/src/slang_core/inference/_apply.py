@@ -39,6 +39,10 @@ def apply_plan(state, plan, inherited, local, derived):
     patch = setup | writes
     for edge in plan.initial:
         patch[edge.target, Presence()] = edge.target
+    for edge in plan.effects:
+        for address in (edge.target, edge.value):
+            if state.heap.is_temporary(address):
+                patch[address, Presence()] = address
     for key, value in patch.items():
         if value == frozenset() and state.heap.read(*key, local | {key: None}) is None:
             patch[key] = None

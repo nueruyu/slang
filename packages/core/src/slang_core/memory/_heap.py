@@ -196,9 +196,14 @@ class ConceptHeap:
         known = self.lookup(expression)
         if known is not None:
             return known
+        address = self.create(expression)
+        self._interned[expression] = address
+        return address
+
+    def create(self, expression: Composition) -> int:
+        """Allocate independently of any equal description already in memory."""
         address = self.allocate(expression.vector(self._static))
         self._origins[address] = expression
-        self._interned[expression] = address
         for label in expression.labels:
             self._instances.setdefault(label, {})[address] = None
         return address
@@ -212,6 +217,21 @@ class ConceptHeap:
             if isinstance(address, str)
             else self._origins[address]
         )
+
+    def matching(self, labels: frozenset[str]) -> Iterator[int]:
+        """Search stored descriptions, including ancestors of direct labels."""
+        for address, origin in self._origins.items():
+            if self.is_temporary(address):
+                continue
+            pending = list(origin.labels)
+            seen = set()
+            while pending and not labels <= seen:
+                label = pending.pop()
+                if label not in seen:
+                    seen.add(label)
+                    pending.extend(self.labels(label))
+            if labels <= seen:
+                yield address
 
     def instances(self, label: str) -> tuple[int, ...]:
         return tuple(self._instances.get(label, {}))
@@ -245,7 +265,8 @@ class ConceptHeap:
     def _discard(self, address: int) -> None:
         self.conditional.discard(address)
         if origin := self._origins.pop(address, None):
-            del self._interned[origin]
+            if self._interned.get(origin) == address:
+                del self._interned[origin]
             for label in origin.labels:
                 index = self._instances[label]
                 del index[address]

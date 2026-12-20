@@ -15,10 +15,10 @@ from slang_core.memory import (
 )
 from slang_core.relational import ACTIONS
 from slang_core.scoring import log_score
-from slang_core.semantic import Composition
+from slang_core.semantic import Composition, Reference
 
 from ._operations import Effect, Interpretation
-from ._references import bind_writes, subject_choices
+from ._references import bind_writes, references_for, subject_choices
 
 
 @dataclass(frozen=True)
@@ -129,6 +129,10 @@ def prepare(state, viable, confidence):
         for key, _ in conditions
     }
     for reading in viable:
+        for expected in reading.expectations:
+            if isinstance(expected.value, Reference):
+                for _, conditions in references_for(state.heap, expected.value):
+                    filters.update(key for key, _ in conditions)
         for e in reading.effects:
             ref = (
                 state.heap.lookup(e.value)

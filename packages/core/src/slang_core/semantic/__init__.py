@@ -1,6 +1,6 @@
 from ._affinity import SparseComparison, VectorComparison
 from ._arithmetic import combine_values
-from ._composition import Composition, Effect
+from ._composition import Composition, Effect, Reference
 from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
 from ._hierarchy import hierarchy_specificity
@@ -39,6 +39,7 @@ __all__ = [
     "Concept",
     "Composition",
     "Effect",
+    "Reference",
     "LocalSemanticSpace",
     "SemanticSpace",
     "TurnProjections",

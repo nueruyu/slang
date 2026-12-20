@@ -5,7 +5,13 @@ from dataclasses import dataclass, field, replace
 from slang_core.memory import Address
 from slang_core.relational import ACTIONS, Operation, ResultKind, compose_action
 from slang_core.scoring import Comparison
-from slang_core.semantic import Composition, Effect, SemanticSpace, TurnProjections
+from slang_core.semantic import (
+    Composition,
+    Effect,
+    Reference,
+    SemanticSpace,
+    TurnProjections,
+)
 
 from ._effects import _compatible_effects
 from .slots import Formation
@@ -182,7 +188,11 @@ class _Compiler:
 
     def reference(self, node: Formation) -> str | Composition:
         term = self.terms[node]
-        return term if term.changes else node.head.concept.id
+        return (
+            term
+            if term.changes or isinstance(term, Reference)
+            else node.head.concept.id
+        )
 
     def visit(
         self, node: Formation, *, predicate: bool = False
@@ -218,6 +228,14 @@ class _Compiler:
             if forwarded
             else Composition(frozenset({node.head.concept.id}))
         )
+        if mode := node.shape.resolution:
+            term = self.terms[node]
+            # A standalone reference carries no nominal restriction. A
+            # forwarded argument supplies the same operation with a description.
+            labels = term.labels if forwarded or mode == "open" else frozenset()
+            self.terms[node] = Reference(
+                labels, term.changes, node.head.key, introduce=mode == "open"
+            )
         if forwarded in self.statements or (
             any(
                 op.result_kind in {ResultKind.STATEMENT, ResultKind.QUERY}

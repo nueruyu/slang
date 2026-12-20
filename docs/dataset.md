@@ -106,3 +106,39 @@ For example, `{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}`
 describes one two-colored cup. Only labels are followed for abstraction.
 All referenced IDs must exist. A concept becomes a lexical candidate
 through the lexicon. A label alone does not give it a spelling.
+
+## Resolving a description in memory
+
+Try `uv run slang examples/references/knowledge.json --trace`.
+The [reference fixture](../examples/references/knowledge.json) declares
+resolution on a structure. It contains no per-word scoring rules.
+
+| Structure field | Binding |
+| --- | --- |
+| omitted | Preserve the existing address or interned construction semantics |
+| `"resolution": "open"` | Search memory by description. A statement also considers a fresh address. |
+| `"resolution": "refer"` | Substitute a matching stored concept. Without an argument, consider all stored constructions. |
+
+A forwarded result supplies the description for a determiner. The fixture
+maps *it*, *that* and *this* to the same concept. A standalone reference
+without a candidate cannot create a fact. The fixture uses stable place
+values to isolate subject ambiguity. The core accepts references on
+either end. No reference operation depends on English or on token order.
+
+For an open subject the vocabulary label itself is not an extra individual.
+Candidate addresses must have the requested labels (including inherited
+labels) and satisfy modifier conditions in that branch. These are strict
+conditions for now. Each occurrence gets one fresh option per description
+on writes. Shared uses of an occurrence bind together. Queries never
+introduce an address. Presence and subsequent changes stay correlated.
+
+With `red cup at kitchen` then `red cup at garden`, one branch moves the
+cup and the other introduces a second cup. Each has half the mass without
+other evidence. For `red cup where?` the first branch contributes only
+garden, the second splits between garden and kitchen. The resulting 0.75
+and 0.25 are answer weights. The answer remains unknown. Future evidence
+can change the weights without merging the addresses.
+
+The separate fixture keeps the original closed-world benchmarks comparable.
+Open bindings can grow combinatorially. No pruning, recency bias or
+preference for a familiar subject is applied.

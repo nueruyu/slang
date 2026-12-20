@@ -15,13 +15,15 @@ from slang_core.memory import (
     Values,
 )
 from slang_core.relational import ACTIONS
-from slang_core.semantic import Composition
+from slang_core.semantic import Composition, Reference
 
 from ._effects import _compatible_effects
 from ._operations import Effect, Interpretation
 
 
 def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
+    if isinstance(term, Reference):
+        return tuple(heap.matching(term.labels))
     if isinstance(term, int):
         return (term,)
     if isinstance(term, Composition):
@@ -43,13 +45,13 @@ _Filters = frozenset[tuple[Attribute, Expected]]
 _Choices = dict[_Term, tuple[tuple[_Term, _Filters], ...]]
 
 
-def _references(heap: ConceptHeap, term: _Term):
+def references_for(heap: ConceptHeap, term: _Term):
     for subject in _subjects(heap, term):
-        required = (
-            term.changes - heap.origin(subject).changes
-            if isinstance(term, Composition)
-            else ()
-        )
+        required = ()
+        if isinstance(term, Reference):
+            required = term.changes
+        elif isinstance(term, Composition):
+            required = term.changes - heap.origin(subject).changes
         filters = {_condition(subject, p.attribute, p.kind, p.value) for p in required}
         if subject in heap.conditional:
             filters.add(((subject, Presence()), subject))
@@ -57,38 +59,61 @@ def _references(heap: ConceptHeap, term: _Term):
 
 
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
-    """Match construction history and current facts without hiding other subjects."""
-    for subject, required in _references(heap, read.target):
-        filters = set(required)
-        for condition in conditions:
-            if condition.value is None:
-                break
-            target = subject if condition.target == read.target else condition.target
-            value = condition.value
-            if isinstance(target, Composition):
-                target = heap.lookup(target)
-            if isinstance(value, Composition):
-                value = heap.lookup(value)
-            if target is None or value is None:
-                break
-            filters.add(_condition(target, condition.attribute, condition.kind, value))
-        else:
-            yield (subject, read.attribute), frozenset(filters)
+    """Bind all descriptions of one question to the same pre-update world."""
+    terms = tuple(
+        dict.fromkeys(
+            term
+            for term in _terms(conditions)
+            if isinstance(term, Reference) and term != read.target
+        )
+    )
+    choices = tuple(tuple(references_for(heap, term)) for term in terms)
+    for subject, required in references_for(heap, read.target):
+        for selection in product(*choices):
+            selected = {read.target: subject}
+            filters = set(required)
+            for term, (address, extra) in zip(terms, selection, strict=True):
+                selected[term] = address
+                filters.update(extra)
+
+            def resolve(term):
+                if term in selected:
+                    return selected[term]
+                return heap.lookup(term) if isinstance(term, Composition) else term
+
+            for condition in conditions:
+                target, value = resolve(condition.target), resolve(condition.value)
+                if target is None or value is None:
+                    break
+                filters.add(
+                    _condition(target, condition.attribute, condition.kind, value)
+                )
+            else:
+                yield (subject, read.attribute), frozenset(filters)
+
+
+def _terms(effects):
+    for effect in effects:
+        yield effect.target
+        if isinstance(effect.value, Reference):
+            yield effect.value
 
 
 def subject_choices(heap: ConceptHeap, readings: Sequence[Interpretation]) -> _Choices:
     """Freeze references before creating the first instance of any new term."""
     choices = {}
     for reading in readings:
-        for effect in reading.effects:
-            term = effect.target
+        for term in _terms(reading.effects):
             if term in choices:
                 continue
-            if isinstance(term, Composition) and heap.lookup(term) is None:
-                # First formation is unchanged. No prior for a new individual.
+            if type(term) is Composition and heap.lookup(term) is None:
                 choices[term] = ((term, frozenset()),)
             else:
-                choices[term] = tuple(_references(heap, term))
+                choices[term] = tuple(references_for(heap, term))
+    for term in choices:
+        if isinstance(term, Reference) and term.introduce:
+            fresh = heap.create(Composition(term.labels))
+            choices[term] += ((fresh, frozenset()),)
     return choices
 
 
@@ -107,10 +132,10 @@ def bind_writes(
             and local.get((effect.value, Presence())) is None
         ):
             return
-    terms = tuple(dict.fromkeys(e.target for e in effects))
+    terms = tuple(dict.fromkeys(_terms(effects)))
 
     def candidates(term):
-        if isinstance(term, Composition):
+        if type(term) is Composition:
             known = heap.lookup(term)
             if known in heap.conditional and not heap.matches(
                 local.get((known, Presence())), known
@@ -141,8 +166,8 @@ def _bind(
     bound = []
     initial = set()
 
-    def materialize(term: Address | Composition) -> Address:
-        address = heap.materialize(term)
+    def materialize(term, binding):
+        address = heap.materialize(binding)
         if isinstance(term, Composition) and (
             heap.is_temporary(address)
             or (
@@ -153,8 +178,11 @@ def _bind(
         return address
 
     for effect in effects:
-        target = materialize(selected[effect.target])
-        value = materialize(effect.value) if effect.value is not None else None
+        target = materialize(effect.target, selected[effect.target])
+        value = effect.value
+        if value is not None:
+            binding = selected[value] if isinstance(value, Reference) else value
+            value = materialize(value, binding)
         bound.append(
             replace(effect, target=target, value=value)
             if target != effect.target or value != effect.value

@@ -1,0 +1,84 @@
+{
+  "concepts": {
+    "cup": {"labels": ["container"]},
+    "container": {"labels": [], "attributes": {"location": [], "color": []}},
+    "ball": {"labels": [], "attributes": {"location": [], "color": []}},
+    "kitchen": {"labels": [], "attributes": {"location": []}},
+    "garden": {"labels": [], "attributes": {"location": []}},
+    "office": {"labels": [], "attributes": {"location": []}},
+    "red": {"labels": [], "attributes": {"color": ["red"]}},
+    "blue": {"labels": [], "attributes": {"color": ["blue"]}},
+    "color": {"labels": []},
+    "location": {"labels": []},
+    "reference": {"labels": []},
+    "at": {"labels": []},
+    "where": {"labels": []},
+    "is": {"labels": []},
+    "unknown": {"labels": []}
+  },
+  "shapes": {
+    "noun": {},
+    "modifier": {
+      "result": "target",
+      "slots": {"target": {"shape": "noun", "relation": "after"}}
+    },
+    "determiner": {"parent": "modifier"},
+    "position": {
+      "slots": {
+        "subject": {"shape": "noun", "relation": "before"},
+        "place": {"shape": "noun", "relation": "after"}
+      }
+    },
+    "copula": {
+      "result": "subject",
+      "slots": {
+        "subject": {"shape": "noun", "relation": "before"},
+        "predicate": {"shape": "modifier", "relation": "after", "share_target": true}
+      }
+    },
+    "query": {"slots": {"subject": {"shape": "noun", "relation": "either"}}}
+  },
+  "structures": {
+    "description": {"slots": {}, "resolution": "open"},
+    "reference": {"slots": {}, "resolution": "refer"},
+    "qualify": {"slots": {"target": {}}, "resolution": "refer"},
+    "modify": {"slots": {
+      "target": {"effect": {"result_kind": "expression", "action": "include"}}
+    }},
+    "apply": {"slots": {
+      "subject": {},
+      "predicate": {"effect": {"result_kind": "statement", "transform": true}}
+    }},
+    "position": {"slots": {
+      "subject": {"effect": {"result_kind": "statement", "action": "assign", "attribute": "location", "operand": "place"}},
+      "place": {}
+    }},
+    "query": {"slots": {
+      "subject": {"effect": {"result_kind": "query", "action": "read", "attribute": "location"}}
+    }}
+  },
+  "lexicon": {
+    "cup": [{"concept": "cup", "shape": "noun", "structure": "description"}],
+    "container": [{"concept": "container", "shape": "noun", "structure": "description"}],
+    "ball": [{"concept": "ball", "shape": "noun", "structure": "description"}],
+    "red": [{"concept": "red", "shape": "modifier", "structure": "modify"}],
+    "blue": [{"concept": "blue", "shape": "modifier", "structure": "modify"}],
+    "at": [{"concept": "at", "shape": "position", "structure": "position"}],
+    "where": [{"concept": "where", "shape": "query", "structure": "query"}],
+    "is": [{"concept": "is", "shape": "copula", "structure": "apply"}],
+    "kitchen": [{"concept": "kitchen", "shape": "noun"}],
+    "garden": [{"concept": "garden", "shape": "noun"}],
+    "office": [{"concept": "office", "shape": "noun"}],
+    "it": [{"concept": "reference", "shape": "noun", "structure": "reference"}],
+    "this": [
+      {"concept": "reference", "shape": "noun", "structure": "reference"},
+      {"concept": "reference", "shape": "determiner", "structure": "qualify"}
+    ],
+    "that": [
+      {"concept": "reference", "shape": "noun", "structure": "reference"},
+      {"concept": "reference", "shape": "determiner", "structure": "qualify"}
+    ],
+    "unknown": [{"concept": "unknown"}]
+  },
+  "unknown_response": "unknown"
+}

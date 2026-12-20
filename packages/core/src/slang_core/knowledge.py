@@ -48,8 +48,10 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
 
 def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
     """Resolve local slot names once, before any candidates are generated."""
-    if "slots" not in structure or set(structure) - {"slots", "formula"} or any(
-        set(s) - {"effect", "weights"} for s in structure["slots"].values()
+    if (
+        "slots" not in structure
+        or set(structure) - {"slots", "formula", "resolution"}
+        or any(set(s) - {"effect", "weights"} for s in structure["slots"].values())
     ):
         raise ValueError("Unexpected structure or slot fields")
     slots = structure["slots"]
@@ -81,7 +83,10 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
 
     return replace(
         shape,
-        formula=formula(structure["formula"]) if "formula" in structure else shape.formula,
+        resolution=structure.get("resolution", shape.resolution),
+        formula=formula(structure["formula"])
+        if "formula" in structure
+        else shape.formula,
         declared_slots=tuple(
             compile_slot(i, slot) for i, slot in enumerate(shape.slots)
         ),

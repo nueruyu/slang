@@ -8,11 +8,12 @@ from slang_core.memory import (
     members,
 )
 from slang_core.scoring import agreement
-from slang_core.semantic import Composition
+from slang_core.semantic import Composition, Reference
 
 from ._apply import apply_plan
 from ._operations import Interpretation
 from ._plans import prepare
+from ._references import references_for
 
 
 def _memory_score(heap, expectations, local):
@@ -20,6 +21,14 @@ def _memory_score(heap, expectations, local):
     for e in dict.fromkeys(expectations):
         actual = heap.read(*e.key, local)
         if actual is None:
+            continue
+        if isinstance(e.value, Reference):
+            pairs.append(
+                any(
+                    candidate in members(actual) and heap.matches_all(filters, local)
+                    for candidate, filters in references_for(heap, e.value)
+                )
+            )
             continue
         expected = heap.lookup(e.value) if isinstance(e.value, Composition) else e.value
         pairs.append(expected in members(actual))

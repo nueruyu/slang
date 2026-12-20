@@ -60,8 +60,10 @@ still differs. A question about its color can be answered throughout.
 The diagram shows logical alternatives. Memory shares common facts and
 keeps correlated differences together. It stores the current consequences
 of observations without recording a replayable timeline. Replacing memory
-starts a fresh session. Two individuals with identical constructions may
-still be indistinguishable. General cross-observation identity remains open.
+starts a fresh session. [Open descriptions](dataset.md#resolving-a-description-in-memory)
+can introduce distinct addresses for identical descriptions. A fixed
+construction still reuses its address. General cross-observation identity
+remains open.
 
 ## Updating and reading
 
