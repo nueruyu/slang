@@ -8,7 +8,7 @@ from slang.semantic import Composition, Exclusion
 from ._operations import Effect
 
 
-def subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
+def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
     if isinstance(term, int):
         return (term,)
     if isinstance(term, Composition):
@@ -23,7 +23,7 @@ def subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, .
 
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
     """Resolve exact names first. Otherwise require matching facts in each branch."""
-    for subject in subjects(heap, read.target):
+    for subject in _subjects(heap, read.target):
         filters: set[tuple[Attribute, Address | Exclusion | None]] = set()
         if isinstance(read.target, Composition):
             definition = dict(heap.origin(subject).properties)
@@ -44,6 +44,17 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
             filters.add(((target, condition.attribute), value))
         else:
             yield (subject, read.attribute), frozenset(filters)
+
+
+def bare_target(heap: ConceptHeap, base: str) -> Address | None:
+    """Never choose an arbitrary member of a family for an unqualified write."""
+    instances = heap.instances(base)
+    if not instances:
+        return base
+    if len(instances) != 1 or heap.has_facts(base):
+        return None
+    subject = instances[0]
+    return subject if heap.has_facts(subject) else None
 
 
 def bind_writes(

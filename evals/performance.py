@@ -58,6 +58,7 @@ def benchmark():
         report[f"ambiguity_{count}"] = {
             **metrics,
             "readings": len(readings),
+            "expressions": len({r.expression for r in readings}),
             "effect_sets": len({frozenset(r.effects) for r in readings}),
         }
 

@@ -4,31 +4,46 @@ from dataclasses import replace
 from functools import partial
 
 from slang.memory import Knowledge, State
+from slang.semantic import Composition, TurnProjections
 
 from ._execution import Execution, execute
-from ._operations import Interpretation, interpret, interpret_all
+from ._operations import Interpretation, _interpret, interpret_all
 from .slots import Formation, SlotChart
 
 
 class _PackedChart(SlotChart):
-    collapsed = False
+    def __init__(self, knowledge: Knowledge):
+        super().__init__(knowledge)
+        self.collapsed = False
+        self._projections = TurnProjections(knowledge.space)
+        self._folded: dict[Formation, Interpretation] = {}
+
+    def add(self, word: str) -> frozenset[Formation]:
+        # Only keep the frontier. Earlier spans can be recomputed if revisited.
+        self._folded.clear()
+        return super().add(word)
 
     def _compact(self, items: set[Formation]) -> set[Formation]:
         if len(items) < 2:
             return items
-        seen = set()
+        groups = {}
         kept = set()
         for item in items:
             if item.arguments and None not in item.arguments and item.complete:
                 # A parent can inspect the source, head and exposed shape.
                 # Preserve the order of distinct factors in the score product.
-                reading = interpret(item, self._knowledge.space)
-                key = (
+                interface = (
                     item.source.concept.id,
                     item.source.position,
                     item.head.concept.id,
                     item.head.position,
                     item.exposed.id,
+                )
+                # Refine a grammatical group only by its observable semantics.
+                # Distinct construction values may have identical projected axes.
+                seen = groups.setdefault(interface, set())
+                reading = _interpret(item, self._projections, self._folded)
+                key = (
                     reading.expression,
                     frozenset(reading.effects),
                     tuple(dict.fromkeys(reading.requirements)),
@@ -38,6 +53,11 @@ class _PackedChart(SlotChart):
                     self.collapsed = True
                     continue
                 seen.add(key)
+                if (
+                    isinstance(reading.expression, Composition)
+                    and not reading.comparisons
+                ):
+                    self._folded[item] = reading
             kept.add(item)
         return kept
 

@@ -2,6 +2,7 @@ from collections.abc import Sequence
 from functools import cached_property, lru_cache
 from types import MappingProxyType
 
+from ._composition import Composition
 from ._concept import Concept
 from ._hierarchy import _HierarchyWeights, hierarchy_specificity
 from ._shape import Shape
@@ -69,7 +70,9 @@ class SemanticSpace:
     def _expand(self, key: str, until: str | None = None) -> _Levels:
         if key not in self._levels:
             self._levels[key] = _Levels(self.concepts[key].vector)
-        levels = self._levels[key]
+        return self._extend(self._levels[key], until)
+
+    def _extend(self, levels: _Levels, until: str | None = None) -> _Levels:
         while not levels.finished and until not in levels.axes:
             projected = self._project_once(levels.vectors[-1], retain_terminal=False)
             if not projected.coordinates:
@@ -158,3 +161,34 @@ class SemanticSpace:
 
         for axis_id in self.concepts:
             visit(axis_id)
+
+
+class TurnProjections:
+    """Share projected coordinates across expressions without sharing their identity."""
+
+    def __init__(self, space: SemanticSpace):
+        self.space = space
+        self._terms: dict[Composition, _Levels] = {}
+        self._vectors: dict[tuple[tuple[str, float], ...], _Levels] = {}
+
+    def _levels(self, term: Composition) -> _Levels:
+        if term not in self._terms:
+            vector = term.vector(self.space.concepts)
+            signature = tuple(vector.coordinates.items())
+            if signature not in self._vectors:
+                self._vectors[signature] = _Levels(vector)
+            self._terms[term] = self._vectors[signature]
+        return self._terms[term]
+
+    def vector(self, term: str | Composition) -> SemanticVector:
+        if isinstance(term, str):
+            return self.space.concepts[term].vector
+        return self._levels(term).vectors[0]
+
+    def observations(
+        self, term: Composition, axis: str
+    ) -> tuple[tuple[int, float], ...]:
+        if not term.properties:
+            return self.space.observations(term.base, axis)
+        levels = self.space._extend(self._levels(term))
+        return tuple(levels.axes.get(axis, ()))

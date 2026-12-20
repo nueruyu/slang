@@ -16,23 +16,32 @@ def membership_levels(
 
 
 def branch_affinity(
-    space: SemanticSpace, left: str, right: str, root: str
+    space: SemanticSpace,
+    left: str | SemanticVector,
+    right: str | SemanticVector,
+    root: str,
 ) -> float | None:
     """Compare only features under the requested branch, preserving weak values."""
 
+    if isinstance(left, SemanticVector) or isinstance(right, SemanticVector):
+        return _branch_score(space, left, right, root)
     if left > right:
         left, right = right, left
     return space._branch_score(left, right, root)
 
 
 def _branch_score(
-    space: SemanticSpace, left: str, right: str, root: str
+    space: SemanticSpace,
+    left: str | SemanticVector,
+    right: str | SemanticVector,
+    root: str,
 ) -> float | None:
-    def project(key: str) -> SemanticVector:
+    def project(key: str | SemanticVector) -> SemanticVector:
+        vector = space.concepts[key].vector if isinstance(key, str) else key
         return SemanticVector(
             {
                 axis: weight
-                for axis, weight in space.concepts[key].vector.coordinates.items()
+                for axis, weight in vector.coordinates.items()
                 if axis == root or space.has_axis(axis, root)
             }
         )

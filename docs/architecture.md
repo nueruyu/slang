@@ -5,8 +5,9 @@ for standalone semantic analysis can still be loaded with `load_vocabulary`.
 
 1. The language package tokenizes the turn and returns all lexical senses.
 2. The slot chart assembles contiguous phrases using grammatical shapes.
-3. Inference compiles each complete formation into effects. Semantic
-   comparison and scoring evaluate the relevant axes separately.
+3. Inference folds expressions into construction values. Only statements
+   supply updates. Semantic comparison and scoring evaluate the relevant
+   axes separately. Operator tokens stay in the diagnostic tree.
 4. Execution reads the current state or evaluates independent patches
    against the same snapshot. Memory publishes shared changes and keeps
    unresolved alternatives grouped by turn.

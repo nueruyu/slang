@@ -33,7 +33,9 @@ class Composition:
 
     def modified(self, axis: str, value: str | Exclusion) -> "Composition":
         properties = dict(self.properties)
-        if axis in properties and properties[axis] != value:
+        if properties.get(axis) == value:
+            return self
+        if axis in properties:
             raise ValueError(f"Conflicting construction values for {axis}")
         properties[axis] = value
         return Composition(self.base, tuple(sorted(properties.items())))

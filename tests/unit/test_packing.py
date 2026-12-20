@@ -25,3 +25,22 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     assert engine.memory.state(k).pending == state.pending
     assert set(actual.readings) == set(full)
     assert actual.readings is actual.readings
+
+
+def test_packing_preserves_all_distinct_subjects_and_their_evidence():
+    from slang.inference._packing import _PackedChart, _readings
+    from slang.language import tokenize
+
+    k = load_knowledge("datasets/spatial-world")
+    text = "light " * 5 + "cup at kitchen"
+    chart = _PackedChart(k)
+    packed = _readings(k, tokenize(text), chart)
+    exhaustive = Engine(k).interpret(text)
+
+    def supported(readings):
+        return {(r.effects, r.score, r.comparisons) for r in readings if r.viable}
+
+    assert chart.collapsed
+    assert len(packed) < len(exhaustive)
+    assert len(supported(packed)) == 3
+    assert supported(packed) == supported(exhaustive)
