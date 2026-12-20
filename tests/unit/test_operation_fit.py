@@ -35,3 +35,16 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
     assert branch_affinity(space, "a", "b", "noise") is None
     for key, concept in space.concepts.items():
         assert space.concept_levels(key) == space.abstraction_levels(concept.vector)
+
+
+def test_specificity_changes_the_relative_weight_of_branch_features():
+    from slang.semantic import branch_affinity
+
+    space = SemanticSpace([
+        Concept("root", SemanticVector({})),
+        Concept("shared", SemanticVector({"root":1}), specificity=0.25),
+        Concept("extra", SemanticVector({"root":1}), specificity=0.75),
+        Concept("a", SemanticVector({"shared":1})),
+        Concept("b", SemanticVector({"shared":1,"extra":1})),
+    ])
+    assert branch_affinity(space,"a","b","root")==0.4
