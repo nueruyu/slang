@@ -3,16 +3,13 @@
 from dataclasses import dataclass, replace
 
 from slang.memory import Address
-from slang.scoring import operation_fit
 from slang.semantic import (
     Composition,
-    Operation,
     Property,
     ResultKind,
     SemanticSpace,
     TurnProjections,
     branch_affinity,
-    membership_levels,
 )
 
 from .slots import Formation
@@ -31,17 +28,6 @@ class Effect:
 
 
 @dataclass(frozen=True)
-class Requirement:
-    concept: str
-    axis: str
-    observations: tuple[tuple[int, float], ...]
-
-    @property
-    def levels(self) -> tuple[float, ...]:
-        return tuple(value for _, value in self.observations)
-
-
-@dataclass(frozen=True)
 class Comparison:
     left: str | Composition
     right: str | Composition
@@ -53,37 +39,38 @@ class Comparison:
 class Interpretation:
     formation: Formation
     effects: tuple[Effect, ...]
-    requirements: tuple[Requirement, ...]
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
-    expression: Composition | Property | None = None
+    expression: Composition | frozenset[Property] | None = None
 
     @property
     def viable(self) -> bool:
-        """Check support before multiplication can underflow to zero."""
-        return not self.conflicts and all(any(r.levels) for r in self.requirements)
-
-    @property
-    def score(self) -> float:
-        if self.conflicts:
-            return 0.0
-        return operation_fit(r.levels for r in dict.fromkeys(self.requirements))
+        return not self.conflicts
 
 
-def _unbound(node: Formation) -> Property | None:
-    """A unary predicate may be evaluated as a value before receiving a subject."""
+def _properties(node: Formation, space: SemanticSpace) -> frozenset[Property]:
+    """Evaluate an expression without writing to its subject."""
     op = node.source.binding.operation
     if op is None or op.result_kind is not ResultKind.EXPRESSION:
-        return None
+        return frozenset()
     slot = node.shape.result
     if not isinstance(slot, int) or node.arguments[slot] is not None:
-        return None
+        return frozenset()
     if op.predicate is None:
-        return Property(op.attribute, node.source.concept.id, op.action)
-    if (child := node.arguments[op.predicate]) and (inner := _unbound(child)):
-        if action := op.transform(inner.action):
-            return Property(op.attribute or inner.axis, inner.value, action)
-    return None
+        return frozenset(
+            Property(axis, value, op.action)
+            for axis, value in space.properties(node.source.concept.id)
+        )
+    child = node.arguments[op.predicate]
+    if child is None:
+        return frozenset()
+    result = set()
+    for prop in _properties(child, space):
+        action = op.transform(prop.action)
+        if action is None:
+            return frozenset()
+        result.add(Property(op.attribute or prop.axis, prop.value, action))
+    return frozenset(result)
 
 
 def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
@@ -92,8 +79,8 @@ def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
     for item in items:
         if item.complete:
             results.append(_interpret(item, projections))
-        elif value := _unbound(item):
-            results.append(Interpretation(item, (), (), frozenset(), expression=value))
+        elif value := _properties(item, space):
+            results.append(Interpretation(item, (), frozenset(), expression=value))
     return tuple(results)
 
 
@@ -122,20 +109,21 @@ class _Compiler:
         self.projections = projections
         self.space = projections.space
         self.folded = folded
-        self.requirements: list[Requirement] = []
         self.comparisons: list[Comparison] = []
         self.conflicts: set[str] = set()
-        self.effects: dict[Formation, Effect] = {}
+        self.effects: dict[Formation, tuple[Effect, ...]] = {}
         self.terms: dict[Formation, Composition] = {}
         self.statements: set[Formation] = set()
 
     def compile(self, item: Formation) -> Interpretation:
         self.visit(item)
-        result = _compatible_effects(tuple(self.effects.values()), self.conflicts)
+        result = _compatible_effects(
+            tuple(edge for edges in self.effects.values() for edge in edges),
+            self.conflicts,
+        )
         return Interpretation(
             item,
             result,
-            tuple(self.requirements),
             frozenset(self.conflicts),
             tuple(self.comparisons),
             self.terms[item]
@@ -156,7 +144,6 @@ class _Compiler:
             previous = self.folded[node]
             assert isinstance(previous.expression, Composition)
             self.terms[node] = previous.expression
-            self.requirements.extend(previous.requirements)
             return {}
         children = node.arguments
         roles: dict[str, str | Composition] = {}
@@ -188,7 +175,6 @@ class _Compiler:
                 roles[key] = value
         if op is None:
             return roles
-        self._require(op, children)
         if op.result_kind is ResultKind.ROLE:
             operand = children[op.operand]
             if operand:
@@ -196,13 +182,25 @@ class _Compiler:
             return roles
 
         if op.predicate is not None:
-            edge = self.effects.pop(children[op.predicate], None)
-            if edge is None or (action := op.transform(edge.kind)) is None:
-                self.conflicts.add(node.source.concept.id)
-                return {}
-            if op.compare_on:
-                self._compare(edge, op.compare_on)
-            edge = replace(edge, kind=action, attribute=op.attribute or edge.attribute)
+            edges = []
+            for edge in self.effects.pop(children[op.predicate], ()):
+                action = op.transform(edge.kind)
+                if action is None:
+                    self.conflicts.add(node.source.concept.id)
+                    return {}
+                if op.compare_on:
+                    self._compare(edge, op.compare_on)
+                edges.append(
+                    replace(edge, kind=action, attribute=op.attribute or edge.attribute)
+                )
+        elif op.result_kind is ResultKind.EXPRESSION:
+            target = children[op.target]
+            if target is None:
+                return roles
+            edges = [
+                Effect(op.action, self.reference(target), axis, value)
+                for axis, value in self.space.properties(node.source.concept.id)
+            ]
         else:
             target = children[op.target]
             if target is None:
@@ -218,33 +216,23 @@ class _Compiler:
                     value = node.source.concept.id
                 elif operand := children[op.operand]:
                     value = self.reference(operand)
-            edge = Effect(op.action, self.reference(target), op.attribute, value)
+            edges = [Effect(op.action, self.reference(target), op.attribute, value)]
 
-        if edge.value is None and edge.kind not in {"read", "assign"}:
-            self.conflicts.add(edge.attribute)
+        if not edges or any(
+            edge.value is None and edge.kind not in {"read", "assign"} for edge in edges
+        ):
+            self.conflicts.add(node.source.concept.id)
         elif op.result_kind is ResultKind.EXPRESSION and not predicate:
-            if forwarded in self.statements or not isinstance(edge.value, str):
-                self.conflicts.add(edge.attribute)
-            else:
-                self.terms[node] = self.terms[node].modified(
-                    edge.attribute, edge.value, edge.kind
-                )
-        else:
-            self.effects[node] = edge
-        return {}
-
-    def _require(self, op: Operation, children: tuple[Formation | None, ...]) -> None:
-        for rules, source in ((op.requires, False), (op.requires_source, True)):
-            for index, axis in rules:
-                child = children[index]
-                if child:
-                    concept = (child.source if source else child.head).concept.id
-                    observations = (
-                        membership_levels(self.space, concept, axis)
-                        if source
-                        else self.projections.observations(self.reference(child), axis)
+            for edge in edges:
+                if forwarded in self.statements or not isinstance(edge.value, str):
+                    self.conflicts.add(edge.attribute)
+                else:
+                    self.terms[node] = self.terms[node].modified(
+                        edge.attribute, edge.value, edge.kind
                     )
-                    self.requirements.append(Requirement(concept, axis, observations))
+        else:
+            self.effects[node] = tuple(edges)
+        return {}
 
     def _compare(self, edge: Effect, axis: str) -> None:
         if isinstance(edge.value, (str, Composition)):

@@ -21,8 +21,6 @@ class Operation:
     operand: int | None = None
     role: str | None = None
     compare_on: str | None = None
-    requires: tuple[tuple[int, str], ...] = ()
-    requires_source: tuple[tuple[int, str], ...] = ()
     action: str | None = None
     predicate: int | None = None
     transforms: tuple[tuple[str, str], ...] = ()
@@ -62,7 +60,9 @@ class Operation:
             ):
                 raise ValueError("Expected a role and operand")
         else:
-            if self.target is None or not self.attribute:
+            if self.target is None or (
+                self.result_kind is not ResultKind.EXPRESSION and not self.attribute
+            ):
                 raise ValueError("Missing target or attribute")
             if self.result_kind is ResultKind.QUERY:
                 if self.action != "read":
@@ -71,20 +71,15 @@ class Operation:
                 raise ValueError("Invalid action")
             if self.result_kind is ResultKind.EXPRESSION and (
                 self.target != shape.result
+                or self.attribute is not None
                 or self.role
                 or self.operand is not None
                 or self.action not in {"include", "remove"}
             ):
                 raise ValueError(
-                    "Composition must return its modified target and supply its own value"
+                    "Composition must apply source attributes to its result slot"
                 )
-        requirements = self.requires + self.requires_source
-        for index in (
-            self.target,
-            self.predicate,
-            self.operand,
-            *(i for i, _ in requirements),
-        ):
+        for index in (self.target, self.predicate, self.operand):
             if index is not None and (
                 type(index) is not int or not 0 <= index < shape.slot_count
             ):
@@ -99,7 +94,6 @@ class Operation:
             self.attribute,
             self.role,
             self.compare_on,
-            *(a for _, a in requirements),
         ):
             if axis is not None and axis not in axes:
                 raise ValueError(f"Unknown operation axis {axis}")

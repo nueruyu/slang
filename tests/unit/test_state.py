@@ -62,8 +62,8 @@ def test_ambiguous_replacement_reports_removal(state):
 def test_partial_overwrite_merges_support_without_losing_the_empty_branch(state):
     from slang.memory import Evidence
 
-    weak = Evidence(0.2, (0.1,))
-    strong = Evidence(0.8, (0.9,))
+    weak = Evidence((0.1,))
+    strong = Evidence((0.9,))
     state.publish(
         [{A: "x", B: "x"}, {A: "y", B: "x"}, {}], evidence=[weak, strong, weak]
     )
@@ -108,7 +108,7 @@ def test_mismatched_support_is_rejected_before_commit(state):
     from slang.memory import Evidence
 
     with pytest.raises(ValueError):
-        state.publish([{A: "x"}, {A: "y"}], evidence=[Evidence(0.25, ())])
+        state.publish([{A: "x"}, {A: "y"}], evidence=[Evidence((0.25,))])
     assert not state.pending and state.heap.read(*A) is None
 
 

@@ -5,37 +5,24 @@
     "target": 0,
     "attribute": "location",
     "operand": 1,
-    "role": "destination",
-    "requires": {
-      "0": "movable"
-    }
+    "role": "destination"
   },
   "source": {
     "result_kind": "role",
     "operand": 0,
-    "role": "origin",
-    "requires": {
-      "0": "location"
-    }
+    "role": "origin"
   },
   "goal": {
     "result_kind": "role",
     "operand": 0,
-    "role": "destination",
-    "requires": {
-      "0": "location"
-    }
+    "role": "destination"
   },
   "position": {
     "result_kind": "statement",
     "action": "assign",
     "target": 0,
     "attribute": "location",
-    "operand": 1,
-    "requires": {
-      "0": "physical_object",
-      "1": "location"
-    }
+    "operand": 1
   },
   "ask_position": {
     "result_kind": "query",
@@ -49,19 +36,12 @@
     "target": 1,
     "attribute": "location",
     "operand": 2,
-    "role": "destination",
-    "requires": {
-      "0": "movable",
-      "1": "movable"
-    }
+    "role": "destination"
   },
   "typical": {
     "result_kind": "statement",
     "predicate": 1,
     "attribute": "home_relation",
-    "requires": {
-      "0": "physical_object"
-    },
     "compare_on": "typical_context"
   },
   "ask_typical": {
@@ -76,49 +56,6 @@
     "target": 0,
     "attribute": "color_value"
   },
-  "color_link": {
-    "result_kind": "statement",
-    "predicate": 1,
-    "transforms": {
-      "include": "assign"
-    },
-    "requires_source": {
-      "1": "color_value"
-    }
-  },
-  "color": {
-    "result_kind": "expression",
-    "action": "include",
-    "target": 0,
-    "attribute": "color_value"
-  },
-  "attribute": {
-    "result_kind": "expression",
-    "action": "include",
-    "target": 0,
-    "attribute": "attribute",
-    "requires": {
-      "0": "physical_object"
-    }
-  },
-  "brightness": {
-    "result_kind": "expression",
-    "action": "include",
-    "target": 0,
-    "attribute": "brightness",
-    "requires": {
-      "0": "physical_object"
-    }
-  },
-  "material": {
-    "result_kind": "expression",
-    "action": "include",
-    "target": 0,
-    "attribute": "material",
-    "requires": {
-      "0": "physical_object"
-    }
-  },
   "exclude": {
     "result_kind": "expression",
     "predicate": 0,
@@ -132,13 +69,9 @@
     "result_kind": "statement",
     "predicate": 1
   },
-  "weight": {
+  "modify": {
     "result_kind": "expression",
     "action": "include",
-    "target": 0,
-    "attribute": "weight",
-    "requires": {
-      "0": "physical_object"
-    }
+    "target": 0
   }
 }

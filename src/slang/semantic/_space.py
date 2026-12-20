@@ -45,6 +45,28 @@ class SemanticSpace:
         registry = {shape.id: shape for shape in shapes}
         self.shapes = MappingProxyType(registry)
         self._levels: dict[str, _Levels] = {}
+        self._properties: dict[str, tuple[tuple[str, str], ...]] = {}
+
+    def properties(self, key: str) -> tuple[tuple[str, str], ...]:
+        """Union the vocabulary attributes reachable through labels."""
+        if key not in self._properties:
+            pairs = set()
+            pending = [key]
+            seen = set()
+            while pending:
+                current = pending.pop()
+                if current in seen:
+                    continue
+                seen.add(current)
+                concept = self.concepts[current]
+                pairs.update(
+                    (axis, value)
+                    for axis, values in concept.attributes.items()
+                    for value in values
+                )
+                pending.extend(concept.labels)
+            self._properties[key] = tuple(sorted(pairs))
+        return self._properties[key]
 
     @cached_property
     def _branch_score(self):

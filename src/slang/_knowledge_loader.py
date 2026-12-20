@@ -1,4 +1,5 @@
 import json
+from dataclasses import fields as dataclass_fields
 from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
@@ -203,13 +204,11 @@ def _concept(key: str, entry: _ConceptData) -> Concept:
 
 def _bindings(data: _VocabularyData, shapes: dict[str, Shape]) -> dict[str, Binding]:
     operations = {}
+    allowed = {field.name for field in dataclass_fields(Operation)}
     for name, entry in data.get("operations", {}).items():
         fields = dict(entry)
-        for field in ("requires", "requires_source"):
-            requirements = fields.get(field, {})
-            if not isinstance(requirements, dict):
-                raise ValueError(f"Invalid {field} for {name}")
-            fields[field] = tuple((int(i), axis) for i, axis in requirements.items())
+        if fields.keys() - allowed:
+            raise ValueError(f"Unknown operation fields for {name}")
         fields["result_kind"] = ResultKind(fields.get("result_kind"))
         mapping = fields.get("transforms", {})
         if not isinstance(mapping, dict):

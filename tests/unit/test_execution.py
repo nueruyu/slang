@@ -23,7 +23,7 @@ def state():
 def reading(*effects):
     source = Occurrence(0, Concept("operation", SemanticVector({})))
     formation = Formation(source, (), Shape("statement"))
-    return Interpretation(formation, effects, (), frozenset())
+    return Interpretation(formation, effects, frozenset())
 
 
 @pytest.mark.parametrize(("kind", "expected"), [("add", 0.8), ("subtract", 0.4)])
@@ -62,7 +62,7 @@ def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expe
     from slang.memory import Evidence
 
     label = ("item", "exclude")
-    weak, strong = Evidence(0.2, ()), Evidence(0.8, ())
+    weak, strong = Evidence((0.2,)), Evidence((0.8,))
     state.publish(
         [{KEY: "initial", label: "delta"}, {KEY: "delta", label: "initial"}],
         evidence=[weak, strong],

@@ -362,37 +362,24 @@
       "target": 0,
       "attribute": "location",
       "operand": 1,
-      "role": "destination",
-      "requires": {
-        "0": "physical_object"
-      }
+      "role": "destination"
     },
     "source": {
       "result_kind": "role",
       "operand": 0,
-      "role": "origin",
-      "requires": {
-        "0": "location"
-      }
+      "role": "origin"
     },
     "goal": {
       "result_kind": "role",
       "operand": 0,
-      "role": "destination",
-      "requires": {
-        "0": "location"
-      }
+      "role": "destination"
     },
     "position": {
       "result_kind": "statement",
       "action": "assign",
       "target": 0,
       "attribute": "location",
-      "operand": 1,
-      "requires": {
-        "0": "physical_object",
-        "1": "location"
-      }
+      "operand": 1
     },
     "ask_position": {
       "result_kind": "query",

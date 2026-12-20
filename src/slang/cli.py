@@ -59,13 +59,11 @@ def main() -> None:
             if result.execution:
                 trace["operations"] = [
                     {
-                        "score": r.score,
                         "partitions": sorted(r.formation.partitions),
                         "viable": r.viable,
-                        "requirements": [asdict(q) for q in r.requirements],
                         "comparisons": [asdict(c) for c in r.comparisons],
                         "conflicts": sorted(r.conflicts),
-                        "expression": asdict(r.expression) if r.expression else None,
+                        "expression": r.expression,
                         "effects": [asdict(e) for e in r.effects],
                     }
                     for r in result.execution.readings

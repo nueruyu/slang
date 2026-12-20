@@ -5,7 +5,7 @@ from slang.semantic import Operation, ResultKind, Shape, Slot
 
 def test_operation_result_is_independent_of_lexical_names():
     shape = Shape("f", declared_slots=(Slot("after", "x"),), result=0)
-    op = Operation(ResultKind.EXPRESSION, 0, "axis", action="include")
+    op = Operation(ResultKind.EXPRESSION, 0, action="include")
     op.validate(shape, {"axis"})
     assert op.result_kind is ResultKind.EXPRESSION
     with pytest.raises(ValueError, match="set update"):

@@ -159,3 +159,14 @@ def test_invalid_label_data(tmp_path, entry):
     _write(tmp_path / "concepts/bad.json", {"invalid": entry})
     with pytest.raises(ValueError):
         load_knowledge(tmp_path)
+
+
+@pytest.mark.parametrize("field", ["requires", "requires_source"])
+def test_retired_semantic_gates_are_rejected(tmp_path, field):
+    _split_minimal_world(tmp_path)
+    path = tmp_path / "operations.json"
+    rules = json.loads(path.read_text())
+    next(iter(rules.values()))[field] = {"0": "object"}
+    _write(path, rules)
+    with pytest.raises(ValueError, match="Unknown operation fields"):
+        load_knowledge(tmp_path)

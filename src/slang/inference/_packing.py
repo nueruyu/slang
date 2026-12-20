@@ -74,7 +74,6 @@ class _PackedChart(SlotChart):
                 continue
             if len(items) > 1:
                 # A parent can inspect the source, head and exposed shape.
-                # Preserve the order of distinct factors in the score product.
                 head = item.head
                 interface = (
                     item.source.concept.id,
@@ -90,7 +89,7 @@ class _PackedChart(SlotChart):
                 key = (
                     reading.expression,
                     frozenset(reading.effects),
-                    tuple(dict.fromkeys(reading.requirements)),
+                    reading.comparisons,
                     reading.conflicts,
                 )
                 if key in seen:

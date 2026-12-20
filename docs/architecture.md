@@ -24,7 +24,7 @@ for standalone semantic analysis can still be loaded with `load_vocabulary`.
   from the rules they implement.
 - `language` maps surface forms and senses. `learning` runs the independent
   vocabulary context experiment.
-- `scoring` integrates operand requirements and comparison evidence.
+- `scoring` evaluates comparison evidence across readings.
 - `memory` owns static knowledge, the dialogue heap and pending patches.
   It does not retain a token stream.
 - `inference` owns composition, interpretation and execution. `Engine`
@@ -35,7 +35,11 @@ for standalone semantic analysis can still be loaded with `load_vocabulary`.
 Operation definitions now declare a result kind and either a direct action,
 a role binding or a predicate slot. Migrate old `kind` and `property_update`
 entries to the schema in [slots and operations](concept-slots.md). Existing
-vocabulary vectors can still be loaded.
+vocabulary vectors can still be loaded. Remove `requires` and
+`requires_source` from operations. Both are rejected at load time.
+Move direct expression attributes and values to the source concept.
+Use `Interpretation.viable` for conflicts and `comparisons` for semantic
+evidence. The requirement trace and operation score have been removed.
 
 The observation predictor, control symbols and standalone alignment
 definitions have been removed. The former policy, prediction traces and
