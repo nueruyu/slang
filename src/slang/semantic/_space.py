@@ -35,7 +35,12 @@ class SemanticSpace:
             raise ValueError("Concept identifiers must be nonempty and unique")
         self.concepts = MappingProxyType(by_id)
         for concept in concepts:
-            self.validate(concept.vector)
+            refs = set(concept.labels)
+            for axis, values in concept.attributes.items():
+                refs.add(axis)
+                refs.update(values)
+            if missing := refs - by_id.keys():
+                raise ValueError(f"Unknown concept references: {sorted(missing)}")
         self._validate_abstraction_graph()
         registry = {shape.id: shape for shape in shapes}
         self.shapes = MappingProxyType(registry)
@@ -52,10 +57,7 @@ class SemanticSpace:
 
     @cached_property
     def weights(self) -> _HierarchyWeights:
-        parents = {
-            name: set(concept.vector.coordinates)
-            for name, concept in self.concepts.items()
-        }
+        parents = {name: set(concept.labels) for name, concept in self.concepts.items()}
         automatic = hierarchy_specificity(parents)
         return _HierarchyWeights(
             {
@@ -153,9 +155,8 @@ class SemanticSpace:
             if axis_id in visited:
                 return
             visiting.add(axis_id)
-            for parent, strength in self.concepts[axis_id].vector.coordinates.items():
-                if strength > 0.0:
-                    visit(parent)
+            for parent in self.concepts[axis_id].labels:
+                visit(parent)
             visiting.remove(axis_id)
             visited.add(axis_id)
 
@@ -186,9 +187,9 @@ class TurnProjections:
         return self._levels(term).vectors[0]
 
     def observations(
-        self, term: Composition, axis: str
+        self, term: str | Composition, axis: str
     ) -> tuple[tuple[int, float], ...]:
-        if not term.properties:
-            return self.space.observations(term.base, axis)
+        if isinstance(term, str):
+            return self.space.observations(term, axis)
         levels = self.space._extend(self._levels(term))
         return tuple(levels.axes.get(axis, ()))

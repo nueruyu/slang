@@ -4,7 +4,7 @@ from typing import Literal
 from .inference import Execution, Interpretation, execute_turn, interpret_all
 from .inference.slots import Formation, SlotChart
 from .language import is_question, tokenize
-from .memory import Knowledge, Memory
+from .memory import Knowledge, Memory, members
 
 
 @dataclass(frozen=True)
@@ -65,11 +65,11 @@ class Engine:
         )
         output = ()
         if result.query:
-            value = result.answer
+            values = members(result.answer)
             output = (
-                value
-                if value in self.knowledge.lexicon.concept_ids
-                else self.knowledge.unknown_response,
+                tuple(sorted(values))
+                if values and values <= self.knowledge.lexicon.concept_ids
+                else (self.knowledge.unknown_response,)
             )
         return TurnResult(
             None, output, "abstained" if result.unresolved else "end", execution=result

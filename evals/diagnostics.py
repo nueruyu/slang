@@ -5,7 +5,7 @@ from pathlib import Path
 
 from slang import Engine, load_knowledge
 
-from .evaluation import load_cases
+from .evaluation import changes, load_cases
 from .spatial_cases import departure_cases, direction_cases, extend_vocabulary
 
 _SPATIAL = Path("datasets/spatial-world")
@@ -52,9 +52,7 @@ def diagnostics() -> dict:
                         "expected": turn["output"],
                         "actual": result.output,
                         "termination": result.termination,
-                        "changes": sorted(execution.committed, key=repr)
-                        if execution
-                        else [],
+                        "changes": changes(execution.committed) if execution else [],
                         "unresolved": execution.unresolved if execution else True,
                         "alternatives": len(engine.memory.state(knowledge).pending),
                     }

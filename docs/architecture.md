@@ -11,11 +11,11 @@ for standalone semantic analysis can still be loaded with `load_vocabulary`.
 4. Execution reads the current state or evaluates independent patches
    against the same snapshot. Memory publishes shared changes and keeps
    unresolved alternatives grouped by turn.
-5. The engine renders the resulting reference through the lexicon.
+5. The engine renders the agreed set of references through the lexicon.
    Rendering never mutates knowledge.
 
 [Slots and operations](concept-slots.md) describes the rules and examples.
-[Semantic model](semantic-model.md) covers vector representation.
+[Semantic model](semantic-model.md) covers labels, attributes and numerical projections.
 
 ## Dependencies
 

@@ -28,7 +28,7 @@ def test_read_only_composition_preserves_both_scopes(engine):
     readings = engine.interpret("red cup at kitchen")
     assert len(readings) == 2
     (viable,) = (r for r in readings if r.viable)
-    subject = Composition("cup").modified("color_value", "red")
+    subject = Composition(frozenset({"cup"})).modified("color_value", "red")
     assert viable.effects == (Effect("assign", subject, "location", "kitchen"),)
     assert any(r.conflicts for r in readings)
     assert engine.memory.state(engine.knowledge).heap.read("cup", "location") is None
@@ -159,5 +159,5 @@ def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dial
 
 def test_operator_does_not_contribute_its_own_meaning(engine):
     (reading,) = engine.interpret("cup is red")
-    assert reading.effects == (Effect("assign", "cup", "color_value", "red"),)
+    assert reading.effects == (Effect("include", "cup", "color_value", "red"),)
     assert engine.knowledge.concepts["is"].vector.coordinates == {}

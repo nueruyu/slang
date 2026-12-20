@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from slang.semantic import Exclusion
 
-from ._heap import Address, Attribute, ConceptHeap
+from ._heap import Address, Attribute, ConceptHeap, Values
 from ._pending import Alternatives
 
 Conditions = frozenset[tuple[Attribute, Address | Exclusion | None]]
@@ -14,10 +14,10 @@ Conditions = frozenset[tuple[Attribute, Address | Exclusion | None]]
 @dataclass(frozen=True)
 class _Request:
     # A tuple is an unresolved attribute. A scalar is its latest value.
-    result: Attribute | Address
+    result: Attribute | Values
     conditions: Conditions
 
-    def restrict(self, patch: Mapping[Attribute, Address | None], heap: ConceptHeap):
+    def restrict(self, patch: Mapping[Attribute, Values], heap: ConceptHeap):
         result = self.result
         if isinstance(result, tuple) and result in patch:
             result = heap.positive(patch[result])
@@ -37,7 +37,7 @@ def _resolve_filtered(
     requests: Iterable[tuple[Attribute, Conditions]],
     groups: list[Alternatives],
     keys: set[Attribute],
-) -> Address | None:
+) -> Values:
     # Only the outstanding questions distinguish histories. Once a newer
     # observation fixes an answer or a condition, older writes cannot affect it.
     states = {frozenset(_Request(key, conditions) for key, conditions in requests)}

@@ -23,6 +23,7 @@ class Operation:
     compare_on: str | None = None
     requires: tuple[tuple[int, str], ...] = ()
     requires_source: tuple[tuple[int, str], ...] = ()
+    property_update: str = "assign"
 
     @property
     def result_kind(self) -> ResultKind:
@@ -35,6 +36,10 @@ class Operation:
         return ResultKind.STATEMENT
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
+        if self.property_update != "assign" and not (
+            self.kind == "apply" and self.property_update == "include"
+        ):
+            raise ValueError("Invalid property update")
         binary = {"compose", "assign", "add", "subtract"}
         if self.kind not in binary | {"bind", "redirect", "apply", "read", "negate"}:
             raise ValueError(f"Unknown operation {self.kind}")
@@ -52,7 +57,9 @@ class Operation:
         if self.compare_on is not None and self.kind != "redirect":
             raise ValueError("Expected a relation with two operands")
         if self.kind == "compose" and (
-            self.target != shape.result or self.role is not None or self.operand is not None
+            self.target != shape.result
+            or self.role is not None
+            or self.operand is not None
         ):
             raise ValueError(
                 "Composition must return its modified target and supply its own value"

@@ -1,65 +1,65 @@
 {
   "attribute": {
     "description": "Entity property",
-    "vector": {
-      "world": 1
-    }
+    "labels": [
+      "world"
+    ]
   },
   "color_value": {
     "description": "color_value property",
-    "vector": {
-      "attribute": 1,
-      "value": 1,
-      "chromatic": 1
-    }
+    "labels": [
+      "attribute",
+      "value",
+      "chromatic"
+    ]
   },
   "weight": {
     "description": "weight property",
-    "vector": {
-      "attribute": 1,
-      "value": 1
-    }
+    "labels": [
+      "attribute",
+      "value"
+    ]
   },
   "brightness": {
     "description": "brightness property",
-    "vector": {
-      "attribute": 1,
-      "value": 1
-    }
+    "labels": [
+      "attribute",
+      "value"
+    ]
   },
   "material": {
     "description": "material property",
-    "vector": {
-      "attribute": 1,
-      "value": 1
-    }
+    "labels": [
+      "attribute",
+      "value"
+    ]
   },
   "color_relation": {
     "description": "Color predication",
-    "vector": {
-      "attribute": 1,
-      "relation": 1,
-      "chromatic": 1
-    }
+    "labels": [
+      "attribute",
+      "relation",
+      "chromatic"
+    ]
   },
   "color_query": {
     "description": "Request for color",
-    "vector": {
-      "attribute": 1,
-      "speech_act": 1,
-      "chromatic": 1
-    }
+    "labels": [
+      "attribute",
+      "speech_act",
+      "chromatic"
+    ]
   },
   "value": {
     "description": "A concrete value of a semantic dimension, rather than a request or relation about that dimension",
-    "vector": {
-      "world": 1
-    }
+    "labels": [
+      "world"
+    ]
   },
   "chromatic": {
     "description": "Chromatic attribute",
-    "vector": {
-      "attribute": 1
-    }
+    "labels": [
+      "attribute"
+    ]
   }
 }

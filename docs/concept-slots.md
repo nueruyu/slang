@@ -5,14 +5,15 @@ a meaning, a grammar shape and an optional operation. The bindings table
 also covers implicit constituents. The grammar can be inspected without
 evaluating semantic constraints.
 
-- A concept has a sparse, immutable vector. Updating an attribute leaves
-  that vector untouched.
+- A concept carries a set of label IDs and a mapping from attribute IDs
+  to sets of value IDs. A value's own labels describe that value.
+  Projection derives a sparse vector from the subject's labels.
 - A shape defines slot order, types, optionality, target sharing and the
   exposed grammatical result. It inherits from at most one parent.
 - An operation declares how to use bound arguments, which axes to check
   and which attribute to read or change. Slot numbers are zero-based.
-- A dialogue owns a heap. Both attribute keys and values are concept
-  addresses. Static addresses are vocabulary IDs. Temporary and retained
+- A dialogue owns a heap. Each attribute key and each member of its value set
+  is a concept address. Static addresses are vocabulary IDs. Temporary and retained
   dynamic meanings use dialogue-local integers. These are logical addresses
   and do not imply a particular tensor layout.
 
@@ -31,14 +32,16 @@ subject, = state.heap.instances("cup")
 assert state.heap.read(subject, "location") == "kitchen"
 assert state.heap.read("cup", "color_value") is None
 engine.interact("red cup is blue")
+assert engine.interact("red cup what-color?").output == "blue red"
+engine.interact("red cup is not red")
 assert engine.interact("red cup what-color?").output == "blue"
 assert engine.interact("red cup where?").output == "kitchen"
 ```
 
 Use `--trace` to inspect effects, axis evidence, comparisons, conflicts,
 committed references and query results.
-Operation-based answers currently realize one lexical value. They do not
-generate full sentences.
+Answers render the agreed set in concept ID order, separated by spaces.
+The renderer does not generate full sentences.
 
 ## Formation and evaluation
 
@@ -52,10 +55,13 @@ Roles are resolved by bind operations, so the two orders of a preposition
 pair can produce the same assignment. Duplicate roles conflict.
 
 A modifier with a `compose` operation returns a value. An unbound modifier
-can return a property. A bound modifier produces a base and canonical
-axis/value pairs. Repeating the same value is idempotent. Different values
-on one construction axis conflict. An enclosing `apply` consumes its predicate
-as a statement about the shared subject. A modifier cannot consume a
+can return a property. A bound modifier preserves the subject label and adds a
+property to the expression. Repeated pairs collapse. Multiple values
+can share an axis. An enclosing `apply` uses its `property_update`
+setting when it consumes a property. The copula specifies `include`
+(set union). The default is `assign` (replacement). An embedded relation
+retains its own operation, so both direct and embedded location assignments
+replace the previous location. A modifier cannot consume a
 statement or query as a value, so only one of the two grammatical scopes
 of `red cup at kitchen` is executable. Binding direction, slot requirements
 and result types determine precedence without numeric operator ranks.
@@ -64,9 +70,16 @@ An expression alone has no dialogue lifetime. Its value can be inspected
 on the reading. The first statement about a compound initializes its
 properties and writes the statement in a single patch. Subsequent updates
 change the current facts while the construction remains immutable. The
-heap indexes exact constructions by base and property values. It does
+heap indexes exact constructions by label set and property pairs. It does
 not infer identity from similar vectors.
 
+
+A read inherits the union of attributes from all labels, recursively,
+including the subject's own vocabulary attributes. Each operator works on
+the resulting set. A published result supplies the local value for that
+axis on subsequent reads. Other axes continue to inherit. Removing one
+member of a set leaves the others intact. No operation mutates a label
+source through inheritance.
 
 A shared constituent executes once. A simple assignment takes its source
 sense as the value by default. An explicit operand selects a child.
@@ -85,12 +98,14 @@ an exact name, modifiers filter candidates using construction properties
 and current facts in the branch that supplies the answer. Bare writes
 target a single known subject. A choice between multiple known subjects
 causes abstention.
-The result must agree in every branch. Unsupported questions, including
+The complete value set must agree in every branch. Values from competing
+interpretations are never combined into a single set. Unsupported questions, including
 multiple reads and yes/no questions, return unknown.
 
-Use `requires` to check the folded value of a slot. Its vector combines
-the base with each positive modifier using the existing saturating add.
-Exclusions contribute no positive coordinates. Turn-local projections
+Use `requires` to check the folded value of a slot. Its direct labels form
+level zero. Each step follows the labels of the preceding level.
+For `red cup`, the first row contains `cup` and the next row contains
+the labels of `cup`. Color values do not become subject coordinates. Turn-local projections
 share matching coordinate rows, while distinct construction values and
 ordered evidence remain separate. Chart packing reuses completed pure
 expressions on the current frontier. Diagnostic expansion remains exhaustive. Use

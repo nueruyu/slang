@@ -1,201 +1,201 @@
 {
   "ball_sphere": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_sports": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_sports"
+    ]
   },
   "box_object": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_industrial": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_industrial",
+      "context_household"
+    ]
   },
   "book_object": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office",
+      "context_household"
+    ]
   },
   "cup": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_household"
+    ]
   },
   "key_lock": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_household"
+    ]
   },
   "rock": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "context_woodland": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "context_woodland"
+    ]
   },
   "bat_equipment": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_sports": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_sports"
+    ]
   },
   "crane_machine": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_industrial": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_industrial"
+    ]
   },
   "bass_instrument": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_music": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_music"
+    ]
   },
   "mouse_device": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office"
+    ]
   },
   "seal_stamp": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office"
+    ]
   },
   "glass_vessel": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_household"
+    ]
   },
   "apple": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "food": 1,
-      "context_household": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "food",
+      "context_household",
+      "context_garden"
+    ]
   },
   "orange_fruit": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "food": 1,
-      "context_household": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "food",
+      "context_household",
+      "context_garden"
+    ]
   },
   "phone": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office",
+      "context_household"
+    ]
   },
   "lamp": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office",
+      "context_household"
+    ]
   },
   "drum": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_music": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_music"
+    ]
   },
   "guitar": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_music": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_music"
+    ]
   },
   "hammer": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_industrial": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_industrial"
+    ]
   },
   "bottle": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_household"
+    ]
   },
   "chair": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office",
+      "context_household"
+    ]
   },
   "table": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office",
+      "context_household"
+    ]
   },
   "coin": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_household"
+    ]
   },
   "notebook": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "artifact": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "artifact",
+      "context_office"
+    ]
   }
 }

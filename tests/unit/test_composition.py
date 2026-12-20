@@ -32,18 +32,14 @@ def test_exact_construction_survives_state_changes_and_expires_with_last_referen
         }.items()
     }
     heap = ConceptHeap(concepts)
-    a = Composition("x").modified("axis", "a")
-    b = Composition("x").modified("axis", "b")
+    a = Composition(frozenset({"x"})).modified("axis", "a")
+    b = Composition(frozenset({"x"})).modified("axis", "b")
     with heap.temporary():
         first = heap.compose(a)
         assert first == heap.compose(a)
         second = heap.compose(b)
         assert first != second
-        assert (
-            heap.meaning(first)
-            == heap.meaning(second)
-            == SemanticVector({"object": 1, "axis": 0.4})
-        )
+        assert heap.meaning(first) == heap.meaning(second) == SemanticVector({"x": 1})
         heap.commit({(first, "axis"): "b"})
     assert heap.origin(first) == a
     assert heap.lookup(b) is None
@@ -58,9 +54,8 @@ def test_exact_construction_survives_state_changes_and_expires_with_last_referen
 def test_modifiers_are_canonical_and_do_not_overwrite_each_other():
     from slang.semantic import Composition
 
-    x = Composition("x")
+    x = Composition(frozenset({"x"}))
     a = x.modified("a", "v")
     assert a == a.modified("a", "v")
     assert a.modified("b", "w") == x.modified("b", "w").modified("a", "v")
-    with pytest.raises(ValueError):
-        a.modified("a", "w")
+    assert a.modified("a", "w") == x.modified("a", "w").modified("a", "v")

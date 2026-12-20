@@ -116,6 +116,7 @@
   },
   "apply_predicate": {
     "kind": "apply",
+    "property_update": "include",
     "operand": 1
   },
   "weight": {

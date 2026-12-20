@@ -174,3 +174,39 @@ def test_shared_pending_reference_survives_until_last_group_is_removed(state):
     state.publish([{B: None}])
     with pytest.raises(KeyError):
         state.heap.meaning(ref)
+
+
+def test_simultaneous_values_are_distinct_from_alternatives(state):
+    both = frozenset({"x", "y"})
+    state.publish([{A: "x"}, {A: "y"}])
+    assert state.resolve({A}) is None
+    state.publish([{A: both}])
+    assert state.resolve({A}) == both
+    assert state.resolve_filtered([(A, frozenset({(A, "x"), (A, "y")}))]) == both
+    state.publish([{A: both}, {A: "x"}])
+    assert state.resolve({A}) is None
+
+
+def test_inherited_reads_respect_correlation_between_labels():
+    vocabulary = {i: Concept(i) for i in ("a", "b", "x", "y", "key")}
+    vocabulary["item"] = Concept("item", frozenset({"a", "b"}))
+    state = State(ConceptHeap(vocabulary))
+    item = ("item", "key")
+    state.publish([{A: "x", B: "y"}, {A: "y", B: "x"}])
+    assert state.resolve({item}) == {"x", "y"}
+    assert state.resolve_filtered([(item, frozenset({(item, "y")}))]) == {"x", "y"}
+    state.publish([{A: "x", B: "x"}, {A: "y", B: "y"}])
+    assert state.resolve({item}) is None
+
+
+def test_every_member_of_a_pending_set_stays_live_until_replaced(state):
+    with state.heap.temporary():
+        x, y = (state.heap.allocate(SemanticVector({})) for _ in range(2))
+        pair = frozenset({x, y})
+        state.publish([{A: pair}, {}])
+    state.publish([{A: pair}])
+    assert state.resolve({A}) == pair
+    state.publish([{A: x}])
+    assert state.heap.meaning(x).coordinates == {}
+    with pytest.raises(KeyError):
+        state.heap.meaning(y)

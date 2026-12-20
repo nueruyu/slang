@@ -20,7 +20,9 @@ from .memory import Knowledge
 class _ConceptData(TypedDict):
     description: NotRequired[str]
     specificity: NotRequired[float]
-    vector: dict[str, float]
+    vector: NotRequired[dict[str, float]]
+    labels: NotRequired[list[str]]
+    attributes: NotRequired[dict[str, list[str]]]
 
 
 class _ShapeData(TypedDict):
@@ -170,13 +172,29 @@ def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
 
 
 def _concept(key: str, entry: _ConceptData) -> Concept:
-    if not isinstance(entry, dict) or not isinstance(entry.get("vector"), dict):
-        raise ValueError(f"Expected a vector for concept {key}")
-    if entry.keys() - {"vector", "description", "specificity"}:
+    if not isinstance(entry, dict) or ("labels" in entry) == ("vector" in entry):
+        raise ValueError(f"Expected labels or a legacy vector for {key}")
+    if entry.keys() - {"vector", "labels", "attributes", "description", "specificity"}:
         raise ValueError(f"Unsupported fields for concept {key}")
+
+    def references(items):
+        if not isinstance(items, list) or not all(
+            isinstance(x, str) and x for x in items
+        ):
+            raise ValueError(f"Expected concept IDs for {key}")
+        return frozenset(items)
+
+    attributes = entry.get("attributes", {})
+    if not isinstance(attributes, dict):
+        raise ValueError(f"Expected attributes for {key}")
+    if "vector" in entry and not isinstance(entry["vector"], dict):
+        raise ValueError(f"Expected a vector for concept {key}")
     return Concept(
         key,
-        SemanticVector(entry["vector"]),
+        references(entry["labels"])
+        if "labels" in entry
+        else SemanticVector(entry["vector"]),
+        attributes={axis: references(values) for axis, values in attributes.items()},
         description=entry.get("description", ""),
         specificity=entry.get("specificity"),
     )

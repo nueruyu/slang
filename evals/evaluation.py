@@ -9,7 +9,14 @@ from time import perf_counter
 from typing import NotRequired, TypedDict, cast
 
 from slang import Engine, Knowledge
-from slang.memory import Memory
+from slang.memory import Memory, Patch
+
+
+def changes(patch: Patch):
+    return [
+        (key, sorted(value, key=repr) if isinstance(value, frozenset) else value)
+        for key, value in sorted(patch, key=lambda item: repr(item[0]))
+    ]
 
 
 class Turn(TypedDict):
@@ -126,9 +133,7 @@ def evaluate(
                         "answer_concept": answer_concept,
                         "actual_concepts": result.concepts,
                         "value_correct": value_correct,
-                        "changes": sorted(execution.committed, key=repr)
-                        if execution
-                        else [],
+                        "changes": changes(execution.committed) if execution else [],
                     }
                 )
         counts["cases_correct"] += int(case_ok)

@@ -1,170 +1,170 @@
 {
   "kitchen": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_household"
+    ]
   },
   "bedroom": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_household"
+    ]
   },
   "garden": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_garden"
+    ]
   },
   "cave": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_woodland": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_woodland"
+    ]
   },
   "stadium": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_sports": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_sports"
+    ]
   },
   "workshop": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_industrial": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_industrial"
+    ]
   },
   "river": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_aquatic"
+    ]
   },
   "pond": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_aquatic"
+    ]
   },
   "office": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_office"
+    ]
   },
   "library": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_office"
+    ]
   },
   "harbor": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_aquatic": 1,
-      "context_industrial": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_aquatic",
+      "context_industrial"
+    ]
   },
   "garage": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_industrial": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_industrial"
+    ]
   },
   "field": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_sports": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_sports",
+      "context_garden"
+    ]
   },
   "forest": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_woodland": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_woodland"
+    ]
   },
   "wetland": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_aquatic"
+    ]
   },
   "bank_riverside": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_aquatic"
+    ]
   },
   "bank_building": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_office"
+    ]
   },
   "factory": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_industrial": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_industrial"
+    ]
   },
   "school": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_office"
+    ]
   },
   "studio": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_music": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_music"
+    ]
   },
   "park_place": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "location",
+      "outdoor",
+      "context_garden"
+    ]
   },
   "room": {
-    "vector": {
-      "location": 1,
-      "indoor": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "location",
+      "indoor",
+      "context_household"
+    ]
   },
   "a": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1
-    }
+    "labels": [
+      "location",
+      "outdoor"
+    ]
   },
   "b": {
-    "vector": {
-      "location": 1,
-      "outdoor": 1
-    }
+    "labels": [
+      "location",
+      "outdoor"
+    ]
   }
 }

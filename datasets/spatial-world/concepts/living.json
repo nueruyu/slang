@@ -1,159 +1,159 @@
 {
   "child": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "person": 1,
-      "context_household": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "person",
+      "context_household",
+      "context_garden"
+    ]
   },
   "teacher": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "person": 1,
-      "context_office": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "person",
+      "context_office"
+    ]
   },
   "alice": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "person": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "person",
+      "context_household"
+    ]
   },
   "bob": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "person": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "person",
+      "context_household"
+    ]
   },
   "dog": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_household": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_household",
+      "context_garden"
+    ]
   },
   "cat": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_household": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_household"
+    ]
   },
   "horse": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_woodland": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_woodland",
+      "context_garden"
+    ]
   },
   "bird": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_woodland": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_woodland"
+    ]
   },
   "fish": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_aquatic"
+    ]
   },
   "bear": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_woodland": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_woodland"
+    ]
   },
   "bat_animal": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_woodland": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_woodland"
+    ]
   },
   "crane_bird": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_aquatic"
+    ]
   },
   "bass_fish": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_aquatic"
+    ]
   },
   "mouse_animal": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_woodland": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_woodland"
+    ]
   },
   "seal_animal": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_aquatic": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_aquatic"
+    ]
   },
   "plant_organism": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "plant_life": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "plant_life",
+      "context_garden"
+    ]
   },
   "rose_flower": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "plant_life": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "plant_life",
+      "context_garden"
+    ]
   },
   "frog": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_aquatic": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_aquatic",
+      "context_garden"
+    ]
   },
   "rabbit": {
-    "vector": {
-      "physical_object": 1,
-      "movable": 1,
-      "animal": 1,
-      "context_woodland": 1,
-      "context_garden": 1
-    }
+    "labels": [
+      "physical_object",
+      "movable",
+      "animal",
+      "context_woodland",
+      "context_garden"
+    ]
   }
 }

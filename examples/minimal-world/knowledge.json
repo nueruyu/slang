@@ -2,183 +2,183 @@
   "concepts": {
     "world": {
       "description": "World-related meaning",
-      "vector": {}
+      "labels": []
     },
     "communication": {
       "description": "Communicative meaning",
-      "vector": {}
+      "labels": []
     },
     "entity": {
       "description": "Entity-related meaning",
-      "vector": {
-        "world": 1
-      }
+      "labels": [
+        "world"
+      ]
     },
     "spatial": {
       "description": "Spatial meaning",
-      "vector": {
-        "world": 1
-      }
+      "labels": [
+        "world"
+      ]
     },
     "change": {
       "description": "Change-related meaning",
-      "vector": {
-        "world": 1
-      }
+      "labels": [
+        "world"
+      ]
     },
     "relation": {
       "description": "Relational meaning",
-      "vector": {
-        "world": 0.5,
-        "communication": 0.5
-      }
+      "labels": [
+        "world",
+        "communication"
+      ]
     },
     "speech_act": {
       "description": "Communicative act",
-      "vector": {
-        "communication": 1
-      }
+      "labels": [
+        "communication"
+      ]
     },
     "physical_object": {
       "description": "Physical object",
-      "vector": {
-        "entity": 1
-      }
+      "labels": [
+        "entity"
+      ]
     },
     "location": {
       "description": "Location",
-      "vector": {
-        "entity": 1,
-        "spatial": 1
-      }
+      "labels": [
+        "entity",
+        "spatial"
+      ]
     },
     "spatial_change": {
       "description": "Change of location",
-      "vector": {
-        "spatial": 1,
-        "change": 1
-      }
+      "labels": [
+        "spatial",
+        "change"
+      ]
     },
     "origin": {
       "description": "Origin of change",
-      "vector": {
-        "spatial": 1,
-        "relation": 1
-      }
+      "labels": [
+        "spatial",
+        "relation"
+      ]
     },
     "current_spatial": {
       "description": "Current spatial circumstance",
-      "vector": {
-        "spatial": 1
-      }
+      "labels": [
+        "spatial"
+      ]
     },
     "destination": {
       "description": "Destination of change",
-      "vector": {
-        "spatial": 1,
-        "relation": 1,
-        "current_spatial": 1
-      }
+      "labels": [
+        "spatial",
+        "relation",
+        "current_spatial"
+      ]
     },
     "current_location": {
       "description": "Current location relation",
-      "vector": {
-        "spatial": 1,
-        "relation": 1,
-        "current_spatial": 1
-      }
+      "labels": [
+        "spatial",
+        "relation",
+        "current_spatial"
+      ]
     },
     "location_query": {
       "description": "Request for a location",
-      "vector": {
-        "spatial": 1,
-        "speech_act": 1,
-        "current_spatial": 1
-      }
+      "labels": [
+        "spatial",
+        "speech_act",
+        "current_spatial"
+      ]
     },
     "unknown_response": {
       "description": "Response indicating lack of knowledge",
-      "vector": {
-        "speech_act": 1,
-        "uncertainty": 1
-      }
+      "labels": [
+        "speech_act",
+        "uncertainty"
+      ]
     },
     "place_a": {
       "description": "Location a",
-      "vector": {
-        "location": 1
-      }
+      "labels": [
+        "location"
+      ]
     },
     "place_b": {
       "description": "Location b",
-      "vector": {
-        "location": 1
-      }
+      "labels": [
+        "location"
+      ]
     },
     "uncertainty": {
       "description": "Expression of uncertainty or lack of support",
-      "vector": {
-        "speech_act": 1
-      }
+      "labels": [
+        "speech_act"
+      ]
     },
     "sphere_shape": {
       "description": "Spherical object",
-      "vector": {
-        "physical_object": 1
-      }
+      "labels": [
+        "physical_object"
+      ]
     },
     "container_shape": {
       "description": "Container-shaped object",
-      "vector": {
-        "physical_object": 1
-      }
+      "labels": [
+        "physical_object"
+      ]
     },
     "ball": {
-      "vector": {
-        "physical_object": 1,
-        "sphere_shape": 1
-      }
+      "labels": [
+        "physical_object",
+        "sphere_shape"
+      ]
     },
     "a": {
-      "vector": {
-        "location": 1,
-        "place_a": 1
-      }
+      "labels": [
+        "location",
+        "place_a"
+      ]
     },
     "b": {
-      "vector": {
-        "location": 1,
-        "place_b": 1
-      }
+      "labels": [
+        "location",
+        "place_b"
+      ]
     },
     "move": {
-      "vector": {}
+      "labels": []
     },
     "from": {
-      "vector": {}
+      "labels": []
     },
     "to": {
-      "vector": {}
+      "labels": []
     },
     "at": {
-      "vector": {}
+      "labels": []
     },
     "where": {
-      "vector": {}
+      "labels": []
     },
     "unknown": {
-      "vector": {
-        "unknown_response": 1
-      }
+      "labels": [
+        "unknown_response"
+      ]
     },
     "box": {
-      "vector": {
-        "physical_object": 1,
-        "container_shape": 1
-      }
+      "labels": [
+        "physical_object",
+        "container_shape"
+      ]
     },
     "route": {
-      "vector": {}
+      "labels": []
     }
   },
   "lexicon": {
