@@ -82,7 +82,7 @@ def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
     exhaustive = Engine(k).interpret(text)
 
     def supported(readings):
-        return {(r.effects, r.score, r.comparisons) for r in readings if r.viable}
+        return {(r.effects, r.viable, r.comparisons) for r in readings if r.viable}
 
     assert chart.collapsed
     assert len(packed) < len(exhaustive)

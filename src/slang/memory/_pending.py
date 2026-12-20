@@ -13,7 +13,6 @@ Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 
 @dataclass(frozen=True)
 class Evidence:
-    score: float
     affinities: tuple[float, ...]
 
 

@@ -4,7 +4,7 @@
   },
   "key_importance": {
     "shape": "adjective",
-    "operation": "attribute"
+    "operation": "modify"
   },
   "glass_material": {
     "shape": "noun"
@@ -78,10 +78,6 @@
   "color_where": {
     "shape": "interrogative",
     "operation": "ask_color"
-  },
-  "color_predicate": {
-    "shape": "copula",
-    "operation": "color_link"
   },
   "the": {
     "shape": "determiner"
@@ -289,55 +285,55 @@
   },
   "red": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "blue": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "green": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "yellow": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "black": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "white": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "orange_color": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "rose_color": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "gold_color": {
     "shape": "adjective",
-    "operation": "color"
+    "operation": "modify"
   },
   "light_weight": {
     "shape": "adjective",
-    "operation": "weight"
+    "operation": "modify"
   },
   "light_brightness": {
     "shape": "adjective",
-    "operation": "brightness"
+    "operation": "modify"
   },
   "hard_solid": {
     "shape": "adjective",
-    "operation": "material"
+    "operation": "modify"
   },
   "hard_difficult": {
     "shape": "adjective",
-    "operation": "attribute"
+    "operation": "modify"
   },
   "not": {
     "shape": "predicate_modifier",

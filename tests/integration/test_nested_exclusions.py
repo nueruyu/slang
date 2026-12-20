@@ -12,7 +12,7 @@ def engine():
 def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     result = engine.interact("not red")
     assert any(
-        r.expression == Property("color_value", "red", "remove")
+        r.expression == {Property("color_value", "red", "remove")}
         for r in result.execution.readings
     )
     assert not result.execution.committed
@@ -45,7 +45,7 @@ def test_nested_predicates_are_evaluated_from_inside_out(engine, depth):
     text = "not " * depth + "red"
     expected = "remove" if depth % 2 else "include"
     assert any(
-        r.expression == Property("color_value", "red", expected)
+        r.expression == {Property("color_value", "red", expected)}
         for r in engine.interpret(text)
     )
     result = engine.interact("cup is " + text)

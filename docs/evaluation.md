@@ -21,18 +21,22 @@ answer concepts separately. A correct one-word value can fail a full
 sentence target. The negative statement in the frozen set still expects
 unknown although the engine now supports set difference.
 
-Removing the subject constraint on color exposes the event and object
-senses of `ball`. Two mentions can select different senses. The frozen
-color replacement case still expects blue. Run
-`uv run pytest --runxfail -k latest_color_survives` to reproduce the
-known failure. The strict expected failure must be retired when the
-target passes. The additional color noun senses also leave the subjects
-of `rose is rose` and `orange is orange` ambiguous.
+The frozen set retains the old `ball color blue` replacement target.
+The standalone predicate was retired. The integration suite verifies
+that an unrecognized word cannot replace an existing color.
+
+Removing semantic slot gates also admits implausible movements and
+leaves both the object and event senses of `ball` available. Run
+`uv run pytest --runxfail` to see the four failing assertions for
+movement of a bedroom, movement of a color noun (two configurations)
+and the ambiguous ball. Strict expected failures flag a recovered target
+until its marker is removed. The diagnostic incompatible cases and the
+frozen dialogues retain their original targets.
 
 The report counts complete interpretations, committed attribute updates
 and unresolved executions. Each failed turn records the actual concepts,
 termination and published changes. Use the CLI with `--trace` to inspect
-individual operand requirements, comparisons, conflicts and effects.
+comparisons, conflicts and effects.
 
 ## Generalization and diagnostics
 

@@ -57,7 +57,7 @@ def test_role_cannot_escape_its_operand_slot(engine):
     changed = Engine(replace(engine.knowledge, bindings=bindings))
     (reading,) = changed.interpret("cup move to kitchen")
     assert reading.conflicts == {"destination"}
-    assert not reading.score
+    assert not reading.viable
     changed.interact("cup at garden")
     changed.interact("cup move to kitchen")
     assert changed.interact("cup where?").output == "garden"
@@ -98,7 +98,7 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     engine.interact("cup at bank")
     state = engine.memory.state(engine.knowledge)
     before = state.pending
-    assert len(before[0]) == 2
+    assert len(before[0]) == len(engine.knowledge.lexicon.lookup("bank"))
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
     assert state.pending == before
@@ -117,6 +117,7 @@ def test_incomplete_predicates_do_not_execute(engine):
             red.operation,
             result_kind=ResultKind.STATEMENT,
             action="assign",
+            attribute="color_value",
             role="destination",
         ),
     )

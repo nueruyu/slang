@@ -13,15 +13,13 @@ def engine():
 @pytest.mark.parametrize(
     "text",
     [
-        "cup move to dog",
-        "garden move to kitchen",
         "cup move to garden to kitchen",
         "cup move from garden from kitchen",
     ],
 )
 def test_complete_but_unsupported_operations(engine, text):
     readings = engine.interpret(text)
-    assert readings and not any(r.score for r in readings)
+    assert readings and not any(r.viable for r in readings)
 
 
 def test_read_only_composition_preserves_both_scopes(engine):
@@ -37,7 +35,7 @@ def test_read_only_composition_preserves_both_scopes(engine):
 @pytest.mark.parametrize("phrase", ["from garden to kitchen", "to kitchen from garden"])
 def test_role_binding_is_independent_of_word_order(engine, phrase):
     (reading,) = engine.interpret(f"dog moves cup {phrase}")
-    assert reading.score > 0
+    assert reading.viable
     assert reading.effects == (Effect("assign", "cup", "location", "kitchen"),)
 
 
@@ -46,21 +44,27 @@ def test_copula_and_redirection_do_not_write_operator_tokens(engine):
         ("fish is at river", "location"),
         ("fish belongs in river", "home_relation"),
     ]:
-        readings = [r for r in engine.interpret(text) if r.score]
+        readings = [r for r in engine.interpret(text) if r.viable]
         assert readings
         assert all(
             r.effects == (Effect("assign", "fish", axis, "river"),) for r in readings
         )
 
 
-def test_explicit_predicate_checks_its_source_before_shared_target_binding(engine):
-    readings = [r for r in engine.interpret("ball color blue") if r.viable]
-    assert {r.effects for r in readings} == {
-        (Effect("assign", target, "color_value", "blue"),)
-        for target in ("ball_sphere", "ball_event")
-    }
-    incompatible = engine.interpret("ball color light")
-    assert incompatible and not any(r.viable for r in incompatible)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "cup move to dog",
+        "garden move to kitchen",
+        "cup in box",
+        "garden is light",
+        "key garden",
+        "garden belongs in kitchen",
+    ],
+)
+def test_semantic_labels_do_not_reject_grammatical_readings(engine, text):
+    readings = engine.interpret(text)
+    assert any(r.viable for r in readings)
 
 
 def test_removing_the_last_member_leaves_no_value():
@@ -84,7 +88,7 @@ def test_consensus_is_committed_without_crossing_alternatives():
     assert state.heap.read(subject, "location") is None
     assert state.heap.read("cup", "color_value") is None
     assert state.heap.read("cup", "location") is None
-    assert len(state.pending[0]) == 2
+    assert len(state.pending[0]) == len(engine.knowledge.lexicon.lookup("bank"))
     assert engine.interact("cup where?").output == "unknown"
     engine.interact("cup at garden")
     assert not state.pending
@@ -112,7 +116,9 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
 
     base = load_knowledge("datasets/spatial-world")
     concepts = dict(base.concepts)
-    concepts["red"] = Concept("red", SemanticVector({"color_value": 0.3}))
+    concepts["red"] = Concept(
+        "red", SemanticVector({"color_value": 0.3}), attributes={"color_value": {"red"}}
+    )
     concepts["blue"] = Concept("blue", SemanticVector({"color_value": 0.5}))
     bindings = dict(base.bindings)
     bindings["blue"] = Binding(
@@ -217,3 +223,59 @@ def test_remapping_is_checked_at_each_nested_scope(tmp_path):
     engine.interact("cup is red")
     assert engine.interact("cup is not not red").termination == "abstained"
     assert engine.interact("cup what-color?").output == "red"
+
+
+def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
+    import json
+    import shutil
+
+    from slang.semantic import Property
+
+    world = tmp_path / "world"
+    shutil.copytree("datasets/spatial-world", world)
+    concepts = {
+        "profile": {
+            "labels": [],
+            "attributes": {"brightness": ["light_brightness"], "color_value": ["red"]},
+        },
+        "prism": {
+            "labels": ["profile"],
+            "attributes": {"color_value": ["red", "blue"], "weight": ["light_weight"]},
+        },
+    }
+    (world / "concepts/probe.json").write_text(json.dumps(concepts))
+    (world / "lexicon/probe.json").write_text(
+        json.dumps({"prism": [{"concept": "prism", "prior": 1}]})
+    )
+    path = world / "bindings.json"
+    bindings = json.loads(path.read_text())
+    bindings["prism"] = {"shape": "adjective", "operation": "modify"}
+    path.write_text(json.dumps(bindings))
+    engine = Engine(load_knowledge(world))
+    expected = {
+        ("color_value", "red"),
+        ("color_value", "blue"),
+        ("weight", "light_weight"),
+        ("brightness", "light_brightness"),
+    }
+    (reading,) = engine.interpret("prism cup")
+    assert reading.expression.labels == {"cup"}
+    assert reading.expression.properties == expected
+    assert not engine.interact("prism cup").execution.committed
+    (negative,) = engine.interpret("not prism")
+    assert negative.expression == {
+        Property(axis, value, "remove") for axis, value in expected
+    }
+    engine.interact("cup is white")
+    result = engine.interact("cup is prism")
+    (statement,) = result.execution.readings
+    assert len(statement.effects) == len(expected)
+    heap = engine.memory.state(engine.knowledge).heap
+    assert heap.read("cup", "color_value") == {"white", "red", "blue"}
+    assert heap.read("cup", "weight") == "light_weight"
+    assert heap.read("cup", "brightness") == "light_brightness"
+    engine.interact("cup is not prism")
+    assert heap.read("cup", "color_value") == "white"
+    assert heap.read("cup", "weight") is None
+    assert heap.read("cup", "brightness") is None
+    assert set(engine.knowledge.space.properties("prism")) == expected

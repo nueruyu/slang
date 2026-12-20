@@ -38,18 +38,12 @@ def test_only_value_returning_scopes_can_be_modified(engine, text, expected):
 
 
 def test_attribute_values_do_not_become_labels_of_the_subject(engine):
-    from dataclasses import replace
-
-    world = engine.knowledge
-    bindings = dict(world.bindings)
-    relation = bindings["at"]
-    bindings["at"] = replace(
-        relation, operation=replace(relation.operation, requires=((0, "chromatic"),))
-    )
-    changed = Engine(replace(world, bindings=bindings))
-    assert not any(r.viable for r in changed.interpret("cup at kitchen"))
-    assert not any(r.viable for r in changed.interpret("red cup at kitchen"))
-    assert not any(r.viable for r in changed.interpret("not red cup at kitchen"))
+    for phrase in ("red cup", "not red cup"):
+        (reading,) = engine.interpret(phrase)
+        assert reading.expression.labels == {"cup"}
+        assert reading.expression.vector(engine.knowledge.concepts).coordinates == {
+            "cup": 1
+        }
 
 
 def test_projected_levels_are_shared_without_conflating_equal_vector_names(

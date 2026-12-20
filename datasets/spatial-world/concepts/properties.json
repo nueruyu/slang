@@ -2,67 +2,132 @@
   "red": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "red"
+      ]
+    }
   },
   "blue": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "blue"
+      ]
+    }
   },
   "green": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "green"
+      ]
+    }
   },
   "yellow": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "yellow"
+      ]
+    }
   },
   "black": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "black"
+      ]
+    }
   },
   "white": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "white"
+      ]
+    }
   },
   "orange_color": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "orange_color"
+      ]
+    }
   },
   "rose_color": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "rose_color"
+      ]
+    }
   },
   "gold_color": {
     "labels": [
       "color_value"
-    ]
+    ],
+    "attributes": {
+      "color_value": [
+        "gold_color"
+      ]
+    }
   },
   "light_weight": {
     "labels": [
       "weight"
-    ]
+    ],
+    "attributes": {
+      "weight": [
+        "light_weight"
+      ]
+    }
   },
   "light_brightness": {
     "labels": [
       "brightness"
-    ]
+    ],
+    "attributes": {
+      "brightness": [
+        "light_brightness"
+      ]
+    }
   },
   "hard_solid": {
     "labels": [
       "material"
-    ]
+    ],
+    "attributes": {
+      "material": [
+        "hard_solid"
+      ]
+    }
   },
   "hard_difficult": {
     "labels": [
       "attribute"
-    ]
+    ],
+    "attributes": {
+      "attribute": [
+        "hard_difficult"
+      ]
+    }
   },
   "red_noun": {
     "labels": [],

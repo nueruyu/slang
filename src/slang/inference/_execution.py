@@ -114,7 +114,7 @@ def _update(
             # Only pending inputs need to be published again as a correlated group.
             if len(snapshots) > 1:
                 patch = dict(before) | patch
-            support = Evidence(r.score, tuple(c.affinity for c in r.comparisons))
+            support = Evidence(tuple(c.affinity for c in r.comparisons))
             branches.append((frozenset(patch.items()), prior | {support}))
     if not changed:
         return Execution(readings)

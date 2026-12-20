@@ -24,7 +24,7 @@ from slang import Engine, load_knowledge
 
 engine = Engine(load_knowledge("datasets/spatial-world"))
 for reading in engine.interpret("red cup at kitchen"):
-    print(reading.requirements, reading.effects, reading.score)
+    print(reading.effects, reading.comparisons, reading.viable)
 
 engine.interact("red cup at kitchen")
 state = engine.memory.state(engine.knowledge)
@@ -38,7 +38,7 @@ assert engine.interact("red cup what-color?").output == "blue"
 assert engine.interact("red cup where?").output == "kitchen"
 ```
 
-Use `--trace` to inspect effects, axis evidence, comparisons, conflicts,
+Use `--trace` to inspect effects, comparisons, conflicts,
 committed references and query results.
 Answers render the agreed set in concept ID order, separated by spaces.
 The renderer does not generate full sentences.
@@ -56,15 +56,26 @@ pair can produce the same assignment. Duplicate roles conflict.
 
 The operation name is a dictionary key. Each definition declares a
 `result_kind` (expression, statement, query or role). A direct definition
-selects a target slot, attribute and primitive `action`. An expression
-produces an edit to a set. A statement publishes an edit, a query reads
+selects a target slot and primitive `action`. A direct expression uses
+all attribute members of the source concept, including those inherited
+through its labels. Attribute values are references and are never traversed
+as parents. For example, the entry for `red` supplies
+`"attributes": {"color_value": ["red"]}`. The same operation applies
+to every modifier, including sources that supply several axes.
+
+```json
+{"result_kind":"expression","target":0,"action":"include"}
+```
+
+Each distinct pair produces one edit. The subject keeps its labels.
+A direct statement or query specifies its attribute. A statement publishes an edit, a query reads
 an attribute and a role supplies a reference to a surrounding operation.
 The primitives are set union with one member (`include`), set difference
 (`remove`), replacement (`assign`), lookup (`read`) and numerical vector
 arithmetic (`add` and `subtract`).
 
 A wrapper selects a shared slot with `predicate`. It consumes that slot's
-effect, preserving its target and value. An optional `attribute` changes
+effects, preserving each target and value. An optional `attribute` changes
 the destination independently of the action. With no `transforms`, the
 action passes through. An explicit map lists the accepted input actions
 and the resulting action for each. Unlisted inputs invalidate the reading.
@@ -76,8 +87,8 @@ For example, the spatial copula consumes its second slot as a statement.
 ```
 
 Thus a property addition stays an addition and a location replacement
-stays a replacement. The explicit color link declares its own conversion
-from inclusion to replacement. An expression cannot consume a completed
+stays a replacement. The spatial dictionary has no standalone `color` predicate.
+Use `cup is blue` for inclusion and `cup what-color?` for lookup. An expression cannot consume a completed
 statement or query as a subject. Scope follows the slot tree from the
 inside out. No token order heuristic or numerical precedence table is used.
 
@@ -131,28 +142,16 @@ The complete value set must agree in every branch. Values from competing
 interpretations are never combined into a single set. Unsupported questions, including
 multiple reads and yes/no questions, return unknown.
 
-Use `requires` to check the folded value of a slot. Its direct labels form
-level zero. Each step follows the labels of the preceding level.
-For `red cup`, the first row contains `cup` and the next row contains
-the labels of `cup`. Color values do not become subject coordinates. Turn-local projections
-share matching coordinate rows, while distinct construction values and
-ordered evidence remain separate. Chart packing reuses completed pure
-expressions on the current frontier. Diagnostic expansion remains exhaustive. Use
-`requires_source` to check the source concept of the constituent itself.
-Both map slot indices to axes. For example, in `ball color blue`, the
-source of the predicate is blue and its shared head is the ball.
+Slot types govern grammatical connections. Missing semantic labels no
+longer reject a reading or supply an operation score. Viability records
+structural and effect conflicts. In particular, a grammatical movement
+can now have an implausible subject or destination.
 
-Each operand requirement measures its named axis across the abstraction
-levels where that axis occurs. Mean strength per requirement and the
-product across distinct requirements give a diagnostic score. Repeated
-checks on the same concept and axis remain visible in the trace. Viability
-checks each factor before multiplication to avoid underflow. Missing evidence
-for a required axis gives zero. Positive scores survive without a winner
-threshold. A relation may request comparison on a semantic branch.
-The trace records the depth of each observed coordinate, starting at zero.
-Weighted Dice compares only the selected features using the vocabulary's
-specificity weights. The requirement mean still measures membership in
-one named axis, independently of branch comparison. If another interpretation
+For `red cup`, level zero contains `cup` and the next level contains
+the labels of `cup`. Color values do not become subject coordinates.
+A relation may request comparison on a semantic branch with `compare_on`.
+Weighted Dice compares the selected features using vocabulary specificity.
+If another interpretation
 has positive support, disjoint features count against a reading. Missing
 features leave it undecided. Two positive readings stay separate.
 
@@ -163,8 +162,8 @@ and retain the remaining alternatives as a group per turn. Replacing an
 attribute across every branch supersedes older values. A query may use
 a shared result across ambiguous subjects when each branch supports it.
 A query for one specific subject cannot borrow the other subject's evidence.
-Each pending group maps patches to sets of (operation score, comparison
-affinities). Distinct evidence survives even when patches coalesce. These
+Each pending group maps patches to sets of comparison affinities.
+Distinct evidence survives even when patches coalesce. These
 numbers do not establish a threshold for committing an interpretation.
 The committed patch includes removals when competing replacements hide
 a previously committed value. A missing write leaves the earlier value
