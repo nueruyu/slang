@@ -13,10 +13,9 @@ from .slots import Formation, SlotChart
 
 
 class _PackedChart(SlotChart):
-    def __init__(self, knowledge: Knowledge, *, allow_pruning: bool = False):
+    def __init__(self, knowledge: Knowledge):
         super().__init__(knowledge)
         self.collapsed = False
-        self._allow_pruning = allow_pruning
         self._safe: set[Formation] = set()
         self._projections = TurnProjections(knowledge.space)
         self._folded: dict[Formation, Interpretation] = {}
@@ -56,12 +55,7 @@ class _PackedChart(SlotChart):
             if self._protected(item):
                 kept.add(item)
                 continue
-            if (
-                self._allow_pruning
-                and op
-                and op.result_kind is ResultKind.EXPRESSION
-                and op.target is not None
-            ):
+            if op and op.result_kind is ResultKind.EXPRESSION and op.target is not None:
                 target = item.arguments[op.target]
                 inner = target.source.binding.operation if target else None
                 if inner and inner.result_kind in {
@@ -113,25 +107,11 @@ class _PackedChart(SlotChart):
         return kept
 
 
-def _chart(
-    knowledge: Knowledge, words: tuple[str, ...], *, question: bool
-) -> SlotChart:
+def _chart(knowledge: Knowledge, words: tuple[str, ...]) -> SlotChart:
     senses = [knowledge.lexicon.lookup(w) for w in words]
     if sum(len(row) > 1 for row in senses) < 2:
         return SlotChart(knowledge)
-    keys = {sense.concept_id for row in senses for sense in row}
-    keys.update(
-        key for entries in knowledge.implicit_bindings.values() for key, _ in entries
-    )
-    kinds = {
-        b.operation.result_kind
-        for key in keys
-        if (b := knowledge.bindings.get(key)) and b.operation
-    }
-    # Even an invalid reading can mark a turn as a question.
-    return _PackedChart(
-        knowledge, allow_pruning=question or ResultKind.QUERY not in kinds
-    )
+    return _PackedChart(knowledge)
 
 
 def _readings(
@@ -153,7 +133,7 @@ def execute_turn(
     confidence: float = 1.0,
     observation_id: str | None = None,
 ) -> Execution:
-    chart = _chart(knowledge, words, question=question)
+    chart = _chart(knowledge, words)
     result = execute(
         state,
         _readings(knowledge, words, chart),

@@ -48,6 +48,7 @@ class _VocabularyData(TypedDict):
 
 class _KnowledgeData(_VocabularyData):
     unknown_response: str
+    question_marks: NotRequired[str]
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -108,7 +109,10 @@ def _read_directory(directory: Path) -> dict[str, object]:
         if (directory / name).exists():
             raise ValueError(f"Unsupported knowledge section: {name}")
     manifest = _read_object(directory / "knowledge.json")
-    if set(manifest) != {"unknown_response"}:
+    if "unknown_response" not in manifest or set(manifest) - {
+        "unknown_response",
+        "question_marks",
+    }:
         raise ValueError("Directory manifest must define unknown_response")
     return {**manifest, **_read_vocabulary(directory)}
 
@@ -276,4 +280,5 @@ def load_knowledge(path: str | Path) -> Knowledge:
         bindings=bindings,
         lexicon=lexicon,
         unknown_response=data["unknown_response"],
+        question_marks=data.get("question_marks", Knowledge.question_marks),
     )

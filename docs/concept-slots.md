@@ -97,12 +97,14 @@ For example, `not (not red)` and `(not not) red` have the same final
 argument bindings. The chart retains their partitions on one formation.
 A trace triple gives the zero-based start, split and exclusive end of
 a shared span. Different argument bindings remain separate readings.
-The spatial dictionary maps inclusion and assignment to removal, and
-removal to inclusion. With `"involutive": true`, applying the same
-transformation twice restores the original action. A second negation
-of an assignment therefore restores replacement and both endpoint
-checks. The input to the transformation lives only during expression
-evaluation. Ordinary maps still apply independently at every level.
+The dictionary can qualify an action with a dot-separated variant.
+Transformations consume the entire key. Only the primitive prefix is
+executed when the expression is complete. For example, the spatial
+dictionary maps `include` to `remove` and `assign` to `remove.replacement`.
+The next transformation can map these distinct results back to `include`
+and `assign` respectively. This retains assignment checks without testing
+operator identity or storing an earlier expression. The former
+`involutive` field is no longer supported.
 
 Color words have a noun sense with an initial color attribute in addition
 to the modifier sense. Each prior for a color sense is split evenly
@@ -117,12 +119,12 @@ change the current facts while the construction remains immutable. The
 heap indexes exact constructions by label set and property pairs. It does
 not infer identity from similar vectors.
 
-A read inherits the union of attributes from all labels, recursively,
-including the subject's own vocabulary attributes. Each operator works on
-the resulting set. A published result supplies the local value for that
-axis on subsequent reads. Other axes continue to inherit. Removing one
-member of a set leaves the others intact. No operation mutates a label
-source through inheritance.
+A construction starts with the union of its operands' values on each
+modified axis. It records the result even when an explicit member was
+already present. Retained constructions inherit vocabulary declarations
+through their labels, including empty declarations. Dialogue edits of
+another subject do not propagate through that link. The original
+construction remains available for reference.
 
 A reference assignment checks the final attribute on both the bound
 subject and the referenced concept before comparing eligible readings.
@@ -152,20 +154,22 @@ require an operand when a role or operand slot is specified.
 Redirection changes the attribute of the nested operation. An absent
 nested effect invalidates the reading.
 
-A trailing question mark or a read operation makes the turn read-only.
-Queries support a single attribute across alternative subjects. An exact
-construction identifies the subject even after a property changes. Without
-an exact name, modifiers filter candidates using construction properties
-and current facts in the branch that supplies the answer. For an unqualified name, a write considers the same addresses as a
-query: the named concept and each existing construction with that direct
-label. Candidate addresses are captured before this turn creates any
-new terms. All edits of one subject in a reading share the same address.
-Different resulting patches remain alternatives, including when there
-is only one known construction. An exact construction can still be
-addressed explicitly.
-The complete value set must agree in every branch. Values from competing
-interpretations are never combined into a single set. Unsupported questions, including
-multiple reads and yes/no questions, return unknown.
+The optional manifest string `question_marks` defines interrogative
+terminators (default `?`). A marked question cannot publish changes.
+Each viable interpretation supplies its own reads or proposed writes.
+An invalid read does not block a statement. When intent is ambiguous,
+`Execution.proposed` retains the proposed operations without committing
+them. Answer candidates carry the requested attribute. Multiple reads
+retain their candidates even if no single answer can be rendered.
+The current renderer still requires consensus on a single read.
+
+A qualified search checks subjects carrying all the requested labels.
+Properties supplied by the original construction can identify it after
+an edit. Other required properties must match in the same history.
+An exact construction never excludes another matching subject.
+A qualified write still materializes the construction. An unqualified
+write considers the named concept and known constructions with that
+direct label. All edits of one subject share its binding within a reading.
 
 Slot types govern grammatical connections. Missing semantic labels no
 longer reject a reading or supply an operation score. Viability records
@@ -194,24 +198,20 @@ the semantic comparison. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.
 
 Each unqualified subject binding starts with an equal share of the reading's mass.
-After binding, a statement adds the dialogue's accumulated log evidence for
-each distinct target address once. Query readings use the same context for
-matching subjects without recording new evidence. Neither word spelling nor
-the attribute being changed identifies a subject.
+Pending alternatives carry their own binding, lexical prior, comparison
+contributions and observation number. Neutral bindings can be shared.
+A joint history contains each turn's own log weight. There is no
+cumulative score on a concept address.
 
-For one subject, let b be a binding's log prior before context and g the
-new comparison score for that subject. The turn contributes
-`logsumexp(b + g) - logsumexp(b)` over executable bindings of that subject.
-This averages alternative readings in weight space. It excludes lexical
-bias and previous context from the increment. A binding executable in
-several snapshots still contributes once. Discarding a dynamic address
-also discards its context.
-
-This is a forward update. For example, after `mouse belongs in office`,
-`mouse at garden` gives the device binding about 0.731 instead of 0.5.
-The earlier group's weights stay as recorded. Later bindings may select
-a different address, so both same- and different-subject histories remain.
-This does not resolve distinct individuals represented by one address.
+When answering, observations already present in the projected history
+are excluded from further scoring. Other active observations can support
+a shared reference in either time direction. For one subject, let b be a
+binding's log prior and g its comparison score. The contribution is
+`logsumexp(b + g) - logsumexp(b)` over alternative readings, so the
+prior is not learned again. This conditional view is distinct from the
+joint history in which the two references can differ. It does not assign
+prior odds to a new individual versus a previously mentioned one.
+Superseded groups cease to contribute.
 
 Independent groups combine by adding log weights. When mutually
 exclusive paths have the same result, log-sum-exp adds their mass.
@@ -267,8 +267,10 @@ Addition and subtraction saturate each coordinate in [0, 1] and allocate
 a fresh meaning. If a required input is missing in any branch, execution
 abstains without partially updating the turn. Set difference removes only
 the requested member. A locally empty result can mask inherited values
-without allocating a new concept. An unrelated positive value does not
-prove a negative condition. Values without
+without allocating a new concept. Explicit removals are tracked as branch-local update history, separate
+from the attribute members. A later inclusion clears that member's
+removal record and replacement resets the axis history. An unrelated
+positive value does not prove a negative condition. Values without
 a lexical realization currently render as unknown.
 
 Temporary addresses are discarded at scope exit. Publication traces

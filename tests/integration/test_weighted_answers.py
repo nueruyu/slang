@@ -152,7 +152,14 @@ def test_opposing_evidence_balances_without_collapsing_subjects(world):
     assert office[
         frozenset({(("mouse_device", "home_relation"), "office")})
     ].weight == pytest.approx(exp(1) / (1 + exp(1)))
-    assert [s.weight for s in forest.values()] == pytest.approx([0.5, 0.5])
+    # Joint histories use each turn's own scores. A new reference sees both.
+    assert forest[
+        frozenset({(("mouse_animal", "home_relation"), "forest")})
+    ].weight == pytest.approx(exp(1) / (1 + exp(1)))
+    engine.interact("mouse at garden")
+    assert weights(engine, "computer-mouse where?") == pytest.approx(
+        {"garden": 0.5, None: 0.5}
+    )
     keys = {("mouse_device", "home_relation"), ("mouse_animal", "home_relation")}
     # Both same-address overwrites and distinct-address histories survive.
     assert {
@@ -223,3 +230,58 @@ def test_prior_is_not_relearned_from_a_neutral_turn(world):
     assert weights(engine, "computer-mouse what-color?")["white"] == pytest.approx(
         0.2 * exp(1) / (0.2 * exp(1) + 0.8)
     )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_context_can_arrive_later_without_repeating_a_factor_in_joint_history(
+    world, reverse
+):
+    engine = Engine(world)
+    turns = ["mouse belongs in office", "mouse at garden"]
+    for turn in reversed(turns) if reverse else turns:
+        engine.interact(turn)
+    expected = exp(1) / (1 + exp(1))
+    assert weights(engine, "computer-mouse where?") == pytest.approx(
+        {"garden": expected, None: 1 - expected}
+    )
+    state = engine.memory.state(world)
+    histories = state.snapshots(
+        {
+            (t, a)
+            for t in ("mouse_device", "mouse_animal")
+            for a in ("location", "home_relation")
+        }
+    )
+    assert len(histories) == 4
+    for patch, support in histories.items():
+        device_in_office = dict(patch)["mouse_device", "home_relation"] == "office"
+        assert support.weight == pytest.approx(
+            (expected if device_in_office else 1 - expected) / 2
+        )
+
+
+def test_overwriting_all_evidence_drops_its_context(world):
+    engine = Engine(world)
+    engine.interact("mouse belongs in office")
+    engine.interact("mouse at garden")
+    state = engine.memory.state(world)
+    state.publish(
+        [{(s, "home_relation"): "forest" for s in ("mouse_device", "mouse_animal")}]
+    )
+    assert weights(engine, "computer-mouse where?") == pytest.approx(
+        {"garden": 0.5, None: 0.5}
+    )
+
+
+def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
+    senses = (LexicalSense("where", 0.7), LexicalSense("color_where", 0.3))
+    engine = Engine(
+        replace(world, lexicon=Lexicon({**world.lexicon.entries, "lookup": senses}))
+    )
+    engine.interact("cup at garden")
+    engine.interact("cup is red")
+    result = engine.interact("cup lookup?")
+    assert result.output == "unknown"
+    assert {
+        (c.attribute, c.value): c.weight for c in result.execution.candidates
+    } == pytest.approx({("location", "garden"): 0.7, ("color_value", "red"): 0.3})

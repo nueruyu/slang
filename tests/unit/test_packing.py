@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from slang import Engine, load_knowledge
@@ -20,7 +22,13 @@ def _pending(state):
         {
             frozenset(
                 ((identity(s), identity(k)), identity(v)) for (s, k), v in patch
-            ): support
+            ): replace(
+                support,
+                evidence=frozenset(
+                    replace(e, gains=frozenset((identity(a), g) for a, g in e.gains))
+                    for e in support.evidence
+                ),
+            )
             for patch, support in group.items()
         }
         for group in state.pending
@@ -61,7 +69,13 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     ):
         assert packed.keys() == exhaustive.keys()
         for patch, support in packed.items():
-            assert support.evidence == exhaustive[patch].evidence
+
+            def priors(branch):
+                return {replace(e, log_prior=0): e.log_prior for e in branch.evidence}
+
+            assert priors(support) == pytest.approx(
+                priors(exhaustive[patch]), abs=1e-13
+            )
             assert support.log_weight == pytest.approx(
                 exhaustive[patch].log_weight, abs=1e-13
             )
@@ -85,7 +99,7 @@ def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
 
     k = load_knowledge("datasets/spatial-world")
     text = "light " * 5 + suffix
-    chart = _PackedChart(k, allow_pruning=True)
+    chart = _PackedChart(k)
     packed = _readings(k, tokenize(text), chart)
     exhaustive = Engine(k).interpret(text)
 

@@ -45,7 +45,10 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     engine.interact("red cup is not red")
     assert engine.interact("cup where?").output == "unknown"
     assert engine.interact("red cup where?").output == "kitchen"
-    assert engine.interact("blue cup where?").output == "garden"
+    # Both the original blue construction and the currently blue subject match.
+    result = engine.interact("blue cup where?")
+    assert result.output == "unknown"
+    assert {c.value for c in result.execution.candidates} == {"garden", "kitchen"}
     assert engine.interact("cup at school").termination == "abstained"
     state = engine.memory.state(engine.knowledge)
     red, blue = state.heap.instances("cup")
@@ -152,3 +155,32 @@ def test_one_compound_and_its_label_are_distinct_write_candidates(engine, prior_
         frozenset({((red, "color_value"), both)}),
     }
     assert engine.interact("red cup where?").output == "kitchen"
+
+
+def test_exact_origin_does_not_hide_a_match_or_inherit_a_sibling_edit(engine):
+    engine.interact("cup is red")
+    engine.interact("cup at garden")
+    engine.interact("red cup at kitchen")
+    state = engine.memory.state(engine.knowledge)
+    (subject,) = state.heap.instances("cup")
+    assert state.heap.local(subject, "color_value") == "red"
+    assert {
+        c.value for c in engine.interact("red cup where?").execution.candidates
+    } == {"garden", "kitchen"}
+    engine.interact("cup is blue")
+    keys = {("cup", "color_value"), (subject, "color_value")}
+    both = frozenset({"red", "blue"})
+    assert {
+        (
+            state.heap.read("cup", "color_value", dict(p)),
+            state.heap.read(subject, "color_value", dict(p)),
+        )
+        for p in state.snapshots(keys)
+    } == {("red", both), (both, "red")}
+
+
+def test_bare_location_does_not_become_a_compound_fact(engine):
+    engine.interact("cup at kitchen")
+    engine.interact("red cup is blue")
+    assert engine.interact("red cup where?").output == "unknown"
+    assert engine.interact("cup where?").output == "kitchen"

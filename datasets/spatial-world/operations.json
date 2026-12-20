@@ -61,10 +61,10 @@
   "exclude": {
     "result_kind": "expression",
     "predicate": 0,
-    "involutive": true,
     "transforms": {
       "include": "remove",
-      "assign": "remove",
+      "assign": "remove.replacement",
+      "remove.replacement": "assign",
       "remove": "include"
     }
   },

@@ -72,8 +72,14 @@ def main() -> None:
                 trace["committed"] = list(result.execution.committed)
                 trace["unresolved"] = result.execution.unresolved
                 trace["answer"] = result.execution.answer
+                trace["proposed"] = result.execution.proposed
                 trace["answer_candidates"] = [
-                    {"value": c.value, "weight": c.weight, "log_weight": c.log_weight}
+                    {
+                        "attribute": c.attribute,
+                        "value": c.value,
+                        "weight": c.weight,
+                        "log_weight": c.log_weight,
+                    }
                     for c in result.execution.candidates
                 ]
                 trace["pending"] = [

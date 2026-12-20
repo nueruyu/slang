@@ -45,5 +45,5 @@ The observation predictor, control symbols and standalone alignment
 definitions have been removed. The former policy, prediction traces and
 CLI tuning flags are no longer available. Use `TurnResult.execution` for
 diagnostics. Store shape references under `bindings`. The directory manifest
-contains only `unknown_response`. Retire legacy projection, alignment and
+contains `unknown_response` and optional `question_marks`. Retire legacy projection, alignment and
 axis fragments before loading. See [evaluation](evaluation.md) for commands.

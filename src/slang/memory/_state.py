@@ -11,6 +11,7 @@ class State:
     def __init__(self, heap: ConceptHeap):
         self.heap = heap
         self._pending = _Pending()
+        self.turn = 0
         self.observation_ids: set[str] = set()
 
     @property
@@ -92,6 +93,18 @@ class State:
             )
         return states
 
+    def observations(self, subjects: set[Address]) -> set[Evidence]:
+        return self._pending.observations(subjects)
+
+    def pending_inputs(self, keys: set[Attribute]) -> set[Attribute]:
+        return {
+            key
+            for group in self._pending.relevant(keys)
+            for patch in group
+            for key, _ in patch
+            if key in keys
+        }
+
     def inherited_inputs(self, keys: set[Attribute]) -> set[Attribute]:
         """Only pending ancestors need a branch-specific lookup."""
         if not self._pending:
@@ -105,13 +118,7 @@ class State:
                 if key not in ancestors:
                     ancestors.add(key)
                     todo.append(key)
-        return {
-            key
-            for group in self._pending.relevant(ancestors)
-            for patch in group
-            for key, _ in patch
-            if key in ancestors
-        }
+        return self.pending_inputs(ancestors)
 
     def _inherited_answer(self, requests, keys, parents):
         answers = set()

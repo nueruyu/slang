@@ -3,12 +3,23 @@
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import TypeAlias
 
 from slang.semantic import Composition, Concept, SemanticVector
 
 Address: TypeAlias = str | int
-Attribute: TypeAlias = tuple[Address, Address]
+
+
+@dataclass(frozen=True)
+class Removals:
+    """Branch-local record of explicit removals, never a concept or label."""
+
+    axis: str
+
+
+Axis: TypeAlias = Address | Removals
+Attribute: TypeAlias = tuple[Address, Axis]
 
 
 Values: TypeAlias = Address | frozenset[Address] | None
@@ -32,24 +43,15 @@ class ConceptHeap:
     def __init__(self, vocabulary: Mapping[str, Concept]):
         self._static = vocabulary
         self._dynamic: dict[int, SemanticVector] = {}
-        self._edges: dict[Address, dict[Address, frozenset[Address]]] = {}
+        self._edges: dict[Address, dict[Axis, frozenset[Address]]] = {}
         self._static_refs: Counter[int] = Counter()
         self._roots: frozenset[int] = frozenset()
         self._origins: dict[int, Composition] = {}
         self._instances: dict[str, dict[int, None]] = {}
         self._interned: dict[Composition, int] = {}
         self._subjects: set[int] = set()
-        self._context: dict[Address, float] = {}
         self._next = 0
         self._temporary: set[int] | None = None
-
-    def subject_context(self, subject: Address) -> float:
-        """Dialogue evidence is separate from concept labels and attributes."""
-        return self._context.get(subject, 0.0)
-
-    def record_context(self, subject: Address, gain: float) -> None:
-        if gain and (isinstance(subject, str) or subject in self._dynamic):
-            self._context[subject] = self.subject_context(subject) + gain
 
     def meaning(self, address: Address) -> SemanticVector:
         if isinstance(address, str):
@@ -63,14 +65,14 @@ class ConceptHeap:
             return self._origins[subject].labels
         return frozenset()
 
-    def local(self, subject: Address, attribute: Address) -> Values:
+    def local(self, subject: Address, attribute: Axis) -> Values:
         values = self._edges.get(subject, {}).get(attribute)
         return pack(values) if values else values
 
     def _bindings(
         self,
         subject: Address,
-        attribute: Address,
+        attribute: Axis,
         overrides: Mapping[Attribute, Values] | None,
     ) -> Iterator[frozenset[Address]]:
         """Yield present bindings, including empty declarations, through labels."""
@@ -82,11 +84,17 @@ class ConceptHeap:
                 continue
             seen.add(source)
             key = source, attribute
+            # A retained instance inherits vocabulary declarations. A dialogue
+            # update to a different subject is not a change to its definition.
             local = (
                 overrides[key] if overrides and key in overrides else self.local(*key)
             )
+            if source != subject and subject in self._origins:
+                local = None
             if local is not None:
                 yield members(local)
+                continue
+            if isinstance(attribute, Removals):
                 continue
             if isinstance(source, str):
                 declared = self._static[source].attributes
@@ -97,15 +105,25 @@ class ConceptHeap:
     def has_attribute(
         self,
         subject: Address,
-        attribute: Address,
+        attribute: Axis,
         overrides: Mapping[Attribute, Values] | None = None,
     ) -> bool:
         return next(self._bindings(subject, attribute, overrides), None) is not None
 
+    def initial_values(
+        self, subject: Address, axis: Address, overrides: Mapping[Attribute, Values]
+    ) -> Values:
+        """An expression takes a snapshot of its operands before applying edits."""
+        return pack(
+            value
+            for label in self.labels(subject)
+            for value in members(self.read(label, axis, overrides))
+        )
+
     def read(
         self,
         subject: Address,
-        attribute: Address,
+        attribute: Axis,
         overrides: Mapping[Attribute, Values] | None = None,
     ) -> Values:
         return pack(
@@ -118,7 +136,9 @@ class ConceptHeap:
         return self._temporary is not None and address in self._temporary
 
     def has_facts(self, address: Address) -> bool:
-        return bool(self._edges.get(address))
+        return any(
+            not isinstance(key, Removals) for key in self._edges.get(address, {})
+        )
 
     def allocate(self, meaning: SemanticVector) -> int:
         if self._temporary is None:
@@ -177,7 +197,6 @@ class ConceptHeap:
                 del index[address]
                 if not index:
                     del self._instances[label]
-        self._context.pop(address, None)
         del self._dynamic[address]
         self._edges.pop(address, None)
 
@@ -206,7 +225,7 @@ class ConceptHeap:
             self.meaning(root)
         for (subject, key), value in changes.items():
             self.meaning(subject)
-            self.meaning(key)
+            self.meaning(key.axis if isinstance(key, Removals) else key)
             for ref in members(value):
                 self.meaning(ref)
         external = frozenset(root for root in roots if isinstance(root, int))
