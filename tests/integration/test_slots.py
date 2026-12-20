@@ -131,3 +131,36 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
 )
 def test_grammar_leaves_semantic_constraints_to_operations(world, text):
     assert _complete(world, text)
+
+
+def test_implicit_composition_is_independent_of_dictionary_membership(world):
+    from dataclasses import replace
+
+    from slang.language import LexicalSense, Lexicon
+
+    word = "path"
+    with_alias = replace(
+        world,
+        lexicon=Lexicon({**world.lexicon.entries, word: (LexicalSense("route", 1),)}),
+    )
+    text = "cup move to garden"
+    assert _complete(world, text) == _complete(with_alias, text)
+    assert _complete(with_alias, text)
+    bindings = dict(world.bindings)
+    bindings["route"] = replace(bindings["route"], implicit=False)
+    assert not _complete(replace(world, bindings=bindings), text)
+
+
+def test_redirect_cannot_select_the_outer_subject(world):
+    from dataclasses import replace
+
+    bindings = dict(world.bindings)
+    link = bindings["belong"]
+    bindings["belong"] = replace(link, operation=replace(link.operation, operand=0))
+    with pytest.raises(ValueError, match="predicate slot"):
+        replace(world, bindings=bindings)
+
+
+def test_repeated_equal_roles_are_still_duplicate_bindings(world):
+    readings = Engine(world).interpret("cup move to garden to garden")
+    assert readings and all("destination" in r.conflicts for r in readings)

@@ -1,23 +1,15 @@
 {
   "from": {
-    "vector": {
-      "origin": 1
-    }
+    "vector": {}
   },
   "to": {
-    "vector": {
-      "destination": 1
-    }
+    "vector": {}
   },
   "at": {
-    "vector": {
-      "current_location": 1
-    }
+    "vector": {}
   },
   "where": {
-    "vector": {
-      "location_query": 1
-    }
+    "vector": {}
   },
   "unknown": {
     "vector": {
@@ -28,24 +20,16 @@
     "vector": {}
   },
   "in": {
-    "vector": {
-      "current_location": 0.5
-    }
+    "vector": {}
   },
   "home_where": {
-    "vector": {
-      "home_query": 1
-    }
+    "vector": {}
   },
   "color_where": {
-    "vector": {
-      "color_query": 1
-    }
+    "vector": {}
   },
   "color_predicate": {
-    "vector": {
-      "color_relation": 1
-    }
+    "vector": {}
   },
   "the": {
     "vector": {}

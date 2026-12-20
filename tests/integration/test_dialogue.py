@@ -63,3 +63,57 @@ def test_role_cannot_escape_its_operand_slot(engine):
     changed.interact("cup at garden")
     changed.interact("cup move to kitchen")
     assert changed.interact("cup where?").output == "garden"
+
+
+@pytest.mark.parametrize(
+    ("history", "question", "expected"),
+    [
+        (["white mouse at garden"], "white mouse where?", "garden"),
+        (["white mouse at garden"], "mouse at garden what-color?", "white"),
+        (
+            ["white mouse at garden", "white computer-mouse at kitchen"],
+            "white mouse where?",
+            "unknown",
+        ),
+        (["mouse is white", "computer-mouse is not red"], "mouse what-color?", "white"),
+        (["computer-mouse is white", "mouse is not red"], "mouse what-color?", "white"),
+        (["mouse is white", "mouse is not white"], "mouse what-color?", "unknown"),
+        (["cup at garden"], "light cup where?", "unknown"),
+        (["cup at garden", "cup is light"], "light cup where?", "garden"),
+        (["red cup is not blue"], "cup what-color?", "red"),
+        (["red cup is not red"], "cup what-color?", "unknown"),
+        (["red cup is red"], "cup what-color?", "red"),
+    ],
+)
+def test_conditions_and_updates_share_the_same_history(
+    engine, history, question, expected
+):
+    for text in history:
+        engine.interact(text)
+    state = engine.memory.state(engine.knowledge)
+    pending = state.pending
+    assert engine.interact(question).output == expected
+    assert state.pending is pending
+
+
+def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
+    engine.interact("cup at bank")
+    state = engine.memory.state(engine.knowledge)
+    before = state.pending
+    assert len(before[0]) == 2
+    result = engine.interact("cup is not at garden")
+    assert not result.execution.committed
+    assert state.pending == before
+
+
+def test_incomplete_predicates_do_not_execute(engine):
+    from dataclasses import replace
+
+    bindings = dict(engine.knowledge.bindings)
+    red = bindings["red"]
+    bindings["red"] = replace(red, operation=replace(red.operation, role="destination"))
+    changed = Engine(replace(engine.knowledge, bindings=bindings))
+    changed.interact("cup is white")
+    for text in ("cup is not red", "cup is the"):
+        assert changed.interact(text).termination == "abstained"
+    assert changed.interact("cup what-color?").output == "white"

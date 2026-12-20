@@ -52,17 +52,5 @@
     "vector": {
       "typical_context": 1
     }
-  },
-  "subject_animal": {
-    "description": "Animal sense from left constituent",
-    "vector": {
-      "living": 1
-    }
-  },
-  "subject_artifact": {
-    "description": "Artifact sense from left constituent",
-    "vector": {
-      "physical_object": 1
-    }
   }
 }

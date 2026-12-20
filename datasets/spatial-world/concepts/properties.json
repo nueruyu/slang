@@ -45,7 +45,9 @@
     }
   },
   "light_weight": {
-    "vector": {}
+    "vector": {
+      "weight": 1
+    }
   },
   "light_brightness": {
     "vector": {

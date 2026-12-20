@@ -80,3 +80,53 @@ def test_a_clear_masks_a_known_value_only_in_its_own_branch(state):
     assert state.resolve({A}) is None
     state.publish([{A: None}, {}])
     assert state.resolve({A, B}) is None
+
+
+def test_snapshots_follow_transitive_correlations_and_skip_independent_groups(state):
+    c, d = ("x", "key"), ("y", "key")
+    state.publish([{A: "x", B: "y"}, {}])
+    state.publish([{B: "x", c: "y"}, {}])
+    state.publish([{d: "x"}, {d: "y"}])
+    assert len(state.snapshots({A})) == 2
+    histories = state.snapshots({A}, correlated=True)
+    assert len(histories) == 4
+    assert all(set(dict(p)) == {A, B, c} for p in histories)
+
+
+@pytest.mark.parametrize("pending", [True, False])
+def test_dynamic_attribute_key_survives_publication(state, pending):
+    with state.heap.temporary():
+        key = state.heap.allocate(SemanticVector({}))
+        options = [{("a", key): "x"}]
+        if pending:
+            options.append({})
+        state.publish(options)
+    assert state.heap.meaning(key).coordinates == {}
+
+
+def test_mismatched_support_is_rejected_before_commit(state):
+    from slang.memory import Evidence
+
+    with pytest.raises(ValueError):
+        state.publish([{A: "x"}, {A: "y"}], evidence=[Evidence(0.25, ())])
+    assert not state.pending and state.heap.read(*A) is None
+
+
+def test_projected_histories_match_exhaustive_replay(state):
+    c = ("x", "key")
+    groups = [
+        [{A: "x", B: "y"}, {B: "x"}],
+        [{B: None, c: "x"}, {A: "y"}],
+        [{A: "x"}, {B: "x", c: None}, {}],
+        [{B: "y"}],
+    ]
+    for end, options in enumerate(groups, 1):
+        state.publish(options)
+        for keys in ({A}, {B, c}, {A, B, c}):
+            expected = set()
+            for history in product(*groups[:end]):
+                values = dict.fromkeys(keys)
+                for patch in history:
+                    values.update((k, v) for k, v in patch.items() if k in keys)
+                expected.add(frozenset(values.items()))
+            assert set(state.snapshots(keys)) == expected
