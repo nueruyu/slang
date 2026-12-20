@@ -10,96 +10,24 @@ Requires Python 3.11+ and uv.
 uv sync
 uv run slang examples/minimal-world/knowledge.json --trace
 uv run slang datasets/spatial-world --trace
-uv run python -m evals.run examples/minimal-world/knowledge.json
-uv run python -m evals.measure
-uv run python -m evals.run datasets/spatial-world
-uv run python -m evals.generalization --report reports/generalization.json
 uv run ruff check .
 uv run pytest
+uv run python -m evals.measure
 ```
 
-Pytest checks deterministic behavior. `evals.measure` reports inference
-and conditional generation separately. `evals.run datasets/spatial-world`
-replays the frozen historical targets. A statement stored as alternatives
-is accepted silently. An unanswered question renders the unknown response.
+Try `ball at kitchen` followed by `ball where?` in the spatial world.
+A successful statement is silent, even if multiple interpretations survive.
+A question needs an agreed answer. Use `--trace` to inspect alternatives.
 
-See [research direction](docs/research-direction.md),
-[semantic model](docs/semantic-model.md), [architecture](docs/architecture.md),
-[slots and operations](docs/concept-slots.md) and [evaluation](docs/evaluation.md).
+## Documentation
 
-## Build the English vocabulary
-
-Run `uv run slang build wordnet` with Git installed. The first build downloads
-[Open English WordNet 2026](https://github.com/globalwordnet/english-wordnet/releases/tag/2026-edition)
-into `data/sources/english-wordnet`. Each build checks the revision and clean
-working tree, then regenerates `data/generated/wordnet`. Both directories are
-ignored by Git. Use `--data-dir PATH` to change the data root.
-
-```python
-from slang_language import load_vocabulary
-
-space, lexicon = load_vocabulary("data/generated/wordnet")
-for sense in lexicon.lookup("cat"):
-    print(space.concepts[sense.concept_id].description)
-    print(space.project_concept(sense.concept_id, depth=1).coordinates)
-```
-
-- Each synset becomes a concept. At depth zero, `project_concept` uses its own
-  ID with strength 1. Each hop follows hypernyms and instance hypernyms with
-  strength 1. Identity requires no stored self-edge.
-- Specificity is `1 - log(covered) / log(max(2, concept_count))`. Coverage
-  includes the concept and each distinct descendant once. Leaves and isolated
-  concepts both score 1. This estimates hierarchy coverage only.
-- Lemmas and listed forms preserve spelling and case. Each distinct sense of
-  a form gets equal prior weight. Multiword forms are stored in `phrases.json`
-  separately from the single-token lexicon.
-- `examples.json` preserves source examples by synset for future pattern learning.
-  This stage produces vocabulary fragments only. Dialogue needs additional
-  shapes and slot effects. Existing experiments keep their own data.
-
-The generated files adapt Princeton WordNet and Open English WordNet.
-See `source.json` for the revision and counts, and the accompanying
-`LICENSE.md` and `WNDB_License.txt` for attribution and terms.
-
-### Full evaluation
-
-Add the `full-eval` label to a pull request to run **Full evaluation** once.
-Further pushes do not repeat it. Remove and reapply the label to evaluate a
-new revision. Once the workflow is on the default branch, you can also select
-**Actions → Full evaluation → Run workflow** and choose a branch.
-
-The job rebuilds WordNet, reloads the vocabulary, and checks counts, lexical
-coverage and example references. The log and the `wordnet-evaluation` artifact
-include the source revision, build and load times, output size, and hierarchy
-statistics. Build time includes the initial download on a fresh runner.
-These metrics describe the vocabulary. The regular CI evaluates inference
-on the existing datasets.
-
-Run locally with `uv run python -m evals.wordnet --report reports/wordnet.json`.
-
-### Context evidence
-
-Full evaluation also runs a sense ranking experiment. After rebuilding the
-vocabulary, run `uv run python -m evals.context` to repeat it locally.
-`relations.json` stores typed links separately from abstraction edges.
-
-Use the example's synset to locate a single matching token and to check the
-result. The candidate list comes from that token alone. Missing or ambiguous
-positions are counted separately. A lexical hit does not establish that the
-correct sense exists for an arbitrary context word. Phrase segmentation and
-inflection recovery remain open.
-
-Hash the case-folded token sequence into five buckets. Reserve bucket zero
-for evaluation and score its polysemous targets only. Identical token sequences
-stay together. Only training examples contribute to document frequencies and
-synset context counts. The dictionary is shared. The target surface is excluded
-from its own context. The examples provide weak labels, so this measures internal
-WordNet consistency, not generalization to independent text.
-
-Compare uniform choice, definition overlap, normalized inverse document frequency
-(IDF), projected definition and relation overlap, and positive excess context
-frequency over background. Projection uses the concept itself and two successive
-parent levels. Each context word contributes at most once using its strongest
-weighted signal across levels and sources. The raw definition count is a separate
-baseline. Report unique winners and correct unique winners. Overall accuracy
-credits a tied gold winner with 1 divided by the number of winners.
+- [Conceptual model](docs/conceptual-model.md) explains what an observation
+  means and which facts can be shared across interpretations.
+- [Architecture](docs/architecture.md) shows package dependencies, the
+  non-text API and the boundary between rules and optimizations.
+- [Dataset](docs/dataset.md) follows a word from the lexicon to a memory update.
+- [Scoring](docs/scoring.md) explains comparisons, weights and answer ranking.
+- [Evaluation](docs/evaluation.md) distinguishes regression checks, challenge
+  cases and frozen comparisons.
+- [WordNet](docs/wordnet.md) covers vocabulary import and full evaluation.
+- [Research direction](docs/research-direction.md) lists hypotheses and open questions.

@@ -8,14 +8,31 @@ still renders the unknown response. Numeric assertions use explicit
 evidence fixtures. A real-world intuition about the best interpretation
 belongs in the evaluation dataset.
 
+## Where a case belongs
+
+| Destination | Criterion | Example |
+| --- | --- | --- |
+| pytest | A rule must hold for every valid implementation under the stated premises | Incompatible branches cannot exchange facts, even for an ambiguous input |
+| `development` | The supplied data and dialogue specify a direct behavior to measure | Ask for a cup's location after an explicit assignment |
+| `challenge` | A preferred reading depends on context, background knowledge, grammar or role plausibility | Decide which sense of “crane” is likely in a wetland |
+| `legacy` | Preserve an earlier target for comparison | Replay the original wording or silence expectation |
+
+Classify by the evidence needed to justify the target, independently of
+whether the engine currently passes. One input can justify a regression
+test for retaining alternatives and a challenge case for ranking them.
+Keep the two claims separate. Use a probe when there is no defensible
+single answer.
+
 ## Current measurements
 
 ```sh
 uv run python -m evals.measure
+uv run python -m evals.measure --split development --reports reports/development
 uv run python -m evals.measure --split challenge --reports reports/challenge
 ```
 
-Each case starts with fresh memory. The engine receives only the input text.
+The default run combines both splits. Use the separate report directories
+above to inspect each split independently. Each case starts with fresh memory. The engine receives only the input text.
 CI uploads JSON reports without accuracy thresholds. Invalid evaluation data
 and execution errors still fail the job.
 
@@ -50,6 +67,12 @@ uv run python -m evals.run examples/minimal-world/knowledge.json
 uv run python -m evals.generalization --report reports/generalization.json
 uv run python -m evals.diagnostics
 ```
+
+The [minimal world](../examples/minimal-world/knowledge.json) is a portable
+single-file fixture. Its five cases cover destination assignment, origin
+and destination roles, independent objects, repeated updates and missing
+knowledge. To explore it interactively, run
+`uv run slang examples/minimal-world/knowledge.json --trace`.
 
 The spatial replay reads unchanged targets from `evaluation/legacy/language/en`.
 The legacy directory also holds the pre-split result summary and diagnostics.
