@@ -52,7 +52,9 @@ def diagnostics() -> dict:
                         "expected": turn["output"],
                         "actual": result.output,
                         "termination": result.termination,
-                        "changes": sorted(execution.committed) if execution else [],
+                        "changes": sorted(execution.committed, key=repr)
+                        if execution
+                        else [],
                         "unresolved": execution.unresolved if execution else True,
                         "alternatives": len(engine.memory.state(knowledge).pending),
                     }

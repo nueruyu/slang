@@ -111,7 +111,9 @@ def test_incomplete_predicates_do_not_execute(engine):
 
     bindings = dict(engine.knowledge.bindings)
     red = bindings["red"]
-    bindings["red"] = replace(red, operation=replace(red.operation, role="destination"))
+    bindings["red"] = replace(
+        red, operation=replace(red.operation, kind="assign", role="destination")
+    )
     changed = Engine(replace(engine.knowledge, bindings=bindings))
     changed.interact("cup is white")
     for text in ("cup is not red", "cup is the"):

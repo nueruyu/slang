@@ -1,4 +1,3 @@
-from dataclasses import replace
 
 import pytest
 
@@ -9,14 +8,7 @@ from slang.semantic import Composition
 
 @pytest.fixture(scope="module")
 def engine():
-    world = load_knowledge("datasets/spatial-world")
-    bindings = dict(world.bindings)
-    for key in ("red", "blue"):
-        binding = bindings[key]
-        bindings[key] = replace(
-            binding, operation=replace(binding.operation, kind="compose")
-        )
-    return Engine(replace(world, bindings=bindings))
+    return Engine(load_knowledge("datasets/spatial-world"))
 
 
 RED = Composition("cup").modified("color_value", "red")

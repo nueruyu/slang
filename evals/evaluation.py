@@ -126,7 +126,9 @@ def evaluate(
                         "answer_concept": answer_concept,
                         "actual_concepts": result.concepts,
                         "value_correct": value_correct,
-                        "changes": sorted(execution.committed) if execution else [],
+                        "changes": sorted(execution.committed, key=repr)
+                        if execution
+                        else [],
                     }
                 )
         counts["cases_correct"] += int(case_ok)
