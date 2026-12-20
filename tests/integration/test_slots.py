@@ -93,7 +93,7 @@ def test_lexical_senses_share_shapes_independently_of_meaning(world):
     assert adjective is world.bindings["blue"]
     assert adjective is world.bindings["key_importance"]
     assert adjective.parent.id == "modifier"
-    assert adjective.slots[0].effect is adjective.operation
+    assert adjective.slots[0].effect is adjective.operations[0]
     assert adjective.slot_count == 1
 
 
@@ -181,7 +181,7 @@ def test_redirect_cannot_select_the_outer_subject(world):
 
     bindings = dict(world.bindings)
     link = bindings["belong"]
-    bindings["belong"] = link.with_effect(replace(link.operation, predicate=0))
+    bindings["belong"] = link.with_effect(replace(link.operations[0], predicate=0))
     with pytest.raises(ValueError, match="predicate slot"):
         replace(world, bindings=bindings)
 

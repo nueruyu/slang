@@ -334,14 +334,20 @@
         "subject": {
           "effect": {
             "result_kind": "statement",
-            "action": "change",
-            "attribute": "location",
-            "operand": "path",
-            "role": "destination",
-            "compare_role": "origin"
+            "action": "clear",
+            "attribute": "location"
           }
         },
-        "path": {}
+        "path": {
+          "effect": {
+            "result_kind": "statement",
+            "action": "assign",
+            "attribute": "location",
+            "role": "destination",
+            "compare_role": "origin",
+            "target": "subject"
+          }
+        }
       }
     },
     "source": {

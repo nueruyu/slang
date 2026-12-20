@@ -50,7 +50,6 @@ def execute(
     state: State,
     readings: tuple[Interpretation, ...],
     *,
-    verify: frozenset[str] = frozenset(),
     confidence: float = 1.0,
     observation_id: str | None = None,
 ) -> Execution:
@@ -66,13 +65,7 @@ def execute(
 
     groups = defaultdict(list)
     for reading in viable:
-        kind = reading.result_kind
-        if (
-            kind is ResultKind.STATEMENT
-            and reading.formation.source.concept.id in verify
-        ):
-            kind = ResultKind.VERIFY
-        groups[kind].append(reading)
+        groups[reading.result_kind].append(reading)
     queries = groups[ResultKind.QUERY]
     checks = groups[ResultKind.VERIFY]
     statements = groups[ResultKind.STATEMENT]
@@ -345,16 +338,7 @@ def _evaluate(
             if effect.value is None:
                 return None
             values = members(patch.get(key, current))
-            updated = (
-                values | {effect.value}
-                if effect.kind == "include"
-                else values - {effect.value}
-            )
-            removed = (
-                previous | {effect.value}
-                if effect.kind == "remove"
-                else previous - {effect.value}
-            )
+            updated, removed = action.edit(values, previous, effect.value)
             if removed != previous:
                 patch[history] = pack(removed)
             if updated != values or initialize:

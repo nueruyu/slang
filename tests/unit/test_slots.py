@@ -120,3 +120,41 @@ def test_relation_effect_uses_named_slots_in_any_order():
     structure["slots"]["subject"]["effect"]["operand"] = "child.object"
     with pytest.raises(ValueError, match="Unknown operand"):
         attach_effect(shape, structure, {"feature"})
+
+
+def test_each_slot_can_update_its_own_target_without_linear_order():
+    from slang_core.inference import interpret
+    from slang_core.inference.slots import Formation, Occurrence
+    from slang_core.knowledge import attach_effect
+    from slang_core.relational import Shape, Slot
+    from slang_core.semantic import Concept, SemanticSpace
+
+    space = SemanticSpace([Concept(n) for n in ("a", "b", "pair", "peer")])
+    point = Shape("point")
+    shape = Shape(
+        "pair",
+        declared_slots=tuple(Slot("adjacent", "point", name=n) for n in ("a", "b")),
+    )
+    rules = {
+        "slots": {
+            n: {
+                "effect": {
+                    "action": "assign",
+                    "result_kind": "statement",
+                    "attribute": "peer",
+                    "operand": other,
+                }
+            }
+            for n, other in (("a", "b"), ("b", "a"))
+        }
+    }
+    shape = attach_effect(shape, rules, set(space.concepts))
+    args = tuple(
+        Formation(Occurrence((x, 0), space.concepts[n], point), (), point)
+        for x, n in enumerate(("a", "b"))
+    )
+    reading = interpret(
+        Formation(Occurrence(None, space.concepts["pair"], shape), args, shape), space
+    )
+    assert reading.viable
+    assert {(e.target, e.value) for e in reading.effects} == {("a", "b"), ("b", "a")}
