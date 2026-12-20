@@ -72,6 +72,7 @@ def main() -> None:
                 trace["committed"] = list(result.execution.committed)
                 trace["unresolved"] = result.execution.unresolved
                 trace["answer"] = result.execution.answer
+                trace["verification"] = result.execution.verification
                 trace["proposed"] = result.execution.proposed
                 trace["answer_candidates"] = [
                     {

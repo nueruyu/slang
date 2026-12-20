@@ -58,3 +58,22 @@ def test_modifiers_are_canonical_and_do_not_overwrite_each_other():
     assert a == a.modified("a", "v")
     assert a.modified("b", "w") == x.modified("b", "w").modified("a", "v")
     assert a.modified("a", "w") == x.modified("a", "w").modified("a", "v")
+
+
+def test_membership_maps_preserve_scope_without_matching_the_wrappers():
+    from slang.semantic import compose_action
+
+    first = Operation(
+        ResultKind.EXPRESSION, predicate=0, transforms=(("include", "remove"),)
+    )
+    second = Operation(
+        ResultKind.EXPRESSION, predicate=1, transforms=(("remove", "include"),)
+    )
+    assert compose_action("assign", (first,)) == "remove"
+    assert compose_action("assign", (first, second)) == "assign"
+    assert compose_action("include", (first, second)) == "include"
+    assert compose_action("assign", (first, first)) is None
+    change_scope = Operation(
+        ResultKind.STATEMENT, predicate=0, transforms=(("assign", "include"),)
+    )
+    assert compose_action("assign", (change_scope, first, second)) == "include"

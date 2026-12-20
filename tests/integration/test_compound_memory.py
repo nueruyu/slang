@@ -184,3 +184,47 @@ def test_bare_location_does_not_become_a_compound_fact(engine):
     engine.interact("red cup is blue")
     assert engine.interact("red cup where?").output == "unknown"
     assert engine.interact("cup where?").output == "kitchen"
+
+
+def test_qualified_write_keeps_the_same_existing_references_as_the_read(engine):
+    engine.interact("cup is red")
+    engine.interact("cup at garden")
+    engine.interact("red cup at kitchen")
+    state = engine.memory.state(engine.knowledge)
+    (subject,) = state.heap.instances("cup")
+    assert {
+        c.value for c in engine.interact("red cup where?").execution.candidates
+    } == {"garden", "kitchen"}
+    result = engine.interact("red cup at office")
+    assert result.execution.unresolved and not result.execution.committed
+    assert state.heap.instances("cup") == (subject,)
+    assert {
+        (dict(p)["cup", "location"], dict(p)[subject, "location"])
+        for p in state.snapshots({("cup", "location"), (subject, "location")})
+    } == {("office", "kitchen"), ("garden", "office")}
+
+
+def test_qualified_write_resolves_membership_inside_each_history(engine):
+    engine.interact("red cup at garden")
+    engine.interact("blue cup at kitchen")
+    engine.interact("cup is red")
+    engine.interact("red cup at office")
+    state = engine.memory.state(engine.knowledge)
+    red, blue = state.heap.instances("cup")
+    keys = {(s, a) for s in ("cup", red, blue) for a in ("location", "color_value")}
+    histories = state.snapshots(keys)
+    for patch in histories:
+        values = dict(patch)
+        for target in ("cup", red, blue):
+            if values[target, "location"] == "office":
+                assert state.heap.matches(
+                    state.heap.read(target, "color_value", values), "red"
+                )
+    # Assigning to either eligible subject must not favor a history with
+    # two eligible targets over a history with only one.
+    assert sum(
+        s.weight for p, s in histories.items() if dict(p)["cup", "color_value"] == "red"
+    ) == pytest.approx(1 / 3)
+    assert sum(
+        s.weight for p, s in histories.items() if dict(p)[blue, "location"] == "office"
+    ) == pytest.approx(1 / 6)

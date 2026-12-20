@@ -9,6 +9,7 @@ from math import isfinite, log
 from slang.common import log_sum_exp
 from slang.memory import (
     Attribute,
+    Calculation,
     Evidence,
     Patch,
     Removals,
@@ -19,7 +20,7 @@ from slang.memory import (
     pack,
 )
 from slang.scoring import log_score
-from slang.semantic import combine_values
+from slang.semantic import ACTIONS, ResultKind, combine_values
 
 from ._answers import AnswerCandidate, answer_candidates
 from ._operations import Effect, Interpretation
@@ -36,6 +37,7 @@ class Execution:
     candidates: tuple[AnswerCandidate, ...] = ()
     duplicate: bool = False
     published: bool = False
+    verification: tuple[float, ...] = ()
     proposed: tuple[tuple[Effect, ...], ...] = ()
 
     @cached_property
@@ -60,27 +62,55 @@ def execute(
     viable = [r for r in readings if r.viable]
     if not viable:
         return Execution(readings, unresolved=True)
-    queries = []
-    proposals = []
-    for r in viable:
-        if any(e.kind == "read" for e in r.effects):
-            queries.append(r)
-        elif r.effects:
-            proposals.append(r.effects)
-    if queries or question:
+    mood = "question" if question else "plain"
+    groups = defaultdict(list)
+    for reading in viable:
+        groups[reading.result_for(mood)].append(reading)
+    queries = groups[ResultKind.QUERY]
+    checks = groups[ResultKind.VERIFY]
+    statements = groups[ResultKind.STATEMENT]
+    if queries or checks:
         result = _query(state, readings, queries, confidence)
-        if proposals:
-            return replace(result, proposed=tuple(proposals), answer=None)
+        if checks or statements:
+            return replace(
+                result,
+                proposed=tuple(r.effects for r in checks + statements),
+                answer=None,
+                verification=tuple(_verify(state, r.effects) for r in checks),
+            )
         return result
-    if not any(r.effects for r in viable):
+    if not statements:
         return Execution(readings, unresolved=len({r.expression for r in viable}) > 1)
     if observation_id is not None and observation_id in state.observation_ids:
         return Execution(readings, duplicate=True)
     with state.heap.temporary():
-        result = _update(state, readings, viable, confidence)
+        result = _update(state, readings, statements, confidence)
     if observation_id is not None and (not result.unresolved or result.published):
         state.observation_ids.add(observation_id)
     return result
+
+
+def _verify(state: State, effects: tuple[Effect, ...]) -> float:
+    """Mass of histories witnessing every requested predicate, without writing."""
+    groups = []
+    keys = set()
+    for target in dict.fromkeys(e.target for e in effects):
+        conditions = tuple(e for e in effects if e.target == target)
+        options = [
+            filters
+            for _, filters in requests_for(state.heap, conditions[0], conditions)
+        ]
+        keys.update(key for filters in options for key, _ in filters)
+        groups.append(options)
+    total = 0.0
+    for patch, support in state.snapshots(keys | state.inherited_inputs(keys)).items():
+        local = dict(patch)
+        if all(
+            any(state.heap.matches_all(filters, local) for filters in options)
+            for options in groups
+        ):
+            total += support.weight
+    return total
 
 
 def _query(
@@ -139,15 +169,16 @@ class _Plan:
 
 
 def _plans(
-    state: State, viable: list[Interpretation], confidence: float
+    state: State, viable: list[Interpretation], confidence: float, choices, local
 ) -> list[_Plan]:
-    choices = subject_choices(state.heap, viable)
     paths = defaultdict(list)
     # Bindings without comparisons describe the target only. Repeating a
     # neutral binding creates no new likelihood factor to track or replay.
     observation = state.turn + 1 if any(r.comparisons for r in viable) else 0
     for r in viable:
-        bindings = list(bind_writes(state.heap, r.effects, choices))
+        bindings = list(bind_writes(state.heap, r.effects, choices, local))
+        if not bindings:
+            continue
         base = r.formation.log_prior - log(len(bindings))
         weight = log_score(base, r.comparisons, confidence)
         affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
@@ -187,15 +218,34 @@ def _update(
     viable: list[Interpretation],
     confidence: float,
 ) -> Execution:
-    plans = _plans(state, viable, confidence)
-    inputs = {e.key for plan in plans for e in plan.effects if e.kind != "assign"}
+    choices = subject_choices(state.heap, viable)
+    filters = {
+        key
+        for refs in choices.values()
+        for _, conditions in refs
+        for key, _ in conditions
+    }
+    dependencies = state.pending_inputs(filters) | state.inherited_inputs(filters)
+
+    # Plan each distinct binding context only once, before evaluating writes.
+    def context(patch):
+        return frozenset((key, value) for key, value in patch if key in dependencies)
+
+    contexts = {context(p) for p in state.snapshots(dependencies)}
+    by_context = {
+        c: _plans(state, viable, confidence, choices, dict(c)) for c in contexts
+    }
+    plans = [plan for group in by_context.values() for plan in group]
+    inputs = {
+        e.key for plan in plans for e in plan.effects if not ACTIONS[e.kind].replacement
+    }
     initial_keys = {e.key for plan in plans for e in plan.initial}
-    inputs.update(initial_keys)
+    inputs.update(initial_keys | dependencies)
     tracked = {
         (e.target, Removals(e.attribute))
         for plan in plans
         for e in (*plan.effects, *plan.initial)
-        if e.kind in {"assign", "include", "remove"}
+        if ACTIONS[e.kind].member is not None
     }
     inputs.update(state.pending_inputs(tracked))
     snapshots = state.snapshots(
@@ -211,7 +261,7 @@ def _update(
         for key in initial_keys:
             inherited[key] = state.heap.initial_values(*key, local)
         start = len(branches)
-        for plan in plans:
+        for plan in by_context[context(before)]:
             effects = plan.effects
             setup = _evaluate(state, inherited, plan.initial, derived, initialize=True)
             if setup is None:
@@ -224,7 +274,7 @@ def _update(
                     or state.heap.has_attribute(e.value, e.attribute, current)
                 )
                 for e in effects
-                if e.kind == "assign"
+                if ACTIONS[e.kind].replacement
             ):
                 continue
             writes = _evaluate(state, inherited | setup, effects, derived)
@@ -277,13 +327,14 @@ def _evaluate(
         previous = members(
             patch.get(history, before.get(history, heap.local(*history)))
         )
-        if effect.kind == "assign":
+        action = ACTIONS[effect.kind]
+        if action.replacement:
             if previous:
                 patch[history] = None
             patch[key] = effect.value if effect.value is not None else frozenset()
             continue
         current = before[key]
-        if effect.kind in {"include", "remove"}:
+        if action.edits_member:
             if effect.value is None:
                 return None
             values = members(patch.get(key, current))
@@ -311,6 +362,8 @@ def _evaluate(
             value = combine_values(
                 heap.meaning(current), heap.meaning(effect.value), effect.kind
             )
-            derived[operation] = heap.allocate(value)
+            derived[operation] = heap.allocate(
+                value, calculation=Calculation(effect.kind, effect.value)
+            )
         patch[key] = derived[operation]
     return patch

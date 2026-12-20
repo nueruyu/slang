@@ -28,16 +28,24 @@ def test_unrelated_value_does_not_prove_a_negative_query(engine):
     assert engine.interact("cup what-color?").output == "blue"
 
 
-def test_removing_inherited_last_member_does_not_restore_it(engine):
+def test_removing_last_member_is_local_to_each_matching_target(engine):
     engine.interact("cup is red")
     engine.interact("red cup at kitchen")
-    engine.interact("red cup is not red")
-    heap = engine.memory.state(engine.knowledge).heap
+    result = engine.interact("red cup is not red")
+    state = engine.memory.state(engine.knowledge)
+    heap = state.heap
     (subject,) = heap.instances("cup")
+    assert result.execution.unresolved
     assert heap.labels(subject) == {"cup"}
-    assert heap.read(subject, "color_value") is None
     assert heap.read(subject, "location") == "kitchen"
-    assert heap.read("cup", "color_value") == "red"
+    keys = {("cup", "color_value"), (subject, "color_value")}
+    assert {
+        (
+            heap.read("cup", "color_value", dict(p)),
+            heap.read(subject, "color_value", dict(p)),
+        )
+        for p in state.snapshots(keys)
+    } == {("red", None), (None, "red")}
 
 
 @pytest.mark.parametrize("depth", [1, 2, 3, 4])

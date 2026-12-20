@@ -126,10 +126,7 @@ class State:
             local = dict(patch)
             matches = set()
             for key, conditions in requests:
-                if all(
-                    self.heap.matches(self.heap.read(*k, local), v)
-                    for k, v in conditions
-                ):
+                if self.heap.matches_all(conditions, local):
                     value = self.heap.read(*key, local)
                     if value is not None:
                         matches.add(value)

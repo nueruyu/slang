@@ -5,12 +5,14 @@ from dataclasses import dataclass, replace
 from slang.memory import Address
 from slang.scoring import Comparison
 from slang.semantic import (
+    ACTIONS,
     Composition,
     Operation,
     Property,
     ResultKind,
     SemanticSpace,
     TurnProjections,
+    compose_action,
 )
 
 from .slots import Formation
@@ -36,6 +38,14 @@ class Interpretation:
     comparisons: tuple[Comparison, ...] = ()
     expression: Composition | frozenset[Property] | None = None
 
+    def result_for(self, mood: str) -> ResultKind:
+        if any(e.kind == "read" for e in self.effects):
+            return ResultKind.QUERY
+        if not self.effects:
+            return ResultKind.EXPRESSION
+        operation = self.formation.source.binding.operation
+        return operation.result_for(mood) if operation else ResultKind.STATEMENT
+
     @property
     def viable(self) -> bool:
         return not self.conflicts
@@ -43,27 +53,31 @@ class Interpretation:
 
 @dataclass(frozen=True)
 class _Predicate:
-    """Compose dictionary action transitions before lowering to primitives."""
+    """Fold membership changes independently of whole-attribute replacement."""
 
-    effects: tuple[Effect, ...]
+    source: tuple[Effect, ...]
+    operations: tuple[Operation, ...] = ()
 
     def apply(self, op: Operation) -> "_Predicate":
         if not op.transforms and not op.attribute:
             return self
+        return _Predicate(self.source, (*self.operations, op))
+
+    @property
+    def effects(self) -> tuple[Effect, ...]:
+        if not self.operations:
+            return self.source
         edges = []
-        for edge in self.effects:
-            action = op.transform(edge.kind)
-            if action is None:
-                return _Predicate(())
-            edges.append(
-                replace(edge, kind=action, attribute=op.attribute or edge.attribute)
+        for edge in self.source:
+            kind = compose_action(edge.kind, self.operations)
+            if kind is None:
+                return ()
+            axis = next(
+                (op.attribute for op in reversed(self.operations) if op.attribute),
+                edge.attribute,
             )
-        return _Predicate(tuple(edges))
-
-
-def _lower(effect: Effect) -> Effect:
-    primitive, _, _ = effect.kind.partition(".")
-    return replace(effect, kind=primitive) if primitive != effect.kind else effect
+            edges.append(replace(edge, kind=kind, attribute=axis))
+        return tuple(edges)
 
 
 def _modifier(
@@ -92,8 +106,8 @@ def _open_predicate(node: Formation, space: SemanticSpace) -> _Predicate:
 
 
 def _properties(node: Formation, space: SemanticSpace) -> frozenset[Property]:
-    edges = tuple(map(_lower, _open_predicate(node, space).effects))
-    if any(e.kind not in {"include", "remove"} for e in edges):
+    edges = _open_predicate(node, space).effects
+    if any(e.kind not in ACTIONS or not ACTIONS[e.kind].edits_member for e in edges):
         return frozenset()
     return frozenset(Property(e.attribute, e.value, e.kind) for e in edges)
 
@@ -143,11 +157,7 @@ class _Compiler:
     def compile(self, item: Formation) -> Interpretation:
         self.visit(item)
         result = _compatible_effects(
-            tuple(
-                _lower(edge)
-                for group in self.effects.values()
-                for edge in group.effects
-            ),
+            tuple(edge for group in self.effects.values() for edge in group.effects),
             self.conflicts,
         )
         return Interpretation(
@@ -250,11 +260,12 @@ class _Compiler:
         ):
             self.conflicts.add(node.source.concept.id)
         elif op.result_kind is ResultKind.EXPRESSION and not predicate:
-            for edge in map(_lower, edges):
+            for edge in edges:
                 if (
                     forwarded in self.statements
                     or not isinstance(edge.value, str)
-                    or edge.kind not in {"include", "remove"}
+                    or edge.kind not in ACTIONS
+                    or not ACTIONS[edge.kind].edits_member
                 ):
                     self.conflicts.add(edge.attribute)
                 else:
@@ -287,7 +298,7 @@ def _compatible_effects(
         # A whole-axis write overlaps every member. Set operations
         # modify only one member, independently of the others.
         targets = writes.setdefault(effect.key, {})
-        member = effect.value if effect.kind in {"include", "remove"} else None
+        member = effect.value if ACTIONS[effect.kind].edits_member else None
         if targets and (member is None or None in targets) and member not in targets:
             conflicts.add(effect.attribute)
         if targets.setdefault(member, effect) != effect:

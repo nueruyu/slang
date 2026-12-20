@@ -168,3 +168,47 @@ def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(e
         ("location", "garden"),
         ("color_value", "blue"),
     }
+
+
+def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(engine):
+    engine.interact("cup at kitchen")
+    state = engine.memory.state(engine.knowledge)
+    before = state.turn
+    assert engine.interact("cup at kitchen?").execution.verification == (1.0,)
+    assert engine.interact("cup at garden?").execution.verification == (0.0,)
+    assert engine.interact("cup where?").output == "kitchen"
+    assert state.turn == before
+
+
+def test_mood_mapping_is_selected_by_the_bound_operation(engine):
+    from dataclasses import replace
+
+    from slang.semantic import ResultKind
+
+    bindings = dict(engine.knowledge.bindings)
+    at = bindings["at"]
+    bindings["at"] = replace(
+        at,
+        operation=replace(
+            at.operation,
+            result_by_mood=(
+                ("question", ResultKind.STATEMENT),
+                ("plain", ResultKind.VERIFY),
+            ),
+        ),
+    )
+    custom = Engine(replace(engine.knowledge, bindings=bindings))
+    assert custom.interact("cup at garden?").execution.published
+    assert custom.interact("cup at kitchen").execution.verification == (0.0,)
+    assert custom.interact("cup is red?").execution.verification == (0.0,)
+    assert custom.interact("cup where?").output == "garden"
+
+
+def test_verification_keeps_uncertain_bindings_without_committing(engine):
+    engine.interact("mouse at garden")
+    state = engine.memory.state(engine.knowledge)
+    before = state.pending
+    result = engine.interact("computer-mouse at garden?")
+    assert result.execution.verification == pytest.approx((0.5,))
+    assert not result.execution.published
+    assert state.pending is before

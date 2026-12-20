@@ -1,11 +1,19 @@
 """Resolve construction values only at the dialogue boundary."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from itertools import product
 
-from slang.memory import Address, Attribute, ConceptHeap, Removals
-from slang.semantic import Composition
+from slang.memory import (
+    Address,
+    Attribute,
+    Calculation,
+    ConceptHeap,
+    Expected,
+    Removals,
+    Values,
+)
+from slang.semantic import ACTIONS, Composition
 
 from ._operations import Effect, Interpretation
 
@@ -21,23 +29,36 @@ def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, 
 
 
 def _condition(subject, axis, action, value):
-    return (subject, Removals(axis) if action == "remove" else axis), value
+    edit = ACTIONS[action]
+    if edit.member is None:
+        return (subject, axis), Calculation(action, value)
+    return (subject, Removals(axis) if edit.member == "remove" else axis), value
+
+
+_Term = Address | Composition
+_Filters = frozenset[tuple[Attribute, Expected]]
+_Choices = dict[_Term, tuple[tuple[_Term, _Filters], ...]]
+
+
+def _references(heap: ConceptHeap, term: _Term):
+    for subject in _subjects(heap, term):
+        required = (
+            term.changes - heap.origin(subject).changes
+            if isinstance(term, Composition)
+            else ()
+        )
+        yield (
+            subject,
+            frozenset(_condition(subject, p.axis, p.action, p.value) for p in required),
+        )
 
 
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
     """Match construction history and current facts without hiding other subjects."""
-    for subject in _subjects(heap, read.target):
-        filters: set[tuple[Attribute, Address | None]] = set()
-        if isinstance(read.target, Composition):
-            required = read.target.changes - heap.origin(subject).changes
-            filters.update(
-                _condition(subject, p.axis, p.action, p.value) for p in required
-            )
+    for subject, required in _references(heap, read.target):
+        filters = set(required)
         for condition in conditions:
-            if (
-                condition.kind not in {"assign", "include", "remove"}
-                or condition.value is None
-            ):
+            if condition.value is None:
                 break
             target = subject if condition.target == read.target else condition.target
             value = condition.value
@@ -52,34 +73,44 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
             yield (subject, read.attribute), frozenset(filters)
 
 
-def subject_choices(
-    heap: ConceptHeap, readings: Sequence[Interpretation]
-) -> dict[str, tuple[Address, ...]]:
-    """Freeze the same candidate addresses used by queries before allocating terms."""
-    labels = {
-        effect.target
-        for reading in readings
-        for effect in reading.effects
-        if isinstance(effect.target, str)
-    }
-    return {label: _subjects(heap, label) for label in labels}
+def subject_choices(heap: ConceptHeap, readings: Sequence[Interpretation]) -> _Choices:
+    """Freeze references before creating the first instance of any new term."""
+    choices = {}
+    for reading in readings:
+        for effect in reading.effects:
+            term = effect.target
+            if term in choices:
+                continue
+            if isinstance(term, Composition) and heap.lookup(term) is None:
+                # First formation is unchanged. No prior for a new individual.
+                choices[term] = ((term, frozenset()),)
+            else:
+                choices[term] = tuple(_references(heap, term))
+    return choices
 
 
 def bind_writes(
     heap: ConceptHeap,
     effects: tuple[Effect, ...],
-    choices: dict[str, tuple[Address, ...]],
+    choices: _Choices,
+    local: Mapping[Attribute, Values],
 ) -> Iterator[tuple[tuple[Effect, ...], tuple[Effect, ...]]]:
-    """Use one binding per distinct subject throughout a reading."""
-    labels = tuple(
-        dict.fromkeys(e.target for e in effects if isinstance(e.target, str))
+    """Resolve each distinct subject once in the current pre-turn history."""
+    terms = tuple(dict.fromkeys(e.target for e in effects))
+    options = (
+        (
+            address
+            for address, filters in choices[term]
+            if heap.matches_all(filters, local)
+        )
+        for term in terms
     )
-    for selected in product(*(choices[label] for label in labels)):
-        yield _bind(heap, effects, dict(zip(labels, selected, strict=True)))
+    for selected in product(*options):
+        yield _bind(heap, effects, dict(zip(terms, selected, strict=True)))
 
 
 def _bind(
-    heap: ConceptHeap, effects: tuple[Effect, ...], bare: dict[str, Address]
+    heap: ConceptHeap, effects: tuple[Effect, ...], selected: dict[_Term, _Term]
 ) -> tuple[tuple[Effect, ...], tuple[Effect, ...]]:
     bound = []
     initial = set()
@@ -93,11 +124,7 @@ def _bind(
         return address
 
     for effect in effects:
-        target = effect.target
-        if isinstance(target, str):
-            target = bare[target]
-        else:
-            target = materialize(target)
+        target = materialize(selected[effect.target])
         value = materialize(effect.value) if effect.value is not None else None
         bound.append(
             replace(effect, target=target, value=value)

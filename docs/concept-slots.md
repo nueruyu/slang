@@ -97,14 +97,14 @@ For example, `not (not red)` and `(not not) red` have the same final
 argument bindings. The chart retains their partitions on one formation.
 A trace triple gives the zero-based start, split and exclusive end of
 a shared span. Different argument bindings remain separate readings.
-The dictionary can qualify an action with a dot-separated variant.
-Transformations consume the entire key. Only the primitive prefix is
-executed when the expression is complete. For example, the spatial
-dictionary maps `include` to `remove` and `assign` to `remove.replacement`.
-The next transformation can map these distinct results back to `include`
-and `assign` respectively. This retains assignment checks without testing
-operator identity or storing an earlier expression. The former
-`involutive` field is no longer supported.
+Attribute edits have two independent aspects: the membership predicate
+and the scope of the edit. Assignment asserts membership with replacement
+scope. A membership map changes the predicate and keeps the scope. In
+particular, applying the spatial dictionary's inclusion/removal exchange
+twice to an assignment leaves a replacement with both endpoint checks.
+A direct action mapping can instead change the scope itself. No tagged
+action names or operator identity checks are needed. Only primitive
+action names are accepted.
 
 Color words have a noun sense with an initial color attribute in addition
 to the modifier sense. Each prior for a color sense is split evenly
@@ -154,22 +154,31 @@ require an operand when a role or operand slot is specified.
 Redirection changes the attribute of the nested operation. An absent
 nested effect invalidates the reading.
 
-The optional manifest string `question_marks` defines interrogative
-terminators (default `?`). A marked question cannot publish changes.
-Each viable interpretation supplies its own reads or proposed writes.
-An invalid read does not block a statement. When intent is ambiguous,
-`Execution.proposed` retains the proposed operations without committing
-them. Answer candidates carry the requested attribute. Multiple reads
-retain their candidates even if no single answer can be rendered.
-The current renderer still requires consensus on a single read.
+The manifest string `question_marks` classifies the question mood
+(default `?`). Each statement operation can declare
+`"result_by_mood": {"question": "verify"}`. The supplied worlds do this
+for their assertions. Custom data must declare the desired behavior:
+an unmapped mood uses the operation's ordinary result kind. Explicit
+reads remain reads with or without punctuation.
+
+For verification, `Execution.verification` reports the mass of histories
+that support each proposed predicate in order. Zero support is not
+proof of the opposite. The renderer still abstains on yes/no questions.
+Mixed intents retain proposals without committing them. Attribute queries
+keep candidates per requested axis even when a single answer is unavailable.
+A member condition tests current membership or recorded removal. Arithmetic
+conditions test the operation and operand that produced the current result.
+Replacement of a computed value also ends that evidence.
 
 A qualified search checks subjects carrying all the requested labels.
 Properties supplied by the original construction can identify it after
 an edit. Other required properties must match in the same history.
-An exact construction never excludes another matching subject.
-A qualified write still materializes the construction. An unqualified
-write considers the named concept and known constructions with that
-direct label. All edits of one subject share its binding within a reading.
+The first write of a construction still materializes it. Subsequent
+references in writes and queries use the same candidates. An exact
+construction never excludes another matching subject. Each history
+divides a reading's weight among its own eligible bindings. Multiple
+edits of the same subject use a single binding. No new-individual
+alternative or prior is introduced by this resolution step.
 
 Slot types govern grammatical connections. Missing semantic labels no
 longer reject a reading or supply an operation score. Viability records

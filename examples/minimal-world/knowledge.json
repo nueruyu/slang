@@ -364,6 +364,7 @@
   "operations": {
     "change": {
       "result_kind": "statement",
+      "result_by_mood": {"question": "verify"},
       "action": "assign",
       "target": 0,
       "attribute": "location",
@@ -383,6 +384,7 @@
     },
     "position": {
       "result_kind": "statement",
+      "result_by_mood": {"question": "verify"},
       "action": "assign",
       "target": 0,
       "attribute": "location",

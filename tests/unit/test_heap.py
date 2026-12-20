@@ -64,3 +64,21 @@ def test_removing_a_dynamic_edge_collects_only_its_unreachable_descendants():
     assert heap.meaning(parent) is vector
     with pytest.raises(KeyError):
         heap.meaning(child)
+
+
+def test_calculation_evidence_keeps_a_dynamic_operand_only_while_needed():
+    from slang.memory import Calculation
+
+    heap = ConceptHeap({key: Concept(key) for key in ("item", "axis")})
+    vector = SemanticVector({})
+    with heap.temporary():
+        operand = heap.allocate(vector)
+        evidence = Calculation("add", operand)
+        result = heap.allocate(vector, calculation=evidence)
+        heap.commit({("item", "axis"): result})
+    assert heap.matches(result, evidence)
+    assert heap.meaning(operand) == vector
+    heap.commit({("item", "axis"): None})
+    assert not heap.matches(result, evidence)
+    with pytest.raises(KeyError):
+        heap.meaning(operand)

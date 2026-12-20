@@ -3,10 +3,10 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from ._heap import Address, Attribute, ConceptHeap, Values, members
+from ._heap import Attribute, ConceptHeap, Expected, Values, members
 from ._pending import Alternatives
 
-Conditions = frozenset[tuple[Attribute, Address | None]]
+Conditions = frozenset[tuple[Attribute, Expected]]
 
 
 @dataclass(frozen=True)
