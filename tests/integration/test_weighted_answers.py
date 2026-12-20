@@ -279,8 +279,19 @@ def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
     )
     engine.interact("cup at garden")
     engine.interact("cup is red")
-    result = engine.interact("cup lookup?")
+    result = engine.interact("cup lookup?", confidence=0)
     assert result.output == "unknown"
     assert {
         (c.attribute, c.value): c.weight for c in result.execution.candidates
     } == pytest.approx({("location", "garden"): 0.7, ("color_value", "red"): 0.3})
+    scored = engine.interact("cup lookup?").execution
+    assert all(r.comparisons for r in scored.readings)
+    masses = {
+        r.effects[0].attribute: exp(
+            r.log_prior + sum(c.affinity * c.importance for c in r.comparisons)
+        )
+        for r in scored.readings
+    }
+    assert {c.attribute: c.weight for c in scored.candidates} == pytest.approx(
+        {k: v / sum(masses.values()) for k, v in masses.items()}
+    )

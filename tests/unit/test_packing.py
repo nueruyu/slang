@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from slang_core.inference import execute
-from slang_core.memory import ConceptHeap, new_memory
+from slang_core.memory import BranchList, ConceptHeap, Memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import is_question
 
@@ -53,8 +53,8 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     engine = Engine(k)
     text = "light " * 5 + suffix
     full = engine.interpret(text)
-    state = new_memory(ConceptHeap(k.concepts))
-    reference = execute(state, full, verify=k.verifications(is_question(text)))
+    state = Memory(ConceptHeap(k.concepts), BranchList())
+    reference = execute(state, k.apply_mood(full, is_question(text)))
     actual = engine.infer(text).execution
     assert callable(actual._readings)
     if suffix == "cup":
@@ -103,10 +103,14 @@ def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
     exhaustive = Engine(k).interpret(text)
 
     def supported(readings):
-        return {(r.effects, r.viable, r.comparisons) for r in readings if r.viable}
+        return {
+            (r.effects, r.viable, frozenset(r.comparisons))
+            for r in readings
+            if r.viable
+        }
 
     assert chart.collapsed
     assert len(packed) < len(exhaustive)
     assert all(r.viable for r in packed)
-    assert len(supported(packed)) == 3
+    assert len({r.effects for r in packed}) == 3
     assert supported(packed) == supported(exhaustive)

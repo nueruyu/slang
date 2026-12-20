@@ -8,6 +8,7 @@ from ._operations import (
     interpret,
     interpret_all,
 )
+from ._optimization import compile_shared
 
 __all__ = [
     "AnswerCandidate",
@@ -18,6 +19,7 @@ __all__ = [
     "Effect",
     "Interpretation",
     "compile_formation",
+    "compile_shared",
     "accepts_target",
     "interpret",
     "interpret_all",

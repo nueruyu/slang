@@ -1,15 +1,23 @@
 {
   "from": {
-    "labels": []
+    "labels": [
+      "origin"
+    ]
   },
   "to": {
-    "labels": []
+    "labels": [
+      "destination"
+    ]
   },
   "at": {
-    "labels": []
+    "labels": [
+      "current_location"
+    ]
   },
   "where": {
-    "labels": []
+    "labels": [
+      "location_query"
+    ]
   },
   "unknown": {
     "labels": [
@@ -20,13 +28,19 @@
     "labels": []
   },
   "in": {
-    "labels": []
+    "labels": [
+      "current_location"
+    ]
   },
   "home_where": {
-    "labels": []
+    "labels": [
+      "home_query"
+    ]
   },
   "color_where": {
-    "labels": []
+    "labels": [
+      "color_query"
+    ]
   },
   "the": {
     "labels": []

@@ -57,25 +57,33 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
     if slots.keys() != indexes.keys():
         raise ValueError(f"Slot mismatch for {shape.id}")
 
-    def weighted(slot):
-        weights = slots[slot.name].get("weights", {})
+    def compile_slot(index, slot):
+        rule = slots[slot.name]
+        weights = rule.get("weights", {})
         if not isinstance(weights, dict) or weights.keys() - axes:
             raise ValueError("Invalid comparison axes")
-        return replace(slot, weights=tuple(weights.items()))
+        op = slot.effect
+        if "effect" in rule:
+            op = _operation(index, rule["effect"], indexes)
+            op.validate(shape, axes)
+        return replace(slot, effect=op, weights=tuple(weights.items()))
 
-    shape = replace(shape, declared_slots=tuple(weighted(s) for s in shape.slots))
-    owners = [
-        (name, body["effect"]) for name, body in slots.items() if "effect" in body
-    ]
-    if len(owners) != 1:
-        raise ValueError("Expected one effect owner")
-    owner, raw = owners[0]
+    return replace(
+        shape,
+        declared_slots=tuple(
+            compile_slot(i, slot) for i, slot in enumerate(shape.slots)
+        ),
+    )
+
+
+def _operation(index, raw, indexes):
     fields = dict(raw)
     if fields.keys() - {
         "result_kind",
         "action",
         "attribute",
         "operand",
+        "target",
         "role",
         "compare_role",
         "compare_on",
@@ -91,13 +99,20 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
         fields["operand"] = indexes[ref]
     if "transforms" in fields:
         fields["transforms"] = tuple(fields["transforms"].items())
-    index = indexes[owner]
-    if kind is ResultKind.ROLE:
+    if "target" in fields:
+        ref = fields["target"]
+        if (
+            ref not in indexes
+            or "operand" in fields
+            or kind is not ResultKind.STATEMENT
+        ):
+            raise ValueError("Expected a local target for an operand slot")
+        fields["target"] = indexes[ref]
+        fields["operand"] = index
+    elif kind is ResultKind.ROLE:
         fields["operand"] = index
     elif fields.pop("transform", False):
         fields["predicate"] = index
     else:
         fields["target"] = index
-    op = Operation(kind, **fields)
-    op.validate(shape, axes)
-    return shape.with_effect(op)
+    return Operation(kind, **fields)

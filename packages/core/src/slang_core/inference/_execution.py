@@ -59,17 +59,14 @@ def execute(
     state: Memory,
     readings: tuple[Interpretation, ...],
     *,
-    verify: frozenset[str] = frozenset(),
     confidence: float = 1.0,
     observation_id: str | None = None,
 ) -> Execution:
     observation = Observation(readings, confidence, observation_id)
-    return observe(state, observation, verify=verify)
+    return observe(state, observation)
 
 
-def observe(
-    state: Memory, observation: Observation, *, verify: frozenset[str] = frozenset()
-) -> Execution:
+def observe(state: Memory, observation: Observation) -> Execution:
     readings = observation.interpretations
     confidence = observation.confidence
     observation_id = observation.id
@@ -79,14 +76,7 @@ def observe(
 
     groups = defaultdict(list)
     for reading in viable:
-        kind = reading.result_kind
-        if (
-            kind is ResultKind.STATEMENT
-            and reading.formation is not None
-            and reading.formation.source.concept.id in verify
-        ):
-            kind = ResultKind.VERIFY
-        groups[kind].append(reading)
+        groups[reading.result_kind].append(reading)
     queries = groups[ResultKind.QUERY]
     checks = groups[ResultKind.VERIFY]
     statements = groups[ResultKind.STATEMENT]
@@ -105,7 +95,7 @@ def observe(
     if observation_id is not None and observation_id in state.observation_ids:
         return Execution(readings, duplicate=True)
     with state.heap.temporary():
-        result = _update(state, readings, statements, confidence)
+        result = _update(state, readings, viable, confidence)
     if observation_id is not None and (not result.unresolved or result.published):
         state.observation_ids.add(observation_id)
     return result

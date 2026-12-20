@@ -1,14 +1,14 @@
 """Merge interchangeable subtrees only for idempotent reads and writes."""
 
-from dataclasses import replace
-from functools import lru_cache, partial
+from dataclasses import dataclass, field, replace
+from functools import cached_property, lru_cache
 
 from slang_core.common import log_sum_exp
 from slang_core.inference import (
     Execution,
     Interpretation,
     accepts_target,
-    compile_formation,
+    compile_shared,
     execute,
     interpret_all,
 )
@@ -19,11 +19,37 @@ from slang_core.scoring import Comparison
 from slang_core.semantic import Composition, TurnProjections
 
 from .._knowledge import Knowledge
-from ..slots import SlotChart
+from ..slots import SlotChart, _TextFormation
 from ._index import ShapeIndex
 
 
+@dataclass(frozen=True, eq=False)
+class _PackedFormation(_TextFormation):
+    packed_log_prior: float | None = field(default=None, compare=False, repr=False)
+
+    def _prior_terms(self, seen):
+        if self.packed_log_prior is None:
+            yield from super()._prior_terms(seen)
+        elif self.source.key is None or self.source.key not in seen:
+            seen.add(self.source.key)
+            yield self.packed_log_prior
+
+    @cached_property
+    def complete(self):
+        return super().complete
+
+    @cached_property
+    def head(self):
+        return super().head
+
+    @cached_property
+    def exposed(self):
+        return super().exposed
+
+
 class _PackedChart(SlotChart):
+    formation_type = _PackedFormation
+
     def __init__(self, knowledge: Knowledge):
         super().__init__(knowledge, ShapeIndex)
         self.collapsed = False
@@ -38,11 +64,14 @@ class _PackedChart(SlotChart):
         return super().add(word)
 
     def _protected(self, item: Formation) -> bool:
-        op = item.source.shape.operation
-        if op and (
-            op.predicate is not None
-            or op.role is not None
-            or op.result_kind is ResultKind.STATEMENT
+        ops = item.shape.operations
+        if any(
+            (
+                op.predicate is not None
+                or op.role is not None
+                or op.result_kind is ResultKind.STATEMENT
+            )
+            for op in ops
         ):
             return True
         if any(slot.share_target for slot in item.shape.slots):
@@ -55,9 +84,9 @@ class _PackedChart(SlotChart):
         merged = {}
         kept = set()
         for item in items:
-            op = item.source.shape.operation
+            ops = item.shape.operations
             if not item.arguments:
-                if not op:
+                if not ops:
                     self._safe.add(item)
                 kept.add(item)
                 continue
@@ -78,15 +107,15 @@ class _PackedChart(SlotChart):
                 head = item.head
                 interface = (
                     item.source.concept.id,
-                    item.source.position,
+                    item.source.key,
                     head.concept.id,
-                    head.position,
+                    head.key,
                     item.exposed.id,
                 )
                 # Refine a grammatical group only by its observable semantics.
                 # Distinct construction values may have identical projected axes.
                 seen = groups.setdefault(interface, {})
-                reading = compile_formation(
+                reading = compile_shared(
                     item, self._projections, self._folded, self._connection
                 )
                 key = (
@@ -144,12 +173,16 @@ def execute_turn(
     chart = _chart(knowledge, words)
     result = execute(
         state,
-        _readings(knowledge, words, chart),
-        verify=knowledge.verifications(question),
+        knowledge.apply_mood(_readings(knowledge, words, chart), question),
         confidence=confidence,
         observation_id=observation_id,
     )
     if isinstance(chart, _PackedChart) and chart.collapsed:
         # Reconstruct diagnostics from the immutable inputs, never replay writes.
-        return replace(result, _readings=partial(_readings, knowledge, words))
+        return replace(
+            result,
+            _readings=lambda: knowledge.apply_mood(
+                _readings(knowledge, words), question
+            ),
+        )
     return result

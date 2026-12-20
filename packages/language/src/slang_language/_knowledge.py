@@ -1,10 +1,10 @@
 from collections import defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from types import MappingProxyType
 
-from slang_core.relational import Shape
+from slang_core.relational import ResultKind, Shape
 from slang_core.semantic import Concept, SemanticSpace
 
 from slang_language.language import Lexicon
@@ -22,9 +22,13 @@ class Knowledge:
     shapes: Mapping[str, Shape] = field(default_factory=dict)
     verification_modes: Mapping[str, bool] = field(default_factory=dict)
 
-    def verifications(self, question: bool) -> frozenset[str]:
-        return frozenset(
-            key for key, mode in self.verification_modes.items() if mode == question
+    def apply_mood(self, readings, question: bool):
+        return tuple(
+            replace(r, verifying=True)
+            if r.result_kind is ResultKind.STATEMENT
+            and self.verification_modes.get(r.formation.source.concept.id) == question
+            else r
+            for r in readings
         )
 
     @cached_property
@@ -32,7 +36,8 @@ class Knowledge:
         return frozenset(
             binding.slots[op.predicate].shape
             for binding in self.bindings.values()
-            if (op := binding.operation) and op.predicate is not None
+            for op in binding.operations
+            if op.predicate is not None
         )
 
     @cached_property
@@ -61,8 +66,8 @@ class Knowledge:
         for key, binding in self.bindings.items():
             if key not in axes:
                 raise ValueError(f"Unknown binding {key}")
-            if binding.operation:
-                binding.operation.validate(binding, axes)
+            for op in binding.operations:
+                op.validate(binding, axes)
         lexical = self.lexicon.concept_ids
         if lexical - self.concepts.keys():
             raise ValueError("Lexicon references unknown concepts")

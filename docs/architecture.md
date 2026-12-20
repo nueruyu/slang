@@ -36,7 +36,11 @@ together so a read cannot combine incompatible facts. No timeline is recorded.
 `VectorComparison` specifies the affinity calculation. `SparseComparison` is
 the direct implementation. `AdaptiveComparison` can switch to a local matrix.
 `BranchStorage` specifies the memory operations and `new_memory` supplies
-`BranchIndex`. In the language chart, `CandidateSearch` allows either a scan
+`BranchIndex` and an indexed resolver. For a reference run, construct
+`Memory(heap, BranchList())` to scan branches and evaluate consensus directly.
+The text adapter applies question mode before execution. A source key may
+be any hashable observation identifier, including a coordinate tuple.
+In the language chart, `CandidateSearch` allows either a scan
 or a shape index. Indexing, batched calculations, caches and chart packing live
 in the corresponding private `_optimization` modules. A faster implementation
 must preserve the alternatives and their total mass, including unresolved reads.

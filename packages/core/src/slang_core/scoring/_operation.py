@@ -7,7 +7,19 @@ from slang_core.semantic import (
     TurnProjections,
     branch_affinity,
     comparison_specificity,
+    shared_levels,
 )
+
+
+def _attribute_affinity(projections, left, right, axis):
+    a = projections.attribute(left, axis)
+    if not a.coordinates:
+        return None
+    b = projections.attribute(right, axis)
+    if not b.coordinates:
+        return None
+    space = projections.space
+    return space.comparison.affinity(a, b, space.weights)
 
 
 @dataclass(frozen=True)
@@ -23,16 +35,20 @@ class Comparison:
         """Measure a connection at corresponding resolutions, or along selected axes."""
         # Attribute-bearing sources constrain their declared dimensions. A
         # common ancestor outside those dimensions says nothing about the edit.
-        if not weights and isinstance(left, str):
-            axes = sorted({axis for axis, _ in projections.space.properties(left)})
-            weights = tuple((axis, 1.0) for axis in axes)
         if weights:
             return tuple(
-                cls(left, right, axis, c.affinity, weight)
+                cls(left, right, axis, score, weight)
                 for axis, weight in weights
+                if (score := cls._axis_score(projections, left, right, axis))
+                is not None
+            )
+        if isinstance(left, str) and (properties := projections.space.properties(left)):
+            return tuple(
+                c
+                for axis in sorted({k for k, _ in properties})
                 if (c := cls.compare(projections, left, right, axis)) is not None
             )
-        a, b = projections.vector(left), projections.vector(right)
+        a, b = projections.comparison_vector(left), projections.comparison_vector(right)
         if not a.coordinates or not b.coordinates:
             return ()
         space = projections.space
@@ -45,6 +61,29 @@ class Comparison:
         ]
         return (cls(left, right, None, fsum(scores) / len(scores)),) if scores else ()
 
+    @staticmethod
+    def _axis_score(projections, left, right, axis):
+        space = projections.space
+        if (score := _attribute_affinity(projections, left, right, axis)) is not None:
+            return score
+        levels = shared_levels(
+            space,
+            projections.comparison_vector(left),
+            projections.comparison_vector(right),
+            axis,
+        )
+        fits = [
+            (
+                space.comparison.affinity(x, y, space.weights),
+                comparison_specificity(x, y, space.weights),
+            )
+            for x, y in levels
+        ]
+        mass = fsum(weight for _, weight in fits)
+        if not mass:
+            return 0.0 if fits else None
+        return fsum(score * weight for score, weight in fits) / mass
+
     @classmethod
     def compare(
         cls,
@@ -54,13 +93,15 @@ class Comparison:
         axis: str,
     ) -> "Comparison | None":
         """Measure context without deciding which readings can execute."""
+        if (score := _attribute_affinity(projections, left, right, axis)) is not None:
+            return cls(left, right, axis, score)
         if isinstance(left, str) and isinstance(right, str):
             score = branch_affinity(projections.space, left, right, axis)
         else:
             score = branch_affinity(
                 projections.space,
-                projections.vector(left),
-                projections.vector(right),
+                projections.comparison_vector(left),
+                projections.comparison_vector(right),
                 axis,
             )
         return None if score is None else cls(left, right, axis, score)

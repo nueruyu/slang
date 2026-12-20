@@ -1,8 +1,8 @@
 # Shapes, slots and effects
 
 The spatial world stores concepts in `core/concepts` and named structures in
-`core/shapes.json`. Each structure currently allows one slot to own an effect.
-That effect may yield several attribute edits. For example, the position
+`core/shapes.json`. Each slot can own an effect. Multiple slots may contribute simultaneous edits.
+Targets are resolved before checking whether two edits conflict. For example, the position
 structure binds two local names.
 
 ```json
@@ -23,7 +23,9 @@ structure binds two local names.
 }
 ```
 
-The owner is the target. The operand refers to a slot on the same shape.
+By default, the owner is the target and the operand names another slot.
+An operand slot can instead name a local `target`. An unbound optional slot
+contributes no assignment.
 The loader validates those names and compiles local indices. English shapes
 under `language/en/shapes.json` specify how to find the arguments. The
 lexicon connects a surface form to a concept and a shape, optionally adding
@@ -44,14 +46,19 @@ meanings, then among the variants of each meaning. Imported vocabulary can
 still supply explicit priors. The example worlds require none.
 
 A relation can supply a named value such as origin or destination within a
-path. A change uses the destination and invalidates the previous value if
-the destination is unknown. A comparison with the origin reads the current
+path. The subject slot of a movement explicitly clears its previous location.
+The optional path slot assigns its destination to the subject. A simultaneous
+assignment supplies the replacement value on a cleared axis. This works
+independently of slot order. A missing required operand invalidates the reading. A comparison with the origin reads the current
 attribute before the change. Agreement adds one log unit and disagreement
 subtracts one, scaled by confidence. Unknown evidence contributes zero.
 This experimental weighting preserves both possibilities. It does not infer
 the chronological order of observations.
 
-Each bound connection can declare a positive `weights` map by axis. Otherwise
+Each bound connection can declare a positive `weights` map by axis.
+Compare attribute values separately from labels so a color change cannot
+alter the spatial resolution of the subject. For a semantic branch, pool
+corresponding levels by shared specificity. Otherwise
 the source's attributes select the axes, or a pair without such attributes
 uses corresponding abstraction levels weighted by shared specificity.
 

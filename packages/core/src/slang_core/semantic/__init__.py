@@ -4,7 +4,7 @@ from ._composition import Composition, Effect
 from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
 from ._hierarchy import hierarchy_specificity
-from ._membership import branch_affinity, membership, membership_levels
+from ._membership import branch_affinity, membership, membership_levels, shared_levels
 from ._optimization import AdaptiveComparison
 from ._optimization._comparisons import compare_vectors
 from ._optimization._matrix import (
@@ -29,6 +29,7 @@ __all__ = [
     "membership",
     "membership_levels",
     "branch_affinity",
+    "shared_levels",
     "compare_vectors",
     "comparison_specificity",
     "vector_information",

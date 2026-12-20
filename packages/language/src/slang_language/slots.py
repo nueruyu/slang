@@ -2,13 +2,59 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from typing import Protocol
 
 from slang_core.inference.slots import Formation, Occurrence
-from slang_core.relational import Shape
+from slang_core.relational import Shape, Slot
 
 from ._knowledge import Knowledge
+
+
+@dataclass(frozen=True, eq=False)
+class _TextFormation(Formation):
+    # Different contiguous partitions can bind exactly the same arguments.
+    # Preserve their span splits without duplicating an executable tree.
+    partitions: frozenset[tuple[int, int, int]] = field(
+        default_factory=frozenset, compare=False, repr=False
+    )
+
+    def openings(self, side: str) -> Iterator[tuple[int, Slot]]:
+        for index, slot in enumerate(self.shape.slots):
+            if self.arguments[index] is not None:
+                continue
+            if slot.relation in (side, "either"):
+                yield index, slot
+                if slot.relation == side and (
+                    not slot.optional or self.shape.slots.count(slot) > 1
+                ):
+                    break
+
+    def shared_openings(self, side: str) -> Iterator[tuple[tuple[int, ...], Slot]]:
+        """Expose an unfilled predicate through a chain sharing an open target."""
+        target = self.shape.result
+        if not isinstance(target, int) or self.arguments[target] is not None:
+            return
+        for index, slot in self.openings(side):
+            if slot.share_target:
+                yield (index,), slot
+        for i, arg in enumerate(self.arguments):
+            slot = self.shape.slots[i]
+            if arg and slot.share_target and slot.relation in (side, "either"):
+                for path, opening in arg.shared_openings(side):
+                    yield (i, *path), opening
+
+    def bind_path(self, path: tuple[int, ...], child: Formation) -> Formation | None:
+        index = path[0]
+        if len(path) == 1:
+            return self.bind(index, child)
+        inner = self.arguments[index].bind_path(path[1:], child)
+        if inner is None or not inner.exposed.accepts(self.shape.slots[index].shape):
+            return None
+        return replace(
+            self,
+            arguments=self.arguments[:index] + (inner,) + self.arguments[index + 1 :],
+        )
 
 
 def _lineage(shape: Shape | None) -> Iterator[str]:
@@ -58,6 +104,8 @@ class _Cell:
 class SlotChart:
     """Reuse earlier spans when a token arrives. Never seed an empty span."""
 
+    formation_type = _TextFormation
+
     def __init__(self, knowledge: Knowledge, search=ExhaustiveSearch):
         self._search = search
         self._knowledge = knowledge
@@ -79,7 +127,7 @@ class SlotChart:
             if isinstance(shape.result, str)
             else shape
         )
-        return Formation(
+        return self.formation_type(
             Occurrence(position, concept, shape, prior),
             (None,) * shape.slot_count,
             output,

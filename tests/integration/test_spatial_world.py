@@ -108,11 +108,22 @@ def test_context_distinguishes_senses_without_discarding_either() -> None:
         assert result.execution.unresolved and not result.execution.committed
     harbor, wetland = engine.memory.branches
     assert len(harbor) == len(wetland) == 2
-    assert all(e.affinities[0] > 0 for group in harbor.values() for e in group.evidence)
-    assert {e.affinities for group in wetland.values() for e in group.evidence} == {
-        (0.0,),
-        (1.0,),
-    }
+    for place, group in (("harbor", harbor), ("wetland", wetland)):
+        values = set()
+        for reading in engine.interpret(f"crane belongs in {place}"):
+            (comparison,) = (
+                c for c in reading.comparisons if c.axis == "typical_context"
+            )
+            patch = frozenset({((comparison.left, "home_relation"), place)})
+            (evidence,) = group[patch].evidence
+            assert evidence.affinities == tuple(
+                c.affinity for c in dict.fromkeys(reading.comparisons)
+            )
+            values.add(comparison.affinity)
+        if place == "harbor":
+            assert all(value > 0 for value in values)
+        else:
+            assert values == {0.0, 1.0}
 
 
 def test_ambiguous_subject_can_answer_only_what_the_alternatives_share():

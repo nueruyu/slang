@@ -25,7 +25,7 @@ def branch_affinity(
         return _branch_score(space, left, right, root)
     if left > right:
         left, right = right, left
-    return space._branch_score(left, right, root)
+    return _branch_score(space, left, right, root)
 
 
 def _branch_score(
@@ -48,3 +48,24 @@ def _branch_score(
     if not a.coordinates or not b.coordinates:
         return None
     return space.comparison.affinity(a, b, space.weights)
+
+
+def shared_levels(
+    space: SemanticSpace, left: SemanticVector, right: SemanticVector, axis: str
+):
+    """Keep only coordinates under the selected axis at every resolution."""
+
+    def restrict(vector):
+        return SemanticVector(
+            {
+                k: v
+                for k, v in vector.coordinates.items()
+                if k == axis or space.has_axis(k, axis)
+            }
+        )
+
+    for a, b in zip(space.abstraction_levels(left), space.abstraction_levels(right)):
+        x, y = restrict(a), restrict(b)
+        if not x.coordinates or not y.coordinates:
+            break
+        yield x, y

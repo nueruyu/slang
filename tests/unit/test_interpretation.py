@@ -59,13 +59,15 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     }
     assert len(group) == len(expected)
     for reading in readings:
-        (comparison,) = reading.comparisons
+        (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")
         assert (comparison.right, comparison.axis) == ("harbor", "typical_context")
         affinity = expected[comparison.left]
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})
         (support,) = group[patch].evidence
-        assert support.affinities == pytest.approx((affinity,))
+        assert support.affinities == pytest.approx(
+            tuple(c.affinity for c in dict.fromkeys(reading.comparisons))
+        )
 
 
 def test_conflicting_roles_still_prevent_execution(engine):

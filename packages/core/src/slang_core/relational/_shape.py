@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from math import isfinite
 from typing import TYPE_CHECKING
 
@@ -38,7 +39,9 @@ class Shape:
     slots: tuple[Slot, ...] = field(init=False)
     implicit: bool = False
 
-    operation: Operation | None = field(init=False, compare=False, repr=False)
+    @cached_property
+    def operations(self) -> tuple[Operation, ...]:
+        return tuple(slot.effect for slot in self.slots if slot.effect)
 
     def with_effect(self, operation: Operation) -> Shape:
         index = next(
@@ -51,7 +54,7 @@ class Shape:
         return replace(
             self,
             declared_slots=tuple(
-                replace(slot, effect=operation if i == index else None)
+                replace(slot, effect=operation) if i == index else slot
                 for i, slot in enumerate(self.slots)
             ),
         )
@@ -70,11 +73,6 @@ class Shape:
             raise ValueError("Expected a tuple of slots")
         if type(self.implicit) is not bool or (self.implicit and not slots):
             raise ValueError("An implicit shape needs a slot")
-        if sum(s.effect is not None for s in slots) > 1:
-            raise ValueError("Multiple effect owners on one shape")
-        object.__setattr__(
-            self, "operation", next((s.effect for s in slots if s.effect), None)
-        )
         object.__setattr__(self, "slots", slots)
         for index, slot in enumerate(slots):
             if slot.share_target and (
