@@ -36,7 +36,7 @@ def test_arithmetic_uses_the_bound_operator(state, kind, expected):
 
 
 def test_negating_a_different_value_preserves_known_value(state):
-    result = execute(state, (reading(Effect("negate", *KEY, "delta", "exclude")),))
+    result = execute(state, (reading(Effect("remove", *KEY, "delta")),))
     assert not result.committed
     assert state.resolve({KEY}) == "initial"
 
@@ -92,20 +92,19 @@ def test_missing_operand_abstains_without_applying_other_effects(state):
     assert state.heap.read(*other) is None
 
 
-def test_exclusion_is_not_a_positive_answer_or_arithmetic_operand(state):
-    exclusion = reading(Effect("negate", *KEY, "initial", "exclude"))
-    execute(state, (exclusion,))
-    negative = state.heap.read(*KEY)
-    assert state.heap.read(negative, "exclude") == "initial"
+def test_empty_result_is_not_an_answer_or_arithmetic_operand(state):
+    removal = reading(Effect("remove", *KEY, "initial"))
+    execute(state, (removal,))
+    assert state.heap.read(*KEY) is None
     assert state.resolve({KEY}) is None
-    assert not execute(state, (exclusion,)).committed
+    assert not execute(state, (removal,)).committed
     assert execute(state, (reading(Effect("add", *KEY, "delta")),)).unresolved
-    assert state.heap.read(*KEY) == negative
+    assert state.heap.read(*KEY) is None
 
 
-@pytest.mark.parametrize("kind", ["negate", "subtract"])
+@pytest.mark.parametrize("kind", ["remove", "subtract"])
 def test_equivalent_operations_share_the_same_derived_reference(state, kind):
-    r = reading(Effect(kind, *KEY, "initial", "exclude"))
+    r = reading(Effect(kind, *KEY, "initial"))
     assert not execute(state, (r, r)).unresolved
     assert not state.pending
 
@@ -131,3 +130,15 @@ def test_include_combines_each_alternative_with_its_own_input(state):
     execute(state, (reading(Effect("include", *KEY, "delta")),))
     assert state.resolve({KEY}) == {"initial", "delta"}
     assert not state.pending
+
+
+def test_a_query_requires_all_labels_on_one_subject(state):
+    from slang.semantic import Composition
+
+    partial = Composition({"item"}).modified("property", "initial")
+    both = Composition({"item", "delta"}).modified("property", "initial")
+    execute(state, (reading(Effect("assign", partial, "exclude", "delta")),))
+    query = reading(Effect("read", both, "exclude"))
+    assert execute(state, (query,)).answer is None
+    execute(state, (reading(Effect("assign", both, "exclude", "initial")),))
+    assert execute(state, (query,)).answer == "initial"

@@ -1,7 +1,7 @@
 import pytest
 
 from slang import Engine, load_knowledge
-from slang.semantic import Exclusion, Property
+from slang.semantic import Property
 
 
 @pytest.fixture
@@ -9,52 +9,77 @@ def engine():
     return Engine(load_knowledge("datasets/spatial-world"))
 
 
-def test_standalone_and_bound_negation_are_pure_expressions(engine):
-    negative = Exclusion("negated_value", "red")
-    result = engine.interact("not not red")
-    assert result.execution.readings[0].expression == Property(
-        "color_value", Exclusion("negated_value", negative)
+def test_unbound_and_bound_expressions_do_not_change_memory(engine):
+    result = engine.interact("not red")
+    assert any(
+        r.expression == Property("color_value", "red", "remove")
+        for r in result.execution.readings
     )
     assert not result.execution.committed
     assert not engine.interact("not red cup").execution.committed
-    assert engine.interact("cup what-color?").output == "unknown"
-    engine.interact("not red cup at kitchen")
-    assert engine.interact("not red cup where?").output == "kitchen"
-    assert engine.memory.state(engine.knowledge).heap.read("cup", "color_value") is None
+    assert engine.memory.state(engine.knowledge).heap.instances("cup") == ()
 
 
-def test_sibling_constraints_and_nested_values_are_distinct(engine):
-    heap = engine.memory.state(engine.knowledge).heap
+def test_unrelated_value_does_not_prove_a_negative_query(engine):
     engine.interact("cup at kitchen")
-    for value in ("red", "blue"):
-        engine.interact(f"cup is not {value}")
-    address = heap.read("cup", "color_value")
-    assert heap.exclusions(address) == {
-        ("negated_value", "red"),
-        ("negated_value", "blue"),
-    }
-    assert not engine.interact("cup is not blue").execution.committed
-    assert engine.interact("not red cup where?").output == "kitchen"
-    assert engine.interact("not not red cup where?").output == "unknown"
-    assert engine.interact("cup what-color?").output == "unknown"
-    engine.interact("cup is white")
-    with pytest.raises(KeyError):
-        heap.meaning(address)
-
-
-@pytest.mark.parametrize("depth", [2, 3, 4])
-def test_no_implicit_simplification_and_transitive_collection(engine, depth):
-    heap = engine.memory.state(engine.knowledge).heap
-    result = engine.interact("cup is " + "not " * depth + "red")
-    assert result.execution.committed
-    address = heap.read("cup", "color_value")
-    chain = []
-    for _ in range(depth):
-        chain.append(address)
-        address = heap.read(address, "negated_value")
-    assert address == "red"
-    assert engine.interact("cup what-color?").output == "unknown"
     engine.interact("cup is blue")
-    for address in chain:
-        with pytest.raises(KeyError):
-            heap.meaning(address)
+    assert engine.interact("not red cup where?").output == "unknown"
+    assert not engine.interact("cup is not red").execution.committed
+    assert engine.interact("cup what-color?").output == "blue"
+
+
+def test_removing_inherited_last_member_does_not_restore_it(engine):
+    engine.interact("cup is red")
+    engine.interact("red cup at kitchen")
+    engine.interact("red cup is not red")
+    heap = engine.memory.state(engine.knowledge).heap
+    (subject,) = heap.instances("cup")
+    assert heap.labels(subject) == {"cup"}
+    assert heap.read(subject, "color_value") is None
+    assert heap.read(subject, "location") == "kitchen"
+    assert heap.read("cup", "color_value") == "red"
+
+
+@pytest.mark.parametrize("depth", [1, 2, 3, 4])
+def test_nested_predicates_are_evaluated_from_inside_out(engine, depth):
+    text = "not " * depth + "red"
+    expected = "remove" if depth % 2 else "include"
+    assert any(
+        r.expression == Property("color_value", "red", expected)
+        for r in engine.interpret(text)
+    )
+    result = engine.interact("cup is " + text)
+    assert {
+        e.kind for r in result.execution.readings if r.viable for e in r.effects
+    } == {expected}
+    assert engine.interact("cup what-color?").output == (
+        "red" if depth % 2 == 0 else "unknown"
+    )
+
+
+def test_both_partitions_of_a_predicate_chain_survive(engine):
+    (reading,) = engine.interpret("not not red")
+    assert {(0, 1, 3), (0, 2, 3)} <= reading.formation.partitions
+    result = engine.interact("cup is not not red")
+    assert {(2, 3, 5), (2, 4, 5)} <= result.execution.readings[0].formation.partitions
+    assert result.execution.committed == {(("cup", "color_value"), "red")}
+
+
+@pytest.mark.parametrize("word", ["red", "green", "blue"])
+def test_nominal_color_can_lose_its_only_value(engine, word):
+    heap = engine.memory.state(engine.knowledge).heap
+    noun = word + "_noun"
+    assert heap.read(noun, "color_value") == word
+    result = engine.interact(f"{word} is not {word}")
+    assert result.termination == "end"
+    assert not heap.labels(noun)
+    assert heap.read(noun, "color_value") is None
+    assert engine.knowledge.concepts[noun].attributes["color_value"] == {word}
+    assert engine.interact(f"{word} what-color?").output == "unknown"
+
+
+def test_color_nouns_do_not_resolve_a_symmetric_copula_by_word_order(engine):
+    result = engine.interact("red is blue")
+    assert result.execution.unresolved
+    assert not result.execution.committed
+    assert len(engine.memory.state(engine.knowledge).pending[0]) == 2

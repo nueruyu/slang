@@ -6,7 +6,6 @@ from slang.memory import Address
 from slang.scoring import operation_fit
 from slang.semantic import (
     Composition,
-    Exclusion,
     Operation,
     Property,
     ResultKind,
@@ -24,8 +23,7 @@ class Effect:
     kind: str
     target: Address | Composition
     attribute: str
-    value: Address | Composition | Exclusion | None = None
-    exclusion: str | None = None
+    value: Address | Composition | None = None
 
     @property
     def key(self) -> tuple[Address | Composition, str]:
@@ -80,11 +78,11 @@ def _unbound(node: Formation) -> Property | None:
     slot = node.shape.result
     if not isinstance(slot, int) or node.arguments[slot] is not None:
         return None
-    if op.kind == "compose" and len(node.arguments) == 1:
-        return Property(op.attribute, node.source.concept.id)
-    if op.kind == "negate" and (child := node.arguments[op.operand]):
-        if inner := _unbound(child):
-            return Property(inner.axis, Exclusion(op.role, inner.value))
+    if op.predicate is None:
+        return Property(op.attribute, node.source.concept.id, op.action)
+    if (child := node.arguments[op.predicate]) and (inner := _unbound(child)):
+        if action := op.transform(inner.action):
+            return Property(op.attribute or inner.axis, inner.value, action)
     return None
 
 
@@ -147,7 +145,7 @@ class _Compiler:
 
     def reference(self, node: Formation) -> str | Composition:
         term = self.terms[node]
-        return term if term.properties else node.head.concept.id
+        return term if term.changes else node.head.concept.id
 
     def visit(
         self, node: Formation, *, predicate: bool = False
@@ -166,11 +164,7 @@ class _Compiler:
         bindings = [
             self.visit(
                 child,
-                predicate=bool(
-                    op
-                    and op.kind in {"apply", "redirect", "negate"}
-                    and op.operand == index
-                ),
+                predicate=bool(op and op.predicate == index),
             )
             if child
             else {}
@@ -195,54 +189,48 @@ class _Compiler:
         if op is None:
             return roles
         self._require(op, children)
-        operand = children[op.operand] if op.operand is not None else node
-        if op.kind == "bind":
-            assert op.role is not None
+        if op.result_kind is ResultKind.ROLE:
+            operand = children[op.operand]
             if operand:
                 roles[op.role] = self.reference(operand)
             return roles
-        if op.kind == "negate":
-            self._negate(op, node, operand, forwarded, predicate)
-            return roles
-        if op.kind == "apply":
-            if operand not in self.effects:
-                self.conflicts.add(node.source.concept.id)
-            elif self.effects[operand].kind == "property":
-                self.effects[operand] = replace(
-                    self.effects[operand], kind=op.property_update
-                )
-            return roles
-        if op.kind == "redirect":
-            self._redirect(op, operand)
-            return roles
 
-        assert op.target is not None and op.attribute is not None
-        target = children[op.target]
-        if target is None:
-            return roles
-        if op.kind == "compose" and not predicate:
-            # A completed statement or a read cannot become an expression
-            # merely because it forwards a grammatical noun.
-            if target in self.statements:
-                self.conflicts.add(op.attribute)
+        if op.predicate is not None:
+            edge = self.effects.pop(children[op.predicate], None)
+            if edge is None or (action := op.transform(edge.kind)) is None:
+                self.conflicts.add(node.source.concept.id)
                 return {}
-            self.terms[node] = self.terms[target].modified(
-                op.attribute, node.source.concept.id
-            )
-            return {}
-        value = None
-        if op.kind != "read":
-            if op.role is not None:
-                scope = roles if op.operand is None else bindings[op.operand]
-                value = scope.get(op.role)
-                if op.role in roles and value is None:
-                    self.conflicts.add(op.role)
-            elif op.operand is None:
-                value = node.source.concept.id
-            elif operand:
-                value = self.reference(operand)
-        kind = "property" if op.kind == "compose" else op.kind
-        self.effects[node] = Effect(kind, self.reference(target), op.attribute, value)
+            if op.compare_on:
+                self._compare(edge, op.compare_on)
+            edge = replace(edge, kind=action, attribute=op.attribute or edge.attribute)
+        else:
+            target = children[op.target]
+            if target is None:
+                return roles
+            value = None
+            if op.result_kind is not ResultKind.QUERY:
+                if op.role is not None:
+                    scope = roles if op.operand is None else bindings[op.operand]
+                    value = scope.get(op.role)
+                    if op.role in roles and value is None:
+                        self.conflicts.add(op.role)
+                elif op.operand is None:
+                    value = node.source.concept.id
+                elif operand := children[op.operand]:
+                    value = self.reference(operand)
+            edge = Effect(op.action, self.reference(target), op.attribute, value)
+
+        if edge.value is None and edge.kind not in {"read", "assign"}:
+            self.conflicts.add(edge.attribute)
+        elif op.result_kind is ResultKind.EXPRESSION and not predicate:
+            if forwarded in self.statements or not isinstance(edge.value, str):
+                self.conflicts.add(edge.attribute)
+            else:
+                self.terms[node] = self.terms[node].modified(
+                    edge.attribute, edge.value, edge.kind
+                )
+        else:
+            self.effects[node] = edge
         return {}
 
     def _require(self, op: Operation, children: tuple[Formation | None, ...]) -> None:
@@ -258,41 +246,8 @@ class _Compiler:
                     )
                     self.requirements.append(Requirement(concept, axis, observations))
 
-    def _negate(
-        self,
-        op: Operation,
-        node: Formation,
-        operand: Formation | None,
-        forwarded: Formation | None,
-        predicate: bool,
-    ) -> None:
-        inner = self.effects.pop(operand, None)
-        if (
-            inner is None
-            or inner.kind not in {"property", "assign", "negate"}
-            or inner.value is None
-            or forwarded in self.statements
-        ):
-            self.conflicts.add(op.role)
-            return
-        value = inner.value
-        if inner.kind == "negate":
-            value = Exclusion(inner.exclusion, value)
-        if predicate:
-            self.effects[node] = replace(
-                inner, kind="negate", exclusion=op.role, value=value
-            )
-        else:
-            self.terms[node] = self.terms[node].modified(
-                inner.attribute, Exclusion(op.role, value)
-            )
-
-    def _redirect(self, op: Operation, operand: Formation | None) -> None:
-        if operand not in self.effects:
-            self.conflicts.add(op.attribute)
-            return
-        edge = self.effects[operand]
-        if op.compare_on and isinstance(edge.value, (str, Composition)):
+    def _compare(self, edge: Effect, axis: str) -> None:
+        if isinstance(edge.value, (str, Composition)):
             left, right = edge.target, edge.value
             if isinstance(edge.target, Composition) or isinstance(
                 edge.value, Composition
@@ -301,38 +256,28 @@ class _Compiler:
                     self.space,
                     self.projections.vector(edge.target),
                     self.projections.vector(edge.value),
-                    op.compare_on,
+                    axis,
                 )
             else:
-                score = branch_affinity(self.space, left, right, op.compare_on)
+                score = branch_affinity(self.space, left, right, axis)
             if score is not None:
-                self.comparisons.append(Comparison(left, right, op.compare_on, score))
-        self.effects[operand] = replace(
-            edge,
-            attribute=op.attribute,
-            kind="assign" if edge.kind == "property" else edge.kind,
-        )
+                self.comparisons.append(Comparison(left, right, axis, score))
 
 
 def _compatible_effects(
     effects: tuple[Effect, ...], conflicts: set[str]
 ) -> tuple[Effect, ...]:
-    """A positive assignment already entails exclusions of other values."""
-    assignments = {e.key: e.value for e in effects if e.kind == "assign"}
+    """Simultaneous writes must agree regardless of traversal order."""
     writes = {}
-    result = []
     for effect in effects:
-        assigned = assignments.get(effect.key)
-        if (
-            effect.kind == "negate"
-            and assigned is not None
-            and assigned != effect.value
-        ):
+        if effect.kind == "read":
             continue
-        other = (
-            writes.setdefault(effect.key, effect) if effect.kind != "read" else effect
-        )
-        if other != effect and not (effect.kind == other.kind == "include"):
+        # A whole-axis write overlaps every member. Set operations
+        # modify only one member, independently of the others.
+        targets = writes.setdefault(effect.key, {})
+        member = effect.value if effect.kind in {"include", "remove"} else None
+        if targets and (member is None or None in targets) and member not in targets:
             conflicts.add(effect.attribute)
-        result.append(effect)
-    return tuple(result)
+        if targets.setdefault(member, effect) != effect:
+            conflicts.add(effect.attribute)
+    return effects

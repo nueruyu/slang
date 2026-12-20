@@ -79,10 +79,12 @@ def test_semantic_constraints_cannot_leak_into_grammar():
 
 
 def test_operation_is_validated_against_grammar_and_vocabulary():
-    from slang.semantic import Operation
+    from slang.semantic import Operation, ResultKind
 
     shape = Shape("modifier", declared_slots=(Slot("after", "noun"),))
     with pytest.raises(ValueError, match="slot"):
-        Operation("assign", 1, "property").validate(shape, {"property"})
+        Operation(ResultKind.STATEMENT, 1, "property", action="assign").validate(
+            shape, {"property"}
+        )
     with pytest.raises(ValueError, match="axis"):
-        Operation("read", 0, "missing").validate(shape, set())
+        Operation(ResultKind.QUERY, 0, "missing", action="read").validate(shape, set())

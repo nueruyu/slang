@@ -7,6 +7,7 @@ from slang.semantic import (
     Binding,
     Concept,
     Operation,
+    ResultKind,
     SemanticSpace,
     SemanticVector,
     Shape,
@@ -209,6 +210,11 @@ def _bindings(data: _VocabularyData, shapes: dict[str, Shape]) -> dict[str, Bind
             if not isinstance(requirements, dict):
                 raise ValueError(f"Invalid {field} for {name}")
             fields[field] = tuple((int(i), axis) for i, axis in requirements.items())
+        fields["result_kind"] = ResultKind(fields.get("result_kind"))
+        mapping = fields.get("transforms", {})
+        if not isinstance(mapping, dict):
+            raise ValueError(f"Expected an action mapping for {name}")
+        fields["transforms"] = tuple(mapping.items())
         operations[name] = Operation(**fields)
     result = {}
     entries = data.get("bindings", {})

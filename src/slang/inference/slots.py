@@ -25,6 +25,11 @@ class Formation:
     arguments: tuple[Formation | None, ...]
     output: Shape = field(hash=False)
 
+    # Different contiguous partitions can bind exactly the same arguments.
+    # Preserve their span splits without duplicating an executable tree.
+    partitions: frozenset[tuple[int, int, int]] = field(
+        default_factory=frozenset, compare=False, repr=False
+    )
     _hash: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -79,6 +84,32 @@ class Formation:
                 ):
                     break
 
+    def shared_openings(self, side: str) -> Iterator[tuple[tuple[int, ...], Slot]]:
+        """Expose an unfilled predicate through a chain sharing an open target."""
+        target = self.shape.result
+        if not isinstance(target, int) or self.arguments[target] is not None:
+            return
+        for index, slot in self.openings(side):
+            if slot.share_target:
+                yield (index,), slot
+        for i, arg in enumerate(self.arguments):
+            slot = self.shape.slots[i]
+            if arg and slot.share_target and slot.side in (side, "either"):
+                for path, opening in arg.shared_openings(side):
+                    yield (i, *path), opening
+
+    def bind_path(self, path: tuple[int, ...], child: Formation) -> Formation | None:
+        index = path[0]
+        if len(path) == 1:
+            return self.bind(index, child)
+        inner = self.arguments[index].bind_path(path[1:], child)
+        if inner is None or not inner.exposed.accepts(self.shape.slots[index].shape):
+            return None
+        return replace(
+            self,
+            arguments=self.arguments[:index] + (inner,) + self.arguments[index + 1 :],
+        )
+
     def bind(self, index: int, child: Formation) -> Formation | None:
         if self.arguments[index] is not None:
             return None
@@ -120,12 +151,21 @@ class _Cell:
             for name in _lineage(item.exposed):
                 self.by_shape[name].append(item)
 
-    def join(self, other: _Cell, side: str) -> Iterator[Formation]:
+    def join(
+        self, other: _Cell, side: str
+    ) -> Iterator[tuple[Formation, Formation, Formation]]:
         for item in self.items:
             for i, slot in item.openings(side):
                 for child in other.by_shape.get(slot.shape, ()):
                     if result := item.bind(i, child):
-                        yield result
+                        yield result, item, child
+            if not any(item.arguments):
+                continue
+            for path, slot in item.shared_openings(side):
+                if len(path) > 1:
+                    for child in other.by_shape.get(slot.shape, ()):
+                        if result := item.bind_path(path, child):
+                            yield result, item, child
 
 
 class SlotChart:
@@ -176,12 +216,21 @@ class SlotChart:
             }
         )
         for start in range(end - 2, -1, -1):
-            items = set()
+            partitions = defaultdict(set)
             for split in range(start + 1, end):
                 left, right = self._cells[start, split], self._cells[split, end]
                 if not left.items or not right.items:
                     continue
-                items.update(left.join(right, "after"))
-                items.update(right.join(left, "before"))
+                for results in (left.join(right, "after"), right.join(left, "before")):
+                    for result, parent, child in results:
+                        paths = partitions[result]
+                        paths.update(parent.partitions)
+                        paths.update(child.partitions)
+                        if any(slot.share_target for slot in parent.shape.slots):
+                            paths.add((start, split, end))
+            items = {
+                replace(item, partitions=frozenset(paths)) if paths else item
+                for item, paths in partitions.items()
+            }
             self._cells[start, end] = self._close(items)
         return self._cells[0, end].items

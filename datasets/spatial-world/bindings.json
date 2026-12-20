@@ -342,5 +342,32 @@
   "not": {
     "shape": "predicate_modifier",
     "operation": "exclude"
+  },
+  "red_noun": {
+    "shape": "noun"
+  },
+  "blue_noun": {
+    "shape": "noun"
+  },
+  "green_noun": {
+    "shape": "noun"
+  },
+  "yellow_noun": {
+    "shape": "noun"
+  },
+  "black_noun": {
+    "shape": "noun"
+  },
+  "white_noun": {
+    "shape": "noun"
+  },
+  "orange_color_noun": {
+    "shape": "noun"
+  },
+  "rose_color_noun": {
+    "shape": "noun"
+  },
+  "gold_color_noun": {
+    "shape": "noun"
   }
 }

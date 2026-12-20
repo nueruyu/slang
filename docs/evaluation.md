@@ -19,7 +19,15 @@ The first two commands run independent dialogues with fresh memory for
 each case. Review exact text, silence, unknown responses and explicit
 answer concepts separately. A correct one-word value can fail a full
 sentence target. The negative statement in the frozen set still expects
-unknown although the engine now supports single-value exclusion.
+unknown although the engine now supports set difference.
+
+Removing the subject constraint on color exposes the event and object
+senses of `ball`. Two mentions can select different senses. The frozen
+color replacement case still expects blue. Run
+`uv run pytest --runxfail -k latest_color_survives` to reproduce the
+known failure. The strict expected failure must be retired when the
+target passes. The additional color noun senses also leave the subjects
+of `rose is rose` and `orange is orange` ambiguous.
 
 The report counts complete interpretations, committed attribute updates
 and unresolved executions. Each failed turn records the actual concepts,

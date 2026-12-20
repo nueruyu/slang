@@ -15,7 +15,7 @@ class ResultKind(Enum):
 
 @dataclass(frozen=True)
 class Operation:
-    kind: str
+    result_kind: ResultKind
     target: int | None = None
     attribute: str | None = None
     operand: int | None = None
@@ -23,56 +23,75 @@ class Operation:
     compare_on: str | None = None
     requires: tuple[tuple[int, str], ...] = ()
     requires_source: tuple[tuple[int, str], ...] = ()
-    property_update: str = "assign"
+    action: str | None = None
+    predicate: int | None = None
+    transforms: tuple[tuple[str, str], ...] = ()
 
-    @property
-    def result_kind(self) -> ResultKind:
-        if self.kind in {"compose", "negate"}:
-            return ResultKind.EXPRESSION
-        if self.kind == "read":
-            return ResultKind.QUERY
-        if self.kind == "bind":
-            return ResultKind.ROLE
-        return ResultKind.STATEMENT
+    def transform(self, action: str) -> str | None:
+        return dict(self.transforms).get(action) if self.transforms else action
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
-        if self.property_update != "assign" and not (
-            self.kind == "apply" and self.property_update == "include"
-        ):
-            raise ValueError("Invalid property update")
-        binary = {"compose", "assign", "add", "subtract"}
-        if self.kind not in binary | {"bind", "redirect", "apply", "read", "negate"}:
-            raise ValueError(f"Unknown operation {self.kind}")
-        if self.kind in binary | {"read"} and self.target is None:
-            raise ValueError("Operation needs a target")
-        if self.kind in binary | {"read", "redirect"} and not self.attribute:
-            raise ValueError("Missing attribute")
-        if (
-            self.kind in {"bind", "redirect", "apply", "negate"}
-            and self.operand is None
-        ):
-            raise ValueError("Missing operand")
-        if self.kind in {"bind", "negate"} and not self.role:
-            raise ValueError("Missing role")
-        if self.compare_on is not None and self.kind != "redirect":
-            raise ValueError("Expected a relation with two operands")
-        if self.kind == "compose" and (
-            self.target != shape.result
-            or self.role is not None
-            or self.operand is not None
-        ):
-            raise ValueError(
-                "Composition must return its modified target and supply its own value"
-            )
+        writes = {"assign", "include", "remove", "add", "subtract"}
+        if not isinstance(self.result_kind, ResultKind):
+            raise ValueError("Expected a result kind")
+        if self.predicate is not None:
+            if (
+                self.action
+                or self.target is not None
+                or self.operand is not None
+                or self.role
+            ):
+                raise ValueError("A predicate provides its own action and operands")
+            if self.result_kind not in {ResultKind.EXPRESSION, ResultKind.STATEMENT}:
+                raise ValueError("Expected expression or statement")
+            if any(a not in writes or b not in writes for a, b in self.transforms):
+                raise ValueError("Invalid action mapping")
+            if self.result_kind is ResultKind.EXPRESSION and (
+                not self.transforms
+                or any(b not in {"include", "remove"} for _, b in self.transforms)
+            ):
+                raise ValueError("Expression requires a set update")
+        elif self.transforms or self.compare_on:
+            raise ValueError("Missing predicate slot")
+        elif self.result_kind is ResultKind.ROLE:
+            if (
+                self.operand is None
+                or not self.role
+                or self.action
+                or self.target is not None
+            ):
+                raise ValueError("Expected a role and operand")
+        else:
+            if self.target is None or not self.attribute:
+                raise ValueError("Missing target or attribute")
+            if self.result_kind is ResultKind.QUERY:
+                if self.action != "read":
+                    raise ValueError("Expected a read")
+            elif self.action not in writes:
+                raise ValueError("Invalid action")
+            if self.result_kind is ResultKind.EXPRESSION and (
+                self.target != shape.result
+                or self.role
+                or self.operand is not None
+                or self.action not in {"include", "remove"}
+            ):
+                raise ValueError(
+                    "Composition must return its modified target and supply its own value"
+                )
         requirements = self.requires + self.requires_source
-        for index in (self.target, self.operand, *(i for i, _ in requirements)):
+        for index in (
+            self.target,
+            self.predicate,
+            self.operand,
+            *(i for i, _ in requirements),
+        ):
             if index is not None and (
                 type(index) is not int or not 0 <= index < shape.slot_count
             ):
                 raise ValueError("Invalid operation slot")
-        if self.kind in {"apply", "redirect", "negate"}:
+        if self.predicate is not None:
             predicates = {i for i, slot in enumerate(shape.slots) if slot.share_target}
-            if predicates and self.operand not in predicates:
+            if self.predicate not in predicates:
                 raise ValueError(
                     "Predicate operation must select a shared predicate slot"
                 )

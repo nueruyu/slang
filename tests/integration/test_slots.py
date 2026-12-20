@@ -104,7 +104,24 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
             for i, _ in item.openings(side):
                 for child in other.items:
                     if result := item.bind(i, child):
-                        yield result
+                        yield result, item, child
+            for path in item.vacancies:
+                if len(path) < 2:
+                    continue
+                parent = item
+                for index in path:
+                    slot = parent.shape.slots[index]
+                    if (
+                        not slot.share_target
+                        or slot.side not in (side, "either")
+                        or parent.arguments[parent.shape.result]
+                    ):
+                        break
+                    parent = parent.arguments[index]
+                else:
+                    for child in other.items:
+                        if result := item.bind_path(path, child):
+                            yield result, item, child
 
     texts = [
         "red cup at kitchen",
@@ -113,11 +130,18 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
         "cup move from garden to",
         "dog move cup to kitchen from garden",
         "cup is red",
+        "cup is not not red",
+        "not not not red",
     ]
     engine = Engine(world)
     indexed = [engine.compose(text) for text in texts]
     monkeypatch.setattr(_Cell, "join", exhaustive)
-    assert indexed == [engine.compose(text) for text in texts]
+    exhaustive = [engine.compose(text) for text in texts]
+    assert indexed == exhaustive
+    for left, right in zip(indexed, exhaustive, strict=True):
+        assert {item: item.partitions for item in left} == {
+            item: item.partitions for item in right
+        }
 
 
 @pytest.mark.parametrize(
@@ -156,7 +180,7 @@ def test_redirect_cannot_select_the_outer_subject(world):
 
     bindings = dict(world.bindings)
     link = bindings["belong"]
-    bindings["belong"] = replace(link, operation=replace(link.operation, operand=0))
+    bindings["belong"] = replace(link, operation=replace(link.operation, predicate=0))
     with pytest.raises(ValueError, match="predicate slot"):
         replace(world, bindings=bindings)
 

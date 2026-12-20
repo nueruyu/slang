@@ -2,37 +2,61 @@
   "red": [
     {
       "concept": "red",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "red_noun",
+      "prior": 0.5
     }
   ],
   "blue": [
     {
       "concept": "blue",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "blue_noun",
+      "prior": 0.5
     }
   ],
   "green": [
     {
       "concept": "green",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "green_noun",
+      "prior": 0.5
     }
   ],
   "yellow": [
     {
       "concept": "yellow",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "yellow_noun",
+      "prior": 0.5
     }
   ],
   "black": [
     {
       "concept": "black",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "black_noun",
+      "prior": 0.5
     }
   ],
   "white": [
     {
       "concept": "white",
-      "prior": 1
+      "prior": 0.5
+    },
+    {
+      "concept": "white_noun",
+      "prior": 0.5
     }
   ]
 }

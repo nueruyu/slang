@@ -10,6 +10,8 @@ from slang.memory import (
     Patch,
     State,
     Values,
+    members,
+    pack,
 )
 from slang.scoring import compatible_readings
 from slang.semantic import combine_values
@@ -83,7 +85,7 @@ def _update(
             return Execution(readings, unresolved=True)
         plans.append((r, *plan))
     inputs = {e.key for _, effects, _ in plans for e in effects if e.kind != "assign"}
-    inputs.update(key for _, _, initial in plans for key, _ in initial)
+    inputs.update(e.key for _, _, initial in plans for e in initial)
     snapshots = state.snapshots(
         inputs | state.inherited_inputs(inputs), correlated=True
     )
@@ -94,17 +96,20 @@ def _update(
         local = dict(before)
         inherited = {key: state.heap.read(*key, local) for key in inputs}
         for r, effects, initial in plans:
-            snapshot = inherited.copy()
-            for key, values in initial:
-                additions = state.heap.positive(values)
-                if additions is not None:
-                    snapshot[key] = state.heap.include(snapshot[key], additions)
-                for role, value in state.heap.exclusions(values):
-                    snapshot[key] = state.heap.without(snapshot[key], role, value)
-            writes = _evaluate(state, snapshot, effects, derived)
+            setup = _evaluate(state, inherited, initial, derived)
+            if setup is None:
+                return Execution(readings, unresolved=True)
+            writes = _evaluate(state, inherited | setup, effects, derived)
             if writes is None:
                 return Execution(readings, unresolved=True)
-            patch = {key: snapshot[key] for key, _ in initial} | writes
+            patch = setup | writes
+            # Drop empty bindings unless clearing would reveal an inherited member.
+            for key, value in patch.items():
+                if (
+                    value == frozenset()
+                    and state.heap.read(*key, local | {key: None}) is None
+                ):
+                    patch[key] = None
             changed |= bool(patch)
             # Only pending inputs need to be published again as a correlated group.
             if len(snapshots) > 1:
@@ -131,19 +136,20 @@ def _evaluate(
             patch[key] = effect.value
             continue
         current = before[key]
-        if effect.kind == "include":
+        if effect.kind in {"include", "remove"}:
             if effect.value is None:
                 return None
-            patch[key] = heap.include(patch.get(key, current), effect.value)
+            values = members(patch.get(key, current))
+            updated = (
+                values | {effect.value}
+                if effect.kind == "include"
+                else values - {effect.value}
+            )
+            if updated != values:
+                # Empty is a computed local result. None would expose the
+                # inherited value again when the last member is removed.
+                patch[key] = pack(updated) if updated else frozenset()
             continue
-        if effect.kind == "negate":
-            if effect.exclusion is None or effect.value is None:
-                return None
-            negative = heap.without(current, effect.exclusion, effect.value)
-            if negative != current:
-                patch[key] = negative
-            continue
-        current = heap.positive(current)
         if current is None or isinstance(current, frozenset) or effect.value is None:
             return None
         operation = (effect.kind, current, effect.value)

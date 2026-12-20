@@ -54,22 +54,24 @@ def test_copula_and_redirection_do_not_write_operator_tokens(engine):
 
 
 def test_explicit_predicate_checks_its_source_before_shared_target_binding(engine):
-    (reading,) = [r for r in engine.interpret("ball color blue") if r.score]
-    assert reading.effects == (Effect("assign", "ball_sphere", "color_value", "blue"),)
+    readings = [r for r in engine.interpret("ball color blue") if r.viable]
+    assert {r.effects for r in readings} == {
+        (Effect("assign", target, "color_value", "blue"),)
+        for target in ("ball_sphere", "ball_event")
+    }
+    incompatible = engine.interpret("ball color light")
+    assert incompatible and not any(r.viable for r in incompatible)
 
 
-def test_negation_records_exclusion_without_turning_the_operator_into_a_value():
+def test_removing_the_last_member_leaves_no_value():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     engine.interact("cup is red")
     engine.interact("cup is not red")
     heap = engine.memory.state(engine.knowledge).heap
-    negative = heap.read("cup", "color_value")
-    assert heap.read(negative, "negated_value") == "red"
+    assert heap.read("cup", "color_value") is None
     assert engine.interact("cup what-color?").output == "unknown"
     engine.interact("cup is blue")
     assert engine.interact("cup what-color?").output == "blue"
-    with pytest.raises(KeyError):
-        heap.meaning(negative)
 
 
 def test_consensus_is_committed_without_crossing_alternatives():
@@ -103,6 +105,7 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
         Binding,
         Concept,
         Operation,
+        ResultKind,
         SemanticSpace,
         SemanticVector,
     )
@@ -113,7 +116,8 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     concepts["blue"] = Concept("blue", SemanticVector({"color_value": 0.5}))
     bindings = dict(base.bindings)
     bindings["blue"] = Binding(
-        bindings["blue"].shape, Operation("add", 0, "color_value")
+        bindings["blue"].shape,
+        Operation(ResultKind.STATEMENT, 0, "color_value", action="add"),
     )
     knowledge = replace(
         base,
@@ -161,3 +165,55 @@ def test_operator_does_not_contribute_its_own_meaning(engine):
     (reading,) = engine.interpret("cup is red")
     assert reading.effects == (Effect("include", "cup", "color_value", "red"),)
     assert engine.knowledge.concepts["is"].vector.coordinates == {}
+
+
+def test_predicate_mapping_and_destination_are_independent(tmp_path):
+    import json
+    import shutil
+
+    directory = tmp_path / "world"
+    shutil.copytree("datasets/spatial-world", directory)
+    operations = directory / "operations.json"
+    bindings = directory / "bindings.json"
+    rules = json.loads(operations.read_text())
+    senses = json.loads(bindings.read_text())
+    # Change both the name and output axis. A destination alone leaves
+    # the operand's action unchanged.
+    rule = rules.pop(senses["is"]["operation"])
+    senses["is"]["operation"] = "arbitrary_name"
+    rules["arbitrary_name"] = rule
+    rule["attribute"] = "attribute"
+    bindings.write_text(json.dumps(senses))
+    for mapping, expected in [(None, {"red", "blue"}), ({"include": "assign"}, "blue")]:
+        if mapping:
+            rule["transforms"] = mapping
+        operations.write_text(json.dumps(rules))
+        engine = Engine(load_knowledge(directory))
+        engine.interact("cup is red")
+        engine.interact("cup is blue")
+        heap = engine.memory.state(engine.knowledge).heap
+        assert heap.read("cup", "attribute") == expected
+        assert heap.read("cup", "color_value") is None
+
+
+def test_remapping_is_checked_at_each_nested_scope(tmp_path):
+    import json
+    import shutil
+
+    directory = tmp_path / "world"
+    shutil.copytree("datasets/spatial-world", directory)
+    path = directory / "operations.json"
+    rules = json.loads(path.read_text())
+    rules["exclude"]["transforms"] = {"include": "remove", "remove": "remove"}
+    path.write_text(json.dumps(rules))
+    engine = Engine(load_knowledge(directory))
+    engine.interact("cup is red")
+    engine.interact("cup is not not red")
+    assert engine.interact("cup what-color?").output == "unknown"
+
+    del rules["exclude"]["transforms"]["remove"]
+    path.write_text(json.dumps(rules))
+    engine = Engine(load_knowledge(directory))
+    engine.interact("cup is red")
+    assert engine.interact("cup is not not red").termination == "abstained"
+    assert engine.interact("cup what-color?").output == "red"

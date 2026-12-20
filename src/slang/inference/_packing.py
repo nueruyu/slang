@@ -27,7 +27,11 @@ class _PackedChart(SlotChart):
 
     def _protected(self, item: Formation) -> bool:
         op = item.source.binding.operation
-        if op and (op.kind not in {"assign", "compose", "read"} or op.role is not None):
+        if op and (
+            op.predicate is not None
+            or op.role is not None
+            or op.result_kind is ResultKind.STATEMENT
+        ):
             return True
         if any(slot.share_target for slot in item.shape.slots):
             return True
@@ -50,7 +54,12 @@ class _PackedChart(SlotChart):
             if self._protected(item):
                 kept.add(item)
                 continue
-            if self._allow_pruning and op and op.kind == "compose":
+            if (
+                self._allow_pruning
+                and op
+                and op.result_kind is ResultKind.EXPRESSION
+                and op.target is not None
+            ):
                 target = item.arguments[op.target]
                 inner = target.source.binding.operation if target else None
                 if inner and inner.result_kind in {
@@ -109,12 +118,14 @@ def _chart(
         key for entries in knowledge.implicit_bindings.values() for key, _ in entries
     )
     kinds = {
-        b.operation.kind
+        b.operation.result_kind
         for key in keys
         if (b := knowledge.bindings.get(key)) and b.operation
     }
     # Even an invalid reading can mark a turn as a question.
-    return _PackedChart(knowledge, allow_pruning=question or "read" not in kinds)
+    return _PackedChart(
+        knowledge, allow_pruning=question or ResultKind.QUERY not in kinds
+    )
 
 
 def _readings(

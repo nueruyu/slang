@@ -8,12 +8,12 @@ from slang.memory import ConceptHeap, State
 
 def _pending(state):
     # Compaction may change allocation order. Compare every referenced
-    # construction and exclusion, preserving branches and evidence.
+    # construction and value set, preserving branches and evidence.
     def identity(address):
+        if isinstance(address, frozenset):
+            return frozenset(map(identity, address))
         if not isinstance(address, int):
             return address
-        if group := state.heap.exclusions(address):
-            return frozenset((identity(k), identity(v)) for k, v in group)
         return state.heap.origin(address)
 
     return tuple(

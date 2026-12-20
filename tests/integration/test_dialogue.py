@@ -107,10 +107,18 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
 def test_incomplete_predicates_do_not_execute(engine):
     from dataclasses import replace
 
+    from slang.semantic import ResultKind
+
     bindings = dict(engine.knowledge.bindings)
     red = bindings["red"]
     bindings["red"] = replace(
-        red, operation=replace(red.operation, kind="assign", role="destination")
+        red,
+        operation=replace(
+            red.operation,
+            result_kind=ResultKind.STATEMENT,
+            action="assign",
+            role="destination",
+        ),
     )
     changed = Engine(replace(engine.knowledge, bindings=bindings))
     changed.interact("cup is white")

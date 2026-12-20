@@ -3,10 +3,9 @@
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from itertools import chain
 from typing import TypeAlias
 
-from slang.semantic import Composition, Concept, Exclusion, SemanticVector
+from slang.semantic import Composition, Concept, SemanticVector
 
 Address: TypeAlias = str | int
 Attribute: TypeAlias = tuple[Address, Address]
@@ -34,8 +33,6 @@ class ConceptHeap:
         self._static = vocabulary
         self._dynamic: dict[int, SemanticVector] = {}
         self._edges: dict[Address, dict[Address, frozenset[Address]]] = {}
-        self._exclusions: dict[int, frozenset[Attribute]] = {}
-        self._negative_index: dict[frozenset[Attribute], int] = {}
         self._static_refs: Counter[int] = Counter()
         self._roots: frozenset[int] = frozenset()
         self._origins: dict[int, Composition] = {}
@@ -58,7 +55,8 @@ class ConceptHeap:
         return frozenset()
 
     def local(self, subject: Address, attribute: Address) -> Values:
-        return pack(self._edges.get(subject, {}).get(attribute, ()))
+        values = self._edges.get(subject, {}).get(attribute)
+        return pack(values) if values else values
 
     def read(
         self,
@@ -67,8 +65,6 @@ class ConceptHeap:
         overrides: Mapping[Attribute, Values] | None = None,
     ) -> Values:
         """An operator's result replaces the input it evaluated on this subject."""
-        if subject in self._exclusions:
-            return pack(v for role, v in self._exclusions[subject] if role == attribute)
         seen = set()
         pending = [subject]
         values = set()
@@ -137,68 +133,12 @@ class ConceptHeap:
         self._edges[address] = {k: members(v) for k, v in edges.items()}
         return address
 
-    def materialize(self, value: Address | Composition | Exclusion) -> Address:
-        if isinstance(value, Composition):
-            return self.compose(value)
-        if isinstance(value, Exclusion):
-            return self.exclude(value.role, self.materialize(value.value))
-        return value
+    def materialize(self, value: Address | Composition) -> Address:
+        return self.compose(value) if isinstance(value, Composition) else value
 
-    def exclusions(self, address: Values) -> frozenset[Attribute]:
-        return frozenset(
-            pair for a in members(address) for pair in self._exclusions.get(a, ())
-        )
-
-    def exclude(self, role: Address, value: Address, previous: Values = None) -> int:
-        self.meaning(role)
-        self.meaning(value)
-        group = self.exclusions(previous) | {(role, value)}
-        if group in self._negative_index:
-            return self._negative_index[group]
-        address = self.allocate(SemanticVector({}))
-        self._exclusions[address] = group
-        self._negative_index[group] = address
-        return address
-
-    def include(self, current: Values, additions: Values) -> Values:
-        return pack(members(self.positive(current)) | members(additions))
-
-    def without(self, current: Values, role: Address, value: Address) -> Values:
-        """Remove just this value, retaining a constraint if no positive remains."""
-        positive = members(self.positive(current))
-        if positive and value not in positive and not self.exclusions(value):
-            return current
-        remaining = positive - {value}
-        return pack(remaining) if remaining else self.exclude(role, value, current)
-
-    def matches(self, actual: Values, expected: Address | Exclusion | None) -> bool:
-        if not isinstance(expected, Exclusion):
-            return actual is None if expected is None else expected in members(actual)
-        if actual is None:
-            return False
-        if self.positive(actual) is not None:
-            return isinstance(expected.value, str) and expected.value not in members(
-                actual
-            )
-        operand = self._find_value(expected.value)
-        return (expected.role, operand) in self.exclusions(actual)
-
-    def _find_value(self, value: str | Composition | Exclusion) -> Address | None:
-        """Nested exclusions require a structural match, without logical reduction."""
-        if isinstance(value, Composition):
-            return self.lookup(value)
-        if isinstance(value, Exclusion):
-            operand = self._find_value(value.value)
-            if operand is None:
-                return None
-            return self._negative_index.get(frozenset({(value.role, operand)}))
-        return value
-
-    def positive(self, address: Values) -> Values:
-        """An exclusion constrains a value but cannot supply it."""
-        if not self._exclusions:
-            return address
-        return pack(a for a in members(address) if a not in self._exclusions)
+    @staticmethod
+    def matches(actual: Values, expected: Address | None) -> bool:
+        return not members(actual) if expected is None else expected in members(actual)
 
     def _discard(self, address: int) -> None:
         if origin := self._origins.pop(address, None):
@@ -210,8 +150,6 @@ class ConceptHeap:
                     del self._instances[label]
         del self._dynamic[address]
         self._edges.pop(address, None)
-        if group := self._exclusions.pop(address, None):
-            del self._negative_index[group]
 
     @contextmanager
     def temporary(self) -> Iterator[None]:
@@ -241,15 +179,17 @@ class ConceptHeap:
         dirty = external != self._roots
         self._roots = external
         for (subject, key), value in changes.items():
-            previous = self._edges.get(subject, {}).get(key, frozenset())
+            old = self._edges.get(subject, {}).get(key)
+            clear = value is None
+            previous = members(old)
             value = members(value)
-            if previous == value:
+            if previous == value and (old is None) == clear:
                 continue
             edges = self._edges.setdefault(subject, {})
             if isinstance(subject, str):
                 # Each static edge owns a reference to both its key and value.
-                if isinstance(key, int) and (not previous or not value):
-                    self._adjust(key, 1 if not previous else -1)
+                if isinstance(key, int) and (old is None or clear):
+                    self._adjust(key, 1 if old is None else -1)
                     dirty = True
                 for ref in previous ^ value:
                     if isinstance(ref, int):
@@ -259,7 +199,7 @@ class ConceptHeap:
                 isinstance(ref, int) for ref in previous ^ value
             ):
                 dirty = True
-            if not value:
+            if clear:
                 edges.pop(key, None)
                 if not edges:
                     del self._edges[subject]
@@ -291,9 +231,7 @@ class ConceptHeap:
             if subject in live:
                 continue
             live.add(subject)
-            for key, value in chain(
-                self.exclusions(subject), self._edges.get(subject, {}).items()
-            ):
+            for key, value in self._edges.get(subject, {}).items():
                 if isinstance(key, int):
                     pending.append(key)
                 pending.extend(ref for ref in members(value) if isinstance(ref, int))
