@@ -1,5 +1,5 @@
 import pytest
-from slang_core.semantic import Operation, ResultKind, Shape, Slot
+from slang_core.relational import Operation, ResultKind, Shape, Slot
 
 
 def test_operation_result_is_independent_of_lexical_names():
@@ -60,7 +60,7 @@ def test_modifiers_are_canonical_and_do_not_overwrite_each_other():
 
 
 def test_membership_maps_preserve_scope_without_matching_the_wrappers():
-    from slang_core.semantic import compose_action
+    from slang_core.relational import compose_action
 
     first = Operation(
         ResultKind.EXPRESSION, predicate=0, transforms=(("include", "remove"),)

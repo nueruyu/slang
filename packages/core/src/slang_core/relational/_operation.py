@@ -21,6 +21,7 @@ class Action:
 
 ACTIONS = MappingProxyType(
     {
+        "change": Action("include", replacement=True),
         "assign": Action("include", replacement=True),
         "include": Action("include"),
         "remove": Action("remove"),
@@ -35,7 +36,7 @@ class ResultKind(Enum):
     STATEMENT = "statement"
     QUERY = "query"
     VERIFY = "verify"
-    ROLE = "role"
+    ROLE = "relation"
 
 
 @dataclass(frozen=True)
@@ -49,35 +50,14 @@ class Operation:
     action: str | None = None
     predicate: int | None = None
     transforms: tuple[tuple[str, str], ...] = ()
-    clear_on_missing: bool = False
-    result_by_mood: tuple[tuple[str, ResultKind], ...] = ()
-
-    def result_for(self, mood: str) -> ResultKind:
-        return dict(self.result_by_mood).get(mood, self.result_kind)
+    compare_role: str | None = None
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
         writes = ACTIONS.keys()
-        if self.result_kind is ResultKind.VERIFY or any(
-            self.result_kind is not ResultKind.STATEMENT
-            or mood not in {"plain", "question"}
-            or result not in (ResultKind.STATEMENT, ResultKind.VERIFY)
-            for mood, result in self.result_by_mood
-        ):
-            raise ValueError(
-                "Only statement bindings can switch between assertion and verification"
-            )
-        if (
-            type(self.clear_on_missing) is not bool
-            or self.clear_on_missing
-            and (
-                self.action != "assign"
-                or self.result_kind is not ResultKind.STATEMENT
-                or (self.role is None and self.operand is None)
-            )
-        ):
-            raise ValueError(
-                "Only assignment with an operand can clear a missing value"
-            )
+        if self.result_kind is ResultKind.VERIFY:
+            raise ValueError("Verification is a read mode")
+        if self.action == "change" and not self.role:
+            raise ValueError("A change needs a result relation")
         if not isinstance(self.result_kind, ResultKind):
             raise ValueError("Expected a result kind")
         if self.predicate is not None:
@@ -146,6 +126,7 @@ class Operation:
             self.attribute,
             self.role,
             self.compare_on,
+            self.compare_role,
         ):
             if axis is not None and axis not in axes:
                 raise ValueError(f"Unknown operation axis {axis}")
@@ -173,16 +154,3 @@ def compose_action(kind: str, operations: tuple[Operation, ...]) -> str | None:
         if not ACTIONS[kind].edits_member:
             scope = None
     return scope if scope and ACTIONS[scope].member == kind else kind
-
-
-@dataclass(frozen=True)
-class Binding:
-    shape: Shape = Shape("default")
-    operation: Operation | None = None
-    implicit: bool = False
-
-    def __post_init__(self) -> None:
-        if type(self.implicit) is not bool:
-            raise ValueError("Expected a boolean implicit flag")
-        if self.implicit and not self.shape.slots:
-            raise ValueError("An implicit binding needs a slot")

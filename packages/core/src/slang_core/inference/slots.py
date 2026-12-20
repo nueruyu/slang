@@ -1,4 +1,4 @@
-"""Read-only, contiguous composition of lexical and unspoken concepts."""
+"""Compositions of observed and inferred concepts."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from math import fsum, log
 
-from slang_core.semantic import Binding, Concept, Shape, Slot
+from slang_core.relational import Shape, Slot
+from slang_core.semantic import Concept
 
 __all__ = ["Formation", "Occurrence"]
 
@@ -16,7 +17,7 @@ __all__ = ["Formation", "Occurrence"]
 class Occurrence:
     position: int | None
     concept: Concept = field(hash=False)
-    binding: Binding = Binding()
+    shape: Shape = Shape("default")
     prior: float = 1.0
 
 
@@ -43,7 +44,7 @@ class Formation:
 
     @cached_property
     def log_prior(self) -> float:
-        """Each observed token contributes once, even with a shared subject."""
+        """Each observed position contributes once, even with a shared subject."""
         seen = set()
 
         def terms(node):
@@ -65,7 +66,7 @@ class Formation:
 
     @property
     def shape(self) -> Shape:
-        return self.source.binding.shape
+        return self.source.shape
 
     @property
     def complete(self) -> bool:
@@ -101,9 +102,9 @@ class Formation:
         for index, slot in enumerate(self.shape.slots):
             if self.arguments[index] is not None:
                 continue
-            if slot.side in (side, "either"):
+            if slot.relation in (side, "either"):
                 yield index, slot
-                if slot.side == side and (
+                if slot.relation == side and (
                     not slot.optional or self.shape.slots.count(slot) > 1
                 ):
                     break
@@ -118,7 +119,7 @@ class Formation:
                 yield (index,), slot
         for i, arg in enumerate(self.arguments):
             slot = self.shape.slots[i]
-            if arg and slot.share_target and slot.side in (side, "either"):
+            if arg and slot.share_target and slot.relation in (side, "either"):
                 for path, opening in arg.shared_openings(side):
                     yield (i, *path), opening
 

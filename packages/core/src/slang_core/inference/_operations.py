@@ -3,31 +3,11 @@
 from dataclasses import dataclass, replace
 
 from slang_core.memory import Address
+from slang_core.relational import ACTIONS, Operation, ResultKind, compose_action
 from slang_core.scoring import Comparison
-from slang_core.semantic import (
-    ACTIONS,
-    Composition,
-    Operation,
-    Property,
-    ResultKind,
-    SemanticSpace,
-    TurnProjections,
-    compose_action,
-)
+from slang_core.semantic import Composition, Effect, SemanticSpace, TurnProjections
 
 from .slots import Formation
-
-
-@dataclass(frozen=True)
-class Effect:
-    kind: str
-    target: Address | Composition
-    attribute: str
-    value: Address | Composition | None = None
-
-    @property
-    def key(self) -> tuple[Address | Composition, str]:
-        return self.target, self.attribute
 
 
 @dataclass(frozen=True)
@@ -36,15 +16,13 @@ class Interpretation:
     effects: tuple[Effect, ...]
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
-    expression: Composition | frozenset[Property] | None = None
+    expression: Composition | frozenset[Effect] | None = None
 
-    def result_for(self, mood: str) -> ResultKind:
+    @property
+    def result_kind(self) -> ResultKind:
         if any(e.kind == "read" for e in self.effects):
             return ResultKind.QUERY
-        if not self.effects:
-            return ResultKind.EXPRESSION
-        operation = self.formation.source.binding.operation
-        return operation.result_for(mood) if operation else ResultKind.STATEMENT
+        return ResultKind.STATEMENT if self.effects else ResultKind.EXPRESSION
 
     @property
     def viable(self) -> bool:
@@ -83,7 +61,7 @@ class _Predicate:
 def _modifier(
     node: Formation, space: SemanticSpace, target: Address | Composition
 ) -> _Predicate:
-    op = node.source.binding.operation
+    op = node.source.shape.operation
     return _Predicate(
         tuple(
             Effect(op.action, target, axis, value)
@@ -93,7 +71,7 @@ def _modifier(
 
 
 def _open_predicate(node: Formation, space: SemanticSpace) -> _Predicate:
-    op = node.source.binding.operation
+    op = node.source.shape.operation
     if op is None or op.result_kind is not ResultKind.EXPRESSION:
         return _Predicate(())
     slot = node.shape.result
@@ -105,11 +83,11 @@ def _open_predicate(node: Formation, space: SemanticSpace) -> _Predicate:
     return _open_predicate(child, space).apply(op) if child else _Predicate(())
 
 
-def _properties(node: Formation, space: SemanticSpace) -> frozenset[Property]:
+def _properties(node: Formation, space: SemanticSpace) -> frozenset[Effect]:
     edges = _open_predicate(node, space).effects
     if any(e.kind not in ACTIONS or not ACTIONS[e.kind].edits_member for e in edges):
         return frozenset()
-    return frozenset(Property(e.attribute, e.value, e.kind) for e in edges)
+    return frozenset(replace(e, target=None) for e in edges)
 
 
 def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
@@ -186,7 +164,7 @@ class _Compiler:
             return {}
         children = node.arguments
         roles: dict[str, str | Composition] = {}
-        op = node.source.binding.operation
+        op = node.source.shape.operation
         bindings = [
             self.visit(
                 child,
@@ -246,11 +224,18 @@ class _Compiler:
                     value = node.source.concept.id
                 elif operand := children[op.operand]:
                     value = self.reference(operand)
-                if value is None and not op.clear_on_missing:
+                if value is None and op.action != "change":
                     self.conflicts.add(node.source.concept.id)
                     return {}
             group = _Predicate(
-                (Effect(op.action, self.reference(target), op.attribute, value),)
+                (
+                    Effect(
+                        "assign" if op.action == "change" else op.action,
+                        self.reference(target),
+                        op.attribute,
+                        value,
+                    ),
+                )
             )
 
         edges = group.effects

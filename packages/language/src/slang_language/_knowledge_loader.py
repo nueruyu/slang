@@ -1,54 +1,15 @@
 import json
-from dataclasses import fields as dataclass_fields
+from collections import Counter
+from dataclasses import replace
 from graphlib import TopologicalSorter
 from pathlib import Path
-from typing import NotRequired, TypedDict, cast
 
-from slang_core.semantic import (
-    Binding,
-    Concept,
-    Operation,
-    ResultKind,
-    SemanticSpace,
-    SemanticVector,
-    Shape,
-    Slot,
-)
+from slang_core.knowledge import attach_effect, concept_from_data
+from slang_core.relational import Shape, Slot
+from slang_core.semantic import SemanticSpace
 
 from ._knowledge import Knowledge
 from .language import LexicalSense, Lexicon
-
-
-class _ConceptData(TypedDict):
-    description: NotRequired[str]
-    specificity: NotRequired[float]
-    vector: NotRequired[dict[str, float]]
-    labels: NotRequired[list[str]]
-    attributes: NotRequired[dict[str, list[str]]]
-
-
-class _ShapeData(TypedDict):
-    slots: NotRequired[list[dict]]
-    result: NotRequired[str | int]
-    parent: NotRequired[str]
-
-
-class _SenseData(TypedDict):
-    concept: str
-    prior: float
-
-
-class _VocabularyData(TypedDict):
-    operations: NotRequired[dict]
-    bindings: NotRequired[dict]
-    shapes: NotRequired[dict[str, _ShapeData]]
-    concepts: dict[str, _ConceptData]
-    lexicon: dict[str, list[_SenseData]]
-
-
-class _KnowledgeData(_VocabularyData):
-    unknown_response: str
-    question_marks: NotRequired[str]
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -95,15 +56,15 @@ def _read_vocabulary(directory: Path) -> dict[str, object]:
     if core != directory:
         directory = directory / "language/en"
     shapes = directory / "shapes.json"
+    structures = core / ("shapes.json" if core != directory else "structures.json")
+    lexicon = directory / "lexicon.json"
     return {
-        **{
-            name: _read_object(directory / f"{name}.json")
-            for name in ("bindings", "operations")
-            if (directory / f"{name}.json").exists()
-        },
+        "structures": _read_object(structures) if structures.exists() else {},
         "shapes": _read_object(shapes) if shapes.exists() else {},
         "concepts": _read_object_sections(core / "concepts"),
-        "lexicon": _read_object_sections(directory / "lexicon"),
+        "lexicon": _read_object(lexicon)
+        if lexicon.exists()
+        else _read_object_sections(directory / "lexicon"),
     }
 
 
@@ -112,37 +73,39 @@ def _read_directory(directory: Path) -> dict[str, object]:
         if (directory / name).exists():
             raise ValueError(f"Unsupported knowledge section: {name}")
     surface = directory / "language/en" if (directory / "core").exists() else directory
-    manifest = _read_object(surface / "knowledge.json")
+    manifest = _read_object(
+        surface / ("settings.json" if surface != directory else "knowledge.json")
+    )
     if "unknown_response" not in manifest or set(manifest) - {
         "unknown_response",
         "question_marks",
+        "implicit",
+        "verify_statements",
     }:
         raise ValueError("Directory manifest must define unknown_response")
     return {**manifest, **_read_vocabulary(directory)}
 
 
-def _slot(raw: dict, entries: dict[str, _ShapeData]) -> Slot:
-    if (
-        not isinstance(raw, dict)
-        or "side" not in raw
-        or "shape" not in raw
-        or raw.keys()
-        - {
-            "side",
-            "shape",
-            "optional",
-            "share_target",
-        }
-    ):
+def _slot(name, raw, entries):
+    if not isinstance(raw, dict) or raw.keys() - {
+        "shape",
+        "optional",
+        "share_target",
+        "relation",
+    }:
         raise ValueError("Invalid slot definition")
-    if "shape" in raw and (
-        not isinstance(raw["shape"], str) or raw["shape"] not in entries
-    ):
+    if raw.get("shape") not in entries:
         raise ValueError("Unknown slot shape")
-    return Slot(**raw)
+    if raw.get("relation") not in {"before", "after", "either"}:
+        raise ValueError("Invalid token relation")
+    return Slot(
+        name=name,
+        relation=raw["relation"],
+        **{k: v for k, v in raw.items() if k != "relation"},
+    )
 
 
-def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
+def _shapes(entries: dict[str, dict]) -> dict[str, Shape]:
     if not isinstance(entries, dict):
         raise ValueError("Expected a shape dictionary")
     hierarchy = TopologicalSorter()
@@ -165,15 +128,17 @@ def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
         entry = entries[key]
         parent_shape = shapes[entry["parent"]] if "parent" in entry else None
         slots = entry.get("slots")
-        if "slots" in entry and not isinstance(slots, list):
-            raise ValueError("Expected a list of slots")
+        if "slots" in entry and not isinstance(slots, dict):
+            raise ValueError("Expected named slots")
         result = entry.get("result")
+        if slots and result in slots:
+            result = list(slots).index(result)
         if isinstance(result, str) and result not in entries:
             raise ValueError(f"Unknown result shape {result}")
         shapes[key] = Shape(
             key,
             parent_shape,
-            tuple(_slot(slot, entries) for slot in slots)
+            tuple(_slot(n, slot, entries) for n, slot in slots.items())
             if slots is not None
             else None,
             result,
@@ -181,98 +146,47 @@ def _shapes(entries: dict[str, _ShapeData]) -> dict[str, Shape]:
     return shapes
 
 
-def _concept(key: str, entry: _ConceptData) -> Concept:
-    if not isinstance(entry, dict) or ("labels" in entry) == ("vector" in entry):
-        raise ValueError(f"Expected labels or a legacy vector for {key}")
-    if entry.keys() - {"vector", "labels", "attributes", "description", "specificity"}:
-        raise ValueError(f"Unsupported fields for concept {key}")
-
-    def references(items):
-        if not isinstance(items, list) or not all(
-            isinstance(x, str) and x for x in items
-        ):
-            raise ValueError(f"Expected concept IDs for {key}")
-        return frozenset(items)
-
-    attributes = entry.get("attributes", {})
-    if not isinstance(attributes, dict):
-        raise ValueError(f"Expected attributes for {key}")
-    if "vector" in entry and not isinstance(entry["vector"], dict):
-        raise ValueError(f"Expected a vector for concept {key}")
-    return Concept(
-        key,
-        references(entry["labels"])
-        if "labels" in entry
-        else SemanticVector(entry["vector"]),
-        attributes={axis: references(values) for axis, values in attributes.items()},
-        description=entry.get("description", ""),
-        specificity=entry.get("specificity"),
-    )
-
-
-def _bindings(data: _VocabularyData, shapes: dict[str, Shape]) -> dict[str, Binding]:
-    operations = {}
-    allowed = {field.name for field in dataclass_fields(Operation)}
-    for name, entry in data.get("operations", {}).items():
-        fields = dict(entry)
-        if fields.keys() - allowed:
-            raise ValueError(f"Unknown operation fields for {name}")
-        fields["result_kind"] = ResultKind(fields.get("result_kind"))
-        mapping = fields.get("transforms", {})
-        if not isinstance(mapping, dict):
-            raise ValueError(f"Expected an action mapping for {name}")
-        fields["transforms"] = tuple(mapping.items())
-        moods = fields.get("result_by_mood", {})
-        if not isinstance(moods, dict):
-            raise ValueError(f"Expected a mood mapping for {name}")
-        fields["result_by_mood"] = tuple(
-            (mood, ResultKind(result)) for mood, result in moods.items()
-        )
-        operations[name] = Operation(**fields)
-    result = {}
-    entries = data.get("bindings", {})
-    axes = set(data["concepts"])
-    for key, entry in entries.items():
-        name = entry.get("shape")
-        if key not in axes or entry.keys() - {"shape", "operation", "implicit"}:
-            raise ValueError(f"Invalid binding {key}")
-        if not isinstance(name, str) or name not in shapes:
-            raise ValueError(f"Expected a single known shape for concept {key}")
-        operation = None
-        if "operation" in entry:
-            if entry["operation"] not in operations:
-                raise ValueError("Unknown operation")
-            operation = operations[entry["operation"]]
-            operation.validate(shapes[name], axes)
-        result[key] = Binding(
-            shapes[name], operation, implicit=entry.get("implicit", False)
-        )
-    return result
-
-
-def _vocabulary(
-    data: _VocabularyData,
-) -> tuple[SemanticSpace, Lexicon, dict[str, Binding]]:
+def _vocabulary(data):
     shapes = _shapes(data.get("shapes", {}))
     space = SemanticSpace(
-        [_concept(key, entry) for key, entry in data["concepts"].items()],
-        shapes=tuple(shapes.values()),
+        [concept_from_data(key, entry) for key, entry in data["concepts"].items()]
     )
-    lexicon = Lexicon(
-        {
-            word: tuple(LexicalSense(s["concept"], s["prior"]) for s in senses)
-            for word, senses in data["lexicon"].items()
-        }
-    )
-    return space, lexicon, _bindings(data, shapes)
+    structures = data.get("structures", {})
+    defaults = {}
+    entries = {}
+    compiled = {}
+    for word, senses in data["lexicon"].items():
+        counts = Counter(e["concept"] for e in senses)
+        variants = []
+        for entry in senses:
+            key = entry["concept"]
+            if entry.keys() - {"concept", "shape", "structure", "prior"}:
+                raise ValueError("Invalid lexical entry")
+            name = entry.get("shape", "default")
+            if not isinstance(name, str) or (name not in shapes and name != "default"):
+                raise ValueError("Expected a single known shape")
+            rule = entry.get("structure")
+            if (name, rule) not in compiled:
+                shape = shapes.get(name, Shape("default"))
+                if rule is not None:
+                    if rule not in structures:
+                        raise ValueError(f"Unknown structure {rule}")
+                    shape = attach_effect(shape, structures[rule], set(space.concepts))
+                compiled[name, rule] = shape
+            shape = compiled[name, rule]
+            default = defaults.setdefault(key, shape)
+            prior = entry.get("prior", 1 / (len(counts) * counts[key]))
+            variants.append(
+                LexicalSense(key, prior, shape if shape != default else None)
+            )
+        entries[word] = tuple(variants)
+    for key, name in data.get("implicit", {}).items():
+        defaults[key] = replace(shapes[name], implicit=True)
+    return space, Lexicon(entries), defaults, shapes
 
 
 def load_vocabulary(path: str | Path) -> tuple[SemanticSpace, Lexicon]:
-    """Load concept and word fragments without requiring a dialogue configuration."""
-    directory = Path(path)
-    space, lexicon, bindings = _vocabulary(
-        cast(_VocabularyData, _read_vocabulary(directory))
-    )
+    space, lexicon, _, _ = _vocabulary(_read_vocabulary(Path(path)))
     if lexicon.concept_ids - space.concepts.keys():
         raise ValueError("Lexicon references unknown concepts")
     return space, lexicon
@@ -280,15 +194,29 @@ def load_vocabulary(path: str | Path) -> tuple[SemanticSpace, Lexicon]:
 
 def load_knowledge(path: str | Path) -> Knowledge:
     path = Path(path)
-    raw = _read_directory(path) if path.is_dir() else _read_object(path)
-    if set(raw) - _KnowledgeData.__annotations__.keys():
+    data = _read_directory(path) if path.is_dir() else _read_object(path)
+    if data.keys() - {
+        "concepts",
+        "shapes",
+        "implicit",
+        "structures",
+        "lexicon",
+        "unknown_response",
+        "question_marks",
+        "verify_statements",
+    }:
         raise ValueError("Unsupported knowledge fields")
-    data = cast(_KnowledgeData, raw)
-    space, lexicon, bindings = _vocabulary(data)
+    space, lexicon, bindings, shapes = _vocabulary(data)
+    mode = data.get("verify_statements")
+    if mode not in (None, "question", "plain"):
+        raise ValueError("Unknown verification mode")
+    modes = {k: mode == "question" for k in bindings} if mode else {}
     return Knowledge(
-        space=space,
-        bindings=bindings,
-        lexicon=lexicon,
-        unknown_response=data["unknown_response"],
-        question_marks=data.get("question_marks", Knowledge.question_marks),
+        space,
+        lexicon,
+        data["unknown_response"],
+        bindings,
+        data.get("question_marks", "?"),
+        shapes,
+        modes,
     )

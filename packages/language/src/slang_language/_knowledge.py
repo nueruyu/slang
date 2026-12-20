@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from types import MappingProxyType
 
-from slang_core.semantic import Binding, Concept, SemanticSpace
+from slang_core.relational import Shape
+from slang_core.semantic import Concept, SemanticSpace
 
 from slang_language.language import Lexicon
 
@@ -15,14 +16,21 @@ class Knowledge:
     lexicon: Lexicon
     unknown_response: str
 
-    bindings: Mapping[str, Binding] = field(default_factory=dict)
+    bindings: Mapping[str, Shape] = field(default_factory=dict)
 
     question_marks: str = "?"
+    shapes: Mapping[str, Shape] = field(default_factory=dict)
+    verification_modes: Mapping[str, bool] = field(default_factory=dict)
+
+    def verifications(self, question: bool) -> frozenset[str]:
+        return frozenset(
+            key for key, mode in self.verification_modes.items() if mode == question
+        )
 
     @cached_property
     def predicate_shapes(self) -> frozenset[str]:
         return frozenset(
-            binding.shape.slots[op.predicate].shape
+            binding.slots[op.predicate].shape
             for binding in self.bindings.values()
             if (op := binding.operation) and op.predicate is not None
         )
@@ -33,7 +41,7 @@ class Knowledge:
         for key, binding in self.bindings.items():
             if not binding.implicit:
                 continue
-            slots = binding.shape.slots
+            slots = binding.slots
             for i, slot in enumerate(slots):
                 if slot not in slots[:i]:
                     index[slot.shape].append((key, i))
@@ -45,6 +53,8 @@ class Knowledge:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "bindings", MappingProxyType(dict(self.bindings)))
+        for attr in ("shapes", "verification_modes"):
+            object.__setattr__(self, attr, MappingProxyType(dict(getattr(self, attr))))
         if not isinstance(self.question_marks, str):
             raise ValueError("Expected a string of question marks")
         axes = set(self.concepts)
@@ -52,7 +62,7 @@ class Knowledge:
             if key not in axes:
                 raise ValueError(f"Unknown binding {key}")
             if binding.operation:
-                binding.operation.validate(binding.shape, axes)
+                binding.operation.validate(binding, axes)
         lexical = self.lexicon.concept_ids
         if lexical - self.concepts.keys():
             raise ValueError("Lexicon references unknown concepts")

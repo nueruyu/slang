@@ -19,8 +19,9 @@ from slang_core.memory import (
     members,
     pack,
 )
+from slang_core.relational import ACTIONS, ResultKind
 from slang_core.scoring import log_score
-from slang_core.semantic import ACTIONS, ResultKind, combine_values
+from slang_core.semantic import combine_values
 
 from ._answers import AnswerCandidate, answer_candidates
 from ._operations import Effect, Interpretation
@@ -49,7 +50,7 @@ def execute(
     state: State,
     readings: tuple[Interpretation, ...],
     *,
-    question: bool = False,
+    verify: frozenset[str] = frozenset(),
     confidence: float = 1.0,
     observation_id: str | None = None,
 ) -> Execution:
@@ -62,10 +63,16 @@ def execute(
     viable = [r for r in readings if r.viable]
     if not viable:
         return Execution(readings, unresolved=True)
-    mood = "question" if question else "plain"
+
     groups = defaultdict(list)
     for reading in viable:
-        groups[reading.result_for(mood)].append(reading)
+        kind = reading.result_kind
+        if (
+            kind is ResultKind.STATEMENT
+            and reading.formation.source.concept.id in verify
+        ):
+            kind = ResultKind.VERIFY
+        groups[kind].append(reading)
     queries = groups[ResultKind.QUERY]
     checks = groups[ResultKind.VERIFY]
     statements = groups[ResultKind.STATEMENT]

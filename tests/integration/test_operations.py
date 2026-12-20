@@ -107,14 +107,8 @@ def test_a_question_cannot_execute_its_modifiers():
 def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     from dataclasses import replace
 
-    from slang_core.semantic import (
-        Binding,
-        Concept,
-        Operation,
-        ResultKind,
-        SemanticSpace,
-        SemanticVector,
-    )
+    from slang_core.relational import Operation, ResultKind
+    from slang_core.semantic import Concept, SemanticSpace, SemanticVector
 
     base = load_knowledge("datasets/spatial-world")
     concepts = dict(base.concepts)
@@ -123,16 +117,13 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     )
     concepts["blue"] = Concept("blue", SemanticVector({"color_value": 0.5}))
     bindings = dict(base.bindings)
-    bindings["blue"] = Binding(
-        bindings["blue"].shape,
+    bindings["blue"] = bindings["blue"].with_effect(
         Operation(ResultKind.STATEMENT, 0, "color_value", action="add"),
     )
     knowledge = replace(
         base,
         bindings=bindings,
-        space=SemanticSpace(
-            tuple(concepts.values()), shapes=tuple(base.space.shapes.values())
-        ),
+        space=SemanticSpace(tuple(concepts.values())),
     )
     engine = Engine(knowledge)
     engine.interact("cup is red")
@@ -196,17 +187,15 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
         for name in names:
             concepts[name].setdefault("attributes", {})["attribute"] = []
         path.write_text(json.dumps(concepts))
-    operations = directory / "language/en/operations.json"
-    bindings = directory / "language/en/bindings.json"
+    operations = directory / "core/shapes.json"
     rules = json.loads(operations.read_text())
-    senses = json.loads(bindings.read_text())
-    # Change both the name and output axis. A destination alone leaves
-    # the operand's action unchanged.
-    rule = rules.pop(senses["is"]["operation"])
-    senses["is"]["operation"] = "arbitrary_name"
-    rules["arbitrary_name"] = rule
+    rules["arbitrary_name"] = rules.pop("apply_predicate")
+    rule = rules["arbitrary_name"]["slots"]["predicate"]["effect"]
     rule["attribute"] = "attribute"
-    bindings.write_text(json.dumps(senses))
+    lexicon = directory / "language/en/lexicon.json"
+    lexicon.write_text(
+        lexicon.read_text().replace('"apply_predicate"', '"arbitrary_name"')
+    )
     for mapping, expected in [(None, {"red", "blue"}), ({"include": "assign"}, "blue")]:
         if mapping:
             rule["transforms"] = mapping
@@ -225,16 +214,19 @@ def test_remapping_is_checked_at_each_nested_scope(tmp_path):
 
     directory = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", directory)
-    path = directory / "language/en/operations.json"
+    path = directory / "core/shapes.json"
     rules = json.loads(path.read_text())
-    rules["exclude"]["transforms"] = {"include": "remove", "remove": "remove"}
+    rules["exclude"]["slots"]["predicate"]["effect"]["transforms"] = {
+        "include": "remove",
+        "remove": "remove",
+    }
     path.write_text(json.dumps(rules))
     engine = Engine(load_knowledge(directory))
     engine.interact("cup is red")
     engine.interact("cup is not not red")
     assert engine.interact("cup what-color?").output == "unknown"
 
-    del rules["exclude"]["transforms"]["remove"]
+    del rules["exclude"]["slots"]["predicate"]["effect"]["transforms"]["remove"]
     path.write_text(json.dumps(rules))
     engine = Engine(load_knowledge(directory))
     engine.interact("cup is red")
@@ -246,7 +238,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     import json
     import shutil
 
-    from slang_core.semantic import Property
+    from slang_core.semantic import Effect
 
     world = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", world)
@@ -261,13 +253,12 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
         },
     }
     (world / "core/concepts/probe.json").write_text(json.dumps(concepts))
-    (world / "language/en/lexicon/probe.json").write_text(
-        json.dumps({"prism": [{"concept": "prism", "prior": 1}]})
-    )
-    path = world / "language/en/bindings.json"
-    bindings = json.loads(path.read_text())
-    bindings["prism"] = {"shape": "adjective", "operation": "modify"}
-    path.write_text(json.dumps(bindings))
+    path = world / "language/en/lexicon.json"
+    entries = json.loads(path.read_text())
+    entries["prism"] = [
+        {"concept": "prism", "shape": "adjective", "structure": "modify"}
+    ]
+    path.write_text(json.dumps(entries))
     engine = Engine(load_knowledge(world))
     expected = {
         ("color_value", "red"),
@@ -281,7 +272,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     assert not engine.interact("prism cup").execution.committed
     (negative,) = engine.interpret("not prism")
     assert negative.expression == {
-        Property(axis, value, "remove") for axis, value in expected
+        Effect("remove", None, axis, value) for axis, value in expected
     }
     engine.interact("cup is white")
     result = engine.interact("cup is prism")

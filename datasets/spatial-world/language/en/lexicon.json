@@ -1,0 +1,783 @@
+{
+  "move": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    },
+    {
+      "concept": "move",
+      "shape": "transitive",
+      "structure": "transfer"
+    }
+  ],
+  "moves": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    },
+    {
+      "concept": "move",
+      "shape": "transitive",
+      "structure": "transfer"
+    }
+  ],
+  "moved": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    },
+    {
+      "concept": "move",
+      "shape": "transitive",
+      "structure": "transfer"
+    }
+  ],
+  "go": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    }
+  ],
+  "goes": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    }
+  ],
+  "went": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    }
+  ],
+  "travel": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    }
+  ],
+  "travels": [
+    {
+      "concept": "move",
+      "shape": "intransitive",
+      "structure": "change"
+    }
+  ],
+  "belong": [
+    {
+      "concept": "belong",
+      "shape": "linking_verb",
+      "structure": "typical"
+    }
+  ],
+  "belongs": [
+    {
+      "concept": "belong",
+      "shape": "linking_verb",
+      "structure": "typical"
+    }
+  ],
+  "ball": [
+    {
+      "concept": "ball_sphere",
+      "shape": "noun"
+    },
+    {
+      "concept": "ball_event",
+      "shape": "noun"
+    }
+  ],
+  "box": [
+    {
+      "concept": "box_object",
+      "shape": "noun"
+    },
+    {
+      "concept": "box_action",
+      "shape": "verb"
+    }
+  ],
+  "book": [
+    {
+      "concept": "book_object",
+      "shape": "noun"
+    },
+    {
+      "concept": "book_reserve",
+      "shape": "verb"
+    }
+  ],
+  "key": [
+    {
+      "concept": "key_lock",
+      "shape": "noun"
+    },
+    {
+      "concept": "key_importance",
+      "shape": "adjective",
+      "structure": "modify"
+    }
+  ],
+  "bat": [
+    {
+      "concept": "bat_animal",
+      "shape": "noun"
+    },
+    {
+      "concept": "bat_equipment",
+      "shape": "noun"
+    }
+  ],
+  "crane": [
+    {
+      "concept": "crane_bird",
+      "shape": "noun"
+    },
+    {
+      "concept": "crane_machine",
+      "shape": "noun"
+    }
+  ],
+  "bass": [
+    {
+      "concept": "bass_fish",
+      "shape": "noun"
+    },
+    {
+      "concept": "bass_instrument",
+      "shape": "noun"
+    }
+  ],
+  "mouse": [
+    {
+      "concept": "mouse_animal",
+      "shape": "noun"
+    },
+    {
+      "concept": "mouse_device",
+      "shape": "noun"
+    }
+  ],
+  "seal": [
+    {
+      "concept": "seal_animal",
+      "shape": "noun"
+    },
+    {
+      "concept": "seal_stamp",
+      "shape": "noun"
+    }
+  ],
+  "glass": [
+    {
+      "concept": "glass_vessel",
+      "shape": "noun"
+    },
+    {
+      "concept": "glass_material",
+      "shape": "noun"
+    }
+  ],
+  "orange": [
+    {
+      "concept": "orange_fruit",
+      "shape": "noun"
+    },
+    {
+      "concept": "orange_color",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "orange_color",
+      "shape": "noun"
+    }
+  ],
+  "rose": [
+    {
+      "concept": "rose_flower",
+      "shape": "noun"
+    },
+    {
+      "concept": "rose_color",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "rose_color",
+      "shape": "noun"
+    }
+  ],
+  "gold": [
+    {
+      "concept": "gold_color",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "gold_metal",
+      "shape": "noun"
+    },
+    {
+      "concept": "gold_color",
+      "shape": "noun"
+    }
+  ],
+  "plant": [
+    {
+      "concept": "plant_organism",
+      "shape": "noun"
+    },
+    {
+      "concept": "factory",
+      "shape": "noun"
+    }
+  ],
+  "bank": [
+    {
+      "concept": "bank_building",
+      "shape": "noun"
+    },
+    {
+      "concept": "bank_riverside",
+      "shape": "noun"
+    },
+    {
+      "concept": "bank_institution",
+      "shape": "noun"
+    }
+  ],
+  "park": [
+    {
+      "concept": "park_place",
+      "shape": "noun"
+    },
+    {
+      "concept": "park_action",
+      "shape": "intransitive",
+      "structure": "change"
+    }
+  ],
+  "light": [
+    {
+      "concept": "lamp",
+      "shape": "noun"
+    },
+    {
+      "concept": "light_radiation",
+      "shape": "noun"
+    },
+    {
+      "concept": "light_weight",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "light_brightness",
+      "shape": "adjective",
+      "structure": "modify"
+    }
+  ],
+  "hard": [
+    {
+      "concept": "hard_solid",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "hard_difficult",
+      "shape": "adjective",
+      "structure": "modify"
+    }
+  ],
+  "from": [
+    {
+      "concept": "from",
+      "shape": "preposition",
+      "structure": "source"
+    }
+  ],
+  "to": [
+    {
+      "concept": "to",
+      "shape": "preposition",
+      "structure": "goal"
+    }
+  ],
+  "at": [
+    {
+      "concept": "at",
+      "shape": "prepositional_predicate",
+      "structure": "position"
+    }
+  ],
+  "where": [
+    {
+      "concept": "where",
+      "shape": "interrogative",
+      "structure": "ask_position"
+    }
+  ],
+  "unknown": [
+    {
+      "concept": "unknown",
+      "shape": "response"
+    }
+  ],
+  "is": [
+    {
+      "concept": "is",
+      "shape": "copula",
+      "structure": "apply_predicate"
+    }
+  ],
+  "in": [
+    {
+      "concept": "in",
+      "shape": "prepositional_predicate",
+      "structure": "position"
+    }
+  ],
+  "the": [
+    {
+      "concept": "the",
+      "shape": "determiner"
+    }
+  ],
+  "home": [
+    {
+      "concept": "home_where",
+      "shape": "interrogative",
+      "structure": "ask_typical"
+    }
+  ],
+  "what-color": [
+    {
+      "concept": "color_where",
+      "shape": "interrogative",
+      "structure": "ask_color"
+    }
+  ],
+  "not": [
+    {
+      "concept": "not",
+      "shape": "predicate_modifier",
+      "structure": "exclude"
+    }
+  ],
+  "child": [
+    {
+      "concept": "child",
+      "shape": "noun"
+    }
+  ],
+  "teacher": [
+    {
+      "concept": "teacher",
+      "shape": "noun"
+    }
+  ],
+  "alice": [
+    {
+      "concept": "alice",
+      "shape": "noun"
+    }
+  ],
+  "bob": [
+    {
+      "concept": "bob",
+      "shape": "noun"
+    }
+  ],
+  "dog": [
+    {
+      "concept": "dog",
+      "shape": "noun"
+    }
+  ],
+  "cat": [
+    {
+      "concept": "cat",
+      "shape": "noun"
+    }
+  ],
+  "horse": [
+    {
+      "concept": "horse",
+      "shape": "noun"
+    }
+  ],
+  "bird": [
+    {
+      "concept": "bird",
+      "shape": "noun"
+    }
+  ],
+  "fish": [
+    {
+      "concept": "fish",
+      "shape": "noun"
+    }
+  ],
+  "bear": [
+    {
+      "concept": "bear",
+      "shape": "noun"
+    }
+  ],
+  "frog": [
+    {
+      "concept": "frog",
+      "shape": "noun"
+    }
+  ],
+  "rabbit": [
+    {
+      "concept": "rabbit",
+      "shape": "noun"
+    }
+  ],
+  "kid": [
+    {
+      "concept": "child",
+      "shape": "noun"
+    }
+  ],
+  "sphere": [
+    {
+      "concept": "ball_sphere",
+      "shape": "noun"
+    }
+  ],
+  "crate": [
+    {
+      "concept": "box_object",
+      "shape": "noun"
+    }
+  ],
+  "volume": [
+    {
+      "concept": "book_object",
+      "shape": "noun"
+    }
+  ],
+  "cup": [
+    {
+      "concept": "cup",
+      "shape": "noun"
+    }
+  ],
+  "rock": [
+    {
+      "concept": "rock",
+      "shape": "noun"
+    }
+  ],
+  "baseball-bat": [
+    {
+      "concept": "bat_equipment",
+      "shape": "noun"
+    }
+  ],
+  "hoist": [
+    {
+      "concept": "crane_machine",
+      "shape": "noun"
+    }
+  ],
+  "bass-guitar": [
+    {
+      "concept": "bass_instrument",
+      "shape": "noun"
+    }
+  ],
+  "computer-mouse": [
+    {
+      "concept": "mouse_device",
+      "shape": "noun"
+    }
+  ],
+  "stamp": [
+    {
+      "concept": "seal_stamp",
+      "shape": "noun"
+    }
+  ],
+  "apple": [
+    {
+      "concept": "apple",
+      "shape": "noun"
+    }
+  ],
+  "phone": [
+    {
+      "concept": "phone",
+      "shape": "noun"
+    }
+  ],
+  "lamp": [
+    {
+      "concept": "lamp",
+      "shape": "noun"
+    }
+  ],
+  "drum": [
+    {
+      "concept": "drum",
+      "shape": "noun"
+    }
+  ],
+  "guitar": [
+    {
+      "concept": "guitar",
+      "shape": "noun"
+    }
+  ],
+  "hammer": [
+    {
+      "concept": "hammer",
+      "shape": "noun"
+    }
+  ],
+  "bottle": [
+    {
+      "concept": "bottle",
+      "shape": "noun"
+    }
+  ],
+  "chair": [
+    {
+      "concept": "chair",
+      "shape": "noun"
+    }
+  ],
+  "table": [
+    {
+      "concept": "table",
+      "shape": "noun"
+    }
+  ],
+  "coin": [
+    {
+      "concept": "coin",
+      "shape": "noun"
+    }
+  ],
+  "notebook": [
+    {
+      "concept": "notebook",
+      "shape": "noun"
+    }
+  ],
+  "kitchen": [
+    {
+      "concept": "kitchen",
+      "shape": "noun"
+    }
+  ],
+  "bedroom": [
+    {
+      "concept": "bedroom",
+      "shape": "noun"
+    }
+  ],
+  "garden": [
+    {
+      "concept": "garden",
+      "shape": "noun"
+    }
+  ],
+  "cave": [
+    {
+      "concept": "cave",
+      "shape": "noun"
+    }
+  ],
+  "stadium": [
+    {
+      "concept": "stadium",
+      "shape": "noun"
+    }
+  ],
+  "workshop": [
+    {
+      "concept": "workshop",
+      "shape": "noun"
+    }
+  ],
+  "river": [
+    {
+      "concept": "river",
+      "shape": "noun"
+    }
+  ],
+  "pond": [
+    {
+      "concept": "pond",
+      "shape": "noun"
+    }
+  ],
+  "office": [
+    {
+      "concept": "office",
+      "shape": "noun"
+    }
+  ],
+  "library": [
+    {
+      "concept": "library",
+      "shape": "noun"
+    }
+  ],
+  "harbor": [
+    {
+      "concept": "harbor",
+      "shape": "noun"
+    }
+  ],
+  "garage": [
+    {
+      "concept": "garage",
+      "shape": "noun"
+    }
+  ],
+  "field": [
+    {
+      "concept": "field",
+      "shape": "noun"
+    }
+  ],
+  "forest": [
+    {
+      "concept": "forest",
+      "shape": "noun"
+    }
+  ],
+  "wetland": [
+    {
+      "concept": "wetland",
+      "shape": "noun"
+    }
+  ],
+  "riverside": [
+    {
+      "concept": "bank_riverside",
+      "shape": "noun"
+    }
+  ],
+  "bank-building": [
+    {
+      "concept": "bank_building",
+      "shape": "noun"
+    }
+  ],
+  "factory": [
+    {
+      "concept": "factory",
+      "shape": "noun"
+    }
+  ],
+  "school": [
+    {
+      "concept": "school",
+      "shape": "noun"
+    }
+  ],
+  "studio": [
+    {
+      "concept": "studio",
+      "shape": "noun"
+    }
+  ],
+  "room": [
+    {
+      "concept": "room",
+      "shape": "noun"
+    }
+  ],
+  "a": [
+    {
+      "concept": "a",
+      "shape": "noun"
+    }
+  ],
+  "b": [
+    {
+      "concept": "b",
+      "shape": "noun"
+    }
+  ],
+  "red": [
+    {
+      "concept": "red",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "red",
+      "shape": "noun"
+    }
+  ],
+  "blue": [
+    {
+      "concept": "blue",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "blue",
+      "shape": "noun"
+    }
+  ],
+  "green": [
+    {
+      "concept": "green",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "green",
+      "shape": "noun"
+    }
+  ],
+  "yellow": [
+    {
+      "concept": "yellow",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "yellow",
+      "shape": "noun"
+    }
+  ],
+  "black": [
+    {
+      "concept": "black",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "black",
+      "shape": "noun"
+    }
+  ],
+  "white": [
+    {
+      "concept": "white",
+      "shape": "adjective",
+      "structure": "modify"
+    },
+    {
+      "concept": "white",
+      "shape": "noun"
+    }
+  ]
+}

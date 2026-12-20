@@ -13,7 +13,8 @@ from slang_core.inference import (
 )
 from slang_core.inference.slots import Formation
 from slang_core.memory import State
-from slang_core.semantic import Composition, ResultKind, TurnProjections
+from slang_core.relational import ResultKind
+from slang_core.semantic import Composition, TurnProjections
 
 from ._knowledge import Knowledge
 from .slots import SlotChart
@@ -33,7 +34,7 @@ class _PackedChart(SlotChart):
         return super().add(word)
 
     def _protected(self, item: Formation) -> bool:
-        op = item.source.binding.operation
+        op = item.source.shape.operation
         if op and (
             op.predicate is not None
             or op.role is not None
@@ -50,7 +51,7 @@ class _PackedChart(SlotChart):
         merged = {}
         kept = set()
         for item in items:
-            op = item.source.binding.operation
+            op = item.source.shape.operation
             if not item.arguments:
                 if not op:
                     self._safe.add(item)
@@ -64,7 +65,7 @@ class _PackedChart(SlotChart):
                 continue
             if op and op.result_kind is ResultKind.EXPRESSION and op.target is not None:
                 target = item.arguments[op.target]
-                inner = target.source.binding.operation if target else None
+                inner = target.source.shape.operation if target else None
                 if inner and inner.result_kind in {
                     ResultKind.STATEMENT,
                     ResultKind.QUERY,
@@ -144,7 +145,7 @@ def execute_turn(
     result = execute(
         state,
         _readings(knowledge, words, chart),
-        question=question,
+        verify=knowledge.verifications(question),
         confidence=confidence,
         observation_id=observation_id,
     )

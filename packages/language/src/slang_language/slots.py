@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 from slang_core.inference.slots import Formation, Occurrence
-from slang_core.semantic import Binding, Shape
+from slang_core.relational import Shape
 
 from ._knowledge import Knowledge
 
@@ -50,17 +50,22 @@ class SlotChart:
         self._end = 0
         self._implicit = knowledge.implicit_bindings
 
-    def _seed(self, key: str, position: int | None, prior: float = 1.0) -> Formation:
+    def _seed(
+        self,
+        key: str,
+        position: int | None,
+        prior: float = 1.0,
+        override: Shape | None = None,
+    ) -> Formation:
         concept = self._knowledge.concepts[key]
-        binding = self._knowledge.bindings.get(key, Binding())
-        shape = binding.shape
+        shape = override or self._knowledge.bindings.get(key, Shape("default"))
         output = (
-            self._knowledge.space.shapes[shape.result]
+            self._knowledge.shapes[shape.result]
             if isinstance(shape.result, str)
             else shape
         )
         return Formation(
-            Occurrence(position, concept, binding, prior),
+            Occurrence(position, concept, shape, prior),
             (None,) * shape.slot_count,
             output,
         )
@@ -86,7 +91,7 @@ class SlotChart:
         end = self._end = self._end + 1
         self._cells[end - 1, end] = self._close(
             {
-                self._seed(sense.concept_id, end - 1, sense.prior)
+                self._seed(sense.concept_id, end - 1, sense.prior, sense.shape)
                 for sense in self._knowledge.lexicon.lookup(word)
             }
         )

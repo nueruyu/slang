@@ -23,7 +23,7 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
     axis = "typical_context"
     assert Comparison.compare(projections, "mouse_animal", "office", axis).affinity == 0
     assert Comparison.compare(projections, "mouse_device", "office", axis).affinity == 1
-    assert Comparison.compare(projections, "red_noun", "office", axis) is None
+    assert Comparison.compare(projections, "red", "office", axis) is None
 
 
 def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():

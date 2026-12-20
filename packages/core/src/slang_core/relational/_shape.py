@@ -1,22 +1,28 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ._operation import Operation
 
 
 @dataclass(frozen=True)
 class Slot:
-    side: str
+    relation: str
     shape: str
     optional: bool = False
     share_target: bool = False
+    name: str = field(default="", compare=False)
+    effect: Operation | None = None
 
     def __post_init__(self) -> None:
-        if self.side not in ("before", "after", "either"):
-            raise ValueError("Expected before, after or either")
+        if not isinstance(self.relation, str) or not self.relation:
+            raise ValueError("Expected a relation")
         if type(self.optional) is not bool or type(self.share_target) is not bool:
             raise ValueError("Expected boolean slot flags")
         if not self.shape:
-            raise ValueError("Missing grammatical shape")
+            raise ValueError("Missing related shape")
 
 
 @dataclass(frozen=True)
@@ -26,6 +32,27 @@ class Shape:
     declared_slots: tuple[Slot, ...] | None = None
     result: int | str | None = None
     slots: tuple[Slot, ...] = field(init=False)
+    implicit: bool = False
+
+    @property
+    def operation(self) -> Operation | None:
+        return next((slot.effect for slot in self.slots if slot.effect), None)
+
+    def with_effect(self, operation: Operation) -> Shape:
+        index = next(
+            i
+            for i in (operation.target, operation.predicate, operation.operand)
+            if i is not None
+        )
+        if type(index) is not int or not 0 <= index < self.slot_count:
+            raise ValueError("Invalid operation slot")
+        return replace(
+            self,
+            declared_slots=tuple(
+                replace(slot, effect=operation if i == index else None)
+                for i, slot in enumerate(self.slots)
+            ),
+        )
 
     def __post_init__(self) -> None:
         if not isinstance(self.id, str) or not self.id:
@@ -39,6 +66,10 @@ class Shape:
                 object.__setattr__(self, "result", self.parent.result)
         if not isinstance(slots, tuple) or not all(isinstance(s, Slot) for s in slots):
             raise ValueError("Expected a tuple of slots")
+        if type(self.implicit) is not bool or (self.implicit and not slots):
+            raise ValueError("An implicit shape needs a slot")
+        if sum(s.effect is not None for s in slots) > 1:
+            raise ValueError("Multiple effect owners on one shape")
         object.__setattr__(self, "slots", slots)
         for index, slot in enumerate(slots):
             if slot.share_target and (

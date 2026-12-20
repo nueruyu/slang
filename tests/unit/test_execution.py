@@ -4,7 +4,8 @@ import pytest
 from slang_core.inference import Effect, Interpretation, execute
 from slang_core.inference.slots import Formation, Occurrence
 from slang_core.memory import ConceptHeap, State
-from slang_core.semantic import Concept, SemanticVector, Shape
+from slang_core.relational import Shape
+from slang_core.semantic import Concept, SemanticVector
 
 KEY = ("item", "property")
 

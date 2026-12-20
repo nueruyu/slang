@@ -5,76 +5,76 @@
   "relation": {},
   "interrogative": {
     "parent": "predicate",
-    "slots": [
-      {
-        "side": "either",
+    "result": "subject",
+    "slots": {
+      "subject": {
+        "relation": "either",
         "shape": "noun"
       }
-    ],
-    "result": 0
+    }
   },
   "response": {},
   "intransitive": {
     "parent": "verb",
     "result": "event",
-    "slots": [
-      {
-        "side": "before",
+    "slots": {
+      "subject": {
+        "relation": "before",
         "shape": "noun"
       },
-      {
-        "side": "after",
+      "path": {
+        "relation": "after",
         "shape": "phrase_group",
         "optional": true
       }
-    ]
+    }
   },
   "preposition": {
     "parent": "relation",
-    "slots": [
-      {
-        "side": "after",
+    "slots": {
+      "object": {
+        "relation": "after",
         "shape": "noun"
       }
-    ]
+    }
   },
   "prepositional_predicate": {
     "parent": "predicate",
-    "result": 0,
-    "slots": [
-      {
-        "side": "before",
+    "result": "subject",
+    "slots": {
+      "subject": {
+        "relation": "before",
         "shape": "noun"
       },
-      {
-        "side": "after",
+      "location": {
+        "relation": "after",
         "shape": "noun"
       }
-    ]
+    }
   },
   "phrase_group": {
-    "slots": [
-      {
-        "side": "after",
+    "slots": {
+      "first": {
+        "relation": "after",
         "shape": "preposition",
         "optional": true
       },
-      {
-        "side": "after",
+      "second": {
+        "relation": "after",
         "shape": "preposition",
         "optional": true
       }
-    ]
+    }
   },
   "modifier": {
-    "result": 0,
-    "slots": [
-      {
-        "side": "after",
+    "result": "target",
+    "parent": "predicate",
+    "slots": {
+      "target": {
+        "relation": "after",
         "shape": "noun"
       }
-    ],
-    "parent": "predicate"
+    }
   },
   "adjective": {
     "parent": "modifier"
@@ -85,66 +85,66 @@
   "transitive": {
     "parent": "verb",
     "result": "event",
-    "slots": [
-      {
-        "side": "before",
+    "slots": {
+      "actor": {
+        "relation": "before",
         "shape": "noun"
       },
-      {
-        "side": "after",
+      "subject": {
+        "relation": "after",
         "shape": "noun"
       },
-      {
-        "side": "after",
+      "path": {
+        "relation": "after",
         "shape": "phrase_group",
         "optional": true
       }
-    ]
+    }
   },
   "linking_verb": {
     "parent": "verb",
-    "result": 0,
-    "slots": [
-      {
-        "side": "before",
+    "result": "subject",
+    "slots": {
+      "subject": {
+        "relation": "before",
         "shape": "noun"
       },
-      {
-        "side": "after",
+      "predicate": {
+        "relation": "after",
         "shape": "prepositional_predicate",
         "share_target": true
       }
-    ]
+    }
   },
   "copula": {
     "parent": "verb",
-    "result": 0,
-    "slots": [
-      {
-        "side": "either",
+    "result": "subject",
+    "slots": {
+      "subject": {
+        "relation": "either",
         "shape": "noun"
       },
-      {
-        "side": "either",
+      "predicate": {
+        "relation": "either",
         "shape": "predicate",
         "share_target": true
       }
-    ]
+    }
   },
   "predicate": {},
   "predicate_modifier": {
     "parent": "predicate",
-    "slots": [
-      {
-        "side": "after",
+    "result": "target",
+    "slots": {
+      "predicate": {
+        "relation": "after",
         "shape": "predicate",
         "share_target": true
       },
-      {
-        "side": "after",
+      "target": {
+        "relation": "after",
         "shape": "noun"
       }
-    ],
-    "result": 1
+    }
   }
 }

@@ -2,14 +2,8 @@ import json
 
 import pytest
 from slang_core.inference.slots import Formation, Occurrence
-from slang_core.semantic import (
-    Binding,
-    Concept,
-    SemanticSpace,
-    SemanticVector,
-    Shape,
-    Slot,
-)
+from slang_core.relational import Shape, Slot
+from slang_core.semantic import Concept, SemanticSpace, SemanticVector
 from slang_language import load_vocabulary
 
 
@@ -31,7 +25,7 @@ def test_inactive_axes_have_no_effect_and_repeated_occurrences_remain_distinct()
     )
     assert operator.vector.coordinates == {axis.id: 0.5}
     binding = Formation(
-        Occurrence(1, operator, Binding(shape)),
+        Occurrence(1, operator, shape),
         tuple(Formation(Occurrence(i, noun), (), Shape("default")) for i in (0, 2)),
         shape,
     )
@@ -68,10 +62,10 @@ def test_structural_inheritance_is_independent_of_semantic_projection():
 )
 def test_invalid_shape_references_are_rejected(tmp_path, shapes, reference, error):
     (tmp_path / "shapes.json").write_text(json.dumps(shapes))
-    (tmp_path / "bindings.json").write_text(json.dumps({"x": {"shape": reference}}))
+
     for section, data in [
         ("concepts", {"x": {"vector": {}}}),
-        ("lexicon", {}),
+        ("lexicon", {"x": [{"concept": "x", "shape": reference}]}),
     ]:
         (tmp_path / section).mkdir()
         (tmp_path / section / "entries.json").write_text(json.dumps(data))
@@ -85,7 +79,7 @@ def test_semantic_constraints_cannot_leak_into_grammar():
 
 
 def test_operation_is_validated_against_grammar_and_vocabulary():
-    from slang_core.semantic import Operation, ResultKind
+    from slang_core.relational import Operation, ResultKind
 
     shape = Shape("modifier", declared_slots=(Slot("after", "noun"),))
     with pytest.raises(ValueError, match="slot"):
@@ -94,3 +88,35 @@ def test_operation_is_validated_against_grammar_and_vocabulary():
         )
     with pytest.raises(ValueError, match="axis"):
         Operation(ResultKind.QUERY, 0, "missing", action="read").validate(shape, set())
+
+
+def test_relation_effect_uses_named_slots_in_any_order():
+    from slang_core.knowledge import attach_effect
+
+    structure = {
+        "slots": {
+            "object": {},
+            "subject": {
+                "effect": {
+                    "result_kind": "statement",
+                    "action": "assign",
+                    "attribute": "feature",
+                    "operand": "object",
+                }
+            },
+        }
+    }
+    shape = Shape(
+        "pair",
+        declared_slots=(
+            Slot("above", "point", name="object"),
+            Slot("below", "point", name="subject"),
+        ),
+    )
+    compiled = attach_effect(shape, structure, {"feature"})
+    assert compiled.slots[0].effect is None
+    assert compiled.slots[1].effect.operand == 0
+    assert compiled.slots[1].effect.target == 1
+    structure["slots"]["subject"]["effect"]["operand"] = "child.object"
+    with pytest.raises(ValueError, match="Unknown operand"):
+        attach_effect(shape, structure, {"feature"})

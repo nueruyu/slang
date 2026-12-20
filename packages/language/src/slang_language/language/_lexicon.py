@@ -3,11 +3,14 @@ from dataclasses import dataclass
 from math import isclose, isfinite
 from types import MappingProxyType
 
+from slang_core.relational import Shape
+
 
 @dataclass(frozen=True)
 class LexicalSense:
     concept_id: str
     prior: float
+    shape: Shape | None = None
 
     def __post_init__(self) -> None:
         if not isfinite(self.prior) or not 0.0 < self.prior <= 1.0:
@@ -20,7 +23,9 @@ class Lexicon:
         for word, senses in entries.items():
             if not word or word.split() != [word] or not senses:
                 raise ValueError(f"Invalid lexical entry: {word!r}")
-            if len({sense.concept_id for sense in senses}) != len(senses):
+            if len({(sense.concept_id, sense.shape) for sense in senses}) != len(
+                senses
+            ):
                 raise ValueError(f"Duplicate senses for {word}")
             if not isclose(sum(sense.prior for sense in senses), 1.0):
                 raise ValueError(f"Lexical priors for {word} must sum to one")

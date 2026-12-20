@@ -21,7 +21,7 @@ def _split_minimal_world(directory: Path) -> Path:
         first, *rest = entries.items()
         _write(directory / name / "first.json", dict([first]))
         _write(directory / name / "nested/rest.json", dict(rest))
-    for section in ("shapes", "bindings", "operations"):
+    for section in ("shapes", "structures"):
         _write(directory / f"{section}.json", knowledge.pop(section))
     _write(directory / "knowledge.json", knowledge)
     return source
@@ -163,9 +163,9 @@ def test_invalid_label_data(tmp_path, entry):
 @pytest.mark.parametrize("field", ["requires", "requires_source"])
 def test_retired_semantic_gates_are_rejected(tmp_path, field):
     _split_minimal_world(tmp_path)
-    path = tmp_path / "operations.json"
+    path = tmp_path / "structures.json"
     rules = json.loads(path.read_text())
-    next(iter(rules.values()))[field] = {"0": "object"}
+    rules["change"]["slots"]["subject"]["effect"][field] = {"0": "object"}
     _write(path, rules)
     with pytest.raises(ValueError, match="Unknown operation fields"):
         load_knowledge(tmp_path)

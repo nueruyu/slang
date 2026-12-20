@@ -5,7 +5,6 @@ from types import MappingProxyType
 from ._composition import Composition
 from ._concept import Concept
 from ._hierarchy import _HierarchyWeights, hierarchy_specificity
-from ._shape import Shape
 from ._vector import SemanticVector
 
 
@@ -27,9 +26,7 @@ class _Levels:
 
 
 class SemanticSpace:
-    def __init__(
-        self, concepts: Sequence[Concept], *, shapes: Sequence[Shape] = ()
-    ) -> None:
+    def __init__(self, concepts: Sequence[Concept]) -> None:
         by_id = {concept.id: concept for concept in concepts}
         if len(by_id) != len(concepts) or any(not key for key in by_id):
             raise ValueError("Concept identifiers must be nonempty and unique")
@@ -42,8 +39,6 @@ class SemanticSpace:
             if missing := refs - by_id.keys():
                 raise ValueError(f"Unknown concept references: {sorted(missing)}")
         self._validate_abstraction_graph()
-        registry = {shape.id: shape for shape in shapes}
-        self.shapes = MappingProxyType(registry)
         self._levels: dict[str, _Levels] = {}
         self._properties: dict[str, tuple[tuple[str, str], ...]] = {}
 

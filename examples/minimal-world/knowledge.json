@@ -191,61 +191,66 @@
     "ball": [
       {
         "concept": "ball",
-        "prior": 1
+        "shape": "noun"
       }
     ],
     "a": [
       {
         "concept": "a",
-        "prior": 1
+        "shape": "noun"
       }
     ],
     "b": [
       {
         "concept": "b",
-        "prior": 1
+        "shape": "noun"
       }
     ],
     "move": [
       {
         "concept": "move",
-        "prior": 1
+        "shape": "intransitive",
+        "structure": "change"
       }
     ],
     "from": [
       {
         "concept": "from",
-        "prior": 1
+        "shape": "preposition",
+        "structure": "source"
       }
     ],
     "to": [
       {
         "concept": "to",
-        "prior": 1
+        "shape": "preposition",
+        "structure": "goal"
       }
     ],
     "at": [
       {
         "concept": "at",
-        "prior": 1
+        "shape": "prepositional_predicate",
+        "structure": "position"
       }
     ],
     "where": [
       {
         "concept": "where",
-        "prior": 1
+        "shape": "interrogative",
+        "structure": "ask_position"
       }
     ],
     "unknown": [
       {
         "concept": "unknown",
-        "prior": 1
+        "shape": "response"
       }
     ],
     "box": [
       {
         "concept": "box",
-        "prior": 1
+        "shape": "noun"
       }
     ]
   },
@@ -257,144 +262,132 @@
     "relation": {},
     "interrogative": {
       "parent": "predicate",
-      "slots": [
-        {
-          "side": "either",
+      "result": "subject",
+      "slots": {
+        "subject": {
+          "relation": "either",
           "shape": "noun"
         }
-      ],
-      "result": 0
+      }
     },
     "response": {},
     "intransitive": {
       "parent": "verb",
       "result": "event",
-      "slots": [
-        {
-          "side": "before",
+      "slots": {
+        "subject": {
+          "relation": "before",
           "shape": "noun"
         },
-        {
-          "side": "after",
+        "path": {
+          "relation": "after",
           "shape": "phrase_group",
           "optional": true
         }
-      ]
+      }
     },
     "preposition": {
       "parent": "relation",
-      "slots": [
-        {
-          "side": "after",
+      "slots": {
+        "object": {
+          "relation": "after",
           "shape": "noun"
         }
-      ]
+      }
     },
     "prepositional_predicate": {
       "parent": "predicate",
-      "result": 0,
-      "slots": [
-        {
-          "side": "before",
+      "result": "subject",
+      "slots": {
+        "subject": {
+          "relation": "before",
           "shape": "noun"
         },
-        {
-          "side": "after",
+        "location": {
+          "relation": "after",
           "shape": "noun"
         }
-      ]
+      }
     },
     "phrase_group": {
-      "slots": [
-        {
-          "side": "after",
+      "slots": {
+        "first": {
+          "relation": "after",
           "shape": "preposition",
           "optional": true
         },
-        {
-          "side": "after",
+        "second": {
+          "relation": "after",
           "shape": "preposition",
           "optional": true
         }
-      ]
+      }
     },
     "predicate": {}
   },
-  "bindings": {
-    "ball": {
-      "shape": "noun"
-    },
-    "a": {
-      "shape": "noun"
-    },
-    "b": {
-      "shape": "noun"
-    },
-    "move": {
-      "shape": "intransitive",
-      "operation": "change"
-    },
-    "from": {
-      "shape": "preposition",
-      "operation": "source"
-    },
-    "to": {
-      "shape": "preposition",
-      "operation": "goal"
-    },
-    "at": {
-      "shape": "prepositional_predicate",
-      "operation": "position"
-    },
-    "where": {
-      "shape": "interrogative",
-      "operation": "ask_position"
-    },
-    "unknown": {
-      "shape": "response"
-    },
-    "box": {
-      "shape": "noun"
-    },
-    "route": {
-      "shape": "phrase_group",
-      "implicit": true
-    }
+  "implicit": {
+    "route": "phrase_group"
   },
-  "operations": {
+  "structures": {
     "change": {
-      "result_kind": "statement",
-      "result_by_mood": {"question": "verify"},
-      "action": "assign",
-      "target": 0,
-      "attribute": "location",
-      "operand": 1,
-      "role": "destination",
-      "clear_on_missing": true
+      "slots": {
+        "subject": {
+          "effect": {
+            "result_kind": "statement",
+            "action": "change",
+            "attribute": "location",
+            "operand": "path",
+            "role": "destination",
+            "compare_role": "origin"
+          }
+        },
+        "path": {}
+      }
     },
     "source": {
-      "result_kind": "role",
-      "operand": 0,
-      "role": "origin"
+      "slots": {
+        "object": {
+          "effect": {
+            "result_kind": "relation",
+            "role": "origin"
+          }
+        }
+      }
     },
     "goal": {
-      "result_kind": "role",
-      "operand": 0,
-      "role": "destination"
+      "slots": {
+        "object": {
+          "effect": {
+            "result_kind": "relation",
+            "role": "destination"
+          }
+        }
+      }
     },
     "position": {
-      "result_kind": "statement",
-      "result_by_mood": {"question": "verify"},
-      "action": "assign",
-      "target": 0,
-      "attribute": "location",
-      "operand": 1
+      "slots": {
+        "subject": {
+          "effect": {
+            "result_kind": "statement",
+            "action": "assign",
+            "attribute": "location",
+            "operand": "location"
+          }
+        },
+        "location": {}
+      }
     },
     "ask_position": {
-      "result_kind": "query",
-      "action": "read",
-      "target": 0,
-      "attribute": "location"
+      "slots": {
+        "subject": {
+          "effect": {
+            "result_kind": "query",
+            "action": "read",
+            "attribute": "location"
+          }
+        }
+      }
     }
-  }
+  },
+  "verify_statements": "question"
 }
