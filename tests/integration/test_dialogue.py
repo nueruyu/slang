@@ -98,7 +98,7 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     engine.interact("cup at bank")
     state = engine.memory.state(engine.knowledge)
     before = state.pending
-    assert len(before[0]) == len(engine.knowledge.lexicon.lookup("bank"))
+    assert len(before[0]) == 2
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
     assert state.pending == before

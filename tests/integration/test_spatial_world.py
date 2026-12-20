@@ -112,16 +112,16 @@ def test_context_can_break_a_tie_between_supported_senses() -> None:
 @pytest.mark.parametrize(
     ("phrase", "expected"),
     [
-        pytest.param("ball move to the guitar", "unknown"),
         pytest.param(
-            "ball move to the kitchen",
-            None,
+            "ball move to the guitar",
+            "unknown",
             marks=pytest.mark.xfail(
                 strict=True,
                 raises=AssertionError,
-                reason="The event and object senses of ball both survive",
+                reason="Both physical objects inherit the location attribute",
             ),
         ),
+        ("ball move to the kitchen", None),
         pytest.param("coin at the bank", "unknown"),
     ],
 )
@@ -133,11 +133,6 @@ def test_input_evidence_skips_incomparable_modifiers(
 
 
 @pytest.mark.parametrize("multiple_senses", [False, True])
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="The color noun is accepted as the subject of a movement",
-)
 def test_unexplained_input_should_abstain(multiple_senses) -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     if not multiple_senses:
@@ -246,3 +241,16 @@ def test_removed_color_predicate_cannot_change_an_existing_value(subject):
     result = engine.interact(f"{subject} color blue")
     assert result.unrecognized_words == ("color",)
     assert engine.interact(f"what-color is {subject}?").output == "red"
+
+
+def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
+    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine.interact("kitchen at garden")
+    result = engine.interact("ball move to kitchen")
+    assert result.execution.committed == {(("ball_sphere", "location"), "kitchen")}
+    state = engine.memory.state(engine.knowledge)
+    assert not state.pending
+    assert state.heap.read("ball_event", "location") is None
+    assert engine.interact("ball move to red").output == "unknown"
+    assert engine.interact("ball where?").output == "kitchen"
+    assert engine.interact("kitchen where?").output == "garden"

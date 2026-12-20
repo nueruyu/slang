@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
+from itertools import compress
 
 from slang.memory import (
     Attribute,
@@ -37,19 +38,24 @@ def execute(
     state: State, readings: tuple[Interpretation, ...], *, question: bool = False
 ) -> Execution:
     viable = [r for r in readings if r.viable]
-    supported = compatible_readings(
-        [tuple(c.affinity for c in r.comparisons) for r in viable]
-    )
-    viable = [r for r, keep in zip(viable, supported, strict=True) if keep]
     if not viable:
         return Execution(readings, unresolved=True)
-    if question or any(e.kind == "read" for r in readings for e in r.effects):
-        return Execution(readings, query=True, answer=_query(state, viable))
-
-    if not any(r.effects for r in viable):
-        return Execution(readings, unresolved=len({r.expression for r in viable}) > 1)
+    query = question or any(e.kind == "read" for r in readings for e in r.effects)
+    if query or not any(r.effects for r in viable):
+        supported = list(compress(viable, _supported(viable)))
+        if query:
+            return Execution(readings, query=True, answer=_query(state, supported))
+        return Execution(
+            readings, unresolved=len({r.expression for r in supported}) > 1
+        )
     with state.heap.temporary():
         return _update(state, readings, viable)
+
+
+def _supported(viable: list[Interpretation]) -> tuple[bool, ...]:
+    return compatible_readings(
+        [tuple(c.affinity for c in r.comparisons) for r in viable]
+    )
 
 
 def _query(state: State, readings: list[Interpretation]) -> Values:
@@ -83,7 +89,18 @@ def _update(
         plan = bind_writes(state.heap, r.effects, bare)
         if plan is None:
             return Execution(readings, unresolved=True)
-        plans.append((r, *plan))
+        effects, initial = plan
+        if all(
+            state.heap.has_attribute(e.target, e.attribute)
+            and (e.value is None or state.heap.has_attribute(e.value, e.attribute))
+            for e in effects
+            if e.kind == "assign"
+        ):
+            plans.append((r, effects, initial))
+    if not plans:
+        return Execution(readings, unresolved=True)
+    supported = _supported([r for r, _, _ in plans])
+    plans = list(compress(plans, supported))
     inputs = {e.key for _, effects, _ in plans for e in effects if e.kind != "assign"}
     inputs.update(e.key for _, _, initial in plans for e in initial)
     snapshots = state.snapshots(

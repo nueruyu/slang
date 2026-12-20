@@ -88,7 +88,10 @@ def test_consensus_is_committed_without_crossing_alternatives():
     assert state.heap.read(subject, "location") is None
     assert state.heap.read("cup", "color_value") is None
     assert state.heap.read("cup", "location") is None
-    assert len(state.pending[0]) == len(engine.knowledge.lexicon.lookup("bank"))
+    assert {dict(branch)[subject, "location"] for branch in state.pending[0]} == {
+        "bank_building",
+        "bank_riverside",
+    }
     assert engine.interact("cup where?").output == "unknown"
     engine.interact("cup at garden")
     assert not state.pending
@@ -179,6 +182,12 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
 
     directory = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", directory)
+    for filename, names in [("objects", ["cup"]), ("properties", ["red", "blue"])]:
+        path = directory / f"concepts/{filename}.json"
+        concepts = json.loads(path.read_text())
+        for name in names:
+            concepts[name].setdefault("attributes", {})["attribute"] = []
+        path.write_text(json.dumps(concepts))
     operations = directory / "operations.json"
     bindings = directory / "bindings.json"
     rules = json.loads(operations.read_text())

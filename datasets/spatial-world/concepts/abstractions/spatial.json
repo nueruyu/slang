@@ -11,7 +11,11 @@
       "entity",
       "spatial",
       "value"
-    ]
+    ],
+    "attributes": {
+      "location": [],
+      "home_relation": []
+    }
   },
   "spatial_change": {
     "description": "Change of location",

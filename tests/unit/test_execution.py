@@ -15,6 +15,10 @@ def state():
     vocabulary = {name: Concept(name, SemanticVector({})) for name in (*KEY, "exclude")}
     for name, value in [("initial", 0.6), ("delta", 0.2)]:
         vocabulary[name] = Concept(name, SemanticVector({"property": value}))
+    for name in ("item", "initial", "delta"):
+        vocabulary[name] = Concept(
+            name, vocabulary[name].vector, attributes={"exclude": frozenset()}
+        )
     state = State(ConceptHeap(vocabulary))
     state.publish([{KEY: "initial"}])
     return state
@@ -142,3 +146,54 @@ def test_a_query_requires_all_labels_on_one_subject(state):
     assert execute(state, (query,)).answer is None
     execute(state, (reading(Effect("assign", both, "exclude", "initial")),))
     assert execute(state, (query,)).answer == "initial"
+
+
+def test_reference_assignment_needs_the_same_axis_at_both_ends():
+    concepts = [
+        Concept("link"),
+        Concept("other"),
+        Concept("parent", attributes={"link": frozenset()}),
+        Concept("child", {"parent"}),
+        Concept("source", {"child"}),
+        Concept("destination", attributes={"link": {"child"}}),
+        Concept("unrelated", attributes={"other": frozenset()}),
+    ]
+    state = State(ConceptHeap({c.id: c for c in concepts}))
+    heap = state.heap
+    assert heap.read("source", "link") is None
+    assert heap.has_attribute("source", "link")
+    assert not heap.has_attribute("unrelated", "link")
+    assert not execute(
+        state, (reading(Effect("assign", "unrelated", "link")),)
+    ).committed
+    valid = reading(Effect("assign", "source", "link", "destination"))
+    for lhs, rhs in [("source", "unrelated"), ("unrelated", "destination")]:
+        invalid = reading(Effect("assign", lhs, "link", rhs))
+        assert execute(state, (invalid,)).unresolved
+        assert heap.read(lhs, "link") is None
+    result = execute(state, (valid, invalid))
+    assert not result.unresolved and not state.pending
+    assert heap.read("source", "link") == "destination"
+    assert heap.read("destination", "link") == "child"
+    assert not execute(
+        state, (reading(Effect("assign", "source", "link", "unrelated")),)
+    ).committed
+    assert heap.read("source", "link") == "destination"
+
+
+def test_dynamic_members_supply_an_axis_without_affecting_the_label():
+    from slang.semantic import Composition
+
+    concepts = [Concept(name) for name in ("item", "axis", "value", "peer")]
+    state = State(ConceptHeap({c.id: c for c in concepts}))
+    execute(state, (reading(Effect("include", "peer", "axis", "value")),))
+    compound = Composition({"item"}).modified("axis", "value")
+    result = execute(state, (reading(Effect("assign", compound, "axis", "peer")),))
+    assert not result.unresolved
+    subject = state.heap.lookup(compound)
+    assert state.heap.read(subject, "axis") == "peer"
+    assert not state.heap.has_attribute("item", "axis")
+    reference = Composition({"value"}).modified("axis", "item")
+    assign = reading(Effect("assign", "peer", "axis", reference))
+    assert execute(state, (assign,)).committed
+    assert not execute(state, (assign,)).unresolved

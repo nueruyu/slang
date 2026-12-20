@@ -58,6 +58,29 @@ class ConceptHeap:
         values = self._edges.get(subject, {}).get(attribute)
         return pack(values) if values else values
 
+    def has_attribute(self, subject: Address, attribute: Address) -> bool:
+        """An empty declaration still supplies an axis. Never follow its values."""
+        pending = [subject]
+        seen = set()
+        while pending:
+            source = pending.pop()
+            if source in seen:
+                continue
+            seen.add(source)
+            if attribute in self._edges.get(source, {}):
+                return True
+            if isinstance(source, str):
+                if attribute in self._static[source].attributes:
+                    return True
+            elif source in self._origins:
+                if any(
+                    p.axis == attribute and p.action == "include"
+                    for p in self._origins[source].changes
+                ):
+                    return True
+            pending.extend(self.labels(source))
+        return False
+
     def read(
         self,
         subject: Address,

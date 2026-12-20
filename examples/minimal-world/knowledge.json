@@ -43,14 +43,20 @@
       "description": "Physical object",
       "labels": [
         "entity"
-      ]
+      ],
+      "attributes": {
+        "location": []
+      }
     },
     "location": {
       "description": "Location",
       "labels": [
         "entity",
         "spatial"
-      ]
+      ],
+      "attributes": {
+        "location": []
+      }
     },
     "spatial_change": {
       "description": "Change of location",
