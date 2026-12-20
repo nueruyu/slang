@@ -6,7 +6,7 @@ import tracemalloc
 from statistics import median
 from time import perf_counter
 
-from slang_core.memory import ConceptHeap, State
+from slang_core.memory import ConceptHeap, Memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
@@ -67,7 +67,7 @@ def benchmark():
         def run_statement():
             engine = Engine(knowledge)
             result = engine.infer(statement)
-            return result, engine.memory.state(knowledge).pending
+            return result, engine.memory.branches
 
         (result, pending), metrics = _measure(run_statement)
         assert (
@@ -88,7 +88,7 @@ def benchmark():
     answer, report["realize_50000"] = _measure(lambda: lexicon.realize("49999"))
     assert answer == "term49999"
 
-    state = State(ConceptHeap(knowledge.concepts))
+    state = Memory(ConceptHeap(knowledge.concepts))
     keys = {(key, "color_value") for key in list(knowledge.concepts)[:12]}
     for key in keys:
         state.publish([{key: "white"}, {key: "red"}])

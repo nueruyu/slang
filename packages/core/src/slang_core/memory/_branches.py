@@ -1,67 +1,18 @@
 """Index immutable alternatives by attribute and keep publication order."""
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from math import exp
-from types import MappingProxyType
+from collections.abc import Mapping
 from typing import TypeAlias
 
-from slang_core.common import log_sum_exp
+from slang_core.possibility import Support
+from slang_core.possibility import group as _group
 
-from ._heap import Address, Attribute, ConceptHeap, Removals, Values, members
+from ._heap import Address, Attribute, ConceptHeap, Presence, Removals, Values, members
 
 Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 
 
-@dataclass(frozen=True)
-class Evidence:
-    affinities: tuple[float, ...]
-    confidence: float = 1.0
-    turn: int = 0
-    gains: frozenset[tuple[Address, float]] = frozenset()
-    log_prior: float = 0.0
-
-
-@dataclass(frozen=True)
-class Support:
-    """Relative mass and distinct evidence for paths sharing one patch."""
-
-    log_weight: float = 0.0
-    evidence: frozenset[Evidence] = frozenset()
-
-    @property
-    def weight(self) -> float:
-        return exp(self.log_weight)
-
-    def combine(self, other: "Support") -> "Support":
-        return Support(
-            self.log_weight + other.log_weight, self.evidence | other.evidence
-        )
-
-
 Alternatives: TypeAlias = Mapping[Patch, Support]
-
-
-def _group(options: Iterable[tuple[Patch, Support]]) -> Alternatives:
-    """Add exclusive paths, including paths made identical by projection."""
-    grouped = defaultdict(list)
-    for patch, support in options:
-        grouped[patch].append(support)
-    if not grouped:
-        return MappingProxyType({})
-    totals = {
-        p: log_sum_exp(s.log_weight for s in paths) for p, paths in grouped.items()
-    }
-    scale = log_sum_exp(totals.values())
-    return MappingProxyType(
-        {
-            p: Support(
-                totals[p] - scale, frozenset(e for s in paths for e in s.evidence)
-            )
-            for p, paths in grouped.items()
-        }
-    )
 
 
 def _keys(group: Alternatives) -> set[Attribute]:
@@ -72,7 +23,8 @@ def _refs(group: Alternatives):
     for patch in group:
         for key, value in patch:
             yield key[0]
-            yield key[1].axis if isinstance(key[1], Removals) else key[1]
+            if not isinstance(key[1], Presence):
+                yield key[1].axis if isinstance(key[1], Removals) else key[1]
             yield from members(value)
 
 
@@ -86,7 +38,7 @@ def _observed(group: Alternatives):
     }
 
 
-class _Pending:
+class _BranchIndex:
     def __init__(self):
         self._groups: dict[int, Alternatives] = {}
         self._next = 0

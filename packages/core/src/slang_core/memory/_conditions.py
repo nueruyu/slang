@@ -3,8 +3,8 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from ._branches import Alternatives
 from ._heap import Attribute, ConceptHeap, Expected, Values, members
-from ._pending import Alternatives
 
 Conditions = frozenset[tuple[Attribute, Expected]]
 

@@ -27,7 +27,7 @@ def test_measured_evidence_and_unanswered_mass_are_preserved(world, confidence):
     )
     assert engine.interact("computer-mouse home?").output == "unknown"
     assert weights(engine, "mouse home?") == {"office": 1}
-    assert not engine.memory.state(world).heap.has_facts("mouse_device")
+    assert not engine.memory.heap.has_facts("mouse_device")
 
 
 def test_prior_is_counted_once_for_a_shared_subject(world):
@@ -47,12 +47,12 @@ def test_prior_is_counted_once_for_a_shared_subject(world):
 def test_replay_is_idempotent_across_dialogue_engines(world):
     engine = Engine(world)
     engine.interact("mouse belongs in office", observation_id="first")
-    state = engine.memory.state(world)
-    before = state.pending
+    state = engine.memory
+    before = state.branches
     resumed = Engine(world, engine.memory)
     duplicate = resumed.interact("mouse belongs in office", observation_id="first")
     assert duplicate.execution.duplicate
-    assert state.pending is before
+    assert state.branches is before
     assert (
         not Engine(world)
         .interact("mouse belongs in office", observation_id="first")
@@ -73,7 +73,7 @@ def test_question_priors_distribute_mass_among_supported_answers(world):
         world, lexicon=Lexicon({**world.lexicon.entries, "mouse": senses})
     )
     engine = Engine(knowledge)
-    state = engine.memory.state(knowledge)
+    state = engine.memory
     state.publish(
         [
             {
@@ -92,14 +92,14 @@ def test_invalid_confidence_cannot_change_memory(world, confidence):
     engine = Engine(world)
     with pytest.raises(ValueError, match="confidence"):
         engine.interact("mouse belongs in office", confidence=confidence)
-    assert not engine.memory.state(world).pending
+    assert not engine.memory.branches
 
 
 def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
     from slang_core.memory import Support
 
     engine = Engine(world)
-    state = engine.memory.state(world)
+    state = engine.memory
     state.publish_branches(
         [
             (
@@ -136,7 +136,7 @@ def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
 def test_independent_contexts_in_separate_dialogues(world, place, favored):
     engine = Engine(world)
     engine.interact(f"mouse belongs in {place}")
-    (group,) = engine.memory.state(world).pending
+    (group,) = engine.memory.branches
     assert group[
         frozenset({((favored, "home_relation"), place)})
     ].weight == pytest.approx(exp(1) / (1 + exp(1)))
@@ -146,8 +146,8 @@ def test_opposing_evidence_balances_without_collapsing_subjects(world):
     engine = Engine(world)
     engine.interact("mouse belongs in office")
     engine.interact("mouse belongs in forest")
-    state = engine.memory.state(world)
-    office, forest = state.pending
+    state = engine.memory
+    office, forest = state.branches
     assert office[
         frozenset({(("mouse_device", "home_relation"), "office")})
     ].weight == pytest.approx(exp(1) / (1 + exp(1)))
@@ -201,7 +201,7 @@ def test_context_follows_addresses_across_aliases_and_attributes(world):
 
 def test_new_question_uses_context_without_reinforcing_it(world):
     engine = Engine(world)
-    state = engine.memory.state(world)
+    state = engine.memory
     state.publish(
         [
             {
@@ -243,7 +243,7 @@ def test_context_can_arrive_later_without_repeating_a_factor_in_joint_history(
     assert weights(engine, "computer-mouse where?") == pytest.approx(
         {"garden": expected, None: 1 - expected}
     )
-    state = engine.memory.state(world)
+    state = engine.memory
     histories = state.snapshots(
         {
             (t, a)
@@ -263,7 +263,7 @@ def test_overwriting_all_evidence_drops_its_context(world):
     engine = Engine(world)
     engine.interact("mouse belongs in office")
     engine.interact("mouse at garden")
-    state = engine.memory.state(world)
+    state = engine.memory
     state.publish(
         [{(s, "home_relation"): "forest" for s in ("mouse_device", "mouse_animal")}]
     )

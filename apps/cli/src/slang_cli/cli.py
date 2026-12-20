@@ -93,7 +93,7 @@ def main() -> None:
                         }
                         for patch, support in group.items()
                     ]
-                    for group in engine.memory.state(engine.knowledge).pending
+                    for group in engine.memory.branches
                 ]
             print(
                 json.dumps(trace, default=_trace_value, ensure_ascii=False, indent=2),

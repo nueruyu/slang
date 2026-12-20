@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 from slang_core.inference import Effect, Interpretation, execute
 from slang_core.inference.slots import Formation, Occurrence
-from slang_core.memory import ConceptHeap, State
+from slang_core.memory import ConceptHeap, Memory
 from slang_core.relational import Shape
 from slang_core.semantic import Concept, SemanticVector
 
@@ -19,7 +19,7 @@ def state():
         vocabulary[name] = Concept(
             name, vocabulary[name].vector, attributes={"exclude": frozenset()}
         )
-    state = State(ConceptHeap(vocabulary))
+    state = Memory(ConceptHeap(vocabulary))
     state.publish([{KEY: "initial"}])
     return state
 
@@ -48,14 +48,14 @@ def test_negating_a_different_value_preserves_known_value(state):
 def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
     other = ("item", "exclude")
     state.publish([{other: "delta"}, {}])
-    before = state.pending
+    before = state.branches
     modifier = Effect("assign", *other, "initial")
     query = reading(Effect("read", *KEY), modifier)
     for candidates in [(query,), (query, replace(query, effects=(modifier,)))]:
         result = execute(state, candidates)
         assert result.query and result.answer is None
         assert not result.committed
-        assert state.pending is before
+        assert state.branches is before
         assert state.heap.read(*other) is None
 
 
@@ -73,7 +73,7 @@ def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expe
     )
     result = execute(state, (reading(Effect(kind, *KEY, "delta")),))
     assert result.unresolved
-    (group,) = state.pending
+    (group,) = state.branches
     assert len(group) == 2
     for branch, support in group.items():
         values = dict(branch)
@@ -83,17 +83,25 @@ def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expe
         assert vector.coordinates.get("property", 0) == pytest.approx(expected[index])
 
 
-def test_missing_operand_abstains_without_applying_other_effects(state):
+def test_missing_operand_leaves_only_that_world_unchanged(state):
     state.publish([{KEY: "delta"}, {KEY: None}])
-    before = state.pending
     other = ("item", "exclude")
     result = execute(
         state,
         (reading(Effect("assign", *other, "delta"), Effect("add", *KEY, "initial")),),
     )
     assert result.unresolved and not result.committed
-    assert state.pending is before
-    assert state.heap.read(*other) is None
+    worlds = state.snapshots({KEY, other})
+    assert len(worlds) == 2
+    for world in worlds:
+        values = dict(world)
+        if values[KEY] is None:
+            assert values[other] is None
+        else:
+            assert values[other] == "delta"
+            assert state.heap.meaning(values[KEY]).coordinates[
+                "property"
+            ] == pytest.approx(0.8)
 
 
 def test_empty_result_is_not_an_answer_or_arithmetic_operand(state):
@@ -110,7 +118,7 @@ def test_empty_result_is_not_an_answer_or_arithmetic_operand(state):
 def test_equivalent_operations_share_the_same_derived_reference(state, kind):
     r = reading(Effect(kind, *KEY, "initial"))
     assert not execute(state, (r, r)).unresolved
-    assert not state.pending
+    assert not state.branches
 
 
 def test_distinct_questions_do_not_share_a_partial_answer(state):
@@ -127,13 +135,13 @@ def test_include_combines_each_alternative_with_its_own_input(state):
     state.publish([{KEY: "initial"}, {KEY: "delta"}])
     execute(state, (reading(Effect("include", *KEY, "initial")),))
     assert state.resolve({KEY}) is None
-    assert {dict(branch)[KEY] for branch in state.pending[0]} == {
+    assert {dict(branch)[KEY] for branch in state.branches[0]} == {
         "initial",
         frozenset({"initial", "delta"}),
     }
     execute(state, (reading(Effect("include", *KEY, "delta")),))
     assert state.resolve({KEY}) == {"initial", "delta"}
-    assert not state.pending
+    assert not state.branches
 
 
 def test_a_query_requires_all_labels_on_one_subject(state):
@@ -158,7 +166,7 @@ def test_reference_assignment_needs_the_same_axis_at_both_ends():
         Concept("destination", attributes={"link": {"child"}}),
         Concept("unrelated", attributes={"other": frozenset()}),
     ]
-    state = State(ConceptHeap({c.id: c for c in concepts}))
+    state = Memory(ConceptHeap({c.id: c for c in concepts}))
     heap = state.heap
     assert heap.read("source", "link") is None
     assert heap.has_attribute("source", "link")
@@ -172,7 +180,7 @@ def test_reference_assignment_needs_the_same_axis_at_both_ends():
         assert execute(state, (invalid,)).unresolved
         assert heap.read(lhs, "link") is None
     result = execute(state, (valid, invalid))
-    assert not result.unresolved and not state.pending
+    assert not result.unresolved and not state.branches
     assert heap.read("source", "link") == "destination"
     assert heap.read("destination", "link") == "child"
     assert not execute(
@@ -185,7 +193,7 @@ def test_dynamic_members_supply_an_axis_without_affecting_the_label():
     from slang_core.semantic import Composition
 
     concepts = [Concept(name) for name in ("item", "axis", "value", "peer")]
-    state = State(ConceptHeap({c.id: c for c in concepts}))
+    state = Memory(ConceptHeap({c.id: c for c in concepts}))
     execute(state, (reading(Effect("include", "peer", "axis", "value")),))
     compound = Composition({"item"}).modified("axis", "value")
     result = execute(state, (reading(Effect("assign", compound, "axis", "peer")),))
@@ -210,7 +218,7 @@ def test_clearing_an_inherited_value_does_not_reveal_it_again():
         Concept("peer"),
         Concept("item", {"parent"}),
     ]
-    state = State(ConceptHeap({c.id: c for c in concepts}))
+    state = Memory(ConceptHeap({c.id: c for c in concepts}))
     assert state.heap.read("item", "axis") == "peer"
     execute(state, (reading(Effect("assign", "item", "axis")),))
     assert state.heap.read("item", "axis") is None
@@ -230,7 +238,7 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
     )
     result = execute(state, (edits,))
     assert result.unresolved
-    (options,) = state.pending
+    (options,) = state.branches
     assert len(options) == 2
     assert {frozenset(dict(branch)) for branch in options} == {
         frozenset({(target, "property"), (target, "exclude")})
@@ -297,7 +305,7 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
     )
     assert all(
         t != "delta"
-        for group in state.pending
+        for group in state.branches
         for s in group.values()
         for e in s.evidence
         for t, _ in e.gains
@@ -312,7 +320,7 @@ def test_rejected_assignment_cannot_reinforce_a_subject(state):
         comparisons=(Comparison("item", "property", "exclude", 1.0),),
     )
     assert execute(state, (rejected,)).unresolved
-    assert state.turn == 0 and not state.pending
+    assert state.turn == 0 and not state.branches
 
 
 def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(state):
@@ -348,3 +356,33 @@ def test_calculation_conditions_match_the_derivation_of_the_current_value(
     )
     state.publish([{KEY: "delta"}])
     assert execute(state, (filtered,)).answer is None
+
+
+def test_invalid_arithmetic_cannot_cancel_valid_sibling(state):
+    from slang_core.inference import Observation, observe
+
+    state.publish([{KEY: None}])
+    observation = Observation(
+        (
+            Interpretation.of(Effect("add", *KEY, "initial")),
+            Interpretation.of(Effect("include", *KEY, "delta")),
+        ),
+        id="sample",
+    )
+    assert observe(state, observation).committed == {(KEY, "delta")}
+    assert observe(state, observation).duplicate
+
+
+@pytest.mark.parametrize("dependent", ["target", "value"])
+def test_assignment_checks_presence_in_each_world(state, dependent):
+    other = ("delta", "property")
+    ambiguous, constant = (KEY, other) if dependent == "target" else (other, KEY)
+    state.publish(
+        [
+            {ambiguous: "initial", constant: "initial"},
+            {ambiguous: "delta", constant: "initial"},
+        ]
+    )
+    result = execute(state, (Interpretation.of(Effect("assign", *KEY, "delta")),))
+    assert result.published
+    assert state.resolve({KEY}) == "delta"

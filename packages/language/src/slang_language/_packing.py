@@ -12,7 +12,7 @@ from slang_core.inference import (
     interpret_all,
 )
 from slang_core.inference.slots import Formation
-from slang_core.memory import State
+from slang_core.memory import Memory
 from slang_core.relational import ResultKind
 from slang_core.semantic import Composition, TurnProjections
 
@@ -133,7 +133,7 @@ def _readings(
 
 
 def execute_turn(
-    state: State,
+    state: Memory,
     knowledge: Knowledge,
     words: tuple[str, ...],
     *,

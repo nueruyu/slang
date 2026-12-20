@@ -1,23 +1,25 @@
+from slang_core.possibility import Evidence, Support
+
+from ._branches import Patch
 from ._heap import (
     Address,
     Attribute,
     Calculation,
     ConceptHeap,
     Expected,
+    Presence,
     Removals,
     Values,
     members,
     pack,
 )
 from ._memory import Memory
-from ._pending import Evidence, Patch, Support
-from ._state import State
 
 __all__ = [
-    "State",
     "Calculation",
     "Expected",
     "Removals",
+    "Presence",
     "Values",
     "members",
     "pack",
@@ -27,6 +29,5 @@ __all__ = [
     "Address",
     "Attribute",
     "ConceptHeap",
-
     "Memory",
 ]

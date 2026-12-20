@@ -16,7 +16,7 @@ def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     )
     assert not result.execution.committed
     assert not engine.interact("not red cup").execution.committed
-    assert engine.memory.state(engine.knowledge).heap.instances("cup") == ()
+    assert engine.memory.heap.instances("cup") == ()
 
 
 def test_unrelated_value_does_not_prove_a_negative_query(engine):
@@ -31,7 +31,7 @@ def test_removing_last_member_is_local_to_each_matching_target(engine):
     engine.interact("cup is red")
     engine.interact("red cup at kitchen")
     result = engine.interact("red cup is not red")
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     heap = state.heap
     (subject,) = heap.instances("cup")
     assert result.execution.unresolved
@@ -74,7 +74,7 @@ def test_both_partitions_of_a_predicate_chain_survive(engine):
 
 @pytest.mark.parametrize("word", ["red", "green", "blue"])
 def test_nominal_color_can_lose_its_only_value(engine, word):
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     noun = word
     assert heap.read(noun, "color_value") == word
     result = engine.interact(f"{word} is not {word}")
@@ -89,7 +89,7 @@ def test_color_nouns_do_not_resolve_a_symmetric_copula_by_word_order(engine):
     result = engine.interact("red is blue")
     assert result.execution.unresolved
     assert not result.execution.committed
-    assert len(engine.memory.state(engine.knowledge).pending[0]) == 2
+    assert len(engine.memory.branches[0]) == 2
 
 
 @pytest.mark.parametrize("depth", [2, 4])
@@ -108,7 +108,7 @@ def test_repeated_involution_restores_replacement_and_its_checks(engine, depth):
 
 def test_removed_local_member_cannot_supply_an_axis_from_its_construction(engine):
     engine.interact("red cup at garden")
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     (subject,) = heap.instances("cup")
     assert heap.has_attribute(subject, "color_value")
     engine.interact("red cup is not red")
@@ -144,7 +144,7 @@ def test_removal_filter_keeps_branch_specific_targets(engine):
 def test_replacement_resets_removal_history_for_that_attribute(engine):
     from slang_core.memory import Removals
 
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     engine.interact("cup at kitchen")
     engine.interact("cup is not at garden")
     assert heap.read("cup", Removals("location")) == "garden"

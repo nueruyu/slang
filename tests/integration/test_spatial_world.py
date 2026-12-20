@@ -106,7 +106,7 @@ def test_context_distinguishes_senses_without_discarding_either() -> None:
     for place in ("harbor", "wetland"):
         result = engine.interact(f"crane belongs in {place}")
         assert result.execution.unresolved and not result.execution.committed
-    harbor, wetland = engine.memory.state(engine.knowledge).pending
+    harbor, wetland = engine.memory.branches
     assert len(harbor) == len(wetland) == 2
     assert all(e.affinities[0] > 0 for group in harbor.values() for e in group.evidence)
     assert {e.affinities for group in wetland.values() for e in group.evidence} == {
@@ -176,8 +176,8 @@ def test_nearby_senses_remain_independent() -> None:
     knowledge = replace(knowledge, lexicon=Lexicon(entries))
     engine = Engine(knowledge)
     engine.interact("coin at bank")
-    state = engine.memory.state(knowledge)
-    assert len(state.pending[0]) == 2
+    state = engine.memory
+    assert len(state.branches[0]) == 2
     assert state.heap.read("coin", "location") is None
 
 
@@ -261,8 +261,8 @@ def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
     engine.interact("kitchen at garden")
     result = engine.interact("ball move to kitchen")
     assert result.execution.committed == {(("ball_sphere", "location"), "kitchen")}
-    state = engine.memory.state(engine.knowledge)
-    assert not state.pending
+    state = engine.memory
+    assert not state.branches
     assert state.heap.read("ball_event", "location") is None
     assert engine.interact("ball move to red").output == "unknown"
     assert engine.interact("ball where?").output == "kitchen"

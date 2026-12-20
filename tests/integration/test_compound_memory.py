@@ -10,7 +10,7 @@ def engine():
 
 def test_expression_alone_does_not_write_or_retain_a_subject(engine):
     engine.interact("cup is blue")
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     result = engine.interact("red cup")
     assert not result.execution.committed
     assert result.execution.readings[0].expression == Composition(
@@ -23,7 +23,7 @@ def test_expression_alone_does_not_write_or_retain_a_subject(engine):
 
 def test_identity_survives_changes_to_the_defining_attribute(engine):
     engine.interact("red cup at kitchen")
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     (subject,) = heap.instances("cup")
     engine.interact("red cup is blue")
     assert heap.origin(subject).properties == {("color_value", "red")}
@@ -49,11 +49,11 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     assert result.output == "unknown"
     assert {c.value for c in result.execution.candidates} == {"garden", "kitchen"}
     assert engine.interact("cup at school").termination == "abstained"
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     red, blue = state.heap.instances("cup")
     assert state.heap.read(red, "location") == "kitchen"
     assert state.heap.read(blue, "location") == "garden"
-    (alternatives,) = state.pending
+    (alternatives,) = state.branches
     assert set(alternatives) == {
         frozenset({((target, "location"), "school")}) for target in ("cup", red, blue)
     }
@@ -64,7 +64,7 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
 
 def test_evaluating_a_question_cannot_allocate_a_missing_compound(engine):
     engine.interact("red cup at kitchen")
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     before = heap.instances("cup")
     assert engine.interact("blue cup where?").output == "unknown"
     assert engine.interact("blue cup at garden?").output == "unknown"
@@ -83,7 +83,7 @@ def test_existing_bare_facts_and_a_compound_do_not_authorize_guessing(engine):
     engine.interact("red cup at garden")
     assert engine.interact("red cup where?").output == "garden"
     assert engine.interact("cup at school").termination == "abstained"
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     (red,) = state.heap.instances("cup")
     assert state.heap.read("cup", "location") == "kitchen"
     assert state.heap.read(red, "location") == "garden"
@@ -109,7 +109,7 @@ def test_modifier_order_and_selective_negation(engine):
     engine.interact("blue red cup is not red")
     assert engine.interact("cup what-color?").output == "blue"
     assert engine.interact("blue red cup where?").output == "kitchen"
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     (subject,) = heap.instances("cup")
     assert heap.read(subject, "color_value") == "blue"
     assert not heap.has_facts("cup")
@@ -134,7 +134,7 @@ def test_inheritance_precedes_negation_without_changing_the_source(engine):
     engine.interact("cup is blue")
     engine.interact("not red cup at kitchen")
     assert engine.interact("not red cup what-color?").output == "blue"
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     assert heap.read("cup", "color_value") == {"red", "blue"}
 
 
@@ -145,9 +145,9 @@ def test_one_compound_and_its_label_are_distinct_write_candidates(engine, prior_
     engine.interact("red cup at kitchen")
     result = engine.interact("cup is blue")
     assert result.execution.unresolved and not result.execution.committed
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     (red,) = state.heap.instances("cup")
-    (options,) = state.pending
+    (options,) = state.branches
     both = frozenset({"red", "blue"})
     assert set(options) == {
         frozenset({(("cup", "color_value"), both if prior_color else "blue")}),
@@ -160,7 +160,7 @@ def test_exact_origin_does_not_hide_a_match_or_inherit_a_sibling_edit(engine):
     engine.interact("cup is red")
     engine.interact("cup at garden")
     engine.interact("red cup at kitchen")
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     (subject,) = state.heap.instances("cup")
     assert state.heap.local(subject, "color_value") == "red"
     assert {
@@ -189,7 +189,7 @@ def test_qualified_write_keeps_the_same_existing_references_as_the_read(engine):
     engine.interact("cup is red")
     engine.interact("cup at garden")
     engine.interact("red cup at kitchen")
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     (subject,) = state.heap.instances("cup")
     assert {
         c.value for c in engine.interact("red cup where?").execution.candidates
@@ -208,7 +208,7 @@ def test_qualified_write_resolves_membership_inside_each_history(engine):
     engine.interact("blue cup at kitchen")
     engine.interact("cup is red")
     engine.interact("red cup at office")
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     red, blue = state.heap.instances("cup")
     keys = {(s, a) for s in ("cup", red, blue) for a in ("location", "color_value")}
     histories = state.snapshots(keys)
@@ -227,3 +227,19 @@ def test_qualified_write_resolves_membership_inside_each_history(engine):
     assert sum(
         s.weight for p, s in histories.items() if dict(p)[blue, "location"] == "office"
     ) == pytest.approx(1 / 6)
+
+
+def test_reference_never_materializes_a_sibling_worlds_subject(engine):
+    engine.infer("light cup at garden")
+    engine.infer("cup at school")
+    memory = engine.memory
+    instances = memory.heap.instances("cup")
+    assert len(instances) == 2
+    keys = {(s, "location") for s in (*instances, "cup")}
+    worlds = memory.snapshots(keys)
+    # The bare reference and one existing construction are eligible per path.
+    assert len(worlds) == 4
+    for patch, weight in worlds.items():
+        local = dict(patch)
+        assert sum(local[i, "location"] is not None for i in instances) == 1
+        assert weight.weight == pytest.approx(0.25)

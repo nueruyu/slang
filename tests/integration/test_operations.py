@@ -28,7 +28,7 @@ def test_read_only_composition_preserves_both_scopes(engine):
     subject = Composition(frozenset({"cup"})).modified("color_value", "red")
     assert viable.effects == (Effect("assign", subject, "location", "kitchen"),)
     assert any(r.conflicts for r in readings)
-    assert engine.memory.state(engine.knowledge).heap.read("cup", "location") is None
+    assert engine.memory.heap.read("cup", "location") is None
 
 
 @pytest.mark.parametrize("phrase", ["from garden to kitchen", "to kitchen from garden"])
@@ -70,7 +70,7 @@ def test_removing_the_last_member_leaves_no_value():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     engine.interact("cup is red")
     engine.interact("cup is not red")
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     assert heap.read("cup", "color_value") is None
     assert engine.interact("cup what-color?").output == "unknown"
     engine.interact("cup is blue")
@@ -80,20 +80,20 @@ def test_removing_the_last_member_leaves_no_value():
 def test_consensus_is_committed_without_crossing_alternatives():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     result = engine.interact("red cup at bank")
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     assert result.execution.unresolved
     (subject,) = state.heap.instances("cup")
     assert state.heap.read(subject, "color_value") == "red"
     assert state.heap.read(subject, "location") is None
     assert state.heap.read("cup", "color_value") is None
     assert state.heap.read("cup", "location") is None
-    assert {dict(branch)[subject, "location"] for branch in state.pending[0]} == {
+    assert {dict(branch)[subject, "location"] for branch in state.branches[0]} == {
         "bank_building",
         "bank_riverside",
     }
     assert engine.interact("cup where?").output == "unknown"
     engine.interact("red cup at garden")
-    assert not state.pending
+    assert not state.branches
     assert engine.interact("cup where?").output == "garden"
 
 
@@ -129,7 +129,7 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     engine.interact("cup is red")
     engine.interact("dog is red")
     engine.interact("cup is blue")
-    heap = engine.memory.state(knowledge).heap
+    heap = engine.memory.heap
     assert heap.meaning(heap.read("cup", "color_value")).coordinates == {
         "color_value": 0.8
     }
@@ -141,11 +141,11 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
 def test_relation_comparison_works_in_either_order(first):
     engine = Engine(load_knowledge("datasets/spatial-world"))
     second = "cave" if first == "stadium" else "stadium"
-    state = engine.memory.state(engine.knowledge)
+    state = engine.memory
     for place in (first, second):
         result = engine.interact(f"bat belongs in {place}")
         assert result.execution.unresolved and not result.execution.committed
-        options = state.pending[-1]
+        options = state.branches[-1]
         assert len(options) == 2
         for subject, typical in [("bat_animal", "cave"), ("bat_equipment", "stadium")]:
             patch = frozenset({((subject, "home_relation"), place)})
@@ -166,7 +166,7 @@ def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dial
     for _ in range(3):
         engine.interact("cup at bank")
         assert engine.interact("cup where?").output == "unknown"
-    assert len(engine.memory.state(knowledge).pending) == 1
+    assert len(engine.memory.branches) == 1
 
 
 def test_operator_does_not_contribute_its_own_meaning(engine):
@@ -203,7 +203,7 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
         engine = Engine(load_knowledge(directory))
         engine.interact("cup is red")
         engine.interact("cup is blue")
-        heap = engine.memory.state(engine.knowledge).heap
+        heap = engine.memory.heap
         assert heap.read("cup", "attribute") == expected
         assert heap.read("cup", "color_value") is None
 
@@ -278,7 +278,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     result = engine.interact("cup is prism")
     (statement,) = result.execution.readings
     assert len(statement.effects) == len(expected)
-    heap = engine.memory.state(engine.knowledge).heap
+    heap = engine.memory.heap
     assert heap.read("cup", "color_value") == {"white", "red", "blue"}
     assert heap.read("cup", "weight") == "light_weight"
     assert heap.read("cup", "brightness") == "light_brightness"

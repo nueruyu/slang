@@ -8,24 +8,18 @@ from math import isfinite, log
 
 from slang_core.common import log_sum_exp
 from slang_core.memory import (
-    Attribute,
-    Calculation,
-    Evidence,
+    Memory,
     Patch,
     Removals,
-    State,
-    Support,
     Values,
-    members,
-    pack,
 )
-from slang_core.relational import ACTIONS, ResultKind
+from slang_core.relational import ResultKind
 from slang_core.scoring import log_score
-from slang_core.semantic import combine_values
 
 from ._answers import AnswerCandidate, answer_candidates
 from ._operations import Effect, Interpretation
-from ._references import bind_writes, requests_for, subject_choices
+from ._references import requests_for
+from ._updates import updates
 
 
 @dataclass(frozen=True)
@@ -46,20 +40,39 @@ class Execution:
         return self._readings() if callable(self._readings) else self._readings
 
 
+@dataclass(frozen=True)
+class Observation:
+    """One observation can have many mutually exclusive interpretations."""
+
+    interpretations: tuple[Interpretation, ...]
+    confidence: float = 1.0
+    id: str | None = None
+
+    def __post_init__(self):
+        if not isfinite(self.confidence) or not 0 <= self.confidence <= 1:
+            raise ValueError("Observation confidence must be in [0, 1]")
+        if self.id is not None and (not isinstance(self.id, str) or not self.id):
+            raise ValueError("Expected a nonempty observation ID")
+
+
 def execute(
-    state: State,
+    state: Memory,
     readings: tuple[Interpretation, ...],
     *,
     verify: frozenset[str] = frozenset(),
     confidence: float = 1.0,
     observation_id: str | None = None,
 ) -> Execution:
-    if not isfinite(confidence) or not 0 <= confidence <= 1:
-        raise ValueError("Observation confidence must be in [0, 1]")
-    if observation_id is not None and (
-        not isinstance(observation_id, str) or not observation_id
-    ):
-        raise ValueError("Expected a nonempty observation ID")
+    observation = Observation(readings, confidence, observation_id)
+    return observe(state, observation, verify=verify)
+
+
+def observe(
+    state: Memory, observation: Observation, *, verify: frozenset[str] = frozenset()
+) -> Execution:
+    readings = observation.interpretations
+    confidence = observation.confidence
+    observation_id = observation.id
     viable = [r for r in readings if r.viable]
     if not viable:
         return Execution(readings, unresolved=True)
@@ -69,6 +82,7 @@ def execute(
         kind = reading.result_kind
         if (
             kind is ResultKind.STATEMENT
+            and reading.formation is not None
             and reading.formation.source.concept.id in verify
         ):
             kind = ResultKind.VERIFY
@@ -97,7 +111,7 @@ def execute(
     return result
 
 
-def _verify(state: State, effects: tuple[Effect, ...]) -> float:
+def _verify(state: Memory, effects: tuple[Effect, ...]) -> float:
     """Mass of histories witnessing every requested predicate, without writing."""
     groups = []
     keys = set()
@@ -121,7 +135,7 @@ def _verify(state: State, effects: tuple[Effect, ...]) -> float:
 
 
 def _query(
-    state: State,
+    state: Memory,
     all_readings: tuple[Interpretation, ...],
     readings: list[Interpretation],
     confidence: float,
@@ -131,9 +145,9 @@ def _query(
     for reading in readings:
         reads = tuple(dict.fromkeys(e for e in reading.effects if e.kind == "read"))
         conditions = tuple(e for e in reading.effects if e.kind != "read")
-        weight = log_score(
-            reading.formation.log_prior, reading.comparisons, confidence
-        ) - log(len(reads))
+        weight = log_score(reading.log_prior, reading.comparisons, confidence) - log(
+            len(reads)
+        )
         multiple |= len(reads) > 1
         for read in reads:
             options = list(requests_for(state.heap, read, conditions))
@@ -168,146 +182,13 @@ def _query(
     )
 
 
-@dataclass(frozen=True)
-class _Plan:
-    support: Support
-    effects: tuple[Effect, ...]
-    initial: tuple[Effect, ...]
-
-
-def _plans(
-    state: State, viable: list[Interpretation], confidence: float, choices, local
-) -> list[_Plan]:
-    paths = defaultdict(list)
-    # Bindings without comparisons describe the target only. Repeating a
-    # neutral binding creates no new likelihood factor to track or replay.
-    observation = state.turn + 1 if any(r.comparisons for r in viable) else 0
-    for r in viable:
-        bindings = list(bind_writes(state.heap, r.effects, choices, local))
-        if not bindings:
-            continue
-        base = r.formation.log_prior - log(len(bindings))
-        weight = log_score(base, r.comparisons, confidence)
-        affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
-        for effects, initial in bindings:
-            targets = {
-                e.target: bound.target
-                for e, bound in zip(r.effects, effects, strict=True)
-            }
-            gains = defaultdict(list)
-            for comparison in r.comparisons:
-                if comparison.left in targets:
-                    gains[targets[comparison.left]].append(comparison)
-            evidence = Evidence(
-                affinities,
-                confidence,
-                observation,
-                frozenset(
-                    (t, log_score(0.0, tuple(gains[t]), confidence))
-                    for t in targets.values()
-                ),
-            )
-            paths[effects, initial, evidence].append((base, weight))
-    plans = []
-    for (effects, initial, evidence), scores in paths.items():
-        base = log_sum_exp(b for b, _ in scores)
-        support = Support(
-            log_sum_exp(w for _, w in scores),
-            frozenset({replace(evidence, log_prior=base)}),
-        )
-        plans.append(_Plan(support, effects, initial))
-    return plans
-
-
-def _update(
-    state: State,
-    readings: tuple[Interpretation, ...],
-    viable: list[Interpretation],
-    confidence: float,
-) -> Execution:
-    choices = subject_choices(state.heap, viable)
-    filters = {
-        key
-        for refs in choices.values()
-        for _, conditions in refs
-        for key, _ in conditions
-    }
-    dependencies = state.pending_inputs(filters) | state.inherited_inputs(filters)
-
-    # Plan each distinct binding context only once, before evaluating writes.
-    def context(patch):
-        return frozenset((key, value) for key, value in patch if key in dependencies)
-
-    contexts = {context(p) for p in state.snapshots(dependencies)}
-    by_context = {
-        c: _plans(state, viable, confidence, choices, dict(c)) for c in contexts
-    }
-    plans = [plan for group in by_context.values() for plan in group]
-    inputs = {
-        e.key for plan in plans for e in plan.effects if not ACTIONS[e.kind].replacement
-    }
-    initial_keys = {e.key for plan in plans for e in plan.initial}
-    inputs.update(initial_keys | dependencies)
-    tracked = {
-        (e.target, Removals(e.attribute))
-        for plan in plans
-        for e in (*plan.effects, *plan.initial)
-        if ACTIONS[e.kind].member is not None
-    }
-    inputs.update(state.pending_inputs(tracked))
-    snapshots = state.snapshots(
-        inputs | state.inherited_inputs(inputs), correlated=True
-    )
-    derived = {}
-    branches = []
-    subjects = set()
-    edits = set()
-    for before, prior in snapshots.items():
-        local = dict(before)
-        inherited = {key: state.heap.read(*key, local) for key in inputs}
-        for key in initial_keys:
-            inherited[key] = state.heap.initial_values(*key, local)
-        start = len(branches)
-        for plan in by_context[context(before)]:
-            effects = plan.effects
-            setup = _evaluate(state, inherited, plan.initial, derived, initialize=True)
-            if setup is None:
-                return Execution(readings, unresolved=True)
-            current = local | setup
-            if not all(
-                state.heap.has_attribute(e.target, e.attribute, current)
-                and (
-                    e.value is None
-                    or state.heap.has_attribute(e.value, e.attribute, current)
-                )
-                for e in effects
-                if ACTIONS[e.kind].replacement
-            ):
-                continue
-            writes = _evaluate(state, inherited | setup, effects, derived)
-            if writes is None:
-                return Execution(readings, unresolved=True)
-            subjects.update(e.target for e in effects)
-            patch = setup | writes
-            # Drop empty bindings unless clearing would reveal an inherited member.
-            for key, value in patch.items():
-                if (
-                    value == frozenset()
-                    and state.heap.read(*key, local | {key: None}) is None
-                ):
-                    patch[key] = None
-            edits.add(frozenset(patch.items()))
-            # Only pending inputs need to be published again as a correlated group.
-            if len(snapshots) > 1:
-                patch = dict(before) | patch
-            branches.append((frozenset(patch.items()), prior.combine(plan.support)))
-        if len(branches) == start:
-            return Execution(readings, unresolved=True)
-    if not any(edits):
+def _update(state, readings, viable, confidence):
+    result = updates(state, viable, confidence)
+    if result is None:
+        return Execution(readings, unresolved=True)
+    branches, subjects = result
+    if not branches:
         return Execution(readings)
-    # Identical edits need no history rewrite. Keep unrelated support intact.
-    if len(edits) == 1:
-        branches = [(edits.pop(), Support())]
     changes = state.publish_branches(branches, subjects=subjects)
     state.turn += 1
     return Execution(
@@ -316,61 +197,3 @@ def _update(
         unresolved=len({p for p, _ in branches}) > 1,
         published=True,
     )
-
-
-def _evaluate(
-    state: State,
-    before: dict[Attribute, Values],
-    effects: tuple[Effect, ...],
-    derived: dict,
-    *,
-    initialize: bool = False,
-) -> dict[Attribute, Values] | None:
-    patch: dict[Attribute, Values] = {}
-    heap = state.heap
-    for effect in effects:
-        key = effect.key
-        history = effect.target, Removals(effect.attribute)
-        previous = members(
-            patch.get(history, before.get(history, heap.local(*history)))
-        )
-        action = ACTIONS[effect.kind]
-        if action.replacement:
-            if previous:
-                patch[history] = None
-            patch[key] = effect.value if effect.value is not None else frozenset()
-            continue
-        current = before[key]
-        if action.edits_member:
-            if effect.value is None:
-                return None
-            values = members(patch.get(key, current))
-            updated = (
-                values | {effect.value}
-                if effect.kind == "include"
-                else values - {effect.value}
-            )
-            removed = (
-                previous | {effect.value}
-                if effect.kind == "remove"
-                else previous - {effect.value}
-            )
-            if removed != previous:
-                patch[history] = pack(removed)
-            if updated != values or initialize:
-                # Empty is a computed local result. None would expose the
-                # inherited value again when the last member is removed.
-                patch[key] = pack(updated) if updated else frozenset()
-            continue
-        if current is None or isinstance(current, frozenset) or effect.value is None:
-            return None
-        operation = (effect.kind, current, effect.value)
-        if operation not in derived:
-            value = combine_values(
-                heap.meaning(current), heap.meaning(effect.value), effect.kind
-            )
-            derived[operation] = heap.allocate(
-                value, calculation=Calculation(effect.kind, effect.value)
-            )
-        patch[key] = derived[operation]
-    return patch

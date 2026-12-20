@@ -2,11 +2,11 @@
 
 from collections import defaultdict
 
-from slang_core.memory import Address, State, Support
+from slang_core.memory import Address, Memory, Support
 from slang_core.scoring import context_gain
 
 
-def reference_evidence(state: State, relevant: set[Address]):
+def reference_evidence(state: Memory, relevant: set[Address]):
     """Keep competing bindings of each observation together.
 
     Joint histories already contain the likelihood of each included turn.
