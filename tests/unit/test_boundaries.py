@@ -9,10 +9,10 @@ def test_space_dependencies() -> None:
     allowed = {
         "common": set(),
         "semantic": {"common"},
-
+        "relational": set(),
         "scoring": {"common", "semantic"},
         "memory": {"semantic", "common"},
-        "inference": {"common", "memory", "semantic", "scoring"},
+        "inference": {"common", "memory", "semantic", "scoring", "relational"},
     }
     for package, dependencies in allowed.items():
         for path in (root / package).glob("*.py"):

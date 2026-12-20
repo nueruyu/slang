@@ -54,7 +54,7 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     text = "light " * 5 + suffix
     full = engine.interpret(text)
     state = State(ConceptHeap(k.concepts))
-    reference = execute(state, full, question=is_question(text))
+    reference = execute(state, k.apply_mood(full, is_question(text)))
     actual = engine.infer(text).execution
     assert callable(actual._readings)
     if suffix == "cup":

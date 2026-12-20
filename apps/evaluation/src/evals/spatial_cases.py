@@ -66,9 +66,7 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
 
     return replace(
         base,
-        space=SemanticSpace(
-            tuple(concepts.values()), shapes=tuple(base.space.shapes.values())
-        ),
+        space=SemanticSpace(tuple(concepts.values())),
         lexicon=Lexicon(entries),
         bindings=bindings,
     )

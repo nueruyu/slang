@@ -10,16 +10,21 @@ from ._vector import SemanticVector
 
 
 @dataclass(frozen=True)
-class Property:
-    axis: str
-    value: str
-    action: str = "include"
+class Effect:
+    kind: str
+    target: str | int | Composition | None
+    attribute: str
+    value: str | int | Composition | None = None
+
+    @property
+    def key(self):
+        return self.target, self.attribute
 
 
 @dataclass(frozen=True)
 class Composition:
     labels: frozenset[str]
-    changes: frozenset[Property] = frozenset()
+    changes: frozenset[Effect] = frozenset()
 
     def __post_init__(self):
         if isinstance(self.labels, str):
@@ -30,17 +35,17 @@ class Composition:
     @property
     def properties(self) -> frozenset[tuple[str, str]]:
         return frozenset(
-            (p.axis, p.value) for p in self.changes if p.action == "include"
+            (p.attribute, p.value) for p in self.changes if p.kind == "include"
         )
 
     def modified(self, axis: str, value: str, action: str = "include") -> "Composition":
         # Independent member updates commute. For the same member, the
         # outer expression observes the result of the inner expression.
-        change = Property(axis, value, action)
+        change = Effect(action, None, axis, value)
         if change in self.changes:
             return self
         remaining = frozenset(
-            p for p in self.changes if (p.axis, p.value) != (axis, value)
+            p for p in self.changes if (p.attribute, p.value) != (axis, value)
         )
         return Composition(self.labels, remaining | {change})
 

@@ -1,22 +1,23 @@
-"""Read-only, contiguous composition of lexical and unspoken concepts."""
+"""Compositions of observed and inferred concepts."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Hashable, Iterator
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from math import fsum, log
 
-from slang_core.semantic import Binding, Concept, Shape, Slot
+from slang_core.relational import Shape
+from slang_core.semantic import Concept
 
 __all__ = ["Formation", "Occurrence"]
 
 
 @dataclass(frozen=True)
 class Occurrence:
-    position: int | None
+    key: Hashable | None
     concept: Concept = field(hash=False)
-    binding: Binding = Binding()
+    shape: Shape = Shape("default")
     prior: float = 1.0
 
 
@@ -26,16 +27,10 @@ class Formation:
     arguments: tuple[Formation | None, ...]
     output: Shape = field(hash=False)
 
-    # Different contiguous partitions can bind exactly the same arguments.
-    # Preserve their span splits without duplicating an executable tree.
-    partitions: frozenset[tuple[int, int, int]] = field(
-        default_factory=frozenset, compare=False, repr=False
-    )
-    packed_log_prior: float | None = field(default=None, compare=False, repr=False)
     _hash: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        key = (self.source.concept.id, self.source.position, self.arguments)
+        key = (self.source.concept.id, self.source.key, self.arguments)
         object.__setattr__(self, "_hash", hash(key))
 
     def __hash__(self) -> int:
@@ -43,29 +38,22 @@ class Formation:
 
     @cached_property
     def log_prior(self) -> float:
-        """Each observed token contributes once, even with a shared subject."""
-        seen = set()
+        return fsum(self._prior_terms(set()))
 
-        def terms(node):
-            position = node.source.position
-            if position is not None:
-                if position in seen:
-                    return
-                seen.add(position)
-            if node.packed_log_prior is not None:
-                yield node.packed_log_prior
+    def _prior_terms(self, seen):
+        key = self.source.key
+        if key is not None:
+            if key in seen:
                 return
-            if position is not None:
-                yield log(node.source.prior)
-            for child in node.arguments:
-                if child is not None:
-                    yield from terms(child)
-
-        return fsum(terms(self))
+            seen.add(key)
+            yield log(self.source.prior)
+        for child in self.arguments:
+            if child is not None:
+                yield from child._prior_terms(seen)
 
     @property
     def shape(self) -> Shape:
-        return self.source.binding.shape
+        return self.source.shape
 
     @property
     def complete(self) -> bool:
@@ -96,43 +84,6 @@ class Formation:
         if isinstance(target, int) and (child := self.arguments[target]):
             return child.exposed
         return self.output
-
-    def openings(self, side: str) -> Iterator[tuple[int, Slot]]:
-        for index, slot in enumerate(self.shape.slots):
-            if self.arguments[index] is not None:
-                continue
-            if slot.side in (side, "either"):
-                yield index, slot
-                if slot.side == side and (
-                    not slot.optional or self.shape.slots.count(slot) > 1
-                ):
-                    break
-
-    def shared_openings(self, side: str) -> Iterator[tuple[tuple[int, ...], Slot]]:
-        """Expose an unfilled predicate through a chain sharing an open target."""
-        target = self.shape.result
-        if not isinstance(target, int) or self.arguments[target] is not None:
-            return
-        for index, slot in self.openings(side):
-            if slot.share_target:
-                yield (index,), slot
-        for i, arg in enumerate(self.arguments):
-            slot = self.shape.slots[i]
-            if arg and slot.share_target and slot.side in (side, "either"):
-                for path, opening in arg.shared_openings(side):
-                    yield (i, *path), opening
-
-    def bind_path(self, path: tuple[int, ...], child: Formation) -> Formation | None:
-        index = path[0]
-        if len(path) == 1:
-            return self.bind(index, child)
-        inner = self.arguments[index].bind_path(path[1:], child)
-        if inner is None or not inner.exposed.accepts(self.shape.slots[index].shape):
-            return None
-        return replace(
-            self,
-            arguments=self.arguments[:index] + (inner,) + self.arguments[index + 1 :],
-        )
 
     def bind(self, index: int, child: Formation) -> Formation | None:
         if self.arguments[index] is not None:

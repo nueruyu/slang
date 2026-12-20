@@ -33,7 +33,7 @@ def test_shared_target_and_unmodified_noun(world):
         (item,) = Engine(world).compose(f"cup is {color}")
         assert item.head.concept is world.concepts["cup"]
         assert item.arguments[1].arguments[0] is item.arguments[0]
-    assert world.bindings["cup"].shape.slot_count == 0
+    assert world.bindings["cup"].slot_count == 0
     assert _complete(world, "fish belongs in pond") == {
         ("belong", ("fish",), ("in", ("fish",), ("pond",)))
     }
@@ -48,7 +48,7 @@ def test_unspoken_route_preserves_roles_in_either_order(world, phrase):
         ("move", ("the", ("red", ("cup",))), route)
     }
     assert _complete(world, f"dog moves cup {phrase}") == {
-        ("move_object", ("dog",), ("cup",), route)
+        ("move", ("dog",), ("cup",), route)
     }
 
 
@@ -70,9 +70,11 @@ def test_missing_or_incompatible_arguments_do_not_complete(world, text):
 def test_incremental_extension_preserves_alternatives_and_snapshots(world):
     chart = SlotChart(world)
     chart.add("cup")
-    assert {(x.source.concept.id, x.complete) for x in chart.add("move")} == {
-        ("move", True),
-        ("move_object", False),
+    assert {
+        (x.source.concept.id, x.shape.id, x.complete) for x in chart.add("move")
+    } == {
+        ("move", "intransitive", True),
+        ("move", "transitive", False),
     }
     chart.add("from")
     (prefix,) = chart.add("garden")
@@ -86,12 +88,12 @@ def test_incremental_extension_preserves_alternatives_and_snapshots(world):
 
 def test_lexical_senses_share_shapes_independently_of_meaning(world):
     senses = {s.concept_id for s in world.lexicon.lookup("key")}
-    assert {world.bindings[k].shape.slot_count for k in senses} == {0, 1}
-    adjective = world.bindings["red"].shape
-    assert adjective is world.bindings["blue"].shape
-    assert adjective is world.bindings["key_importance"].shape
+    assert {world.bindings[k].slot_count for k in senses} == {0, 1}
+    adjective = world.bindings["red"]
+    assert adjective is world.bindings["blue"]
+    assert adjective is world.bindings["key_importance"]
     assert adjective.parent.id == "modifier"
-    assert adjective.declared_slots is None
+    assert adjective.slots[0].effect is adjective.operations[0]
     assert adjective.slot_count == 1
 
 
@@ -112,7 +114,7 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
                     slot = parent.shape.slots[index]
                     if (
                         not slot.share_target
-                        or slot.side not in (side, "either")
+                        or slot.relation not in (side, "either")
                         or parent.arguments[parent.shape.result]
                     ):
                         break
@@ -179,7 +181,7 @@ def test_redirect_cannot_select_the_outer_subject(world):
 
     bindings = dict(world.bindings)
     link = bindings["belong"]
-    bindings["belong"] = replace(link, operation=replace(link.operation, predicate=0))
+    bindings["belong"] = link.with_effect(replace(link.operations[0], predicate=0))
     with pytest.raises(ValueError, match="predicate slot"):
         replace(world, bindings=bindings)
 
@@ -187,3 +189,15 @@ def test_redirect_cannot_select_the_outer_subject(world):
 def test_repeated_equal_roles_are_still_duplicate_bindings(world):
     readings = Engine(world).interpret("cup move to garden to garden")
     assert readings and all("destination" in r.conflicts for r in readings)
+
+
+def test_grammar_variants_divide_only_their_own_concept_mass(world):
+    from collections import Counter
+
+    mass = Counter()
+    for sense in world.lexicon.lookup("orange"):
+        mass[sense.concept_id] += sense.prior
+    assert mass == {"orange_fruit": 0.5, "orange_color": 0.5}
+    forms = Engine(world).compose("red")
+    assert {form.shape.id for form in forms} == {"adjective", "noun"}
+    assert all(form.source.concept is world.concepts["red"] for form in forms)

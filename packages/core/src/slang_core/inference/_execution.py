@@ -19,8 +19,9 @@ from slang_core.memory import (
     members,
     pack,
 )
+from slang_core.relational import ACTIONS, ResultKind
 from slang_core.scoring import log_score
-from slang_core.semantic import ACTIONS, ResultKind, combine_values
+from slang_core.semantic import combine_values
 
 from ._answers import AnswerCandidate, answer_candidates
 from ._operations import Effect, Interpretation
@@ -49,7 +50,6 @@ def execute(
     state: State,
     readings: tuple[Interpretation, ...],
     *,
-    question: bool = False,
     confidence: float = 1.0,
     observation_id: str | None = None,
 ) -> Execution:
@@ -62,10 +62,10 @@ def execute(
     viable = [r for r in readings if r.viable]
     if not viable:
         return Execution(readings, unresolved=True)
-    mood = "question" if question else "plain"
+
     groups = defaultdict(list)
     for reading in viable:
-        groups[reading.result_for(mood)].append(reading)
+        groups[reading.result_kind].append(reading)
     queries = groups[ResultKind.QUERY]
     checks = groups[ResultKind.VERIFY]
     statements = groups[ResultKind.STATEMENT]
@@ -338,16 +338,7 @@ def _evaluate(
             if effect.value is None:
                 return None
             values = members(patch.get(key, current))
-            updated = (
-                values | {effect.value}
-                if effect.kind == "include"
-                else values - {effect.value}
-            )
-            removed = (
-                previous | {effect.value}
-                if effect.kind == "remove"
-                else previous - {effect.value}
-            )
+            updated, removed = action.edit(values, previous, effect.value)
             if removed != previous:
                 patch[history] = pack(removed)
             if updated != values or initialize:

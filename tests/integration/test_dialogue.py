@@ -52,7 +52,13 @@ def test_role_cannot_escape_its_operand_slot(engine):
 
     bindings = dict(engine.knowledge.bindings)
     move = bindings["move"]
-    bindings["move"] = replace(move, operation=replace(move.operation, operand=0))
+    bindings["move"] = replace(
+        move,
+        declared_slots=(
+            replace(move.slots[0], effect=replace(move.operations[1], operand=0)),
+            replace(move.slots[1], effect=None),
+        ),
+    )
     changed = Engine(replace(engine.knowledge, bindings=bindings))
     (reading,) = changed.interpret("cup move to kitchen")
     assert reading.conflicts == {"destination"}
@@ -106,14 +112,13 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
 def test_incomplete_predicates_do_not_execute(engine):
     from dataclasses import replace
 
-    from slang_core.semantic import ResultKind
+    from slang_core.relational import ResultKind
 
     bindings = dict(engine.knowledge.bindings)
     red = bindings["red"]
-    bindings["red"] = replace(
-        red,
-        operation=replace(
-            red.operation,
+    bindings["red"] = red.with_effect(
+        replace(
+            red.operations[0],
             result_kind=ResultKind.STATEMENT,
             action="assign",
             attribute="color_value",
@@ -138,7 +143,11 @@ def test_missing_value_must_be_declared_to_clear_a_binding(engine, text):
     bindings = dict(engine.knowledge.bindings)
     movement = bindings["move"]
     bindings["move"] = replace(
-        movement, operation=replace(movement.operation, clear_on_missing=False)
+        movement,
+        declared_slots=(
+            replace(movement.slots[0], effect=movement.operations[1]),
+            replace(movement.slots[1], effect=None),
+        ),
     )
     strict = Engine(replace(engine.knowledge, bindings=bindings))
     strict.interact("dog at garden")
@@ -182,21 +191,9 @@ def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(en
 def test_mood_mapping_is_selected_by_the_bound_operation(engine):
     from dataclasses import replace
 
-    from slang_core.semantic import ResultKind
-
-    bindings = dict(engine.knowledge.bindings)
-    at = bindings["at"]
-    bindings["at"] = replace(
-        at,
-        operation=replace(
-            at.operation,
-            result_by_mood=(
-                ("question", ResultKind.STATEMENT),
-                ("plain", ResultKind.VERIFY),
-            ),
-        ),
-    )
-    custom = Engine(replace(engine.knowledge, bindings=bindings))
+    modes = dict(engine.knowledge.verification_modes)
+    modes["at"] = False
+    custom = Engine(replace(engine.knowledge, verification_modes=modes))
     assert custom.interact("cup at garden?").execution.published
     assert custom.interact("cup at kitchen").execution.verification == (0.0,)
     assert custom.interact("cup is red?").execution.verification == (0.0,)

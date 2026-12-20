@@ -1,5 +1,5 @@
 import pytest
-from slang_core.semantic import Property
+from slang_core.semantic import Effect
 from slang_language import Engine, load_knowledge
 
 
@@ -11,7 +11,7 @@ def engine():
 def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     result = engine.interact("not red")
     assert any(
-        r.expression == {Property("color_value", "red", "remove")}
+        r.expression == {Effect("remove", None, "color_value", "red")}
         for r in result.execution.readings
     )
     assert not result.execution.committed
@@ -52,7 +52,7 @@ def test_nested_predicates_are_evaluated_from_inside_out(engine, depth):
     text = "not " * depth + "red"
     expected = "remove" if depth % 2 else "include"
     assert any(
-        r.expression == {Property("color_value", "red", expected)}
+        r.expression == {Effect(expected, None, "color_value", "red")}
         for r in engine.interpret(text)
     )
     result = engine.interact("cup is " + text)
@@ -75,11 +75,11 @@ def test_both_partitions_of_a_predicate_chain_survive(engine):
 @pytest.mark.parametrize("word", ["red", "green", "blue"])
 def test_nominal_color_can_lose_its_only_value(engine, word):
     heap = engine.memory.state(engine.knowledge).heap
-    noun = word + "_noun"
+    noun = word
     assert heap.read(noun, "color_value") == word
     result = engine.interact(f"{word} is not {word}")
     assert result.termination == "end"
-    assert not heap.labels(noun)
+    assert heap.labels(noun) == {"color_value"}
     assert heap.read(noun, "color_value") is None
     assert engine.knowledge.concepts[noun].attributes["color_value"] == {word}
     assert engine.interact(f"{word} what-color?").output == "unknown"

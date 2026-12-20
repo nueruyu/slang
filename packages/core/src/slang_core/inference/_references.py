@@ -13,7 +13,8 @@ from slang_core.memory import (
     Removals,
     Values,
 )
-from slang_core.semantic import ACTIONS, Composition
+from slang_core.relational import ACTIONS
+from slang_core.semantic import Composition
 
 from ._operations import Effect, Interpretation
 
@@ -49,7 +50,9 @@ def _references(heap: ConceptHeap, term: _Term):
         )
         yield (
             subject,
-            frozenset(_condition(subject, p.axis, p.action, p.value) for p in required),
+            frozenset(
+                _condition(subject, p.attribute, p.kind, p.value) for p in required
+            ),
         )
 
 
@@ -118,9 +121,7 @@ def _bind(
     def materialize(term: Address | Composition) -> Address:
         address = heap.materialize(term)
         if isinstance(term, Composition) and heap.is_temporary(address):
-            initial.update(
-                Effect(p.action, address, p.axis, p.value) for p in term.changes
-            )
+            initial.update(replace(p, target=address) for p in term.changes)
         return address
 
     for effect in effects:

@@ -1,0 +1,160 @@
+{
+  "change": {
+    "slots": {
+      "subject": {
+        "effect": {
+          "result_kind": "statement",
+          "action": "clear",
+          "attribute": "location"
+        }
+      },
+      "path": {
+        "effect": {
+          "result_kind": "statement",
+          "action": "assign",
+          "attribute": "location",
+          "role": "destination",
+          "compare_role": "origin",
+          "target": "subject"
+        }
+      }
+    }
+  },
+  "source": {
+    "slots": {
+      "object": {
+        "effect": {
+          "result_kind": "relation",
+          "role": "origin"
+        }
+      }
+    }
+  },
+  "goal": {
+    "slots": {
+      "object": {
+        "effect": {
+          "result_kind": "relation",
+          "role": "destination"
+        }
+      }
+    }
+  },
+  "position": {
+    "slots": {
+      "subject": {
+        "effect": {
+          "result_kind": "statement",
+          "action": "assign",
+          "attribute": "location",
+          "operand": "location"
+        }
+      },
+      "location": {}
+    }
+  },
+  "ask_position": {
+    "slots": {
+      "subject": {
+        "effect": {
+          "result_kind": "query",
+          "action": "read",
+          "attribute": "location"
+        }
+      }
+    }
+  },
+  "transfer": {
+    "slots": {
+      "actor": {},
+      "subject": {
+        "effect": {
+          "result_kind": "statement",
+          "action": "clear",
+          "attribute": "location"
+        }
+      },
+      "path": {
+        "effect": {
+          "result_kind": "statement",
+          "action": "assign",
+          "attribute": "location",
+          "role": "destination",
+          "compare_role": "origin",
+          "target": "subject"
+        }
+      }
+    }
+  },
+  "typical": {
+    "slots": {
+      "subject": {},
+      "predicate": {
+        "effect": {
+          "result_kind": "statement",
+          "attribute": "home_relation",
+          "compare_on": "typical_context",
+          "transform": true
+        }
+      }
+    }
+  },
+  "ask_typical": {
+    "slots": {
+      "subject": {
+        "effect": {
+          "result_kind": "query",
+          "action": "read",
+          "attribute": "home_relation"
+        }
+      }
+    }
+  },
+  "ask_color": {
+    "slots": {
+      "subject": {
+        "effect": {
+          "result_kind": "query",
+          "action": "read",
+          "attribute": "color_value"
+        }
+      }
+    }
+  },
+  "exclude": {
+    "slots": {
+      "predicate": {
+        "effect": {
+          "result_kind": "expression",
+          "transforms": {
+            "include": "remove",
+            "remove": "include"
+          },
+          "transform": true
+        }
+      },
+      "target": {}
+    }
+  },
+  "apply_predicate": {
+    "slots": {
+      "subject": {},
+      "predicate": {
+        "effect": {
+          "result_kind": "statement",
+          "transform": true
+        }
+      }
+    }
+  },
+  "modify": {
+    "slots": {
+      "target": {
+        "effect": {
+          "result_kind": "expression",
+          "action": "include"
+        }
+      }
+    }
+  }
+}

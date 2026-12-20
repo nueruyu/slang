@@ -1,33 +1,13 @@
 """Compile each complete interpretation independently, without writing memory."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from slang_core.memory import Address
+from slang_core.relational import ACTIONS, Operation, ResultKind, compose_action
 from slang_core.scoring import Comparison
-from slang_core.semantic import (
-    ACTIONS,
-    Composition,
-    Operation,
-    Property,
-    ResultKind,
-    SemanticSpace,
-    TurnProjections,
-    compose_action,
-)
+from slang_core.semantic import Composition, Effect, SemanticSpace, TurnProjections
 
 from .slots import Formation
-
-
-@dataclass(frozen=True)
-class Effect:
-    kind: str
-    target: Address | Composition
-    attribute: str
-    value: Address | Composition | None = None
-
-    @property
-    def key(self) -> tuple[Address | Composition, str]:
-        return self.target, self.attribute
 
 
 @dataclass(frozen=True)
@@ -36,15 +16,17 @@ class Interpretation:
     effects: tuple[Effect, ...]
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
-    expression: Composition | frozenset[Property] | None = None
+    expression: Composition | frozenset[Effect] | None = None
 
-    def result_for(self, mood: str) -> ResultKind:
+    verifying: bool = field(default=False, kw_only=True)
+
+    @property
+    def result_kind(self) -> ResultKind:
+        if self.verifying:
+            return ResultKind.VERIFY
         if any(e.kind == "read" for e in self.effects):
             return ResultKind.QUERY
-        if not self.effects:
-            return ResultKind.EXPRESSION
-        operation = self.formation.source.binding.operation
-        return operation.result_for(mood) if operation else ResultKind.STATEMENT
+        return ResultKind.STATEMENT if self.effects else ResultKind.EXPRESSION
 
     @property
     def viable(self) -> bool:
@@ -81,9 +63,8 @@ class _Predicate:
 
 
 def _modifier(
-    node: Formation, space: SemanticSpace, target: Address | Composition
+    node: Formation, space: SemanticSpace, target: Address | Composition, op: Operation
 ) -> _Predicate:
-    op = node.source.binding.operation
     return _Predicate(
         tuple(
             Effect(op.action, target, axis, value)
@@ -93,23 +74,26 @@ def _modifier(
 
 
 def _open_predicate(node: Formation, space: SemanticSpace) -> _Predicate:
-    op = node.source.binding.operation
-    if op is None or op.result_kind is not ResultKind.EXPRESSION:
+    op = next(
+        (op for op in node.shape.operations if op.result_kind is ResultKind.EXPRESSION),
+        None,
+    )
+    if op is None:
         return _Predicate(())
     slot = node.shape.result
     if not isinstance(slot, int) or node.arguments[slot] is not None:
         return _Predicate(())
     if op.predicate is None:
-        return _modifier(node, space, Composition(frozenset()))
+        return _modifier(node, space, Composition(frozenset()), op)
     child = node.arguments[op.predicate]
     return _open_predicate(child, space).apply(op) if child else _Predicate(())
 
 
-def _properties(node: Formation, space: SemanticSpace) -> frozenset[Property]:
+def _properties(node: Formation, space: SemanticSpace) -> frozenset[Effect]:
     edges = _open_predicate(node, space).effects
     if any(e.kind not in ACTIONS or not ACTIONS[e.kind].edits_member for e in edges):
         return frozenset()
-    return frozenset(Property(e.attribute, e.value, e.kind) for e in edges)
+    return frozenset(replace(e, target=None) for e in edges)
 
 
 def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
@@ -186,11 +170,11 @@ class _Compiler:
             return {}
         children = node.arguments
         roles: dict[str, str | Composition] = {}
-        op = node.source.binding.operation
+        operations = node.shape.operations
         bindings = [
             self.visit(
                 child,
-                predicate=bool(op and op.predicate == index),
+                predicate=any(op.predicate == index for op in operations),
             )
             if child
             else {}
@@ -204,7 +188,10 @@ class _Compiler:
             else Composition(frozenset({node.head.concept.id}))
         )
         if forwarded in self.statements or (
-            op and op.result_kind in {ResultKind.STATEMENT, ResultKind.QUERY}
+            any(
+                op.result_kind in {ResultKind.STATEMENT, ResultKind.QUERY}
+                for op in operations
+            )
         ):
             self.statements.add(node)
         for bound in bindings:
@@ -212,14 +199,27 @@ class _Compiler:
                 if key in roles:
                     self.conflicts.add(key)
                 roles[key] = value
-        if op is None:
-            return roles
-        if op.result_kind is ResultKind.ROLE:
-            operand = children[op.operand]
-            if operand:
-                roles[op.role] = self.reference(operand)
-            return roles
+        for op in operations:
+            if op.result_kind is ResultKind.ROLE:
+                if operand := children[op.operand]:
+                    if op.role in roles:
+                        self.conflicts.add(op.role)
+                    roles[op.role] = self.reference(operand)
+        for slot in node.shape.slots:
+            op = slot.effect
+            if op and op.result_kind is not ResultKind.ROLE:
+                self._emit(
+                    node, op, slot.optional, roles, bindings, forwarded, predicate
+                )
+        return (
+            roles
+            if not operations
+            or any(op.result_kind is ResultKind.ROLE for op in operations)
+            else {}
+        )
 
+    def _emit(self, node, op, optional, roles, bindings, forwarded, predicate):
+        children = node.arguments
         if op.predicate is not None:
             operand = self.effects.pop(children[op.predicate], _Predicate(()))
             group = operand.apply(op)
@@ -229,34 +229,45 @@ class _Compiler:
         elif op.result_kind is ResultKind.EXPRESSION:
             target = children[op.target]
             if target is None:
-                return roles
-            group = _modifier(node, self.space, self.reference(target))
+                return
+            group = _modifier(node, self.space, self.reference(target), op)
         else:
             target = children[op.target]
             if target is None:
-                return roles
+                return
             value = None
-            if op.result_kind is not ResultKind.QUERY:
+            if op.result_kind is not ResultKind.QUERY and op.action != "clear":
                 if op.role is not None:
                     scope = roles if op.operand is None else bindings[op.operand]
                     value = scope.get(op.role)
                     if op.role in roles and value is None:
                         self.conflicts.add(op.role)
+                        return
                 elif op.operand is None:
                     value = node.source.concept.id
                 elif operand := children[op.operand]:
                     value = self.reference(operand)
-                if value is None and not op.clear_on_missing:
+                if value is None:
+                    if optional:
+                        return
                     self.conflicts.add(node.source.concept.id)
-                    return {}
+                    return
             group = _Predicate(
-                (Effect(op.action, self.reference(target), op.attribute, value),)
+                (
+                    Effect(
+                        op.action,
+                        self.reference(target),
+                        op.attribute,
+                        value,
+                    ),
+                )
             )
 
         edges = group.effects
 
         if not edges or any(
-            edge.value is None and edge.kind not in {"read", "assign"} for edge in edges
+            edge.value is None and edge.kind not in {"read", "assign", "clear"}
+            for edge in edges
         ):
             self.conflicts.add(node.source.concept.id)
         elif op.result_kind is ResultKind.EXPRESSION and not predicate:
@@ -273,8 +284,13 @@ class _Compiler:
                         edge.attribute, edge.value, edge.kind
                     )
         else:
-            self.effects[node] = group
-        return {}
+            previous = self.effects.get(node)
+            self.effects[node] = (
+                group
+                if previous is None
+                else _Predicate((*previous.effects, *group.effects))
+            )
+        return
 
     def _compare(self, edge: Effect, axis: str) -> None:
         if isinstance(edge.target, (str, Composition)) and isinstance(
@@ -291,6 +307,14 @@ def _compatible_effects(
     effects: tuple[Effect, ...], conflicts: set[str]
 ) -> tuple[Effect, ...]:
     """Simultaneous writes must agree regardless of traversal order."""
+    # A reset removes previous knowledge. A simultaneous replacement
+    # supplies the new value independently of slot traversal order.
+    filled = {e.key for e in effects if e.kind == "assign"}
+    effects = tuple(
+        replace(e, kind="assign") if e.kind == "clear" else e
+        for e in effects
+        if e.kind != "clear" or e.key not in filled
+    )
     writes = {}
     for effect in effects:
         if effect.kind == "read":
