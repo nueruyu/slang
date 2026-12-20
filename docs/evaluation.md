@@ -102,3 +102,28 @@ environment. Medians cover five calls. Peak Python allocations are measured
 in a separate call. The ambiguous input includes repeated lexical choices.
 The report checks the full reading count after timing the normal turn.
 Timing is diagnostic and is never used as an accuracy threshold.
+
+## Reference experiment
+
+```sh
+uv run python -m evals.references
+uv run python -m evals.references --split development --report reports/dev-references.json
+uv run python -m evals.references --split challenge --report reports/challenge-references.json
+```
+
+Replay the same cases twice. The second run assigns open resolution to
+unmarked uses of one shape (`--shape noun` by default), including operands.
+Explicit policies are preserved. This is an ablation, not a change to the
+primary dataset. Only turns with `answer_concept` contribute to this report.
+
+- `exact_id` retains the original vocabulary-ID check.
+- `agreed_address_with_label` requires a single resolved answer with the
+  expected vocabulary ID or one dynamic address with that sole direct label.
+- `label_consensus` also accepts agreement on the label across different
+  candidate addresses. This diagnostic cannot authorize a rendered answer.
+- `label_unique_first` counts unique leaders after summing candidate mass
+  by label. Unknowns, sets and unlabelled answers compete as unmatched mass.
+
+The renderer can name a resolved address with a single lexicalized label.
+The core still returns the original address. These measurements do not
+establish the identity of the subject or change the generation benchmark.

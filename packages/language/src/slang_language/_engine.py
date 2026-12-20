@@ -46,6 +46,16 @@ class Engine:
     def interpret(self, text: str) -> tuple[Interpretation, ...]:
         return interpret_all(self.compose(text), self.knowledge.space)
 
+    def answer_label(self, value) -> str | None:
+        """A single directly named concept, independent of its session address."""
+        if isinstance(value, str):
+            return value
+        if isinstance(value, int):
+            labels = self.memory.heap.labels(value)
+            if len(labels) == 1:
+                return next(iter(labels))
+        return None
+
     def render(self, result: TurnResult, *, fallback: str | None = None) -> str | None:
         """Realize the chosen concepts or supply presentation text for abstention."""
         if result.termination != "end":
@@ -82,7 +92,7 @@ class Engine:
         )
         output = ()
         if result.query:
-            values = members(result.answer)
+            values = {self.answer_label(v) for v in members(result.answer)}
             output = (
                 tuple(sorted(values))
                 if values and values <= self.knowledge.lexicon.concept_ids
