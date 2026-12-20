@@ -1,5 +1,6 @@
 import pytest
 from slang_core.semantic import (
+    AdaptiveComparison,
     Concept,
     SemanticSpace,
     SemanticVector,
@@ -34,8 +35,12 @@ def test_branch_kernel_matches_matrix_with_shared_ancestors(size):
         b = Concept(
             "b", SemanticVector({"root": 1, **{c.id: 0.4 for c in features[::2]}})
         )
-        space = SemanticSpace([root, *features, a, b])
+        space = SemanticSpace([root, *features, a, b], comparison=AdaptiveComparison())
+        simple = SemanticSpace([root, *features, a, b])
         expected = compare_vectors([a.vector], [b.vector], space.weights)[0].item()
+        assert branch_affinity(simple, "a", "b", "root") == pytest.approx(
+            expected, abs=1e-14
+        )
         assert branch_affinity(space, "b", "a", "root") == expected
         assert branch_affinity(space, "a", "b", "root") == expected
 

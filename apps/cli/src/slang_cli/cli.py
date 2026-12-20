@@ -65,6 +65,7 @@ def main() -> None:
                         "comparisons": [asdict(c) for c in r.comparisons],
                         "conflicts": sorted(r.conflicts),
                         "expression": r.expression,
+                        "expectations": [asdict(e) for e in r.expectations],
                         "effects": [asdict(e) for e in r.effects],
                     }
                     for r in result.execution.readings
@@ -83,7 +84,7 @@ def main() -> None:
                     }
                     for c in result.execution.candidates
                 ]
-                trace["pending"] = [
+                trace["branches"] = [
                     [
                         {
                             "patch": list(patch),

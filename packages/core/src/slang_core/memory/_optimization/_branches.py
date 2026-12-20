@@ -1,18 +1,11 @@
 """Index immutable alternatives by attribute and keep publication order."""
 
 from collections import Counter, defaultdict
-from collections.abc import Mapping
-from typing import TypeAlias
 
-from slang_core.possibility import Support
 from slang_core.possibility import group as _group
 
-from ._heap import Address, Attribute, ConceptHeap, Presence, Removals, Values, members
-
-Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
-
-
-Alternatives: TypeAlias = Mapping[Patch, Support]
+from .._heap import Address, Attribute, ConceptHeap, Presence, Removals, members
+from .._storage import Alternatives
 
 
 def _keys(group: Alternatives) -> set[Attribute]:
@@ -38,7 +31,7 @@ def _observed(group: Alternatives):
     }
 
 
-class _BranchIndex:
+class BranchIndex:
     def __init__(self):
         self._groups: dict[int, Alternatives] = {}
         self._next = 0

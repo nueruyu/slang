@@ -1,8 +1,8 @@
 # slang
 
-An experimental CPU language engine with editable concepts, grammatical
-shapes and semantic operations. Complete readings produce independent
-changes to a dialogue graph. Queries resolve attribute references.
+An experimental CPU inference engine with editable concepts, relational
+shapes and branch-local memory. The language package maps text to possible
+interpretations and renders answers.
 
 Requires Python 3.11+ and uv.
 
@@ -54,7 +54,7 @@ for sense in lexicon.lookup("cat"):
   separately from the single-token lexicon.
 - `examples.json` preserves source examples by synset for future pattern learning.
   This stage produces vocabulary fragments only. Dialogue needs additional
-  shapes, operations and bindings. Existing experiments keep their own data.
+  shapes and slot effects. Existing experiments keep their own data.
 
 The generated files adapt Princeton WordNet and Open English WordNet.
 See `source.json` for the revision and counts, and the accompanying

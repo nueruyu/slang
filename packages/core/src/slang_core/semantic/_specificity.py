@@ -1,14 +1,12 @@
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 
-from ._comparison_cache import _ComparisonCache
-from ._comparisons import _Matrix, compare_vectors
-from ._fit import SemanticFit
+from ._fit import SemanticFit, comparison_specificity
 from ._hierarchy import redundant_axes
 from ._space import SemanticSpace
 from ._vector import SemanticVector
 
 
-class Specificity:
+class SpecificityModel:
     """Compare properties near the specificity attainable by both observations."""
 
     def __init__(
@@ -18,18 +16,11 @@ class Specificity:
         levels: int,
     ) -> None:
         self.weights = space.weights
-        # Identity is local to lexical comparisons. Never project it or add a graph edge.
-        lexical = {
-            key: (SemanticVector({**vectors[0].coordinates, key: 1.0}),)
-            if key in self.weights and vectors else vectors[:1]
-            for key, vectors in projections.items()
-        }
-        self._lexical = _ComparisonCache(lexical, self.weights)
-        self._comparisons = _ComparisonCache({
-            key: lexical[key] + vectors[1:levels + 1] for key, vectors in projections.items()
-        }, self.weights)
+        self.comparison = space.comparison
         self._properties = {
-            key: tuple((v.sparse().coordinates, self._peak(v)) for v in vectors[:levels + 1])
+            key: tuple(
+                (v.sparse().coordinates, self._peak(v)) for v in vectors[: levels + 1]
+            )
             for key, vectors in projections.items()
         }
         # Identity participates in comparison without a cycle in the stored graph.
@@ -56,10 +47,20 @@ class Specificity:
             a, x = first[i]
             b, y = second[j]
             comparable = not a.keys().isdisjoint(b)
-            if not comparable and x > y and i + 1 < len(first) and abs(first[i + 1][1] - y) < x - y:
+            if (
+                not comparable
+                and x > y
+                and i + 1 < len(first)
+                and abs(first[i + 1][1] - y) < x - y
+            ):
                 i += 1
                 continue
-            if not comparable and y > x and j + 1 < len(second) and abs(second[j + 1][1] - x) < y - x:
+            if (
+                not comparable
+                and y > x
+                and j + 1 < len(second)
+                and abs(second[j + 1][1] - x) < y - x
+            ):
                 j += 1
                 continue
             i += 1
@@ -74,36 +75,16 @@ class Specificity:
         a, b = self._overlap(left, right)
         if not a.coordinates or not b.coordinates:
             return SemanticFit(None, 0)
-        scores, details = compare_vectors([a], [b], self.weights)
-        return SemanticFit(scores.item(), 1.0, details.item())
-
-    def compare_lexical(
-        self, left: Sequence[str], right: Sequence[str],
-    ) -> tuple[_Matrix, _Matrix]:
-        """Compare unprojected concepts, including implicit identity."""
-        return self._lexical.compare(left, right)
-
-    def compare_profiles(
-        self, left: Sequence[str], right: Sequence[str],
-    ) -> tuple[_Matrix, _Matrix]:
-        """Compare lexical observations across semantic levels before temporal grouping."""
-        scores, details = self._comparisons.compare(left, right)
-        # Exact identity retains the concept's own specificity at lexical resolution.
-        for i, key in enumerate(left):
-            for j, other in enumerate(right):
-                if key == other and key in self.weights:
-                    details[i, j] = self.weights[key]
-        return scores, details
-
-    def shared_evidence(self, left: str, right: str) -> tuple[float, float]:
-        score, detail = self.compare_profiles((left,), (right,))
-        return score.item(), detail.item()
+        score = self.comparison.affinity(a, b, self.weights)
+        return SemanticFit(score, 1.0, comparison_specificity(a, b, self.weights))
 
     def affinity(self, left: str, right: str) -> float:
         return self.compare(left, right).score
 
 
-def vector_information(vector: SemanticVector, weights: Mapping[str, float] | None) -> float:
+def vector_information(
+    vector: SemanticVector, weights: Mapping[str, float] | None
+) -> float:
     """Expected specificity of a positive property, weighted by its activation."""
     if weights is None:
         return 1.0

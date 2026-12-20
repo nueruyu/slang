@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 from slang_core.inference import Effect, Interpretation, execute
 from slang_core.inference.slots import Formation, Occurrence
-from slang_core.memory import ConceptHeap, Memory
+from slang_core.memory import ConceptHeap, new_memory
 from slang_core.relational import Shape
 from slang_core.semantic import Concept, SemanticVector
 
@@ -19,7 +19,7 @@ def state():
         vocabulary[name] = Concept(
             name, vocabulary[name].vector, attributes={"exclude": frozenset()}
         )
-    state = Memory(ConceptHeap(vocabulary))
+    state = new_memory(ConceptHeap(vocabulary))
     state.publish([{KEY: "initial"}])
     return state
 
@@ -166,7 +166,7 @@ def test_reference_assignment_needs_the_same_axis_at_both_ends():
         Concept("destination", attributes={"link": {"child"}}),
         Concept("unrelated", attributes={"other": frozenset()}),
     ]
-    state = Memory(ConceptHeap({c.id: c for c in concepts}))
+    state = new_memory(ConceptHeap({c.id: c for c in concepts}))
     heap = state.heap
     assert heap.read("source", "link") is None
     assert heap.has_attribute("source", "link")
@@ -193,7 +193,7 @@ def test_dynamic_members_supply_an_axis_without_affecting_the_label():
     from slang_core.semantic import Composition
 
     concepts = [Concept(name) for name in ("item", "axis", "value", "peer")]
-    state = Memory(ConceptHeap({c.id: c for c in concepts}))
+    state = new_memory(ConceptHeap({c.id: c for c in concepts}))
     execute(state, (reading(Effect("include", "peer", "axis", "value")),))
     compound = Composition({"item"}).modified("axis", "value")
     result = execute(state, (reading(Effect("assign", compound, "axis", "peer")),))
@@ -218,7 +218,7 @@ def test_clearing_an_inherited_value_does_not_reveal_it_again():
         Concept("peer"),
         Concept("item", {"parent"}),
     ]
-    state = Memory(ConceptHeap({c.id: c for c in concepts}))
+    state = new_memory(ConceptHeap({c.id: c for c in concepts}))
     assert state.heap.read("item", "axis") == "peer"
     execute(state, (reading(Effect("assign", "item", "axis")),))
     assert state.heap.read("item", "axis") is None

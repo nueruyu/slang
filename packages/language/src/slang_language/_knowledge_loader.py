@@ -6,7 +6,7 @@ from pathlib import Path
 
 from slang_core.knowledge import attach_effect, concept_from_data
 from slang_core.relational import Shape, Slot
-from slang_core.semantic import SemanticSpace
+from slang_core.semantic import AdaptiveComparison, SemanticSpace
 
 from ._knowledge import Knowledge
 from .language import LexicalSense, Lexicon
@@ -149,7 +149,8 @@ def _shapes(entries: dict[str, dict]) -> dict[str, Shape]:
 def _vocabulary(data):
     shapes = _shapes(data.get("shapes", {}))
     space = SemanticSpace(
-        [concept_from_data(key, entry) for key, entry in data["concepts"].items()]
+        [concept_from_data(key, entry) for key, entry in data["concepts"].items()],
+        comparison=AdaptiveComparison(),
     )
     structures = data.get("structures", {})
     defaults = {}

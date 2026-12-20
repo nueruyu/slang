@@ -1,6 +1,6 @@
-# Meaning, time and alternative interpretations
+# Meaning, relations and alternative interpretations
 
-This document records design intent. [Architecture](architecture.md) describes
+Time is one possible relation. The temporal experiments below describe design intent. [Architecture](architecture.md) describes
 the implementation. Treat the experiments below as hypotheses.
 
 ## Current representation

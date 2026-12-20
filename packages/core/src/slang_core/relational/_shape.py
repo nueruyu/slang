@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from math import isfinite
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -15,8 +16,11 @@ class Slot:
     share_target: bool = False
     name: str = field(default="", compare=False)
     effect: Operation | None = None
+    weights: tuple[tuple[str, float], ...] = ()
 
     def __post_init__(self) -> None:
+        if any(not isfinite(v) or v <= 0 for _, v in self.weights):
+            raise ValueError("Expected positive finite comparison importance")
         if not isinstance(self.relation, str) or not self.relation:
             raise ValueError("Expected a relation")
         if type(self.optional) is not bool or type(self.share_target) is not bool:
@@ -34,9 +38,7 @@ class Shape:
     slots: tuple[Slot, ...] = field(init=False)
     implicit: bool = False
 
-    @property
-    def operation(self) -> Operation | None:
-        return next((slot.effect for slot in self.slots if slot.effect), None)
+    operation: Operation | None = field(init=False, compare=False, repr=False)
 
     def with_effect(self, operation: Operation) -> Shape:
         index = next(
@@ -70,6 +72,9 @@ class Shape:
             raise ValueError("An implicit shape needs a slot")
         if sum(s.effect is not None for s in slots) > 1:
             raise ValueError("Multiple effect owners on one shape")
+        object.__setattr__(
+            self, "operation", next((s.effect for s in slots if s.effect), None)
+        )
         object.__setattr__(self, "slots", slots)
         for index, slot in enumerate(slots):
             if slot.share_target and (

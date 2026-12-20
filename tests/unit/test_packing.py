@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from slang_core.inference import execute
-from slang_core.memory import ConceptHeap, Memory
+from slang_core.memory import ConceptHeap, new_memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import is_question
 
@@ -53,7 +53,7 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     engine = Engine(k)
     text = "light " * 5 + suffix
     full = engine.interpret(text)
-    state = Memory(ConceptHeap(k.concepts))
+    state = new_memory(ConceptHeap(k.concepts))
     reference = execute(state, full, verify=k.verifications(is_question(text)))
     actual = engine.infer(text).execution
     assert callable(actual._readings)
@@ -93,7 +93,7 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     ],
 )
 def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
-    from slang_language._packing import _PackedChart, _readings
+    from slang_language._optimization._packing import _PackedChart, _readings
     from slang_language.language import tokenize
 
     k = load_knowledge("datasets/spatial-world")

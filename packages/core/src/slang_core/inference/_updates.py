@@ -18,7 +18,7 @@ from slang_core.memory import (
     pack,
 )
 from slang_core.relational import ACTIONS
-from slang_core.scoring import log_score
+from slang_core.scoring import agreement, log_score
 from slang_core.semantic import Composition, combine_values
 
 from ._operations import Effect, Interpretation
@@ -30,6 +30,7 @@ class _Plan:
     support: Support
     effects: tuple[Effect, ...]
     initial: tuple[Effect, ...]
+    expectations: tuple[Effect, ...]
 
 
 def _plans(
@@ -64,15 +65,20 @@ def _plans(
                     for t in targets.values()
                 ),
             )
-            paths[effects, initial, evidence].append((base, weight))
+            expectations = tuple(
+                replace(e, target=targets[e.target])
+                for e in r.expectations
+                if e.target in targets
+            )
+            paths[effects, initial, evidence, expectations].append((base, weight))
     plans = []
-    for (effects, initial, evidence), scores in paths.items():
+    for (effects, initial, evidence, expectations), scores in paths.items():
         base = log_sum_exp(b for b, _ in scores)
         support = Support(
             log_sum_exp(w for _, w in scores),
             frozenset({replace(evidence, log_prior=base)}),
         )
-        plans.append(_Plan(support, effects, initial))
+        plans.append(_Plan(support, effects, initial, expectations))
     return plans
 
 
@@ -82,6 +88,7 @@ def _inputs(state, plans, dependencies):
     }
     initial_keys = {e.key for plan in plans for e in plan.initial}
     inputs.update(initial_keys | dependencies)
+    inputs.update(e.key for plan in plans for e in plan.expectations)
     tracked = {
         (e.target, Removals(e.attribute))
         for plan in plans
@@ -127,6 +134,17 @@ def _try_plan(state, plan, inherited, local, derived):
     return patch
 
 
+def _memory_score(heap, expectations, local):
+    pairs = []
+    for e in dict.fromkeys(expectations):
+        actual = heap.read(*e.key, local)
+        if actual is None:
+            continue
+        expected = heap.lookup(e.value) if isinstance(e.value, Composition) else e.value
+        pairs.append(expected in members(actual))
+    return agreement(pairs)
+
+
 def updates(state: Memory, viable: list[Interpretation], confidence: float):
     """Compute correlated, atomic edits without publishing partial plans."""
     choices = subject_choices(state.heap, viable)
@@ -163,6 +181,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
     subjects = set()
     edits = set()
     applicable = False
+    measured = False
     for before, prior in snapshots.items():
         local = dict(before)
         inherited = {key: state.heap.read(*key, local) for key in inputs}
@@ -179,7 +198,14 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
             # Only pending inputs need to be published again as a correlated group.
             if len(snapshots) > 1:
                 patch = dict(before) | patch
-            branches.append((frozenset(patch.items()), prior.combine(plan.support)))
+            support = prior.combine(plan.support)
+            gain = _memory_score(state.heap, plan.expectations, local)
+            if gain is not None:
+                measured = True
+                support = replace(
+                    support, log_weight=support.log_weight + confidence * gain
+                )
+            branches.append((frozenset(patch.items()), support))
         if len(branches) == start:
             # A branch with no admissible change keeps its previous facts.
             branches.append((before, prior))
@@ -188,7 +214,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
         return None
     if not any(edits):
         return [], subjects
-    if len(edits) == 1:
+    if len(edits) == 1 and not measured:
         branches = [(edits.pop(), Support())]
     return branches, subjects
 

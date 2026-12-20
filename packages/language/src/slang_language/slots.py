@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
+from typing import Protocol
 
 from slang_core.inference.slots import Formation, Occurrence
 from slang_core.relational import Shape
@@ -16,27 +17,40 @@ def _lineage(shape: Shape | None) -> Iterator[str]:
         shape = shape.parent
 
 
+class CandidateSearch(Protocol):
+    def candidates(self, shape: str) -> Iterable[Formation]: ...
+
+
+class ExhaustiveSearch:
+    def __init__(self, items):
+        self.items = items
+
+    def candidates(self, shape):
+        return self.items
+
+
 class _Cell:
-    def __init__(self, items: set[Formation]):
+    def __init__(
+        self,
+        items: set[Formation],
+        search: Callable[[frozenset[Formation]], CandidateSearch],
+    ):
         self.items = frozenset(items)
-        self.by_shape = defaultdict(list)
-        for item in items:
-            for name in _lineage(item.exposed):
-                self.by_shape[name].append(item)
+        self.search = search(self.items)
 
     def join(
         self, other: _Cell, side: str
     ) -> Iterator[tuple[Formation, Formation, Formation]]:
         for item in self.items:
             for i, slot in item.openings(side):
-                for child in other.by_shape.get(slot.shape, ()):
+                for child in other.search.candidates(slot.shape):
                     if result := item.bind(i, child):
                         yield result, item, child
             if not any(item.arguments):
                 continue
             for path, slot in item.shared_openings(side):
                 if len(path) > 1:
-                    for child in other.by_shape.get(slot.shape, ()):
+                    for child in other.search.candidates(slot.shape):
                         if result := item.bind_path(path, child):
                             yield result, item, child
 
@@ -44,7 +58,8 @@ class _Cell:
 class SlotChart:
     """Reuse earlier spans when a token arrives. Never seed an empty span."""
 
-    def __init__(self, knowledge: Knowledge):
+    def __init__(self, knowledge: Knowledge, search=ExhaustiveSearch):
+        self._search = search
         self._knowledge = knowledge
         self._cells: dict[tuple[int, int], _Cell] = {}
         self._end = 0
@@ -82,7 +97,7 @@ class SlotChart:
                     if result is not None and result not in items:
                         items.add(result)
                         pending.append((result, used | {key}))
-        return _Cell(self._compact(items))
+        return _Cell(self._compact(items), self._search)
 
     def _compact(self, items: set[Formation]) -> set[Formation]:
         return items

@@ -5,15 +5,15 @@ from collections.abc import Iterable, Mapping
 from slang_core.possibility import Evidence, Support
 from slang_core.possibility import group as _group
 
-from ._branches import Alternatives, Patch, _BranchIndex
 from ._conditions import Conditions, _resolve_filtered
 from ._heap import Address, Attribute, ConceptHeap, Presence, Values, members, pack
+from ._storage import Alternatives, BranchStorage, Patch
 
 
 class Memory:
-    def __init__(self, heap: ConceptHeap):
+    def __init__(self, heap: ConceptHeap, storage: BranchStorage):
         self.heap = heap
-        self._branches = _BranchIndex()
+        self._branches = storage
         self.turn = 0
         self.observation_ids: set[str] = set()
 

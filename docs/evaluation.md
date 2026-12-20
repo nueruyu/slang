@@ -1,10 +1,9 @@
 # Structured knowledge and evaluation
 
-Each world defines concepts, a lexicon, shapes, operations, bindings and
-an unknown response. The minimal example stores them in one JSON file.
-The spatial world splits concepts and lexicon entries into directories and
-uses one JSON file per remaining section. Its manifest declares the
-unknown response. Cases are separate from model data.
+The spatial world separates core concepts and shapes under `core/`, text
+settings, shapes and lexical entries under `language/en/`, and frozen cases
+under `evaluation/language/en/`. The minimal example keeps the definitions
+together in one JSON file.
 
 ## Commands
 

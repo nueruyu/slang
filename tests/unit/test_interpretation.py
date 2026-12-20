@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from slang_core.inference import Effect, execute, interpret
-from slang_core.memory import ConceptHeap, Memory
+from slang_core.memory import ConceptHeap, new_memory
 from slang_core.semantic import SemanticSpace, SemanticVector
 from slang_language import Engine, load_knowledge
 
@@ -32,7 +32,7 @@ def test_label_membership_does_not_gate_a_bound_slot(engine, strength):
     reading = interpret(formation, space)
     assert reading.viable
     assert reading.effects == (Effect("assign", "cup", "location", "kitchen"),)
-    state = Memory(ConceptHeap(space.concepts))
+    state = new_memory(ConceptHeap(space.concepts))
     execute(state, (reading,))
     assert state.resolve({("cup", "location")}) == "kitchen"
 
@@ -46,7 +46,7 @@ def test_pending_support_stays_with_the_compared_subject(engine):
         for f in engine.compose("crane belongs in harbor")
         if f.complete
     )
-    state = Memory(ConceptHeap(space.concepts))
+    state = new_memory(ConceptHeap(space.concepts))
     result = execute(state, readings)
     assert result.unresolved
     (group,) = state.branches

@@ -40,3 +40,23 @@ def test_space_dependencies() -> None:
                             path,
                             name,
                         )
+
+
+def test_core_is_independent_of_adapters() -> None:
+    root = Path(package_file).parent
+    for path in root.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or "", *(alias.name for alias in node.names)]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            else:
+                continue
+            for name in names:
+                assert name.split(".")[0] not in {
+                    "slang_language",
+                    "slang_cli",
+                    "evals",
+                }, (path, name)
+                if path.name != "__init__.py" and "_optimization" not in path.parts:
+                    assert "_optimization" not in name.split("."), (path, name)

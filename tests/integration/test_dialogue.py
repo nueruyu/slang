@@ -198,3 +198,35 @@ def test_verification_keeps_uncertain_bindings_without_committing(engine):
     assert result.execution.verification == pytest.approx((0.5,))
     assert not result.execution.published
     assert state.branches is before
+
+
+@pytest.mark.parametrize(
+    ("origin", "confidence", "odds"),
+    [("kitchen", 1, 2), ("garden", 1, -2), ("office", 1, 0), ("kitchen", 0, 0)],
+)
+def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
+    engine, origin, confidence, odds
+):
+    from math import exp
+
+    location = ("cup", "location")
+    color = ("cup", "color_value")
+    engine.memory.publish(
+        [{location: "kitchen", color: "red"}, {location: "garden", color: "blue"}]
+    )
+    engine.infer(f"cup move from {origin} to school", confidence=confidence)
+    assert engine.memory.resolve({location}) == "school"
+    weights = {
+        dict(p)[color]: s.weight for p, s in engine.memory.snapshots({color}).items()
+    }
+    assert weights == pytest.approx(
+        {"red": exp(odds) / (1 + exp(odds)), "blue": 1 / (1 + exp(odds))}
+    )
+
+
+def test_destination_alone_does_not_witness_a_transition(engine):
+    engine.infer("cup at kitchen")
+    check = engine.infer("cup move from garden to kitchen?")
+    assert check.execution.verification == (0.0,)
+    assert engine.infer("cup at kitchen?").execution.verification == (1.0,)
+    assert engine.memory.turn == 1

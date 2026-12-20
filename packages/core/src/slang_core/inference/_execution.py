@@ -97,7 +97,7 @@ def observe(
                 result,
                 proposed=tuple(r.effects for r in checks + statements),
                 answer=None,
-                verification=tuple(_verify(state, r.effects) for r in checks),
+                verification=tuple(_verify(state, r) for r in checks),
             )
         return result
     if not statements:
@@ -111,8 +111,13 @@ def observe(
     return result
 
 
-def _verify(state: Memory, effects: tuple[Effect, ...]) -> float:
+def _verify(state: Memory, reading: Interpretation) -> float:
     """Mass of histories witnessing every requested predicate, without writing."""
+    # A verification measures support for the entire proposition in the
+    # current memory. No past event is inferred from a matching result.
+    effects = reading.effects + tuple(
+        replace(e, kind="include") for e in reading.expectations
+    )
     groups = []
     keys = set()
     for target in dict.fromkeys(e.target for e in effects):

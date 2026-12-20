@@ -1,10 +1,13 @@
+from ._affinity import SparseComparison, VectorComparison
 from ._arithmetic import combine_values
-from ._comparisons import compare_vectors
 from ._composition import Composition, Effect
 from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
 from ._hierarchy import hierarchy_specificity
-from ._matrix import (
+from ._membership import branch_affinity, membership, membership_levels
+from ._optimization import AdaptiveComparison
+from ._optimization._comparisons import compare_vectors
+from ._optimization._matrix import (
     LocalSemanticSpace,
     match_rows,
     matching_errors,
@@ -12,13 +15,16 @@ from ._matrix import (
     semantic_affinities,
     symmetric_errors,
 )
-from ._membership import branch_affinity, membership, membership_levels
+from ._optimization._specificity import Specificity
 from ._space import SemanticSpace, TurnProjections
-from ._specificity import Specificity, vector_information
+from ._specificity import vector_information
 from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
 
 __all__ = [
+    "SparseComparison",
+    "AdaptiveComparison",
+    "VectorComparison",
     "combine_values",
     "membership",
     "membership_levels",
