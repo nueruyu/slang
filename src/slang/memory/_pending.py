@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TypeAlias
 
-from ._heap import Address, Attribute, ConceptHeap
+from ._heap import Attribute, ConceptHeap, Values, members
 
-Patch: TypeAlias = frozenset[tuple[Attribute, Address | None]]
+Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 
 
 @dataclass(frozen=True)
@@ -34,9 +34,8 @@ def _keys(group: Alternatives) -> set[Attribute]:
 def _refs(group: Alternatives):
     for patch in group:
         for key, value in patch:
-            for ref in (*key, value):
-                if ref is not None:
-                    yield ref
+            yield from key
+            yield from members(value)
 
 
 class _Pending:
@@ -52,6 +51,9 @@ class _Pending:
         if self._view is None:
             self._view = tuple(self._groups.values())
         return self._view
+
+    def __bool__(self):
+        return bool(self._groups)
 
     def _ids(self, keys):
         return {i for key in keys for i in self._index.get(key, ())}

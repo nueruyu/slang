@@ -1,43 +1,43 @@
 {
   "from": {
-    "vector": {}
+    "labels": []
   },
   "to": {
-    "vector": {}
+    "labels": []
   },
   "at": {
-    "vector": {}
+    "labels": []
   },
   "where": {
-    "vector": {}
+    "labels": []
   },
   "unknown": {
-    "vector": {
-      "unknown_response": 1
-    }
+    "labels": [
+      "unknown_response"
+    ]
   },
   "is": {
-    "vector": {}
+    "labels": []
   },
   "in": {
-    "vector": {}
+    "labels": []
   },
   "home_where": {
-    "vector": {}
+    "labels": []
   },
   "color_where": {
-    "vector": {}
+    "labels": []
   },
   "color_predicate": {
-    "vector": {}
+    "labels": []
   },
   "the": {
-    "vector": {}
+    "labels": []
   },
   "negated_value": {
-    "vector": {}
+    "labels": []
   },
   "not": {
-    "vector": {}
+    "labels": []
   }
 }

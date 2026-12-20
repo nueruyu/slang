@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from slang.memory import Address, Attribute, ConceptHeap, Patch
+from slang.memory import Address, Attribute, ConceptHeap, Patch, members, pack
 from slang.semantic import Composition, Exclusion
 
 from ._operations import Effect
@@ -15,10 +15,14 @@ def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, 
         exact = heap.lookup(term)
         if exact is not None:
             return (exact,)
-        base = term.base
-    else:
-        base = term
-    return (base, *heap.instances(base))
+        return tuple(
+            dict.fromkeys(
+                ref
+                for label in sorted(term.labels)
+                for ref in (label, *heap.instances(label))
+            )
+        )
+    return (term, *heap.instances(term))
 
 
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
@@ -26,12 +30,12 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
     for subject in _subjects(heap, read.target):
         filters: set[tuple[Attribute, Address | Exclusion | None]] = set()
         if isinstance(read.target, Composition):
-            definition = dict(heap.origin(subject).properties)
+            definition = heap.origin(subject).properties
             for axis, value in read.target.properties:
-                if definition.get(axis) != value:
+                if (axis, value) not in definition:
                     filters.add(((subject, axis), value))
         for condition in conditions:
-            if condition.kind != "assign" or condition.value is None:
+            if condition.kind not in {"assign", "include"} or condition.value is None:
                 break
             target = subject if condition.target == read.target else condition.target
             value = condition.value
@@ -46,12 +50,12 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
             yield (subject, read.attribute), frozenset(filters)
 
 
-def bare_target(heap: ConceptHeap, base: str) -> Address | None:
+def bare_target(heap: ConceptHeap, label: str) -> Address | None:
     """Never choose an arbitrary member of a family for an unqualified write."""
-    instances = heap.instances(base)
+    instances = heap.instances(label)
     if not instances:
-        return base
-    if len(instances) != 1 or heap.has_facts(base):
+        return label
+    if len(instances) != 1 or heap.has_facts(label):
         return None
     subject = instances[0]
     return subject if heap.has_facts(subject) else None
@@ -69,7 +73,10 @@ def bind_writes(
             address = heap.compose(target)
             if heap.is_temporary(address):
                 for axis, value in target.properties:
-                    initial[address, axis] = heap.materialize(value)
+                    initial[address, axis] = pack(
+                        members(initial.get((address, axis)))
+                        | {heap.materialize(value)}
+                    )
             target = address
         elif isinstance(target, str):
             target = bare[target]

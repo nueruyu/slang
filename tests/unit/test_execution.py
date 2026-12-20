@@ -118,3 +118,16 @@ def test_distinct_questions_do_not_share_a_partial_answer(state):
         execute(state, (reading(first, Effect("read", "delta", "property")),)).answer
         is None
     )
+
+
+def test_include_combines_each_alternative_with_its_own_input(state):
+    state.publish([{KEY: "initial"}, {KEY: "delta"}])
+    execute(state, (reading(Effect("include", *KEY, "initial")),))
+    assert state.resolve({KEY}) is None
+    assert {dict(branch)[KEY] for branch in state.pending[0]} == {
+        "initial",
+        frozenset({"initial", "delta"}),
+    }
+    execute(state, (reading(Effect("include", *KEY, "delta")),))
+    assert state.resolve({KEY}) == {"initial", "delta"}
+    assert not state.pending

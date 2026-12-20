@@ -14,9 +14,9 @@ def test_expression_alone_does_not_write_or_retain_a_subject(engine):
     heap = engine.memory.state(engine.knowledge).heap
     result = engine.interact("red cup")
     assert not result.execution.committed
-    assert result.execution.readings[0].expression == Composition("cup").modified(
-        "color_value", "red"
-    )
+    assert result.execution.readings[0].expression == Composition(
+        frozenset({"cup"})
+    ).modified("color_value", "red")
     assert engine.interact("red cup where?").output == "unknown"
     assert heap.instances("cup") == ()
     assert engine.interact("cup what-color?").output == "blue"
@@ -27,11 +27,11 @@ def test_identity_survives_changes_to_the_defining_attribute(engine):
     heap = engine.memory.state(engine.knowledge).heap
     (subject,) = heap.instances("cup")
     engine.interact("red cup is blue")
-    assert heap.origin(subject).properties == (("color_value", "red"),)
-    assert heap.read(subject, "color_value") == "blue"
+    assert heap.origin(subject).properties == {("color_value", "red")}
+    assert heap.read(subject, "color_value") == {"red", "blue"}
     assert engine.interact("red cup where?").output == "kitchen"
     engine.interact("red cup at garden")
-    assert engine.interact("red cup what-color?").output == "blue"
+    assert engine.interact("red cup what-color?").output == "blue red"
     assert engine.interact("red cup where?").output == "garden"
     assert heap.instances("cup") == (subject,)
     assert not heap.has_facts("cup")
@@ -41,6 +41,8 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     engine.interact("red cup at kitchen")
     engine.interact("blue cup at garden")
     engine.interact("red cup is blue")
+    assert engine.interact("cup what-color?").output == "unknown"
+    engine.interact("red cup is not red")
     assert engine.interact("cup where?").output == "unknown"
     assert engine.interact("cup at school").termination == "abstained"
     assert engine.interact("red cup where?").output == "kitchen"
@@ -72,3 +74,48 @@ def test_existing_bare_facts_and_a_compound_do_not_authorize_guessing(engine):
     assert (
         engine.memory.state(engine.knowledge).heap.read("cup", "location") == "kitchen"
     )
+
+
+def test_modifier_order_and_selective_negation(engine):
+    expressions = []
+    for text in ("red blue cup", "blue red cup"):
+        result = engine.interact(text)
+        assert result.output is None and not result.execution.committed
+        expressions.append(result.execution.readings[0].expression)
+    assert expressions[0] == expressions[1]
+    assert expressions[0].labels == {"cup"}
+    assert expressions[0].properties == {
+        ("color_value", "blue"),
+        ("color_value", "red"),
+    }
+    engine.interact("red blue cup at kitchen")
+    engine.interact("blue red cup is not red")
+    assert engine.interact("cup what-color?").output == "blue"
+    assert engine.interact("blue red cup where?").output == "kitchen"
+    heap = engine.memory.state(engine.knowledge).heap
+    (subject,) = heap.instances("cup")
+    assert heap.read(subject, "color_value") == "blue"
+    assert not heap.has_facts("cup")
+
+
+def test_apply_combines_properties_and_preserves_relation_operations(engine):
+    for color in ("blue", "red", "blue"):
+        engine.interact(f"cup is {color}")
+    assert engine.interact("cup what-color?").concepts == ("blue", "red")
+    engine.interact("cup at garden")
+    engine.interact("cup is at kitchen")
+    assert engine.interact("red cup where?").output == "kitchen"
+    assert engine.interact("blue cup where?").output == "kitchen"
+    engine.interact("cup moved to garden")
+    assert engine.interact("cup where?").output == "garden"
+    engine.interact("cup is not red")
+    assert engine.interact("cup what-color?").output == "blue"
+
+
+def test_inheritance_precedes_negation_without_changing_the_source(engine):
+    engine.interact("cup is red")
+    engine.interact("cup is blue")
+    engine.interact("not red cup at kitchen")
+    assert engine.interact("not red cup what-color?").output == "blue"
+    heap = engine.memory.state(engine.knowledge).heap
+    assert heap.read("cup", "color_value") == {"red", "blue"}

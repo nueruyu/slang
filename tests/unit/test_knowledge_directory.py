@@ -108,3 +108,54 @@ def test_shape_must_be_assigned_through_a_binding(tmp_path):
     _write(tmp_path / "concepts/invalid.json", {"toy": {"vector": {}, "shape": "noun"}})
     with pytest.raises(ValueError, match="Unsupported fields"):
         load_knowledge(tmp_path)
+
+
+def test_inherit_attribute_sets_through_multiple_labels(tmp_path):
+    from slang.memory import ConceptHeap
+    from slang.semantic import Composition
+
+    _split_minimal_world(tmp_path)
+    _write(
+        tmp_path / "concepts/roles.json",
+        {
+            "feature": {"labels": []},
+            "first": {"labels": []},
+            "second": {"labels": []},
+            "third": {"labels": []},
+            "shared": {"labels": [], "attributes": {"feature": ["first"]}},
+            "one": {
+                "labels": ["shared"],
+                "attributes": {"feature": ["second", "second"]},
+            },
+            "two": {"labels": ["shared"], "attributes": {"feature": ["third"]}},
+            "both": {"labels": ["one", "two"]},
+        },
+    )
+    world = load_knowledge(tmp_path)
+    heap = ConceptHeap(world.concepts)
+    expected = {"first", "second", "third"}
+    assert heap.read("both", "feature") == expected
+    assert world.concepts["one"].attributes["feature"] == {"second"}
+    assert world.concepts["both"].vector.coordinates == {"one": 1, "two": 1}
+    with heap.temporary():
+        subject = heap.compose(Composition(frozenset({"two", "one"})))
+        assert heap.instances("one") == heap.instances("two") == (subject,)
+        assert heap.read(subject, "feature") == expected
+    assert heap.instances("one") == heap.instances("two") == ()
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"labels": [], "vector": {}},
+        {"labels": ["missing"]},
+        {"labels": [], "attributes": {"ball": ["missing"]}},
+        {"labels": [], "attributes": {"missing": ["ball"]}},
+        {"labels": [], "attributes": {"ball": "ball"}},
+    ],
+)
+def test_invalid_label_data(tmp_path, entry):
+    _split_minimal_world(tmp_path)
+    _write(tmp_path / "concepts/bad.json", {"invalid": entry})
+    with pytest.raises(ValueError):
+        load_knowledge(tmp_path)

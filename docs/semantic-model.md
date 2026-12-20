@@ -4,9 +4,16 @@ See [architecture](architecture.md) for dialogue state and execution.
 
 ## Semantic space
 
-Every meaning has one concept ID. A semantic axis is the role a concept
-plays when its ID appears as a coordinate of a vector. Each coordinate in
-[0, 1] gives the strength of that property. Stored concept vectors omit zero coordinates. Several properties can hold at once.
+A concept has a set of labels and optional attributes. All labels,
+attribute keys and attribute values are concept IDs. For example,
+`{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}`
+describes a compound with two simultaneous colors. Following label
+references supports multiple paths of abstraction. Attribute references
+do not participate in this traversal.
+
+The numerical kernels receive a sparse vector with one unit coordinate
+per direct label. Legacy vocabulary files may supply a weighted `vector`
+in place of `labels`. Those coordinates retain their original weights.
 
 Give each concept one coherent interpretation. Split a lexical entry when
 properties belong to independently selectable readings. For example, a bank
@@ -27,9 +34,9 @@ For example, the following fragment uses `mammal` both as a property of
 ```json
 {
   "concepts": {
-    "animal": {"vector": {}},
-    "mammal": {"vector": {"animal": 1}, "description": "Mammal"},
-    "dog": {"vector": {"mammal": 1}}
+    "animal": {"labels": []},
+    "mammal": {"labels": ["animal"], "description": "Mammal"},
+    "dog": {"labels": ["mammal"]}
   },
   "lexicon": {
     "dog": [{"concept": "dog", "prior": 1}],

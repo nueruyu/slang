@@ -1,20 +1,20 @@
 {
   "move": {
-    "vector": {}
+    "labels": []
   },
   "belong": {
-    "vector": {}
+    "labels": []
   },
   "park_action": {
-    "vector": {}
+    "labels": []
   },
   "book_reserve": {
-    "vector": {}
+    "labels": []
   },
   "box_action": {
-    "vector": {}
+    "labels": []
   },
   "move_object": {
-    "vector": {}
+    "labels": []
   }
 }

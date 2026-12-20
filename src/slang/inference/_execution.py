@@ -4,7 +4,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
 
-from slang.memory import Address, Attribute, Evidence, Patch, State
+from slang.memory import (
+    Attribute,
+    Evidence,
+    Patch,
+    State,
+    Values,
+)
 from slang.scoring import compatible_readings
 from slang.semantic import combine_values
 
@@ -16,7 +22,7 @@ from ._references import bare_target, bind_writes, requests_for
 class Execution:
     _readings: tuple[Interpretation, ...] | Callable[[], tuple[Interpretation, ...]]
     committed: Patch = frozenset()
-    answer: Address | None = None
+    answer: Values = None
     query: bool = False
     unresolved: bool = False
 
@@ -44,7 +50,7 @@ def execute(
         return _update(state, readings, viable)
 
 
-def _query(state: State, readings: list[Interpretation]) -> Address | None:
+def _query(state: State, readings: list[Interpretation]) -> Values:
     requests = []
     for reading in readings:
         reads = {e for e in reading.effects if e.kind == "read"}
@@ -77,18 +83,28 @@ def _update(
             return Execution(readings, unresolved=True)
         plans.append((r, *plan))
     inputs = {e.key for _, effects, _ in plans for e in effects if e.kind != "assign"}
-    snapshots = state.snapshots(inputs, correlated=True)
+    inputs.update(key for _, _, initial in plans for key, _ in initial)
+    snapshots = state.snapshots(
+        inputs | state.inherited_inputs(inputs), correlated=True
+    )
     derived = {}
     branches = []
     changed = False
     for before, prior in snapshots.items():
+        local = dict(before)
+        inherited = {key: state.heap.read(*key, local) for key in inputs}
         for r, effects, initial in plans:
-            snapshot = dict(before)
-            snapshot.update(initial)
+            snapshot = inherited.copy()
+            for key, values in initial:
+                additions = state.heap.positive(values)
+                if additions is not None:
+                    snapshot[key] = state.heap.include(snapshot[key], additions)
+                for role, value in state.heap.exclusions(values):
+                    snapshot[key] = state.heap.without(snapshot[key], role, value)
             writes = _evaluate(state, snapshot, effects, derived)
             if writes is None:
                 return Execution(readings, unresolved=True)
-            patch = dict(initial) | writes
+            patch = {key: snapshot[key] for key, _ in initial} | writes
             changed |= bool(patch)
             # Only pending inputs need to be published again as a correlated group.
             if len(snapshots) > 1:
@@ -103,11 +119,11 @@ def _update(
 
 def _evaluate(
     state: State,
-    before: dict[Attribute, Address | None],
+    before: dict[Attribute, Values],
     effects: tuple[Effect, ...],
     derived: dict,
-) -> dict[Attribute, Address | None] | None:
-    patch: dict[Attribute, Address | None] = {}
+) -> dict[Attribute, Values] | None:
+    patch: dict[Attribute, Values] = {}
     heap = state.heap
     for effect in effects:
         key = effect.key
@@ -115,21 +131,20 @@ def _evaluate(
             patch[key] = effect.value
             continue
         current = before[key]
+        if effect.kind == "include":
+            if effect.value is None:
+                return None
+            patch[key] = heap.include(patch.get(key, current), effect.value)
+            continue
         if effect.kind == "negate":
             if effect.exclusion is None or effect.value is None:
                 return None
-            if (
-                heap.positive(current) is not None
-                and current != effect.value
-                and not heap.exclusions(effect.value)
-            ):
-                continue
-            negative = heap.exclude(effect.exclusion, effect.value, current)
+            negative = heap.without(current, effect.exclusion, effect.value)
             if negative != current:
                 patch[key] = negative
             continue
         current = heap.positive(current)
-        if current is None or effect.value is None:
+        if current is None or isinstance(current, frozenset) or effect.value is None:
             return None
         operation = (effect.kind, current, effect.value)
         if operation not in derived:

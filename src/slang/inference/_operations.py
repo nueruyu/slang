@@ -45,8 +45,8 @@ class Requirement:
 
 @dataclass(frozen=True)
 class Comparison:
-    left: str
-    right: str
+    left: str | Composition
+    right: str | Composition
     axis: str
     affinity: float
 
@@ -147,7 +147,7 @@ class _Compiler:
 
     def reference(self, node: Formation) -> str | Composition:
         term = self.terms[node]
-        return term if term.properties else term.base
+        return term if term.properties else node.head.concept.id
 
     def visit(
         self, node: Formation, *, predicate: bool = False
@@ -179,7 +179,9 @@ class _Compiler:
         result = node.shape.result
         forwarded = children[result] if isinstance(result, int) else None
         self.terms[node] = (
-            self.terms[forwarded] if forwarded else Composition(node.head.concept.id)
+            self.terms[forwarded]
+            if forwarded
+            else Composition(frozenset({node.head.concept.id}))
         )
         if forwarded in self.statements or (
             op and op.result_kind in {ResultKind.STATEMENT, ResultKind.QUERY}
@@ -205,6 +207,10 @@ class _Compiler:
         if op.kind == "apply":
             if operand not in self.effects:
                 self.conflicts.add(node.source.concept.id)
+            elif self.effects[operand].kind == "property":
+                self.effects[operand] = replace(
+                    self.effects[operand], kind=op.property_update
+                )
             return roles
         if op.kind == "redirect":
             self._redirect(op, operand)
@@ -217,18 +223,12 @@ class _Compiler:
         if op.kind == "compose" and not predicate:
             # A completed statement or a read cannot become an expression
             # merely because it forwards a grammatical noun.
-            if (
-                target in self.statements
-                or self.terms[target].base != node.head.concept.id
-            ):
+            if target in self.statements:
                 self.conflicts.add(op.attribute)
                 return {}
-            try:
-                self.terms[node] = self.terms[target].modified(
-                    op.attribute, node.source.concept.id
-                )
-            except ValueError:
-                self.conflicts.add(op.attribute)
+            self.terms[node] = self.terms[target].modified(
+                op.attribute, node.source.concept.id
+            )
             return {}
         value = None
         if op.kind != "read":
@@ -241,7 +241,7 @@ class _Compiler:
                 value = node.source.concept.id
             elif operand:
                 value = self.reference(operand)
-        kind = "assign" if op.kind == "compose" else op.kind
+        kind = "property" if op.kind == "compose" else op.kind
         self.effects[node] = Effect(kind, self.reference(target), op.attribute, value)
         return {}
 
@@ -254,7 +254,7 @@ class _Compiler:
                     observations = (
                         membership_levels(self.space, concept, axis)
                         if source
-                        else self.projections.observations(self.terms[child], axis)
+                        else self.projections.observations(self.reference(child), axis)
                     )
                     self.requirements.append(Requirement(concept, axis, observations))
 
@@ -269,7 +269,7 @@ class _Compiler:
         inner = self.effects.pop(operand, None)
         if (
             inner is None
-            or inner.kind not in {"assign", "negate"}
+            or inner.kind not in {"property", "assign", "negate"}
             or inner.value is None
             or forwarded in self.statements
         ):
@@ -283,12 +283,9 @@ class _Compiler:
                 inner, kind="negate", exclusion=op.role, value=value
             )
         else:
-            try:
-                self.terms[node] = self.terms[node].modified(
-                    inner.attribute, Exclusion(op.role, value)
-                )
-            except ValueError:
-                self.conflicts.add(inner.attribute)
+            self.terms[node] = self.terms[node].modified(
+                inner.attribute, Exclusion(op.role, value)
+            )
 
     def _redirect(self, op: Operation, operand: Formation | None) -> None:
         if operand not in self.effects:
@@ -296,14 +293,7 @@ class _Compiler:
             return
         edge = self.effects[operand]
         if op.compare_on and isinstance(edge.value, (str, Composition)):
-            left = (
-                edge.target.base
-                if isinstance(edge.target, Composition)
-                else edge.target
-            )
-            right = (
-                edge.value.base if isinstance(edge.value, Composition) else edge.value
-            )
+            left, right = edge.target, edge.value
             if isinstance(edge.target, Composition) or isinstance(
                 edge.value, Composition
             ):
@@ -317,7 +307,11 @@ class _Compiler:
                 score = branch_affinity(self.space, left, right, op.compare_on)
             if score is not None:
                 self.comparisons.append(Comparison(left, right, op.compare_on, score))
-        self.effects[operand] = replace(edge, attribute=op.attribute)
+        self.effects[operand] = replace(
+            edge,
+            attribute=op.attribute,
+            kind="assign" if edge.kind == "property" else edge.kind,
+        )
 
 
 def _compatible_effects(
@@ -335,7 +329,10 @@ def _compatible_effects(
             and assigned != effect.value
         ):
             continue
-        if effect.kind != "read" and writes.setdefault(effect.key, effect) != effect:
+        other = (
+            writes.setdefault(effect.key, effect) if effect.kind != "read" else effect
+        )
+        if other != effect and not (effect.kind == other.kind == "include"):
             conflicts.add(effect.attribute)
         result.append(effect)
     return tuple(result)

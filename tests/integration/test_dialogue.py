@@ -14,8 +14,6 @@ def engine():
         "is cup red?",
         "cup is red?! ",
         "cup where what-color?",
-        "red blue cup",
-        "blue red cup",
     ],
 )
 def test_unsupported_turn_cannot_supply_an_answer_or_change_state(engine, text):

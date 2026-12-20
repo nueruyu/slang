@@ -1,48 +1,48 @@
 {
   "world": {
     "description": "World-related meaning",
-    "vector": {}
+    "labels": []
   },
   "communication": {
     "description": "Communicative meaning",
-    "vector": {}
+    "labels": []
   },
   "entity": {
     "description": "Entity-related meaning",
-    "vector": {
-      "world": 1
-    }
+    "labels": [
+      "world"
+    ]
   },
   "change": {
     "description": "Change-related meaning",
-    "vector": {
-      "world": 1
-    }
+    "labels": [
+      "world"
+    ]
   },
   "relation": {
     "description": "Relational meaning",
-    "vector": {
-      "world": 0.5,
-      "communication": 0.5
-    }
+    "labels": [
+      "world",
+      "communication"
+    ]
   },
   "speech_act": {
     "description": "Communicative act",
-    "vector": {
-      "communication": 1
-    }
+    "labels": [
+      "communication"
+    ]
   },
   "unknown_response": {
     "description": "Response indicating lack of knowledge",
-    "vector": {
-      "speech_act": 1,
-      "uncertainty": 1
-    }
+    "labels": [
+      "speech_act",
+      "uncertainty"
+    ]
   },
   "uncertainty": {
     "description": "Expression of uncertainty or lack of support",
-    "vector": {
-      "speech_act": 1
-    }
+    "labels": [
+      "speech_act"
+    ]
   }
 }

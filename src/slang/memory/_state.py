@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping
 
 from ._conditions import Conditions, _resolve_filtered
-from ._heap import Address, Attribute, ConceptHeap
+from ._heap import Attribute, ConceptHeap, Values, pack
 from ._pending import Alternatives, Evidence, Patch, _group, _Pending
 
 
@@ -18,11 +18,17 @@ class State:
 
     def publish(
         self,
-        updates: Iterable[Mapping[Attribute, Address | None]],
+        updates: Iterable[Mapping[Attribute, Values]],
         *,
         evidence: Iterable[Evidence] | None = None,
     ) -> Patch:
-        patches = [frozenset(p.items()) for p in updates]
+        patches = [
+            frozenset(
+                (key, pack(value) if isinstance(value, frozenset) else value)
+                for key, value in p.items()
+            )
+            for p in updates
+        ]
         support = (
             [() for _ in patches] if evidence is None else [(e,) for e in evidence]
         )
@@ -38,7 +44,7 @@ class State:
         overwritten = set.intersection(*(set(dict(option)) for option in options))
         changes = dict(common)
         for key in overwritten - changes.keys():
-            if self.heap.read(*key) is not None:
+            if self.heap.local(*key) is not None:
                 changes[key] = None
 
         new = (
@@ -61,7 +67,7 @@ class State:
             return {frozenset(): frozenset()}
         if correlated:
             keys = self._pending.connected(keys)
-        initial = frozenset((k, self.heap.read(*k)) for k in keys)
+        initial = frozenset((k, self.heap.local(*k)) for k in keys)
         states: Alternatives = {initial: frozenset()}
         for group in self._pending.relevant(keys):
             projected = _group(
@@ -77,25 +83,76 @@ class State:
             )
         return states
 
-    def resolve_filtered(
-        self, requests: list[tuple[Attribute, Conditions]]
-    ) -> Address | None:
+    def inherited_inputs(self, keys: set[Attribute]) -> set[Attribute]:
+        """Only pending ancestors need a branch-specific lookup."""
+        if not self._pending:
+            return set()
+        ancestors = set()
+        todo = list(keys)
+        while todo:
+            subject, axis = todo.pop()
+            for label in self.heap.labels(subject):
+                key = (label, axis)
+                if key not in ancestors:
+                    ancestors.add(key)
+                    todo.append(key)
+        return {
+            key
+            for group in self._pending.relevant(ancestors)
+            for patch in group
+            for key, _ in patch
+            if key in ancestors
+        }
+
+    def _inherited_answer(self, requests, keys, parents):
+        answers = set()
+        for patch in self.snapshots(keys | parents):
+            local = dict(patch)
+            matches = set()
+            for key, conditions in requests:
+                if all(
+                    self.heap.matches(self.heap.read(*k, local), v)
+                    for k, v in conditions
+                ):
+                    value = self.heap.positive(self.heap.read(*key, local))
+                    if value is not None:
+                        matches.add(value)
+            if len(matches) != 1:
+                return None
+            answers.update(matches)
+        return answers.pop() if len(answers) == 1 else None
+
+    def resolve_filtered(self, requests: list[tuple[Attribute, Conditions]]) -> Values:
         keys = {k for k, _ in requests}
         keys.update(k for _, conditions in requests for k, _ in conditions)
+        if parents := self.inherited_inputs(keys):
+            return self._inherited_answer(requests, keys, parents)
         return _resolve_filtered(
             self.heap, requests, self._pending.relevant(keys), keys
         )
 
-    def resolve(self, keys: set[Attribute]) -> Address | None:
-        """Require one value and at least one witness in every possible history."""
+    def resolve(self, keys: set[Attribute]) -> Values:
+        """Require one agreed set and at least one witness in every history."""
         # Every surviving write is possible: later groups that always replace
         # its key have already removed it during publication.
         groups = self._pending.relevant(keys)
-        values = {self.heap.read(*key) for key in keys}
-        values.update(
-            v for group in groups for branch in group for k, v in branch if k in keys
-        )
-        values = {v for v in values if self.heap.positive(v) is not None}
+        values = set()
+        for group in groups:
+            for branch in group:
+                for key, value in branch:
+                    if (
+                        key in keys
+                        and (positive := self.heap.positive(value)) is not None
+                    ):
+                        values.add(positive)
+                        if len(values) > 1:
+                            return None
+        if parents := self.inherited_inputs(keys):
+            return self._inherited_answer(
+                [(key, frozenset()) for key in keys], keys, parents
+            )
+        values.update(self.heap.positive(self.heap.read(*key)) for key in keys)
+        values.discard(None)
         if len(values) != 1:
             return None
 

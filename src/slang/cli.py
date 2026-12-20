@@ -1,7 +1,7 @@
 import argparse
 import json
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
 from . import Engine, load_knowledge
@@ -20,6 +20,14 @@ def _build(arguments: list[str]) -> None:
         print(json.dumps(build_wordnet(args.data_dir), sort_keys=True))
     except (ValueError, OSError, CalledProcessError) as error:
         parser.error(str(error))
+
+
+def _trace_value(value):
+    if isinstance(value, frozenset):
+        return sorted(value, key=repr)
+    if is_dataclass(value):
+        return asdict(value)
+    raise TypeError(type(value).__name__)
 
 
 def main() -> None:
@@ -64,7 +72,10 @@ def main() -> None:
                 trace["committed"] = list(result.execution.committed)
                 trace["unresolved"] = result.execution.unresolved
                 trace["answer"] = result.execution.answer
-            print(json.dumps(trace, ensure_ascii=False, indent=2), file=sys.stderr)
+            print(
+                json.dumps(trace, default=_trace_value, ensure_ascii=False, indent=2),
+                file=sys.stderr,
+            )
         if result.output is not None:
             print(result.output)
 

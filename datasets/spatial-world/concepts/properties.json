@@ -1,67 +1,67 @@
 {
   "red": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "blue": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "green": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "yellow": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "black": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "white": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "orange_color": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "rose_color": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "gold_color": {
-    "vector": {
-      "color_value": 1
-    }
+    "labels": [
+      "color_value"
+    ]
   },
   "light_weight": {
-    "vector": {
-      "weight": 1
-    }
+    "labels": [
+      "weight"
+    ]
   },
   "light_brightness": {
-    "vector": {
-      "brightness": 1
-    }
+    "labels": [
+      "brightness"
+    ]
   },
   "hard_solid": {
-    "vector": {
-      "material": 1
-    }
+    "labels": [
+      "material"
+    ]
   },
   "hard_difficult": {
-    "vector": {
-      "attribute": 1
-    }
+    "labels": [
+      "attribute"
+    ]
   }
 }

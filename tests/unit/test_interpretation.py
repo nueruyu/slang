@@ -19,7 +19,7 @@ def modified_space(engine, changes):
         concept = concepts[key]
         concepts[key] = replace(
             concept,
-            vector=SemanticVector({**concept.vector.coordinates, **coordinates}),
+            labels=SemanticVector({**concept.vector.coordinates, **coordinates}),
         )
     return SemanticSpace(tuple(concepts.values()))
 
