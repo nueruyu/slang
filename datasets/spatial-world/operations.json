@@ -1,6 +1,7 @@
 {
   "change": {
-    "kind": "assign",
+    "result_kind": "statement",
+    "action": "assign",
     "target": 0,
     "attribute": "location",
     "operand": 1,
@@ -10,7 +11,7 @@
     }
   },
   "source": {
-    "kind": "bind",
+    "result_kind": "role",
     "operand": 0,
     "role": "origin",
     "requires": {
@@ -18,7 +19,7 @@
     }
   },
   "goal": {
-    "kind": "bind",
+    "result_kind": "role",
     "operand": 0,
     "role": "destination",
     "requires": {
@@ -26,7 +27,8 @@
     }
   },
   "position": {
-    "kind": "assign",
+    "result_kind": "statement",
+    "action": "assign",
     "target": 0,
     "attribute": "location",
     "operand": 1,
@@ -36,12 +38,14 @@
     }
   },
   "ask_position": {
-    "kind": "read",
+    "result_kind": "query",
+    "action": "read",
     "target": 0,
     "attribute": "location"
   },
   "transfer": {
-    "kind": "assign",
+    "result_kind": "statement",
+    "action": "assign",
     "target": 1,
     "attribute": "location",
     "operand": 2,
@@ -52,8 +56,8 @@
     }
   },
   "typical": {
-    "kind": "redirect",
-    "operand": 1,
+    "result_kind": "statement",
+    "predicate": 1,
     "attribute": "home_relation",
     "requires": {
       "0": "physical_object"
@@ -61,32 +65,36 @@
     "compare_on": "typical_context"
   },
   "ask_typical": {
-    "kind": "read",
+    "result_kind": "query",
+    "action": "read",
     "target": 0,
     "attribute": "home_relation"
   },
   "ask_color": {
-    "kind": "read",
+    "result_kind": "query",
+    "action": "read",
     "target": 0,
     "attribute": "color_value"
   },
   "color_link": {
-    "kind": "apply",
-    "operand": 1,
+    "result_kind": "statement",
+    "predicate": 1,
+    "transforms": {
+      "include": "assign"
+    },
     "requires_source": {
       "1": "color_value"
     }
   },
   "color": {
-    "kind": "compose",
+    "result_kind": "expression",
+    "action": "include",
     "target": 0,
-    "attribute": "color_value",
-    "requires": {
-      "0": "physical_object"
-    }
+    "attribute": "color_value"
   },
   "attribute": {
-    "kind": "compose",
+    "result_kind": "expression",
+    "action": "include",
     "target": 0,
     "attribute": "attribute",
     "requires": {
@@ -94,7 +102,8 @@
     }
   },
   "brightness": {
-    "kind": "compose",
+    "result_kind": "expression",
+    "action": "include",
     "target": 0,
     "attribute": "brightness",
     "requires": {
@@ -102,7 +111,8 @@
     }
   },
   "material": {
-    "kind": "compose",
+    "result_kind": "expression",
+    "action": "include",
     "target": 0,
     "attribute": "material",
     "requires": {
@@ -110,17 +120,21 @@
     }
   },
   "exclude": {
-    "kind": "negate",
-    "operand": 0,
-    "role": "negated_value"
+    "result_kind": "expression",
+    "predicate": 0,
+    "transforms": {
+      "include": "remove",
+      "assign": "remove",
+      "remove": "include"
+    }
   },
   "apply_predicate": {
-    "kind": "apply",
-    "property_update": "include",
-    "operand": 1
+    "result_kind": "statement",
+    "predicate": 1
   },
   "weight": {
-    "kind": "compose",
+    "result_kind": "expression",
+    "action": "include",
     "target": 0,
     "attribute": "weight",
     "requires": {

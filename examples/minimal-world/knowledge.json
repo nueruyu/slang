@@ -357,7 +357,8 @@
   },
   "operations": {
     "change": {
-      "kind": "assign",
+      "result_kind": "statement",
+      "action": "assign",
       "target": 0,
       "attribute": "location",
       "operand": 1,
@@ -367,7 +368,7 @@
       }
     },
     "source": {
-      "kind": "bind",
+      "result_kind": "role",
       "operand": 0,
       "role": "origin",
       "requires": {
@@ -375,7 +376,7 @@
       }
     },
     "goal": {
-      "kind": "bind",
+      "result_kind": "role",
       "operand": 0,
       "role": "destination",
       "requires": {
@@ -383,7 +384,8 @@
       }
     },
     "position": {
-      "kind": "assign",
+      "result_kind": "statement",
+      "action": "assign",
       "target": 0,
       "attribute": "location",
       "operand": 1,
@@ -393,7 +395,8 @@
       }
     },
     "ask_position": {
-      "kind": "read",
+      "result_kind": "query",
+      "action": "read",
       "target": 0,
       "attribute": "location"
     }

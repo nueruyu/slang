@@ -32,6 +32,11 @@ for standalone semantic analysis can still be loaded with `load_vocabulary`.
 
 ## Migration
 
+Operation definitions now declare a result kind and either a direct action,
+a role binding or a predicate slot. Migrate old `kind` and `property_update`
+entries to the schema in [slots and operations](concept-slots.md). Existing
+vocabulary vectors can still be loaded.
+
 The observation predictor, control symbols and standalone alignment
 definitions have been removed. The former policy, prediction traces and
 CLI tuning flags are no longer available. Use `TurnResult.execution` for

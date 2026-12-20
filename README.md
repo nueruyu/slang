@@ -20,7 +20,7 @@ uv run pytest
 The minimal example contains no dialogue/answer pairs. The spatial-world
 suite keeps its original targets, including full sentences and one negative
 statement previously classified as unsupported. The engine currently
-renders one lexical value for a successful query.
+renders the agreed set of lexical values for a successful query.
 
 See [research direction](docs/research-direction.md),
 [semantic model](docs/semantic-model.md), [architecture](docs/architecture.md),

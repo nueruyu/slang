@@ -19,9 +19,9 @@ class Knowledge:
     @cached_property
     def predicate_shapes(self) -> frozenset[str]:
         return frozenset(
-            binding.shape.slots[op.operand].shape
+            binding.shape.slots[op.predicate].shape
             for binding in self.bindings.values()
-            if (op := binding.operation) and op.kind in {"apply", "redirect", "negate"}
+            if (op := binding.operation) and op.predicate is not None
         )
 
     @cached_property

@@ -106,7 +106,11 @@
     },
     {
       "concept": "orange_color",
-      "prior": 0.5
+      "prior": 0.25
+    },
+    {
+      "concept": "orange_color_noun",
+      "prior": 0.25
     }
   ],
   "rose": [
@@ -116,17 +120,25 @@
     },
     {
       "concept": "rose_color",
-      "prior": 0.5
+      "prior": 0.25
+    },
+    {
+      "concept": "rose_color_noun",
+      "prior": 0.25
     }
   ],
   "gold": [
     {
       "concept": "gold_color",
-      "prior": 0.5
+      "prior": 0.25
     },
     {
       "concept": "gold_metal",
       "prior": 0.5
+    },
+    {
+      "concept": "gold_color_noun",
+      "prior": 0.25
     }
   ],
   "plant": [

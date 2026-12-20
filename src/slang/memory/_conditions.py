@@ -3,12 +3,10 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from slang.semantic import Exclusion
-
-from ._heap import Address, Attribute, ConceptHeap, Values
+from ._heap import Address, Attribute, ConceptHeap, Values, members
 from ._pending import Alternatives
 
-Conditions = frozenset[tuple[Attribute, Address | Exclusion | None]]
+Conditions = frozenset[tuple[Attribute, Address | None]]
 
 
 @dataclass(frozen=True)
@@ -20,8 +18,8 @@ class _Request:
     def restrict(self, patch: Mapping[Attribute, Values], heap: ConceptHeap):
         result = self.result
         if isinstance(result, tuple) and result in patch:
-            result = heap.positive(patch[result])
-            if result is None:
+            result = patch[result]
+            if not members(result):
                 return None
         remaining = set()
         for key, value in self.conditions:

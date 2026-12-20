@@ -75,6 +75,15 @@ def test_pending_support_stays_with_the_compared_subject(engine):
 def test_repeated_requirements_keep_the_trace_without_multiplying_the_same_fact(
     engine, text
 ):
+    # Declare repeated requirements in this fixture, independently of
+    # which properties happen to have a subject constraint in the world.
+    bindings = dict(engine.knowledge.bindings)
+    modifier = bindings["red"]
+    bindings["red"] = replace(
+        modifier,
+        operation=replace(modifier.operation, requires=((0, "physical_object"),)),
+    )
+    engine = Engine(replace(engine.knowledge, bindings=bindings))
     space = modified_space(engine, {"cup": {"physical_object": 0.5, "artifact": 0}})
     readings = [interpret(f, space) for f in engine.compose(text) if f.complete]
     assert readings

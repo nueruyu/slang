@@ -34,9 +34,6 @@
   "the": {
     "labels": []
   },
-  "negated_value": {
-    "labels": []
-  },
   "not": {
     "labels": []
   }

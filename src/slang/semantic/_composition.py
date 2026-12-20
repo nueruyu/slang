@@ -10,30 +10,39 @@ from ._vector import SemanticVector
 
 
 @dataclass(frozen=True)
-class Exclusion:
-    role: str
-    value: str | Composition | Exclusion
-
-
-@dataclass(frozen=True)
 class Property:
     axis: str
-    value: str | Exclusion
+    value: str
+    action: str = "include"
 
 
 @dataclass(frozen=True)
 class Composition:
     labels: frozenset[str]
-    properties: frozenset[tuple[str, str | Exclusion]] = frozenset()
+    changes: frozenset[Property] = frozenset()
 
     def __post_init__(self):
-        if isinstance(self.labels, str) or not self.labels:
-            raise ValueError("Expected a nonempty label set")
+        if isinstance(self.labels, str):
+            raise ValueError("Expected a label set")
         object.__setattr__(self, "labels", frozenset(self.labels))
-        object.__setattr__(self, "properties", frozenset(self.properties))
+        object.__setattr__(self, "changes", frozenset(self.changes))
 
-    def modified(self, axis: str, value: str | Exclusion) -> "Composition":
-        return Composition(self.labels, self.properties | {(axis, value)})
+    @property
+    def properties(self) -> frozenset[tuple[str, str]]:
+        return frozenset(
+            (p.axis, p.value) for p in self.changes if p.action == "include"
+        )
+
+    def modified(self, axis: str, value: str, action: str = "include") -> "Composition":
+        # Independent member updates commute. For the same member, the
+        # outer expression observes the result of the inner expression.
+        change = Property(axis, value, action)
+        if change in self.changes:
+            return self
+        remaining = frozenset(
+            p for p in self.changes if (p.axis, p.value) != (axis, value)
+        )
+        return Composition(self.labels, remaining | {change})
 
     def vector(self, concepts: Mapping[str, Concept]) -> SemanticVector:
         for label in self.labels:

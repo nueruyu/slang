@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Mapping
 
 from ._conditions import Conditions, _resolve_filtered
-from ._heap import Attribute, ConceptHeap, Values, pack
+from ._heap import Attribute, ConceptHeap, Values, members, pack
 from ._pending import Alternatives, Evidence, Patch, _group, _Pending
 
 
@@ -114,7 +114,7 @@ class State:
                     self.heap.matches(self.heap.read(*k, local), v)
                     for k, v in conditions
                 ):
-                    value = self.heap.positive(self.heap.read(*key, local))
+                    value = self.heap.read(*key, local)
                     if value is not None:
                         matches.add(value)
             if len(matches) != 1:
@@ -140,18 +140,15 @@ class State:
         for group in groups:
             for branch in group:
                 for key, value in branch:
-                    if (
-                        key in keys
-                        and (positive := self.heap.positive(value)) is not None
-                    ):
-                        values.add(positive)
+                    if key in keys and members(value):
+                        values.add(value)
                         if len(values) > 1:
                             return None
         if parents := self.inherited_inputs(keys):
             return self._inherited_answer(
                 [(key, frozenset()) for key in keys], keys, parents
             )
-        values.update(self.heap.positive(self.heap.read(*key)) for key in keys)
+        values.update(self.heap.read(*key) for key in keys)
         values.discard(None)
         if len(values) != 1:
             return None
@@ -164,13 +161,10 @@ class State:
                 needed.difference(patch)
                 for patch in map(dict, group)
                 for needed in missing
-                if not any(self.heap.positive(patch.get(k)) is not None for k in needed)
+                if not any(members(patch.get(k)) for k in needed)
             }
             if not missing:
                 break
-        if any(
-            all(self.heap.positive(self.heap.read(*k)) is None for k in needed)
-            for needed in missing
-        ):
+        if any(all(self.heap.read(*k) is None for k in needed) for needed in missing):
             return None
         return values.pop()

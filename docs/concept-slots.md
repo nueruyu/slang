@@ -54,17 +54,47 @@ to the lexicon leaves this behavior unchanged. Repeated optional slots consume p
 Roles are resolved by bind operations, so the two orders of a preposition
 pair can produce the same assignment. Duplicate roles conflict.
 
-A modifier with a `compose` operation returns a value. An unbound modifier
-can return a property. A bound modifier preserves the subject label and adds a
-property to the expression. Repeated pairs collapse. Multiple values
-can share an axis. An enclosing `apply` uses its `property_update`
-setting when it consumes a property. The copula specifies `include`
-(set union). The default is `assign` (replacement). An embedded relation
-retains its own operation, so both direct and embedded location assignments
-replace the previous location. A modifier cannot consume a
-statement or query as a value, so only one of the two grammatical scopes
-of `red cup at kitchen` is executable. Binding direction, slot requirements
-and result types determine precedence without numeric operator ranks.
+The operation name is a dictionary key. Each definition declares a
+`result_kind` (expression, statement, query or role). A direct definition
+selects a target slot, attribute and primitive `action`. An expression
+produces an edit to a set. A statement publishes an edit, a query reads
+an attribute and a role supplies a reference to a surrounding operation.
+The primitives are set union with one member (`include`), set difference
+(`remove`), replacement (`assign`), lookup (`read`) and numerical vector
+arithmetic (`add` and `subtract`).
+
+A wrapper selects a shared slot with `predicate`. It consumes that slot's
+effect, preserving its target and value. An optional `attribute` changes
+the destination independently of the action. With no `transforms`, the
+action passes through. An explicit map lists the accepted input actions
+and the resulting action for each. Unlisted inputs invalidate the reading.
+
+For example, the spatial copula consumes its second slot as a statement.
+
+```json
+{"result_kind":"statement","predicate":1}
+```
+
+Thus a property addition stays an addition and a location replacement
+stays a replacement. The explicit color link declares its own conversion
+from inclusion to replacement. An expression cannot consume a completed
+statement or query as a subject. Scope follows the slot tree from the
+inside out. No token order heuristic or numerical precedence table is used.
+
+An open shared slot can be filled through another open shared slot.
+For example, `not (not red)` and `(not not) red` have the same final
+argument bindings. The chart retains their partitions on one formation.
+A trace triple gives the zero-based start, split and exclusive end of
+a shared span. Different argument bindings remain separate readings.
+The spatial dictionary maps inclusion and assignment to removal, and
+removal to inclusion. Changing this map changes both bound and unbound
+expressions. The interpreter does not count occurrences of a word.
+
+Color words have a noun sense with an initial color attribute in addition
+to the modifier sense. Each prior for a color sense is split evenly
+between those two uses. Removing the only value of a color noun leaves
+no labels or effective attributes. A bare adjective and a bare noun
+remain alternative interpretations when grammar permits both.
 
 An expression alone has no dialogue lifetime. Its value can be inspected
 on the reading. The first statement about a compound initializes its
@@ -72,7 +102,6 @@ properties and writes the statement in a single patch. Subsequent updates
 change the current facts while the construction remains immutable. The
 heap indexes exact constructions by label set and property pairs. It does
 not infer identity from similar vectors.
-
 
 A read inherits the union of attributes from all labels, recursively,
 including the subject's own vocabulary attributes. Each operator works on
@@ -86,7 +115,7 @@ sense as the value by default. An explicit operand selects a child.
 A requested role selects a bound value from the specified operand.
 A binding in another slot cannot supply it. Conflicting writes to one
 attribute invalidate that interpretation, regardless of traversal order.
-A positive assignment and exclusion of a different value agree. An absent
+Edits of distinct set members commute. An absent
 destination clears the current value when the change itself is complete.
 Redirection changes the attribute of the nested operation. An absent
 nested effect invalidates the reading.
@@ -153,15 +182,14 @@ There is no general cross-turn identity solver.
 
 Addition and subtraction saturate each coordinate in [0, 1] and allocate
 a fresh meaning. If a required input is missing in any branch, execution
-abstains without partially updating the turn. Exclusion values can nest.
-Separate exclusions on the same axis accumulate as a set. Excluding a
-different known positive value preserves that positive fact. Nested
-exclusions are retained without double-negation simplification. They
-cannot supply a positive answer or an arithmetic operand. Values without
+abstains without partially updating the turn. Set difference removes only
+the requested member. A locally empty result can mask inherited values
+without allocating a new concept. An unrelated positive value does not
+prove a negative condition. Values without
 a lexical realization currently render as unknown.
 
 Temporary addresses are discarded at scope exit. Publication traces
-dynamic reachability through keys, values and nested exclusions from static roots,
+dynamic reachability through keys and values from static roots,
 published compound subjects and pending branches, including cycles. Replacing Memory starts a fresh dialogue.
 The shape index and cached abstraction levels are vocabulary-local.
 Chart ambiguity can still grow exponentially. Dense GPU storage and
