@@ -183,6 +183,43 @@ For example, both senses of `mouse` remain possible after
 pending writes. A shared answer to `mouse home?` is available even when
 `computer-mouse home?` has no agreed answer.
 
+## Relative weights
+
+A reading starts with the sum of the log priors of its lexical senses.
+A shared token contributes once. Implicit nodes have no lexical prior.
+An observation contributes `confidence * affinity` for each distinct
+comparison in the reading. The default confidence is 1. Values in [0, 1]
+scale the observation separately from the specificity already used by
+the semantic comparison. Zero affinity adds zero to the log weight.
+These relative weights are uncalibrated.
+
+Each unqualified subject binding shares the reading's mass equally.
+Independent groups combine by adding log weights. When mutually
+exclusive paths have the same result, log-sum-exp adds their mass.
+Chart compaction, projection and overwriting use this same rule.
+Pending branches store normalized log weights and separate evidence.
+A repeated explicit observation ID is ignored within the dialogue.
+Omitting the ID treats each input as a fresh observation.
+
+```python
+from slang import Engine, load_knowledge
+
+engine = Engine(load_knowledge("datasets/spatial-world"))
+engine.interact("mouse belongs in office", observation_id="observation-1")
+result = engine.interact("computer-mouse home?")
+for candidate in result.execution.candidates:
+    print(candidate.value, candidate.weight)
+```
+
+An answer candidate represents the whole set of simultaneous values.
+A history with no supported answer contributes its mass to `None`.
+Within a history, query readings share its mass in proportion to their
+weights, splitting among matching subjects. The same answer in separate
+histories accumulates their mass. The example gives approximately 0.731
+to office and 0.269 to an unanswered history. The rendered response
+still requires agreement. No confidence cutoff is implied.
+The CLI exposes candidate and pending weights with `--trace`.
+
 ## Publication and lifetime
 
 Evaluate each reading against the same snapshot. Publish common writes
@@ -190,7 +227,7 @@ and retain the remaining alternatives as a group per turn. Replacing an
 attribute across every branch supersedes older values. A query may use
 a shared result across ambiguous subjects when each branch supports it.
 A query for one specific subject cannot borrow the other subject's evidence.
-Each pending group maps patches to sets of comparison affinities.
+Each pending group maps patches to weighted support and comparison evidence.
 Distinct evidence survives even when patches coalesce. These
 numbers do not establish a threshold for committing an interpretation.
 The committed patch includes removals when competing replacements hide

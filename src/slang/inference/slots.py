@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
+from functools import cached_property
+from math import fsum, log
 
 from slang.memory import Knowledge
 from slang.semantic import Binding, Concept, Shape, Slot
@@ -17,6 +19,7 @@ class Occurrence:
     position: int | None
     concept: Concept = field(hash=False)
     binding: Binding = Binding()
+    prior: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,7 @@ class Formation:
     partitions: frozenset[tuple[int, int, int]] = field(
         default_factory=frozenset, compare=False, repr=False
     )
+    packed_log_prior: float | None = field(default=None, compare=False, repr=False)
     _hash: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -38,6 +42,28 @@ class Formation:
 
     def __hash__(self) -> int:
         return self._hash
+
+    @cached_property
+    def log_prior(self) -> float:
+        """Each observed token contributes once, even with a shared subject."""
+        seen = set()
+
+        def terms(node):
+            position = node.source.position
+            if position is not None:
+                if position in seen:
+                    return
+                seen.add(position)
+            if node.packed_log_prior is not None:
+                yield node.packed_log_prior
+                return
+            if position is not None:
+                yield log(node.source.prior)
+            for child in node.arguments:
+                if child is not None:
+                    yield from terms(child)
+
+        return fsum(terms(self))
 
     @property
     def shape(self) -> Shape:
@@ -177,7 +203,7 @@ class SlotChart:
         self._end = 0
         self._implicit = knowledge.implicit_bindings
 
-    def _seed(self, key: str, position: int | None) -> Formation:
+    def _seed(self, key: str, position: int | None, prior: float = 1.0) -> Formation:
         concept = self._knowledge.concepts[key]
         binding = self._knowledge.bindings.get(key, Binding())
         shape = binding.shape
@@ -187,7 +213,9 @@ class SlotChart:
             else shape
         )
         return Formation(
-            Occurrence(position, concept, binding), (None,) * shape.slot_count, output
+            Occurrence(position, concept, binding, prior),
+            (None,) * shape.slot_count,
+            output,
         )
 
     def _close(self, items: set[Formation]) -> _Cell:
@@ -211,7 +239,7 @@ class SlotChart:
         end = self._end = self._end + 1
         self._cells[end - 1, end] = self._close(
             {
-                self._seed(sense.concept_id, end - 1)
+                self._seed(sense.concept_id, end - 1, sense.prior)
                 for sense in self._knowledge.lexicon.lookup(word)
             }
         )

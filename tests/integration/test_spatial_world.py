@@ -109,8 +109,8 @@ def test_context_distinguishes_senses_without_discarding_either() -> None:
         assert result.execution.unresolved and not result.execution.committed
     harbor, wetland = engine.memory.state(engine.knowledge).pending
     assert len(harbor) == len(wetland) == 2
-    assert all(e.affinities[0] > 0 for group in harbor.values() for e in group)
-    assert {e.affinities for group in wetland.values() for e in group} == {
+    assert all(e.affinities[0] > 0 for group in harbor.values() for e in group.evidence)
+    assert {e.affinities for group in wetland.values() for e in group.evidence} == {
         (0.0,),
         (1.0,),
     }

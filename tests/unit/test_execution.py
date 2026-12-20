@@ -78,7 +78,7 @@ def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expe
     for branch, support in group.items():
         values = dict(branch)
         index = 0 if values[label] == "delta" else 1
-        assert (weak, strong)[index] in support
+        assert (weak, strong)[index] in support.evidence
         vector = state.heap.meaning(values[KEY])
         assert vector.coordinates.get("property", 0) == pytest.approx(expected[index])
 
@@ -253,3 +253,25 @@ def test_query_cannot_ignore_a_disagreeing_zero_affinity_reading(state):
     assert execute(state, (strong,)).answer == "initial"
     assert execute(state, (weak,)).answer == "delta"
     assert execute(state, (strong, weak)).answer is None
+
+
+def test_derived_updates_keep_the_weight_of_their_parent_history(state):
+    from math import log
+
+    from slang.memory import Support
+
+    state.publish_branches(
+        [
+            (frozenset({(KEY, "initial")}), Support(log(0.7))),
+            (frozenset({(KEY, "delta")}), Support(log(0.3))),
+        ]
+    )
+    execute(state, (reading(Effect("include", *KEY, "item")),))
+    result = execute(state, (reading(Effect("read", *KEY)),))
+    assert result.answer is None
+    assert {c.value: c.weight for c in result.candidates} == pytest.approx(
+        {
+            frozenset({"initial", "item"}): 0.7,
+            frozenset({"delta", "item"}): 0.3,
+        }
+    )

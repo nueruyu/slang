@@ -46,11 +46,15 @@ class Engine:
             or None
         )
 
-    def interact(self, text: str) -> TurnResult:
-        result = self.infer(text)
+    def interact(
+        self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
+    ) -> TurnResult:
+        result = self.infer(text, confidence=confidence, observation_id=observation_id)
         return replace(result, output=self.render(result))
 
-    def infer(self, text: str) -> TurnResult:
+    def infer(
+        self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
+    ) -> TurnResult:
         words = tokenize(text)
         unknown = tuple(
             word for word in words if not self.knowledge.lexicon.lookup(word)
@@ -62,6 +66,8 @@ class Engine:
             self.knowledge,
             words,
             question=is_question(text),
+            confidence=confidence,
+            observation_id=observation_id,
         )
         output = ()
         if result.query:

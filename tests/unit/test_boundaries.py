@@ -12,8 +12,8 @@ def test_space_dependencies() -> None:
         "language": {"semantic"},
         "learning": {"semantic", "language"},
         "scoring": {"common", "semantic"},
-        "memory": {"language", "semantic"},
-        "inference": {"memory", "language", "semantic", "scoring"},
+        "memory": {"language", "semantic", "common"},
+        "inference": {"common", "memory", "language", "semantic", "scoring"},
     }
     for package, dependencies in allowed.items():
         for path in (root / package).glob("*.py"):

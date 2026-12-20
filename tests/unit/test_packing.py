@@ -56,7 +56,15 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     assert actual.answer == reference.answer
     assert actual.query == reference.query
     assert actual.unresolved == reference.unresolved
-    assert _pending(engine.memory.state(k)) == _pending(state)
+    for packed, exhaustive in zip(
+        _pending(engine.memory.state(k)), _pending(state), strict=True
+    ):
+        assert packed.keys() == exhaustive.keys()
+        for patch, support in packed.items():
+            assert support.evidence == exhaustive[patch].evidence
+            assert support.log_weight == pytest.approx(
+                exhaustive[patch].log_weight, abs=1e-13
+            )
     assert set(actual.readings) == set(full)
     assert actual.readings is actual.readings
 

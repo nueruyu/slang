@@ -159,7 +159,7 @@ def test_relation_comparison_works_in_either_order(first):
         assert len(options) == 2
         for subject, typical in [("bat_animal", "cave"), ("bat_equipment", "stadium")]:
             patch = frozenset({((subject, "home_relation"), place)})
-            (support,) = options[patch]
+            (support,) = options[patch].evidence
             assert support.affinities == (1.0 if place == typical else 0.0,)
     assert engine.interact("baseball-bat home?").output == "unknown"
     assert state.heap.read("bat_animal", "home_relation") is None

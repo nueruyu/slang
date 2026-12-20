@@ -69,7 +69,10 @@ def test_partial_overwrite_merges_support_without_losing_the_empty_branch(state)
     )
     state.publish([{A: "x"}])
     (group,) = state.pending
-    assert group == {frozenset({(B, "x")}): {weak, strong}, frozenset(): {weak}}
+    assert group[frozenset({(B, "x")})].evidence == {weak, strong}
+    assert group[frozenset()].evidence == {weak}
+    assert group[frozenset({(B, "x")})].weight == pytest.approx(2 / 3)
+    assert group[frozenset()].weight == pytest.approx(1 / 3)
     assert state.resolve({B}) is None
 
 
@@ -210,3 +213,21 @@ def test_every_member_of_a_pending_set_stays_live_until_replaced(state):
     assert state.heap.meaning(x).coordinates == {}
     with pytest.raises(KeyError):
         state.heap.meaning(y)
+
+
+def test_marginalization_preserves_weight_across_projection_and_overwrite(state):
+    from math import log
+
+    from slang.memory import Support
+
+    state.publish_branches(
+        [
+            (frozenset({(A, "x"), (B, "x")}), Support(log(0.5))),
+            (frozenset({(A, "y"), (B, "x")}), Support(log(0.3))),
+            (frozenset({(A, "x"), (B, "y")}), Support(log(0.2))),
+        ]
+    )
+    for _ in range(2):
+        weights = {dict(p)[A]: s.weight for p, s in state.snapshots({A}).items()}
+        assert weights == pytest.approx({"x": 0.7, "y": 0.3})
+        state.publish([{B: "y"}])

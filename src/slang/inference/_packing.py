@@ -3,6 +3,7 @@
 from dataclasses import replace
 from functools import partial
 
+from slang.common import log_sum_exp
 from slang.memory import Knowledge, State
 from slang.semantic import Composition, ResultKind, TurnProjections
 
@@ -40,6 +41,7 @@ class _PackedChart(SlotChart):
 
     def _compact(self, items: set[Formation]) -> set[Formation]:
         groups = {}
+        merged = {}
         kept = set()
         for item in items:
             op = item.source.binding.operation
@@ -84,7 +86,7 @@ class _PackedChart(SlotChart):
                 )
                 # Refine a grammatical group only by its observable semantics.
                 # Distinct construction values may have identical projected axes.
-                seen = groups.setdefault(interface, set())
+                seen = groups.setdefault(interface, {})
                 reading = _interpret(item, self._projections, self._folded)
                 key = (
                     reading.expression,
@@ -94,8 +96,10 @@ class _PackedChart(SlotChart):
                 )
                 if key in seen:
                     self.collapsed = True
+                    first = seen[key]
+                    merged.setdefault(first, [first.log_prior]).append(item.log_prior)
                     continue
-                seen.add(key)
+                seen[key] = item
                 if (
                     isinstance(reading.expression, Composition)
                     and not reading.comparisons
@@ -103,6 +107,9 @@ class _PackedChart(SlotChart):
                     self._folded[item] = reading
             self._safe.add(item)
             kept.add(item)
+        for representative, priors in merged.items():
+            kept.remove(representative)
+            kept.add(replace(representative, packed_log_prior=log_sum_exp(priors)))
         return kept
 
 
@@ -138,10 +145,22 @@ def _readings(
 
 
 def execute_turn(
-    state: State, knowledge: Knowledge, words: tuple[str, ...], *, question: bool
+    state: State,
+    knowledge: Knowledge,
+    words: tuple[str, ...],
+    *,
+    question: bool,
+    confidence: float = 1.0,
+    observation_id: str | None = None,
 ) -> Execution:
     chart = _chart(knowledge, words, question=question)
-    result = execute(state, _readings(knowledge, words, chart), question=question)
+    result = execute(
+        state,
+        _readings(knowledge, words, chart),
+        question=question,
+        confidence=confidence,
+        observation_id=observation_id,
+    )
     if isinstance(chart, _PackedChart) and chart.collapsed:
         # Reconstruct diagnostics from the immutable inputs, never replay writes.
         return replace(result, _readings=partial(_readings, knowledge, words))
