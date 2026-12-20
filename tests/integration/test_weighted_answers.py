@@ -131,15 +131,95 @@ def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
     )
 
 
-def test_different_updates_are_not_joined_on_word_alone(world):
+@pytest.mark.parametrize(
+    "place,favored", [("office", "mouse_device"), ("forest", "mouse_animal")]
+)
+def test_independent_contexts_in_separate_dialogues(world, place, favored):
     engine = Engine(world)
-    engine.interact("mouse belongs in office", observation_id="one")
-    engine.interact("mouse belongs in forest", observation_id="two")
-    office, forest = engine.memory.state(world).pending
-    for group, place, favored in [
-        (office, "office", "mouse_device"),
-        (forest, "forest", "mouse_animal"),
-    ]:
-        assert group[
-            frozenset({((favored, "home_relation"), place)})
-        ].weight == pytest.approx(exp(1) / (1 + exp(1)))
+    engine.interact(f"mouse belongs in {place}")
+    (group,) = engine.memory.state(world).pending
+    assert group[
+        frozenset({((favored, "home_relation"), place)})
+    ].weight == pytest.approx(exp(1) / (1 + exp(1)))
+
+
+def test_opposing_evidence_balances_without_collapsing_subjects(world):
+    engine = Engine(world)
+    engine.interact("mouse belongs in office")
+    engine.interact("mouse belongs in forest")
+    state = engine.memory.state(world)
+    office, forest = state.pending
+    assert office[
+        frozenset({(("mouse_device", "home_relation"), "office")})
+    ].weight == pytest.approx(exp(1) / (1 + exp(1)))
+    assert [s.weight for s in forest.values()] == pytest.approx([0.5, 0.5])
+    keys = {("mouse_device", "home_relation"), ("mouse_animal", "home_relation")}
+    # Both same-address overwrites and distinct-address histories survive.
+    assert {
+        (
+            dict(p)["mouse_device", "home_relation"],
+            dict(p)["mouse_animal", "home_relation"],
+        )
+        for p in state.snapshots(keys)
+    } == {
+        ("forest", None),
+        (None, "forest"),
+        ("office", "forest"),
+        ("forest", "office"),
+    }
+
+
+def test_context_follows_addresses_across_aliases_and_attributes(world):
+    knowledge = replace(
+        world,
+        lexicon=Lexicon(
+            {**world.lexicon.entries, "alias": world.lexicon.entries["mouse"]}
+        ),
+    )
+    engine = Engine(knowledge)
+    engine.interact("mouse belongs in office", confidence=0.5, observation_id="a")
+    resumed = Engine(knowledge, engine.memory)
+    resumed.interact("alias belongs in office", observation_id="a")
+    resumed.interact("alias at garden")
+    expected = exp(0.5) / (1 + exp(0.5))
+    assert weights(resumed, "computer-mouse where?") == pytest.approx(
+        {"garden": expected, None: 1 - expected}
+    )
+    resumed.interact("alias belongs in office", confidence=0.5)
+    resumed.interact("mouse is white")
+    assert weights(resumed, "computer-mouse what-color?")["white"] == pytest.approx(
+        exp(1) / (1 + exp(1))
+    )
+    assert resumed.interact("computer-mouse what-color?").output == "unknown"
+
+
+def test_new_question_uses_context_without_reinforcing_it(world):
+    engine = Engine(world)
+    state = engine.memory.state(world)
+    state.publish(
+        [
+            {
+                ("mouse_device", "location"): "garden",
+                ("mouse_animal", "location"): "forest",
+            }
+        ]
+    )
+    engine.interact("mouse belongs in office")
+    for _ in range(2):
+        assert weights(engine, "mouse where?") == pytest.approx(
+            {"garden": exp(1) / (1 + exp(1)), "forest": 1 / (1 + exp(1))}
+        )
+
+
+def test_prior_is_not_relearned_from_a_neutral_turn(world):
+    senses = (LexicalSense("mouse_device", 0.2), LexicalSense("mouse_animal", 0.8))
+    knowledge = replace(
+        world, lexicon=Lexicon({**world.lexicon.entries, "mouse": senses})
+    )
+    engine = Engine(knowledge)
+    engine.interact("mouse belongs in office")
+    engine.interact("mouse at kitchen")
+    engine.interact("mouse is white")
+    assert weights(engine, "computer-mouse what-color?")["white"] == pytest.approx(
+        0.2 * exp(1) / (0.2 * exp(1) + 0.8)
+    )

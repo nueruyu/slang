@@ -18,6 +18,7 @@ Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 class Evidence:
     affinities: tuple[float, ...]
     confidence: float = 1.0
+    prior_context: float = 0.0
 
 
 @dataclass(frozen=True)

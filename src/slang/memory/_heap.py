@@ -39,8 +39,17 @@ class ConceptHeap:
         self._instances: dict[str, dict[int, None]] = {}
         self._interned: dict[Composition, int] = {}
         self._subjects: set[int] = set()
+        self._context: dict[Address, float] = {}
         self._next = 0
         self._temporary: set[int] | None = None
+
+    def subject_context(self, subject: Address) -> float:
+        """Dialogue evidence is separate from concept labels and attributes."""
+        return self._context.get(subject, 0.0)
+
+    def record_context(self, subject: Address, gain: float) -> None:
+        if gain and (isinstance(subject, str) or subject in self._dynamic):
+            self._context[subject] = self.subject_context(subject) + gain
 
     def meaning(self, address: Address) -> SemanticVector:
         if isinstance(address, str):
@@ -168,6 +177,7 @@ class ConceptHeap:
                 del index[address]
                 if not index:
                     del self._instances[label]
+        self._context.pop(address, None)
         del self._dynamic[address]
         self._edges.pop(address, None)
 

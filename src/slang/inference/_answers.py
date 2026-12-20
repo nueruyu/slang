@@ -41,9 +41,9 @@ def answer_candidates(
                 ):
                     value = state.heap.read(*key, local)
                     if value is not None:
-                        values.append(value)
-            for value in values:
-                matches[value].append(log_prior - log(len(values)))
+                        values.append((value, state.heap.subject_context(key[0])))
+            for value, context in values:
+                matches[value].append(log_prior - log(len(values)) + context)
         if not matches:
             paths[None].append(support.log_weight)
             continue

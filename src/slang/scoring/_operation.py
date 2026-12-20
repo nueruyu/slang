@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from math import fsum
 
+from slang.common import log_sum_exp
 from slang.semantic import Composition, TurnProjections, branch_affinity
 
 
@@ -37,3 +38,16 @@ def log_score(
 ) -> float:
     """Combine each distinct observation once, independent of its derivations."""
     return log_prior + confidence * fsum(c.affinity for c in dict.fromkeys(comparisons))
+
+
+def context_gain(paths: list[tuple[float, float]]) -> float:
+    """Log evidence conditional on one subject, marginalizing alternative readings.
+
+    Each path supplies its log prior and this turn's log evidence. Dividing
+    out the prior mass prevents repeating a lexical bias on future turns.
+    """
+    if not any(gain for _, gain in paths):
+        return 0.0
+    return log_sum_exp(prior + gain for prior, gain in paths) - log_sum_exp(
+        prior for prior, _ in paths
+    )

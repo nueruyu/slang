@@ -93,3 +93,16 @@ def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observa
         b = log_score(b, (Comparison("b", "y", "context", 1.0),), 1.0)
     assert a == b
     assert log_sum_exp([10000.0, 10000.0]) == pytest.approx(10000 + log(2))
+
+
+def test_context_gain_marginalizes_exclusive_paths_for_one_address():
+    from math import exp, log
+
+    import pytest
+
+    from slang.scoring import context_gain
+
+    paths = [(log(0.1), 1.0), (log(0.3), 0.0)]
+    expected = log((0.1 * exp(1) + 0.3) / 0.4)
+    assert context_gain(paths) == pytest.approx(expected)
+    assert context_gain(paths * 2) == pytest.approx(expected)

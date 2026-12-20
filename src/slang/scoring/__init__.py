@@ -1,3 +1,3 @@
-from ._operation import Comparison, log_score
+from ._operation import Comparison, context_gain, log_score
 
-__all__ = ["Comparison", "log_score"]
+__all__ = ["Comparison", "context_gain", "log_score"]

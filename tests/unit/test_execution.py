@@ -275,3 +275,35 @@ def test_derived_updates_keep_the_weight_of_their_parent_history(state):
             frozenset({"delta", "item"}): 0.3,
         }
     )
+
+
+def test_distinct_comparisons_accumulate_across_attributes(state):
+    from math import exp
+
+    from slang.scoring import Comparison
+
+    for axis, value in [("property", "delta"), ("exclude", "item")]:
+        alternatives = tuple(
+            replace(
+                reading(Effect("include", target, axis, value)),
+                comparisons=(Comparison(target, value, axis, affinity),),
+            )
+            for target, affinity in [("item", 1.0), ("initial", 0.0)]
+        )
+        execute(state, alternatives)
+    group = state.pending[-1]
+    assert group[frozenset({(("item", "exclude"), "item")})].weight == pytest.approx(
+        exp(2) / (1 + exp(2))
+    )
+    assert state.heap.subject_context("delta") == 0
+
+
+def test_rejected_assignment_cannot_reinforce_a_subject(state):
+    from slang.scoring import Comparison
+
+    rejected = replace(
+        reading(Effect("assign", "item", "exclude", "property")),
+        comparisons=(Comparison("item", "property", "exclude", 1.0),),
+    )
+    assert execute(state, (rejected,)).unresolved
+    assert state.heap.subject_context("item") == 0
