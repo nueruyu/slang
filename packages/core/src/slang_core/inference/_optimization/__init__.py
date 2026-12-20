@@ -17,6 +17,7 @@ class _SharedCompiler(_Compiler):
             previous = self.folded[node]
             assert isinstance(previous.expression, Composition)
             self.terms[node] = previous.expression
+            self.meanings[node] = previous.meaning
             self.comparisons.extend(previous.comparisons)
             return {}
         return super().visit(node, predicate=predicate)

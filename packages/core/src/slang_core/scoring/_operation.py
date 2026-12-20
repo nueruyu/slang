@@ -4,11 +4,12 @@ from math import fsum
 from slang_core.common import log_sum_exp
 from slang_core.semantic import (
     Composition,
+    Meaning,
     TurnProjections,
     branch_affinity,
-    comparison_specificity,
-    shared_levels,
 )
+
+from ._meaning import meaning_affinity
 
 
 def _attribute_affinity(projections, left, right, axis):
@@ -31,7 +32,7 @@ class Comparison:
     importance: float = 1.0
 
     @classmethod
-    def connection(cls, projections, left, right, weights=()):
+    def connection(cls, projections, left, right, weights=(), operand=None):
         """Measure a connection at corresponding resolutions, or along selected axes."""
         # Attribute-bearing sources constrain their declared dimensions. A
         # common ancestor outside those dimensions says nothing about the edit.
@@ -39,7 +40,7 @@ class Comparison:
             return tuple(
                 cls(left, right, axis, score, weight)
                 for axis, weight in weights
-                if (score := cls._axis_score(projections, left, right, axis))
+                if (score := cls._axis_score(projections, left, right, axis, operand))
                 is not None
             )
         if isinstance(left, str) and (properties := projections.space.properties(left)):
@@ -48,41 +49,25 @@ class Comparison:
                 for axis in sorted({k for k, _ in properties})
                 if (c := cls.compare(projections, left, right, axis)) is not None
             )
-        a, b = projections.comparison_vector(left), projections.comparison_vector(right)
-        if not a.coordinates or not b.coordinates:
-            return ()
         space = projections.space
-        levels = zip(space.abstraction_levels(a), space.abstraction_levels(b))
-        scores = [
-            space.comparison.affinity(x, y, space.weights)
-            * comparison_specificity(x, y, space.weights)
-            for x, y in levels
-            if x.coordinates and y.coordinates
-        ]
-        return (cls(left, right, None, fsum(scores) / len(scores)),) if scores else ()
+        a = Meaning.from_term(space, left)
+        b = operand if operand is not None else Meaning.from_term(space, right)
+        if not a.levels or not b.levels:
+            return ()
+        return (cls(left, right, None, meaning_affinity(space, a, b)),)
 
     @staticmethod
-    def _axis_score(projections, left, right, axis):
+    def _axis_score(projections, left, right, axis, operand):
         space = projections.space
         if (score := _attribute_affinity(projections, left, right, axis)) is not None:
             return score
-        levels = shared_levels(
-            space,
-            projections.comparison_vector(left),
-            projections.comparison_vector(right),
-            axis,
-        )
-        fits = [
-            (
-                space.comparison.affinity(x, y, space.weights),
-                comparison_specificity(x, y, space.weights),
-            )
-            for x, y in levels
-        ]
-        mass = fsum(weight for _, weight in fits)
-        if not mass:
-            return 0.0 if fits else None
-        return fsum(score * weight for score, weight in fits) / mass
+        a = Meaning.from_term(space, left).branch(space, axis)
+        b = (
+            operand if operand is not None else Meaning.from_term(space, right)
+        ).branch(space, axis)
+        if not a.levels or not b.levels:
+            return None
+        return meaning_affinity(space, a, b)
 
     @classmethod
     def compare(

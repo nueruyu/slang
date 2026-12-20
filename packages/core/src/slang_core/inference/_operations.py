@@ -5,9 +5,16 @@ from dataclasses import dataclass, field, replace
 from slang_core.memory import Address
 from slang_core.relational import ACTIONS, Operation, ResultKind, compose_action
 from slang_core.scoring import Comparison
-from slang_core.semantic import Composition, Effect, SemanticSpace, TurnProjections
+from slang_core.semantic import (
+    Composition,
+    Effect,
+    Meaning,
+    SemanticSpace,
+    TurnProjections,
+)
 
 from ._effects import _compatible_effects
+from ._projection import project
 from .slots import Formation
 
 
@@ -20,6 +27,7 @@ class Interpretation:
     expression: Composition | frozenset[Effect] | None = None
     expectations: tuple[Effect, ...] = ()
 
+    meaning: Meaning | None = field(default=None, kw_only=True)
     verifying: bool = field(default=False, kw_only=True)
 
     @classmethod
@@ -160,6 +168,7 @@ class _Compiler:
         self.expectations = []
         self.conflicts: set[str] = set()
         self.effects: dict[Formation, _Predicate] = {}
+        self.meanings: dict[Formation, Meaning] = {}
         self.terms: dict[Formation, Composition] = {}
         self.statements: set[Formation] = set()
 
@@ -178,6 +187,7 @@ class _Compiler:
             if not result and item not in self.statements and not self.conflicts
             else None,
             tuple(self.expectations),
+            meaning=self.meanings[item] if not self.conflicts else None,
         )
 
     def reference(self, node: Formation) -> str | Composition:
@@ -202,13 +212,19 @@ class _Compiler:
             for index, child in enumerate(children)
         ]
         for slot, child in zip(node.shape.slots, children, strict=True):
-            if child is not None:
+            if child is not None and (
+                operations
+                or node.shape.formula
+                or slot.weights
+                or not isinstance(node.shape.result, int)
+            ):
                 self.comparisons.extend(
                     self.connection(
                         self.projections,
                         node.source.concept.id,
                         self.reference(child),
                         slot.weights,
+                        self.meanings[child],
                     )
                 )
         result = node.shape.result
@@ -242,6 +258,7 @@ class _Compiler:
                 self._emit(
                     node, op, slot.optional, roles, bindings, forwarded, predicate
                 )
+        self.meanings[node] = project(node, self.space, self.terms[node], self.meanings)
         return (
             roles
             if not operations
