@@ -26,10 +26,12 @@ def substitute(space, reading, operands):
     values = {}
     changed = set()
     for node, term, original in reading.components:
-        if term in operands and node not in reading.statements:
+        if term in operands and node in reading.operands:
             values[node] = operands[term]
         elif any(child in changed for child in node.arguments):
-            values[node] = project(node, space, term, values)
+            values[node] = project(
+                node, space, term, values, operand=node in reading.operands
+            )
         else:
             values[node] = original
             continue
@@ -67,10 +69,12 @@ def project(
     space: SemanticSpace,
     term: Composition,
     children: dict[Formation, Meaning],
+    *,
+    operand: bool,
 ) -> Meaning:
     if tree.shape.formula is not None:
         predicate = any(op.formula for op in tree.shape.operations)
-        if predicate and term.changes:
+        if predicate and operand:
             return Meaning.from_term(space, term)
 
         def negate(value):
@@ -87,11 +91,7 @@ def project(
         if target is not None:
             return children[target]
 
-    if not tree.arguments or (
-        term.changes
-        and tree.shape.operations
-        and all(op.result_kind is ResultKind.EXPRESSION for op in tree.shape.operations)
-    ):
+    if not tree.arguments or operand:
         return Meaning.from_term(space, term)
 
     result = Meaning.from_term(space, tree.source.concept.id)

@@ -98,3 +98,19 @@ def test_rebinding_the_same_subject_preserves_predicates_and_their_sign():
             world.space, reading, {subject: Meaning.from_term(world.space, "cup")}
         )
         assert bound == reading.meaning, text
+
+
+def test_modified_subject_does_not_replace_the_predicate():
+    from slang_core.inference._projection import substitute
+    from slang_core.semantic import Meaning
+
+    world = load_knowledge("datasets/spatial-world")
+    engine = Engine(world)
+    (reading,) = (r for r in engine.interpret("red cup is not blue") if r.viable)
+    assert reading.meaning.at(0, "role", "predicate").coordinates == {"blue": -1}
+    subject = reading.effects[0].target
+    bound = substitute(
+        world.space, reading, {subject: Meaning.from_term(world.space, "chair")}
+    )
+    assert bound.at(0, "role", "predicate").coordinates == {"blue": -1}
+    assert bound.at(0, "role", "target").coordinates == {"chair": 1}

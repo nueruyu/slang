@@ -30,8 +30,8 @@ class Interpretation:
     components: tuple[tuple[Formation, Composition, Meaning], ...] = field(
         default=(), kw_only=True, repr=False, compare=False
     )
-    statements: frozenset[Formation] = field(
-        default=frozenset(), kw_only=True, repr=False, compare=False
+    operands: frozenset[Formation] = field(
+        default=frozenset(), kw_only=True, repr=False
     )
     meaning: Meaning | None = field(default=None, kw_only=True)
     verifying: bool = field(default=False, kw_only=True)
@@ -176,6 +176,7 @@ class _Compiler:
         self.effects: dict[Formation, _Predicate] = {}
         self.meanings: dict[Formation, Meaning] = {}
         self.terms: dict[Formation, Composition] = {}
+        self.operands: set[Formation] = set()
         self.statements: set[Formation] = set()
 
     def compile(self, item: Formation) -> Interpretation:
@@ -198,7 +199,7 @@ class _Compiler:
             )
             if any(t.key is not None for t in self.terms.values())
             else (),
-            statements=frozenset(self.statements),
+            operands=frozenset(self.operands),
             meaning=self.meanings[item] if not self.conflicts else None,
         )
 
@@ -256,6 +257,7 @@ class _Compiler:
             else Composition(frozenset({node.head.concept.id}))
         )
         if sources := node.shape.sources:
+            self.operands.add(node)
             if forwarded in self.statements:
                 self.conflicts.add(node.source.concept.id)
             template = (
@@ -292,7 +294,13 @@ class _Compiler:
                 self._emit(
                     node, op, slot.optional, roles, bindings, forwarded, predicate
                 )
-        self.meanings[node] = project(node, self.space, self.terms[node], self.meanings)
+        self.meanings[node] = project(
+            node,
+            self.space,
+            self.terms[node],
+            self.meanings,
+            operand=node in self.operands,
+        )
         return (
             roles
             if not operations
@@ -397,6 +405,7 @@ class _Compiler:
                 ):
                     self.conflicts.add(edge.attribute)
                 else:
+                    self.operands.add(node)
                     self.terms[node] = self.terms[node].modified(
                         edge.attribute, edge.value, edge.kind
                     )

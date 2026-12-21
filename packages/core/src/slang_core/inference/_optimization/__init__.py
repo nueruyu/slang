@@ -16,6 +16,7 @@ class _SharedCompiler(_Compiler):
         if self.folded and not predicate and node in self.folded:
             previous = self.folded[node]
             assert isinstance(previous.expression, Composition)
+            self.operands.add(node)
             self.terms[node] = previous.expression
             self.meanings[node] = previous.meaning
             self.comparisons.extend(previous.comparisons)

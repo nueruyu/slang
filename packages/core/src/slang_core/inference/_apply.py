@@ -82,7 +82,9 @@ def _accept(patch, local, action, effect, current, previous, strength):
         present = member in values if action.edits_member else bool(values)
         excluded = member in previous
         conflict = excluded if action.member == "include" else present
-        if strength == 1 and not (action.edits_member and conflict):
+        if action.replacement:
+            conflict = bool(values) and values != {effect.value}
+        if strength == 1 and not conflict:
             return True
         levels = SupportLevels(1.0 if present else None, 1.0 if excluded else None)
     if action.replacement:

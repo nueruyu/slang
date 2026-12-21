@@ -112,8 +112,11 @@ The same inherited axis can occur at unequal depths in the operands.
 
 Specificity only enters scoring. Signed agreement uses the overlap of
 magnitudes with the sign of their product. Relatedness uses unsigned
-overlap. Repeated observations of a coordinate share its weight. A
-matching ancestor does not erase direct opposition on a child axis.
+overlap. Each distinct strength of a coordinate contributes once, even when
+several paths reach it. Equal inherited coordinates already represented
+by a shared descendant do not add evidence. An explicitly named ancestor
+sets the resolution for the matching label, leaving independent labels
+and roles intact.
 
 Try the [fixture](../examples/composition/knowledge.json).
 

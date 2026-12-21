@@ -1,7 +1,6 @@
 """Compare semantic evidence without parsing, memory or candidate normalization."""
 
 import pytest
-
 from slang_core.scoring import meaning_scores
 from slang_core.semantic import Composition, Concept, Meaning, SemanticSpace
 
@@ -61,3 +60,15 @@ def test_equal_coordinates_in_different_roles_do_not_match(space):
     value = Meaning.from_term(space, "cup")
     assert compare(space, value.under("target"), value.under("value")) == (0, 0)
     assert compare(space, value, Meaning(())) == (0, 0)
+
+
+def test_multiple_routes_to_an_explicit_parent_do_not_reduce_agreement():
+    space = SemanticSpace(
+        [
+            Concept("leaf", {"middle", "root"}),
+            Concept("middle", {"root"}),
+            Concept("root"),
+        ]
+    )
+    leaf = Meaning.from_term(space, "leaf")
+    assert compare(space, leaf, Meaning.from_term(space, "root")) == (1, 1)

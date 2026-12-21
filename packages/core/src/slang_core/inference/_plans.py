@@ -122,9 +122,7 @@ def _plans(
 
 
 def _inputs(state, plans, dependencies, confidence):
-    inputs = {
-        e.key for plan in plans for e in plan.effects if not ACTIONS[e.kind].replacement
-    }
+    inputs = {e.key for plan in plans for e in plan.effects}
     initial_keys = {e.key for plan in plans for e in plan.initial}
     inputs.update(initial_keys | dependencies)
     for plan in plans:

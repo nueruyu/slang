@@ -6,47 +6,50 @@ from slang_core.semantic import Meaning, SemanticSpace
 
 
 def _aligned(space, meaning, other):
-    """Project finer branches onto an explicitly named coarser operand."""
-    direct = (
-        {path: vector.coordinates for path, vector in other.levels[0].items()}
-        if other.levels
-        else {}
-    )
-    result = {}
-    for key, values in meaning.coordinates.items():
-        path, axis = key
-        if path[-2:-1] == ("attribute",) and path not in direct:
+    """Resolve each direct axis independently, keeping unrelated labels intact."""
+    retained = {}
+    for path, vector in meaning.levels[0].items() if meaning.levels else ():
+        roots = other.at(0, *path).coordinates
+        if path[-2:-1] == ("attribute",) and not roots:
+            retained[path] = set()
             continue
-        roots = direct.get(path, {})
-        if axis not in roots and any(
-            (path, root) in meaning.coordinates and space.has_axis(axis, root)
-            for root in roots
-        ):
-            continue
-        result[key] = values
-    return result
+        resolved = set()
+        for axis in vector.coordinates:
+            matches = {r for r in roots if space.has_axis(axis, r)}
+            resolved.update(matches if axis not in roots and matches else {axis})
+        if resolved != vector.coordinates.keys():
+            retained[path] = resolved | space.weights.ancestors(resolved)
+    return {
+        (path, axis): tuple(dict.fromkeys(v for _, v in values))
+        for (path, axis), values in meaning.coordinates.items()
+        if path not in retained or axis in retained[path]
+    }
+
+
+def _redundant(space, a, b):
+    """A shared descendant already accounts for equal inherited evidence."""
+    shared = {}
+    for path, axis in a.keys() & b.keys():
+        shared.setdefault(path, set()).add(axis)
+    return {
+        (path, axis)
+        for path, axes in shared.items()
+        for axis in axes & space.weights.ancestors(axes)
+        if a[path, axis] == b[path, axis]
+    }
 
 
 def meaning_scores(space, left, right):
     """Signed agreement and unsigned overlap from exactly the same axes."""
     a, b = _aligned(space, left, right), _aligned(space, right, left)
     contributions, masses = [], []
-    opposed = {
-        (path, parent)
-        for (path, key) in a.keys() & b.keys()
-        if a[path, key][0][1] * b[path, key][0][1] < 0
-        for parent in space.weights.ancestors({key})
-    }
-    for key in sorted(a.keys() | b.keys()):
+    redundant = _redundant(space, a, b)
+    for key in sorted((a.keys() | b.keys()) - redundant):
         path, axis = key
-        if key in opposed and a.get(key) == b.get(key):
-            continue
         x, y = a.get(key, ()), b.get(key, ())
-        # Opposing descriptions of one value still name the same category.
-        # Its shared ancestors must not dilute that opposition.
         weight = space.weights[axis] / max(len(x), len(y))
-        masses.extend(abs(v) * weight for _, v in (*x, *y))
-        for (_, u), (_, v) in zip(x, y):
+        masses.extend(abs(v) * weight for v in (*x, *y))
+        for u, v in zip(x, y):
             direction = -1 if u * v < 0 else 1
             contributions.append(direction * min(abs(u), abs(v)) * weight)
     mass = fsum(masses)
