@@ -1,170 +1,170 @@
 {
   "kitchen": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_household"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_household": {"scale": 0.05}
+    }
   },
   "bedroom": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_household"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_household": {"scale": 0.05}
+    }
   },
   "garden": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_garden"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_garden": {"scale": 0.05}
+    }
   },
   "cave": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_woodland"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_woodland": {"scale": 0.05}
+    }
   },
   "stadium": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_sports"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_sports": {"scale": 0.05}
+    }
   },
   "workshop": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_industrial"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_industrial": {"scale": 0.05}
+    }
   },
   "river": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_aquatic"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_aquatic": {"scale": 0.05}
+    }
   },
   "pond": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_aquatic"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_aquatic": {"scale": 0.05}
+    }
   },
   "office": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_office"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_office": {"scale": 0.05}
+    }
   },
   "library": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_office"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_office": {"scale": 0.05}
+    }
   },
   "harbor": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_aquatic",
-      "context_industrial"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_aquatic": {"scale": 0.05},
+      "context_industrial": {"scale": 0.05}
+    }
   },
   "garage": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_industrial"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_industrial": {"scale": 0.05}
+    }
   },
   "field": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_sports",
-      "context_garden"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_sports": {"scale": 0.05},
+      "context_garden": {"scale": 0.05}
+    }
   },
   "forest": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_woodland"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_woodland": {"scale": 0.05}
+    }
   },
   "wetland": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_aquatic"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_aquatic": {"scale": 0.05}
+    }
   },
   "bank_riverside": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_aquatic"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_aquatic": {"scale": 0.05}
+    }
   },
   "bank_building": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_office"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_office": {"scale": 0.05}
+    }
   },
   "factory": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_industrial"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_industrial": {"scale": 0.05}
+    }
   },
   "school": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_office"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_office": {"scale": 0.05}
+    }
   },
   "studio": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_music"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_music": {"scale": 0.05}
+    }
   },
   "park_place": {
-    "labels": [
-      "location",
-      "outdoor",
-      "context_garden"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1},
+      "context_garden": {"scale": 0.05}
+    }
   },
   "room": {
-    "labels": [
-      "location",
-      "indoor",
-      "context_household"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "indoor": {"scale": 0.1},
+      "context_household": {"scale": 0.05}
+    }
   },
   "a": {
-    "labels": [
-      "location",
-      "outdoor"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1}
+    }
   },
   "b": {
-    "labels": [
-      "location",
-      "outdoor"
-    ]
+    "labels": {
+      "location": {"scale": 0.05},
+      "outdoor": {"scale": 0.1}
+    }
   }
 }

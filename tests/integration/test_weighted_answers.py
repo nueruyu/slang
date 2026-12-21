@@ -17,10 +17,12 @@ def world():
         ("mouse_device", "office", "context_office"),
         ("mouse_animal", "forest", "context_woodland"),
     ):
-        concepts[left] = replace(
-            concepts[left], labels={"physical_object", "movable", axis}
-        )
-        concepts[right] = replace(concepts[right], labels={"location", axis})
+        for key, labels in (
+            (left, {"physical_object", "movable", axis}),
+            (right, {"location", axis}),
+        ):
+            scales = {p: concepts[key].scales[p] for p in labels}
+            concepts[key] = replace(concepts[key], labels=labels, scales=scales)
     return replace(knowledge, space=SemanticSpace(tuple(concepts.values())))
 
 
