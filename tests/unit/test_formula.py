@@ -99,7 +99,7 @@ def test_specificity_changes_only_comparison_even_for_zero_weight():
     low, low_score = compare(0)
     high, high_score = compare(1)
     assert low == high
-    assert low_score == 0 < high_score == pytest.approx(2 / 3)
+    assert low_score == 0 < high_score == pytest.approx(1 / 2)
 
 
 def test_alignment_uses_shared_ancestor_regardless_of_hop_count():

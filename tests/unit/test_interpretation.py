@@ -61,13 +61,9 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     result = execute(state, readings)
     assert result.unresolved
     (group,) = state.branches
-    water = space.weights["context_aquatic"]
-    industrial = space.weights["context_industrial"]
-    harbor_mass = 0.01 * water + industrial
-    expected = {
-        "crane_bird": 0.02 * water / (water + harbor_mass),
-        "crane_machine": 2 * industrial / (industrial + harbor_mass),
-    }
+    # Each crane requests a single context. The harbor covers 1% of
+    # the aquatic request and all of the industrial one.
+    expected = {"crane_bird": 0.01, "crane_machine": 1.0}
     assert len(group) == len(expected)
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")

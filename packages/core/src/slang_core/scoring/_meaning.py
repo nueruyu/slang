@@ -10,9 +10,6 @@ def _aligned(space, meaning, other):
     retained = {}
     for path, vector in meaning.levels[0].items() if meaning.levels else ():
         roots = other.at(0, *path).coordinates
-        if path[-2:-1] == ("attribute",) and not roots:
-            retained[path] = set()
-            continue
         resolved = set()
         for axis in vector.coordinates:
             matches = {r for r in roots if space.has_axis(axis, r)}
@@ -40,22 +37,22 @@ def _redundant(space, a, b):
 
 
 def meaning_scores(space, left, right):
-    """Signed agreement and unsigned overlap from exactly the same axes."""
+    """Measure how much of the left operand the right operand covers."""
     a, b = _aligned(space, left, right), _aligned(space, right, left)
     contributions, masses = [], []
     redundant = _redundant(space, a, b)
-    for key in sorted((a.keys() | b.keys()) - redundant):
-        path, axis = key
-        x, y = a.get(key, ()), b.get(key, ())
-        weight = space.weights[axis] / max(len(x), len(y))
-        masses.extend(abs(v) * weight for v in (*x, *y))
+    for key in sorted(a.keys() - redundant):
+        _, axis = key
+        x, y = a[key], b.get(key, ())
+        weight = space.weights[axis] / len(x)
+        masses.extend(abs(v) * weight for v in x)
         for u, v in zip(x, y):
             direction = -1 if u * v < 0 else 1
             contributions.append(direction * min(abs(u), abs(v)) * weight)
     mass = fsum(masses)
     if not mass:
         return 0.0, 0.0
-    return 2 * fsum(contributions) / mass, 2 * fsum(map(abs, contributions)) / mass
+    return fsum(contributions) / mass, fsum(map(abs, contributions)) / mass
 
 
 def meaning_affinity(space: SemanticSpace, left: Meaning, right: Meaning) -> float:

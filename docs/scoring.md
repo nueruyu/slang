@@ -14,11 +14,17 @@ Arithmetic addition and subtraction clamp each coordinate to [-1, 1].
 Within one role, match axes by identity across abstraction depths.
 An explicitly named ancestor sets the comparison depth of that branch.
 A finer label below it adds no unmatched mass. Siblings retain their
-differences. Attribute values are compared on paths supplied by both
-operands. Missing coordinates on those paths have zero strength.
-For specificity weights `w`,
-affinity is `2 * sum(w * sign(x*y) * min(abs(x), abs(y))) / sum(w * (abs(x) + abs(y)))`, or zero
-for zero mass.
+differences. The left operand is the request and the right operand is
+the candidate. Only the request contributes to the denominator. Missing
+requested attributes contribute no overlap. Extra candidate attributes
+carry no penalty. A slot uses its source as the request, a lookup uses
+the supplied description, and substitution uses the original operation.
+
+For specificity weights `w`, signed affinity is
+`sum(w * sign(x*y) * min(abs(x), abs(y))) / sum(w * abs(x))`, or zero
+for zero request mass. Unsigned relatedness omits the sign. Both are
+directional. Each axis weight is divided among its distinct requested
+strengths.
 
 - An explicit slot axis compares available attribute values first.
   Otherwise compare inherited features under that axis, including
