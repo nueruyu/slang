@@ -6,6 +6,7 @@ from math import fsum
 from ._composition import Composition
 from ._fit import SemanticFit, comparison_specificity
 from ._space import TurnProjections
+from ._specificity import vector_information
 from ._vector import SemanticVector
 
 
@@ -57,26 +58,30 @@ def _match(space, requested, candidate):
     if not actual:
         return None
     expected = {}
-    masses, overlaps = [], []
+    levels = []
     weights = space.weights
     for level in requested:
         axes = level.coordinates
         expected.update(axes)
-        masses.append(fsum(weights[k] * v for k, v in axes.items()))
-        overlaps.append(
-            fsum(weights[k] * min(v, actual.get(k, 0)) for k, v in axes.items())
-        )
+        mass = fsum(weights[k] * v for k, v in axes.items())
+        if mass:
+            overlap = fsum(
+                weights[k] * min(v, actual.get(k, 0)) for k, v in axes.items()
+            )
+            levels.append((overlap / mass, vector_information(level, weights)))
     if not expected:
         return None
-    total, overlap = fsum(masses), fsum(overlaps)
-    if not total:
+    total = fsum(weight for _, weight in levels)
+    if total:
+        agreement = fsum(score * weight for score, weight in levels) / total
+    else:
         # Zero-specificity evidence has agreement but contributes no score.
         total = fsum(expected.values())
-        overlap = fsum(min(v, actual.get(k, 0)) for k, v in expected.items())
+        agreement = fsum(min(v, actual.get(k, 0)) for k, v in expected.items()) / total
     specificity = comparison_specificity(
         SemanticVector(expected), SemanticVector(actual), weights
     )
-    return SemanticFit(overlap / total, 1.0, specificity), total
+    return SemanticFit(agreement, 1.0, specificity), total
 
 
 def _attribute_match(projections, left, right, axis):

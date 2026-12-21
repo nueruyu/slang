@@ -17,15 +17,18 @@ A whole concept contributes its own labels and inherited coordinates.
 Count each coordinate at its first resolution, even when multiple paths
 reach it. The same coordinate may occur at different depths on each side.
 
-For each level of the request, accumulate overlap `sum(w * min(x, y))`
-and requested mass `sum(w * x)`. Divide total overlap by total requested
-mass. Extra candidate axes carry no penalty. If all requested weights
+At each requested level, compute `sum(w * min(x, y)) / sum(w * x)`
+over the request's axes. Extra candidate axes carry no penalty.
+Average these level scores using each requested level's specificity
+as its weight. This is the activation-weighted mean specificity of its
+nonredundant axes. A wider level does not get a larger vote merely by
+having more axes. If all requested weights
 are zero, use unweighted agreement with zero specificity. Shared
 specificity averages the weights of shared axes by combined activation,
 excluding ancestors already represented by shared descendants.
 
 - Whole concepts also compare attribute values when both specify them.
-  Pool labels and comparable attributes by requested mass. An unspecified
+  Pool labels and comparable attributes by summed level specificity. An unspecified
   color provides no evidence. Different known colors disagree on color.
 - Explicit slot weights select attribute values or the corresponding
   branch of inherited features. A forwarding slot without operations or

@@ -41,7 +41,7 @@ def test_compiler_keeps_matching_label_specificity_and_inherited_evidence(projec
     assert exact.affinity == 1
     assert log_score(0, (exact,), 1) == pytest.approx(0.8)
     # Both paths to entity supply a single observation.
-    inherited = 0.3 + 0.5 + 0.1
+    inherited = (0.3 + 0.5) / 2 + 0.1
     assert sibling.affinity == pytest.approx(inherited / (0.8 + inherited))
     assert sibling.specificity == pytest.approx((0.3 + 0.5) / 2)
     assert 0 < sibling.contribution < exact.contribution
@@ -112,3 +112,24 @@ def test_forwarding_does_not_suppress_other_slot_evidence(projections):
     tree = Formation(Occurrence(0, space.concepts["cup"], pair), children, pair)
     (match,) = interpret(tree, space).comparisons
     assert match.right == "coin"
+
+
+def test_only_request_levels_and_axes_set_the_denominator(projections):
+    space = SemanticSpace(
+        [
+            *projections.space.concepts.values(),
+            Concept("room", {"physical"}, specificity=0.8),
+        ]
+    )
+    terms = TurnProjections(space)
+    (forward,) = Comparison.connection(terms, "cup", "room")
+    (reverse,) = Comparison.connection(terms, "room", "cup")
+
+    # Label agreement is zero, entity agreement is complete. At the
+    # intermediate level only the cup request also asks for mobility.
+    middle = (0.3 + 0.5) / 2
+    fraction = 0.3 / (0.3 + 0.5)
+    assert forward.affinity == pytest.approx(
+        (middle * fraction + 0.1) / (0.8 + middle + 0.1)
+    )
+    assert reverse.affinity == pytest.approx((0.3 + 0.1) / (0.8 + 0.3 + 0.1))
