@@ -13,14 +13,22 @@ class _ConceptData(TypedDict):
     description: NotRequired[str]
     specificity: NotRequired[float]
     vector: NotRequired[dict[str, float]]
-    labels: NotRequired[list[str]]
+    labels: NotRequired[list[str] | dict[str, dict[str, float] | float]]
+    partition: NotRequired[list[str]]
     attributes: NotRequired[dict[str, list[str]]]
 
 
 def concept_from_data(key: str, entry: _ConceptData) -> Concept:
     if not isinstance(entry, dict) or ("labels" in entry) == ("vector" in entry):
         raise ValueError(f"Expected labels or a legacy vector for {key}")
-    if entry.keys() - {"vector", "labels", "attributes", "description", "specificity"}:
+    if entry.keys() - {
+        "vector",
+        "labels",
+        "attributes",
+        "description",
+        "specificity",
+        "partition",
+    }:
         raise ValueError(f"Unsupported fields for concept {key}")
 
     def references(items):
@@ -35,11 +43,35 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
         raise ValueError(f"Expected attributes for {key}")
     if "vector" in entry and not isinstance(entry["vector"], dict):
         raise ValueError(f"Expected a vector for concept {key}")
+    labels = entry.get("labels")
+    scales = {}
+    if isinstance(labels, dict):
+        links = {}
+        for parent, link in labels.items():
+            if not isinstance(parent, str) or not parent:
+                raise ValueError(f"Invalid parent for {key}")
+            if isinstance(link, dict) and not link.keys() - {"scale"}:
+                links[parent] = 1.0
+                if "scale" in link:
+                    scales[parent] = link["scale"]
+            elif type(link) in (int, float):
+                links[parent] = link
+            else:
+                raise ValueError(f"Invalid parent link for {key}")
+        parents = SemanticVector(links)
+    elif "labels" in entry:
+        parents = references(labels)
+    else:
+        parents = SemanticVector(entry["vector"])
+    partition = entry.get("partition", [])
+    members = references(partition)
+    if len(members) != len(partition) or ("partition" in entry and not members):
+        raise ValueError(f"Invalid partition for {key}")
     return Concept(
         key,
-        references(entry["labels"])
-        if "labels" in entry
-        else SemanticVector(entry["vector"]),
+        parents,
+        scales=scales,
+        partition=members,
         attributes={axis: references(values) for axis, values in attributes.items()},
         description=entry.get("description", ""),
         specificity=entry.get("specificity"),
