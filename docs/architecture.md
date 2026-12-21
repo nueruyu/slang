@@ -67,7 +67,6 @@ for the meaning of alternatives.
 | Contract | Reference | Optimized |
 | --- | --- | --- |
 | Directional inference | `Comparison.connection` | Packed charts cache the same function with ordered operands |
-| Standalone vector calculations | `SparseComparison` | `AdaptiveComparison` can use a local matrix |
 | `BranchStorage` | `Memory(heap, BranchList())` scans branches | `new_memory(heap)` uses `BranchIndex` and an indexed resolver |
 | `CandidateSearch` in language | Scan the chart | Look up compatible shapes in an index |
 

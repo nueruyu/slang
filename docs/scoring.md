@@ -53,9 +53,6 @@ specificity. Zero specificity contributes zero.
   subtracts one for disagreement, scaled by confidence. Unknown origins
   contribute zero.
 
-The standalone symmetric vector affinity remains available for numerical
-experiments. It does not calculate directional connection scores.
-
 ## Relative weights
 
 By default a spelling divides mass among meanings and then among variants

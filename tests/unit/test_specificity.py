@@ -8,7 +8,6 @@ from slang_core.semantic import (
     SemanticSpace,
     SemanticVector,
     TurnProjections,
-    compare_vectors,
     hierarchy_specificity,
     match_rows,
     match_terms,
@@ -113,13 +112,14 @@ def test_shared_descendants_only_remove_matching_ancestors_per_pair() -> None:
     parent = SemanticVector({"root": 1})
     conflict = SemanticVector({"root": 0, "child": 1})
     rows = [full, parent, conflict, SemanticVector({"root": 1, "other": 1})]
-    scores, details = compare_vectors(rows, [full], space.weights)
     assert vector_information(full, space.weights) == pytest.approx(0.8)
-    assert details[:, 0] == pytest.approx([0.8, 0.2, 0.8, 0.2])
-    assert scores[0, 0] == 1
-    assert scores[1, 0] == pytest.approx(2 * 0.2 / 1.2)
-    assert 0 < scores[2, 0] < 1
-    assert scores[3, 0] == pytest.approx(2 * 0.2 / 1.8)
+    fits = [SemanticFit.compare(row, full, space.weights) for row in rows]
+    # An explicit zero conflicts with the requested root. Its activation
+    # weight is one, while the two matching child values contribute two.
+    conflict_weight = (0.2 + 2 * 0.8) / 3
+    assert [fit.specificity for fit in fits] == pytest.approx(
+        [0.8, 0.2, conflict_weight, 0.2]
+    )
 
     # A second descendant can imply the same ancestor. Missing properties
     # still count in the denominator after removing the redundant request.
