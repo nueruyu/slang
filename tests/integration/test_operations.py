@@ -130,11 +130,12 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     engine.interact("dog is red")
     engine.interact("cup is blue")
     heap = engine.memory.heap
-    assert heap.meaning(heap.read("cup", "color_value")).coordinates == {
-        "color_value": 0.8
-    }
+    combined = heap.meaning(heap.read("cup", "color_value")).coordinates
+    assert combined["color_value"] == 0.8
+    assert combined["red"] == combined["blue"] == 1
     assert heap.read("dog", "color_value") == "red"
-    assert heap.meaning("red").coordinates == {"color_value": 0.3}
+    assert heap.meaning("red").coordinates["color_value"] == 0.3
+    assert "blue" not in heap.meaning("red").coordinates
 
 
 @pytest.mark.parametrize("first", ["cave", "stadium"])
@@ -181,7 +182,7 @@ def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dial
 def test_operator_does_not_contribute_its_own_meaning(engine):
     (reading,) = engine.interpret("cup is red")
     assert reading.effects == (Effect("include", "cup", "color_value", "red"),)
-    assert engine.knowledge.concepts["is"].vector.coordinates == {}
+    assert engine.knowledge.concepts["is"].parent_links.coordinates == {}
 
 
 def test_predicate_mapping_and_destination_are_independent(tmp_path):

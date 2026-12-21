@@ -45,21 +45,7 @@ class SemanticSpace:
     def properties(self, key: str) -> tuple[tuple[str, str], ...]:
         """Union the vocabulary attributes reachable through labels."""
         if key not in self._properties:
-            pairs = set()
-            pending = [key]
-            seen = set()
-            while pending:
-                current = pending.pop()
-                if current in seen:
-                    continue
-                seen.add(current)
-                concept = self.concepts[current]
-                pairs.update(
-                    (axis, value)
-                    for axis, values in concept.attributes.items()
-                    for value in values
-                )
-                pending.extend(concept.labels)
+            pairs = self.concepts[key].properties(self.concepts)
             self._properties[key] = tuple(sorted(pairs))
         return self._properties[key]
 
@@ -79,7 +65,7 @@ class SemanticSpace:
 
     def _expand(self, key: str, until: str | None = None) -> _Levels:
         if key not in self._levels:
-            self._levels[key] = _Levels(self.concepts[key].vector)
+            self._levels[key] = _Levels(self.concepts[key].parent_links)
         return self._extend(self._levels[key], until)
 
     def _extend(self, levels: _Levels, until: str | None = None) -> _Levels:
@@ -118,7 +104,7 @@ class SemanticSpace:
         totals: dict[str, float] = {}
         masses: dict[str, float] = {}
         for axis, value in vector.coordinates.items():
-            links = self.concepts[axis].vector.coordinates
+            links = self.concepts[axis].parent_links.coordinates
             if retain_terminal and not any(links.values()):
                 links = {axis: 1.0}
             for parent, weight in links.items():
@@ -182,7 +168,7 @@ class TurnProjections:
 
     def _levels(self, term: Composition) -> _Levels:
         if term not in self._terms:
-            vector = term.vector(self.space.concepts)
+            vector = term.parent_links(self.space.concepts)
             signature = tuple(vector.coordinates.items())
             if signature not in self._vectors:
                 self._vectors[signature] = _Levels(vector)
@@ -203,11 +189,6 @@ class TurnProjections:
                     elif edit.kind == "remove":
                         values.discard(edit.value)
         return SemanticVector(dict.fromkeys(sorted(values), 1.0))
-
-    def vector(self, term: str | Composition) -> SemanticVector:
-        if isinstance(term, str):
-            return self.space.concepts[term].vector
-        return self._levels(term).vectors[0]
 
     def observations(
         self, term: str | Composition, axis: str

@@ -50,7 +50,7 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
         # Preserve the exemplar's common properties, not its distinguishing axis.
         common = {
             axis: value
-            for axis, value in base.concepts[exemplar].vector.coordinates.items()
+            for axis, value in base.concepts[exemplar].parent_links.coordinates.items()
             if axis not in ("sphere_shape", "place_a")
         }
         for word in words:

@@ -28,8 +28,8 @@ def test_extension_preserves_the_original_model() -> None:
     assert len(extended.lexicon.entries) == len(base.lexicon.entries) + 8 + 48
 
     for word, exemplar in (("ring", "ball"), ("c", "a")):
-        vector = extended.concepts[word].vector
-        original = base.concepts[exemplar].vector
+        vector = extended.concepts[word].parent_links
+        original = base.concepts[exemplar].parent_links
         assert vector != original
         assert extended.space.project(vector, 1) == base.space.project(original, 1)
 

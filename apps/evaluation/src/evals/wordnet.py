@@ -31,7 +31,7 @@ def evaluate(root: Path) -> dict[str, object]:
     if covered != concepts.keys() or examples.keys() - concepts.keys():
         raise ValueError("Lexical coverage or example references disagree with synsets")
 
-    links = [len(concept.vector.coordinates) for concept in concepts.values()]
+    links = [len(concept.parent_links.coordinates) for concept in concepts.values()]
     observed = {
         "concepts": len(concepts),
         "words": len(lexicon.entries),
