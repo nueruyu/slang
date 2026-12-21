@@ -1,9 +1,7 @@
 import json
-from math import sqrt
 from pathlib import Path
 
 import pytest
-from slang_core.semantic import hierarchy_specificity
 from slang_language import load_vocabulary, wordnet
 
 
@@ -52,9 +50,8 @@ one word:
     assert lexicon.lookup("001") == lexicon.lookup("on")
     assert [s.prior for s in lexicon.lookup("on")] == [0.5, 0.5]
     assert space.concepts["leaf"].description == "specific"
-    assert space.concepts["leaf"].specificity == pytest.approx(0.494)
-    assert space.concepts["left"].specificity == pytest.approx((0.36 + 1 - sqrt(0.5)) / 2)
-    assert space.concepts["root"].specificity == pytest.approx(0.1)
+    assert space.relative_scale("leaf", "left") is None
+    assert space.relative_scale("left", "root") is None
     assert space.project_concept("leaf").coordinates == {"leaf": 1}
     assert space.project_concept("leaf", 1).coordinates == {"left": 1, "right": 1}
     assert space.project_concept("leaf", 2).coordinates == {"root": 1}
@@ -67,11 +64,15 @@ one word:
     }
 
 
-def test_reject_invalid_hierarchies() -> None:
-    with pytest.raises(ValueError, match="Unknown parent"):
-        hierarchy_specificity({"child": {"missing"}})
-    with pytest.raises(ValueError, match="cycle"):
-        hierarchy_specificity({"first": {"second"}, "second": {"first"}})
+@pytest.mark.parametrize(
+    "target, message", [("missing", "Unknown parent"), ("child", "cycle")]
+)
+def test_reject_invalid_hierarchies(tmp_path, target, message):
+    (tmp_path / "noun.test.yaml").write_text(
+        f"child: {{definition: [child], hypernym: [{target}]}}"
+    )
+    with pytest.raises(ValueError, match=message):
+        wordnet._build_fragments(tmp_path, tmp_path / "output")
 
 
 def test_reject_dangling_sense(tmp_path: Path) -> None:

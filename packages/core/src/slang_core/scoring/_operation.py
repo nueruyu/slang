@@ -12,11 +12,10 @@ class Comparison:
     axis: str | None
     affinity: float
     importance: float = 1.0
-    specificity: float = 1.0
 
     @property
     def contribution(self) -> float:
-        return self.affinity * self.specificity * self.importance
+        return self.affinity * self.importance
 
     @classmethod
     def connection(cls, projections, left, right, weights=()):
@@ -40,7 +39,7 @@ class Comparison:
         fit = match_terms(projections, left, right, axis)
         if fit is None:
             return None
-        return cls(left, right, axis, fit.score, importance, fit.specificity)
+        return cls(left, right, axis, fit.score, importance)
 
 
 def log_score(

@@ -11,7 +11,6 @@ __all__ = ["concept_from_data", "attach_effect"]
 
 class _ConceptData(TypedDict):
     description: NotRequired[str]
-    specificity: NotRequired[float]
     vector: NotRequired[dict[str, float]]
     labels: NotRequired[list[str] | dict[str, dict[str, float] | float]]
     partition: NotRequired[list[str]]
@@ -26,7 +25,6 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
         "labels",
         "attributes",
         "description",
-        "specificity",
         "partition",
     }:
         raise ValueError(f"Unsupported fields for concept {key}")
@@ -74,7 +72,6 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
         partition=members,
         attributes={axis: references(values) for axis, values in attributes.items()},
         description=entry.get("description", ""),
-        specificity=entry.get("specificity"),
     )
 
 

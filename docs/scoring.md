@@ -5,7 +5,8 @@ repair a missing required operand or authorize an incompatible update.
 
 ## Semantic comparisons
 
-Each direct label contributes one sparse coordinate of strength 1.
+Each concept supplies its implicit ID attribute at unit strength.
+Labels specify which concepts supply inherited attributes.
 Imported weighted vectors retain their strengths. Projection follows
 positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
@@ -22,16 +23,20 @@ Within a branch, project each direct coordinate independently and keep
 the strongest activation per axis. A weak additional match cannot dilute
 existing evidence. Remove redundant shortcuts before counting paths.
 
-For each requested feature of specificity `r`, use the following rule.
+Each requested feature starts at its own resolution with scale 1.
 
-1. Count the request paths from its most specific features to each
-   coordinate. This is independent of the candidate.
-2. For a coordinate with specificity `s` reached by `n` paths, compute
-   `r * min(1, s / r)^2 * overlap / n`. Overlap is the smaller activation,
-   capped at the activation of the requested feature. The division
-   allocates shared evidence across incoming paths exactly once.
-3. Take the maximum along each path, then average over all requested
-   paths of the feature, including paths with zero overlap.
+1. Count paths from the most specific requested features to each coordinate.
+   The candidate cannot change these counts.
+2. Divide overlap by the number of incoming request paths. Overlap is the
+   smaller activation, capped at the activation of the requested feature.
+3. Multiply this share by the product of child-to-parent scales along the
+   path from the request to that coordinate. Take the maximum along each
+   path, then average over all its paths, including zero matches.
+
+An uncalibrated edge supplies no partial credit across the gap. The
+request still retains its full denominator and closer matches. WordNet
+imports declare hypernyms without estimating ranges from vocabulary size.
+Regenerate fragments containing the removed `specificity` field.
 
 For example, suppose a request has three paths. Two converge on D and
 one reaches E. If only D and E match, their weighted overlaps contribute
@@ -39,10 +44,11 @@ one reaches E. If only D and E match, their weighted overlaps contribute
 match later wins on one path. Matching the request itself satisfies all
 three paths.
 
-Normalize the sum by the requested specificity weights times their
-activations. The specificity passed to scoring is this same capacity
-divided by total requested activation. A full match retains the requested
-specificity. Zero specificity contributes zero.
+Normalize by the sum of requested activations. Pool attributes and
+subject evidence using their requested activation mass. The relative scale
+has already been applied to each inherited match. For example a request
+for cup fully matches red cup, while the reverse request has half coverage
+when cup and red have equal activation and no color is known.
 
 - Missing requested attributes lower coverage. Conflicting values lower
   agreement. Both supply zero overlap. More general attribute values
@@ -60,10 +66,9 @@ of each meaning. Imported entries can supply explicit priors.
 
 A reading starts with the sum of the log priors of its lexical senses.
 A shared token contributes once. Implicit nodes have no lexical prior.
-An observation contributes `confidence * affinity * specificity * importance` for each distinct
+An observation contributes `confidence * affinity * importance` for each distinct
 comparison in the reading. The default confidence is 1. Values in [0, 1]
-scale the observation separately from the specificity already used by
-the semantic comparison. Zero affinity adds zero to the log weight.
+scale the observation once. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.
 
 Each unqualified subject binding starts with an equal share of the reading's mass.

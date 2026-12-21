@@ -63,18 +63,16 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     (group,) = state.branches
     # The industrial feature supplies full evidence for the common
     # ancestor, which competes with the 1% direct aquatic match.
-    aquatic = space.weights["context_aquatic"]
-    inherited = (space.weights["typical_context"] / aquatic) ** 2
+    inherited = space.relative_scale("context_aquatic", "typical_context")
     expected = {
-        "crane_bird": (max(0.01, inherited), aquatic),
-        "crane_machine": (1, space.weights["context_industrial"]),
+        "crane_bird": max(0.01, inherited),
+        "crane_machine": 1,
     }
     assert len(group) == len(expected)
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")
         assert (comparison.right, comparison.axis) == ("harbor", "typical_context")
-        affinity, specificity = expected[comparison.left]
-        assert comparison.specificity == pytest.approx(specificity)
+        affinity = expected[comparison.left]
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})
         (support,) = group[patch].evidence

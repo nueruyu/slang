@@ -38,14 +38,14 @@ def test_partial_agreement_averages_known_axes_and_preserves_coverage() -> None:
     assert sparse.score == pytest.approx(0.1)
 
 
-def test_specificity_is_independent_of_agreement_and_coverage() -> None:
+def test_axis_weights_do_not_reduce_observed_coverage() -> None:
     expected = SemanticVector({"broad": 1, "fine": 1})
     weights = {"broad": 0.1, "fine": 0.9}
     broad, fine = [
         SemanticFit.compare(SemanticVector({key: 1}), expected, weights) for key in weights
     ]
     assert broad.score == fine.score == 0.5
-    assert SemanticFit.combine([(broad, 1), (fine, 3)]).specificity == pytest.approx(0.7)
+    assert SemanticFit.combine([(broad, 1), (fine, 3)]) == SemanticFit(1, 0.5)
 
 
 def test_batch_and_single_semantic_matches_agree() -> None:

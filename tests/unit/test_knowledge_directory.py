@@ -66,14 +66,15 @@ def test_obsolete_sections_are_rejected(tmp_path, section):
         load_knowledge(tmp_path)
 
 
-def test_optional_concept_specificity_is_loaded(tmp_path: Path) -> None:
+def test_absolute_specificity_is_rejected(tmp_path: Path) -> None:
     _split_minimal_world(tmp_path)
     path = tmp_path / "concepts/first.json"
     concepts = json.loads(path.read_text())
     key = next(iter(concepts))
     concepts[key]["specificity"] = 0
     _write(path, concepts)
-    assert load_knowledge(tmp_path).space.concepts[key].specificity == 0
+    with pytest.raises(ValueError, match="Unsupported fields"):
+        load_knowledge(tmp_path)
 
 
 def test_lexical_concept_can_also_be_a_coordinate(tmp_path: Path) -> None:
@@ -171,7 +172,9 @@ def test_retired_semantic_gates_are_rejected(tmp_path, field):
         load_knowledge(tmp_path)
 
 
-@pytest.mark.parametrize("dataset", ["datasets/spatial-world", "examples/minimal-world/knowledge.json"])
+@pytest.mark.parametrize(
+    "dataset", ["datasets/spatial-world", "examples/minimal-world/knowledge.json"]
+)
 def test_bundled_vocabulary_has_calibrated_inheritance_edges(dataset):
     space = load_knowledge(dataset).space
     for key, concept in space.concepts.items():

@@ -29,8 +29,7 @@ def world():
 def context_share(world, axis="context_office", *, confidence=1, prior=0.5):
     # The other reading only matches the common context ancestor.
     other = ({"context_office", "context_woodland"} - {axis}).pop()
-    w = world.space.weights
-    advantage = w[axis] - w["typical_context"] ** 2 / w[other]
+    advantage = 1 - world.space.relative_scale(other, "typical_context")
     support = prior * exp(confidence * advantage)
     return support / (support + (1 - prior))
 
@@ -181,10 +180,12 @@ def test_opposing_evidence_keeps_both_context_strengths_and_subjects(world):
         frozenset({(("mouse_animal", "home_relation"), "forest")})
     ].weight == pytest.approx(context_share(world, "context_woodland"))
     engine.interact("mouse at garden")
-    w = world.space.weights
-    shared = w["typical_context"] ** 2
-    office_gain = exp(w["context_office"] + shared / w["context_office"])
-    forest_gain = exp(w["context_woodland"] + shared / w["context_woodland"])
+    office_gain = exp(
+        1 + world.space.relative_scale("context_office", "typical_context")
+    )
+    forest_gain = exp(
+        1 + world.space.relative_scale("context_woodland", "typical_context")
+    )
     share = office_gain / (office_gain + forest_gain)
     assert weights(engine, "computer-mouse where?") == pytest.approx(
         {"garden": share, None: 1 - share}
@@ -318,8 +319,7 @@ def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
     assert all(r.comparisons for r in scored.readings)
     masses = {
         r.effects[0].attribute: exp(
-            r.log_prior
-            + sum(c.affinity * c.specificity * c.importance for c in r.comparisons)
+            r.log_prior + sum(c.affinity * c.importance for c in r.comparisons)
         )
         for r in scored.readings
     }

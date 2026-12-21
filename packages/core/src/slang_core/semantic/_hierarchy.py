@@ -1,8 +1,6 @@
 """Count shared positive evidence once along each abstraction path."""
 
 from collections.abc import Iterator, Mapping
-from graphlib import TopologicalSorter
-from math import sqrt
 
 
 class _HierarchyWeights(Mapping[str, float]):
@@ -40,29 +38,3 @@ def redundant_axes(
     if len(shared) < 2:
         return set()
     return {k for k in shared & weights.ancestors(shared) if a[k] == b[k]}
-
-
-def hierarchy_specificity(parents: Mapping[str, set[str]]) -> dict[str, float]:
-    """Blend hierarchy depth with specificity based on inclusive subtree size."""
-    for child, axes in parents.items():
-        for axis in axes:
-            if axis not in parents:
-                raise ValueError(f"Unknown parent {axis} for {child}")
-
-    # The virtual root has depth zero and is absent from the concept count.
-    order = tuple(TopologicalSorter(parents).static_order())
-    depth: dict[str, int] = {}
-    for child in order:
-        depth[child] = 1 + max((depth[p] for p in parents[child]), default=0)
-
-    descendants: dict[str, set[str]] = {}
-    weights = {}
-    for child in reversed(order):
-        covered = descendants.pop(child, set())
-        covered.add(child)
-        by_depth = 1 - 0.8 ** depth[child]
-        by_share = 1 - sqrt(len(covered) / len(parents))
-        weights[child] = (by_depth + by_share) / 2
-        for axis in parents[child]:
-            descendants.setdefault(axis, set()).update(covered)
-    return weights
