@@ -17,6 +17,8 @@ class Concept:
     specificity: float | None = None
     attributes: Mapping[str, frozenset[str]] = field(default_factory=dict, hash=False)
     exclusions: frozenset[tuple[str, str]] = frozenset()
+    scales: Mapping[str, float] = field(default_factory=dict, hash=False)
+    partition: frozenset[str] = frozenset()
     _weights: tuple[tuple[str, float], ...] = field(init=False, default=(), repr=False)
 
     def __post_init__(self) -> None:
@@ -41,6 +43,12 @@ class Concept:
             "attributes",
             MappingProxyType({k: frozenset(v) for k, v in self.attributes.items()}),
         )
+        if self.scales.keys() - self.labels or any(
+            type(v) not in (int, float) or not 0 < v <= 1 for v in self.scales.values()
+        ):
+            raise ValueError("Expected direct parent scales in (0, 1]")
+        object.__setattr__(self, "scales", MappingProxyType(dict(self.scales)))
+        object.__setattr__(self, "partition", frozenset(self.partition))
         if self.specificity is not None and not 0 <= self.specificity <= 1:
             raise ValueError("Specificity must be in [0, 1]")
 

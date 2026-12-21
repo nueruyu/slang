@@ -5,6 +5,7 @@ from types import MappingProxyType
 from ._composition import Composition
 from ._concept import Concept
 from ._hierarchy import _HierarchyWeights, hierarchy_specificity
+from ._scale import relative_scale
 from ._vector import SemanticVector
 
 
@@ -32,15 +33,24 @@ class SemanticSpace:
             raise ValueError("Concept identifiers must be nonempty and unique")
         self.concepts = MappingProxyType(by_id)
         for concept in concepts:
-            refs = set(concept.labels)
+            refs = set(concept.labels) | concept.partition
             for axis, values in concept.attributes.items():
                 refs.add(axis)
                 refs.update(values)
             if missing := refs - by_id.keys():
                 raise ValueError(f"Unknown concept references: {sorted(missing)}")
+            for member in concept.partition:
+                child = by_id[member]
+                if concept.id not in child.labels or concept.id in child.scales:
+                    raise ValueError("Partition members require an unscaled direct link")
         self._validate_abstraction_graph()
         self._levels: dict[str, _Levels] = {}
         self._properties: dict[str, tuple[tuple[str, str], ...]] = {}
+
+    def relative_scale(self, child: str | Concept, *path: str) -> float | None:
+        """Fraction of the final parent's range along this particular path."""
+        term = self.concepts[child] if isinstance(child, str) else child
+        return relative_scale(self, term, path)
 
     def properties(self, key: str) -> tuple[tuple[str, str], ...]:
         """Union the vocabulary attributes reachable through labels."""
