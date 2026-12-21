@@ -5,11 +5,30 @@ from slang_core.common import log_sum_exp
 from slang_core.semantic import (
     Composition,
     Meaning,
+    SemanticVector,
     TurnProjections,
-    branch_affinity,
 )
 
 from ._meaning import meaning_affinity
+
+
+def _values(space, vector, axis):
+    """A dimension shared by all values is not itself a matching value."""
+    levels = space.abstraction_levels(vector)
+    return Meaning(
+        tuple(
+            {
+                (): SemanticVector(
+                    {
+                        name: v
+                        for name, v in level.coordinates.items()
+                        if depth == 0 or (name != axis and space.has_axis(name, axis))
+                    }
+                )
+            }
+            for depth, level in enumerate(levels)
+        )
+    )
 
 
 def _attribute_affinity(projections, left, right, axis):
@@ -20,7 +39,7 @@ def _attribute_affinity(projections, left, right, axis):
     if not b.coordinates:
         return None
     space = projections.space
-    return space.comparison.affinity(a, b, space.weights)
+    return meaning_affinity(space, _values(space, a, axis), _values(space, b, axis))
 
 
 @dataclass(frozen=True)
@@ -78,17 +97,27 @@ class Comparison:
         axis: str,
     ) -> "Comparison | None":
         """Measure context without deciding which readings can execute."""
-        if (score := _attribute_affinity(projections, left, right, axis)) is not None:
-            return cls(left, right, axis, score)
-        if isinstance(left, str) and isinstance(right, str):
-            score = branch_affinity(projections.space, left, right, axis)
-        else:
-            score = branch_affinity(
-                projections.space,
-                projections.comparison_vector(left),
-                projections.comparison_vector(right),
-                axis,
-            )
+        score = _attribute_affinity(projections, left, right, axis)
+        if score is None:
+            space = projections.space
+
+            def features(term):
+                vector = projections.comparison_vector(term)
+                return _values(
+                    space,
+                    SemanticVector(
+                        {
+                            k: v
+                            for k, v in vector.coordinates.items()
+                            if k == axis or space.has_axis(k, axis)
+                        }
+                    ),
+                    axis,
+                )
+
+            a, b = features(left), features(right)
+            if a.levels and b.levels:
+                score = meaning_affinity(space, a, b)
         return None if score is None else cls(left, right, axis, score)
 
 

@@ -9,11 +9,11 @@ Each direct label contributes one sparse coordinate of strength 1.
 Imported weighted vectors retain their strengths. Projection follows
 positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
-Arithmetic addition and subtraction clamp each coordinate to [0, 1].
+Arithmetic addition and subtraction clamp each coordinate to [-1, 1].
 
 Within one role, match axes by identity across abstraction depths.
 Missing coordinates have zero strength. For specificity weights `w`,
-affinity is `2 * sum(w * min(x, y)) / sum(w * (x + y))`, or zero
+affinity is `2 * sum(w * sign(x*y) * min(abs(x), abs(y))) / sum(w * (abs(x) + abs(y)))`, or zero
 for zero mass.
 
 - An explicit slot axis compares available attribute values first.
@@ -88,25 +88,24 @@ at higher resolutions. Inherited attribute values and local modifications
 occupy separate paths. Explicit removals stay distinct from missing values.
 The low-level `Composition.vector` returns just the direct labels.
 
-The compiler retains each operation concept and nests arguments under slot names.
+The compiler retains each operation concept and nests arguments under operation roles.
 For example, reversing the operands of a location assignment exchanges
 their roles. The original formation retains the complete slot structure.
 A projection describes the operation before memory resolution.
 
 A structure can combine required slots with nested formulas such as
 `["subtract", "a", ["and", "a", "b"]]`. Within each role path, AND
-takes the minimum and arithmetic saturates to [0, 1]. Missing coordinates
-are zero. Nested operations never re-project a combined vector. Depth counts hops from a particular input. Match the same inherited
-axis even at unequal depths. For example, cup AND container retains
-container. Repeated paths to an axis contribute their mean at the
-shortest depth. The flat vector helper uses the same operation.
+takes the smaller absolute strength with the shared sign, or zero across
+opposite signs. Addition and subtraction saturate to [-1, 1].
+`["not", "a"]` reverses the selected direct coordinates. Negating red
+leaves its parent color intact. Missing coordinates have zero strength.
+Pair repeated occurrences in projection order without averaging inputs.
+The same inherited axis can occur at unequal depths in the operands.
 
-Only comparison weights these results. `meaning_affinity` computes twice
-the mass of the intersection divided by the total mass of both operands.
-Mass uses the specificity of each axis, averaging repeated appearances
-of the same axis in the same role across depths. Slot scoring uses the compiled operand meaning,
-restricted to the requested branch when the slot declares one.
-Explicit attribute comparisons remain confined to their value axes.
+Specificity only enters scoring. Signed agreement uses the overlap of
+magnitudes with the sign of their product. Relatedness uses unsigned
+overlap. Repeated observations of a coordinate share its weight. A
+matching ancestor does not erase direct opposition on a child axis.
 
 Try the [fixture](../examples/composition/knowledge.json).
 
@@ -126,3 +125,14 @@ print(meaning_affinity(world.space, a, b))
 
 The contrast formula leaves only red and blue on the color path at
 depth zero. No cup or container activation survives subtraction.
+
+## Source confidence and memory
+
+Input confidence describes the source. It scales evidence for a binding
+without selecting the binding. Each branch applies the resulting operations
+to its own facts. Static facts start at 1. For a member edit, remember the
+strongest positive and negative evidence separately. Repetition does not
+sum their strengths. The initial transition width is zero. Stronger evidence
+wins and equal strength follows operation order. A replacement compares
+against the strength of the previous assignment. This does not accumulate
+a history of displaced values.

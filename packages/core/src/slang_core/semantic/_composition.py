@@ -25,6 +25,8 @@ class Effect:
 class Composition:
     labels: frozenset[str]
     changes: frozenset[Effect] = frozenset()
+    key: Hashable = None
+    source: str | None = None
 
     def __post_init__(self):
         if isinstance(self.labels, str):
@@ -55,16 +57,3 @@ class Composition:
             if label not in concepts:
                 raise KeyError(label)
         return SemanticVector(dict.fromkeys(sorted(self.labels), 1.0))
-
-
-@dataclass(frozen=True)
-class Reference(Composition):
-    """A description to resolve in memory, scoped to one occurrence."""
-
-    key: Hashable = None
-    introduce: bool = False
-
-    def __post_init__(self):
-        super().__post_init__()
-        if self.introduce and not self.labels:
-            raise ValueError("A new concept needs a description")

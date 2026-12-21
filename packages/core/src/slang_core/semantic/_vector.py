@@ -13,7 +13,7 @@ class SemanticVector:
     def __post_init__(self) -> None:
         coordinates = dict(self.coordinates)
         for axis, value in coordinates.items():
-            if not axis or not isfinite(value) or not 0.0 <= value <= 1.0:
+            if not axis or not isfinite(value) or not -1.0 <= value <= 1.0:
                 raise ValueError(f"Invalid semantic coordinate: {axis}={value}")
         object.__setattr__(self, "coordinates", MappingProxyType(coordinates))
 

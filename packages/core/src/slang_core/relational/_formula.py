@@ -6,18 +6,34 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Formula:
     operation: str
-    left: int | Formula
-    right: int | Formula
+    left: int | Formula | None = None
+    right: int | Formula | None = None
 
     def __post_init__(self):
-        if self.operation not in ("and", "add", "subtract"):
+        if self.operation in {"input", "memory"}:
+            if (
+                self.right is not None
+                or self.left is not None
+                and type(self.left) is not int
+            ):
+                raise ValueError("Expected an optional operand slot")
+            return
+        if (self.operation == "not") != (self.right is None):
+            raise ValueError("Invalid operator arity")
+        if self.operation not in ("and", "add", "subtract", "not"):
             raise ValueError("Unknown semantic operation")
-        for term in (self.left, self.right):
+        for term in self.operands:
             if not isinstance(term, Formula) and (type(term) is not int or term < 0):
                 raise ValueError("Expected a slot index or formula")
 
+    @property
+    def operands(self):
+        if self.left is None:
+            return ()
+        return (self.left,) if self.right is None else (self.left, self.right)
+
     def inputs(self):
-        for term in (self.left, self.right):
+        for term in self.operands:
             if isinstance(term, Formula):
                 yield from term.inputs()
             else:

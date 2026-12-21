@@ -9,7 +9,6 @@ from slang_core.semantic import (
     Composition,
     Effect,
     Meaning,
-    Reference,
     SemanticSpace,
     TurnProjections,
 )
@@ -193,11 +192,7 @@ class _Compiler:
 
     def reference(self, node: Formation) -> str | Composition:
         term = self.terms[node]
-        return (
-            term
-            if term.changes or isinstance(term, Reference)
-            else node.head.concept.id
-        )
+        return term if term.changes or term.key is not None else node.head.concept.id
 
     def visit(
         self, node: Formation, *, predicate: bool = False
@@ -223,15 +218,24 @@ class _Compiler:
                 or slot.weights
                 or not isinstance(node.shape.result, int)
             ):
-                self.comparisons.extend(
-                    self.connection(
-                        self.projections,
-                        node.source.concept.id,
-                        self.reference(child),
-                        slot.weights,
-                        self.meanings[child],
-                    )
+                connections = self.connection(
+                    self.projections,
+                    node.source.concept.id,
+                    self.reference(child),
+                    slot.weights,
+                    self.meanings[child],
                 )
+                term = self.reference(child)
+                if (
+                    not connections
+                    and isinstance(term, Composition)
+                    and term.key is not None
+                ):
+                    connections = tuple(
+                        Comparison(node.source.concept.id, term, axis, 0.0, weight)
+                        for axis, weight in slot.weights or ((None, 1.0),)
+                    )
+                self.comparisons.extend(connections)
         result = node.shape.result
         forwarded = children[result] if isinstance(result, int) else None
         self.terms[node] = (
@@ -239,13 +243,21 @@ class _Compiler:
             if forwarded
             else Composition(frozenset({node.head.concept.id}))
         )
-        if mode := node.shape.resolution:
-            term = self.terms[node]
-            # A standalone reference carries no nominal restriction. A
-            # forwarded argument supplies the same operation with a description.
-            labels = term.labels if forwarded or mode == "open" else frozenset()
-            self.terms[node] = Reference(
-                labels, term.changes, node.head.key, introduce=mode == "open"
+        formula = node.shape.formula
+        if formula and formula.operation in {"input", "memory"}:
+            operand = children[formula.left] if formula.left is not None else None
+            if operand in self.statements:
+                self.conflicts.add(node.source.concept.id)
+            source = node.head.concept.id if formula.operation == "input" else None
+            template = (
+                self.terms[operand]
+                if operand
+                else Composition({source} if source else set())
+            )
+            self.terms[node] = replace(
+                template,
+                key=node.source.key if node.source.key is not None else node,
+                source=source,
             )
         if forwarded in self.statements or (
             any(
