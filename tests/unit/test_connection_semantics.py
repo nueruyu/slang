@@ -53,11 +53,14 @@ def test_compiler_keeps_matching_label_specificity_and_inherited_evidence(projec
     assert 0 < sibling.contribution < exact.contribution
 
 
-def test_resolution_matches_explicit_ancestor_in_both_orders(projections):
-    for request, candidate in (("entity", "cup"), ("cup", "entity")):
-        (match,) = Comparison.connection(projections, request, candidate)
-        assert match.affinity == 1
-        assert log_score(0, (match,), 1) == pytest.approx(0.1)
+def test_ancestor_only_fully_matches_when_requested(projections):
+    (broad,) = Comparison.connection(projections, "entity", "cup")
+    (narrow,) = Comparison.connection(projections, "cup", "entity")
+    assert broad.affinity == 1
+    assert broad.contribution == pytest.approx(0.1)
+    # Two paths reach the same entity, so each receives half its evidence.
+    assert narrow.affinity == pytest.approx((0.1 / 0.8) ** 2 / 2)
+    assert narrow.specificity == 0.8
 
 
 def test_unspecified_color_and_different_color_are_distinct(projections):
@@ -104,13 +107,14 @@ def test_selected_axis_matches_its_descendant_in_both_orders(projections):
         assert match.contribution == pytest.approx(0.5)
 
 
-def test_attribute_values_use_the_coarser_resolution(projections):
+def test_attribute_values_preserve_the_request_direction(projections):
     broad = Composition({"cup"}).modified("color", "color")
     red = Composition({"cup"}).modified("color", "red")
-    for a, b in ((broad, red), (red, broad)):
-        (match,) = Comparison.connection(projections, a, b, (("color", 1),))
-        assert match.affinity == 1
-        assert match.specificity == projections.space.weights["color"]
+    weight = projections.space.weights["color"]
+    assert match_terms(projections, broad, red, "color").score == 1
+    assert match_terms(projections, red, broad, "color").score == pytest.approx(
+        (weight / 0.7) ** 2
+    )
 
 
 def test_forwarding_does_not_suppress_other_slot_evidence(projections):
@@ -140,7 +144,9 @@ def test_only_request_levels_and_axes_set_the_denominator(projections):
     (reverse,) = Comparison.connection(terms, "room", "cup")
 
     # The mobile path still matches at entity. Room asks only for physical.
-    assert forward.affinity == pytest.approx(((0.3 / 0.8) ** 2 + (0.1 / 0.8) ** 2) / 2)
+    assert forward.affinity == pytest.approx(
+        ((0.3 / 0.8) ** 2 + (0.1 / 0.8) ** 2 / 2) / 2
+    )
     assert reverse.affinity == pytest.approx((0.3 / 0.8) ** 2)
 
 
@@ -156,7 +162,7 @@ def test_converging_paths_share_one_winner(projections):
     (match,) = Comparison.connection(TurnProjections(space), "item", "peer")
     # physical and mobile converge at entity. Color remains independent.
     assert match.contribution == pytest.approx(
-        (0.1**2 + space.weights["color"] ** 2) / (2 * 0.9)
+        (0.1**2 + space.weights["color"] ** 2) / (3 * 0.9)
     )
 
 
@@ -266,3 +272,12 @@ def test_custom_ancestor_weight_cannot_exceed_request_specificity():
     )
     (match,) = Comparison.connection(TurnProjections(space), "left", "right")
     assert match.contribution == pytest.approx(0.4)
+
+
+def test_redundant_dimension_cannot_turn_a_value_conflict_into_a_match(projections):
+    red = Composition({"cup"}).modified("color", "red")
+    blue = Composition({"cup"}).modified("color", "blue")
+    repeated = blue.modified("color", "color")
+    for a, b in ((red, repeated), (repeated, red)):
+        assert match_terms(projections, a, b, "color").score == 0
+        assert match_terms(projections, a, b) == match_terms(projections, red, blue)

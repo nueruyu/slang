@@ -21,13 +21,18 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
 
     projections = TurnProjections(load_knowledge("datasets/spatial-world").space)
     axis = "typical_context"
-    assert Comparison.compare(projections, "mouse_animal", "office", axis).affinity == 0
+    weights = projections.space.weights
+    partial = (weights[axis] / weights["context_woodland"]) ** 2
+    assert (
+        Comparison.compare(projections, "mouse_animal", "office", axis).affinity
+        == partial
+    )
     assert Comparison.compare(projections, "mouse_device", "office", axis).affinity == 1
     assert Comparison.compare(projections, "red", "office", axis) is None
 
 
 def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
-    from slang_core.semantic import branch_affinity
+    from slang_core.semantic import TurnProjections, match_terms
 
     space = SemanticSpace(
         [
@@ -38,14 +43,14 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
             Concept("b", SemanticVector({"feature": 0.75})),
         ]
     )
-    assert branch_affinity(space, "a", "b", "family") == 0.5
-    assert branch_affinity(space, "a", "b", "noise") is None
+    assert match_terms(TurnProjections(space), "a", "b", "family").score == 1
+    assert match_terms(TurnProjections(space), "a", "b", "noise").coverage == 0
     for key, concept in space.concepts.items():
         assert space.concept_levels(key) == space.abstraction_levels(concept.vector)
 
 
 def test_specificity_changes_the_relative_weight_of_branch_features():
-    from slang_core.semantic import branch_affinity
+    from slang_core.semantic import TurnProjections, match_terms
 
     space = SemanticSpace(
         [
@@ -56,11 +61,12 @@ def test_specificity_changes_the_relative_weight_of_branch_features():
             Concept("b", SemanticVector({"shared": 1, "extra": 1})),
         ]
     )
-    assert branch_affinity(space, "a", "b", "root") == 0.4
+    assert match_terms(TurnProjections(space), "a", "b", "root").score == 1
+    assert match_terms(TurnProjections(space), "b", "a", "root").score < 1
 
 
 def test_branch_includes_root_and_indirect_descendants():
-    from slang_core.semantic import branch_affinity
+    from slang_core.semantic import TurnProjections, match_terms
 
     space = SemanticSpace(
         [
@@ -72,7 +78,7 @@ def test_branch_includes_root_and_indirect_descendants():
         ]
     )
     for key in ("direct", "indirect"):
-        assert branch_affinity(space, key, key, "root") == 1.0
+        assert match_terms(TurnProjections(space), key, key, "root").score == 1.0
 
 
 def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observations():

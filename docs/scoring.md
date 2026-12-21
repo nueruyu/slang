@@ -11,46 +11,44 @@ positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
 Arithmetic addition and subtraction clamp each coordinate to [0, 1].
 
-Inference compares a request (left) to a candidate (right). When one
-label explicitly names an ancestor of the other, compare at that ancestor.
-A whole concept contributes its own labels and inherited coordinates.
-Count each coordinate at its first resolution, even when multiple paths
-reach it. The same coordinate may occur at different depths on each side.
+Inference uses `match_terms` for whole concepts, slots and operation
+contexts. The left operand is the request. The right operand supplies
+evidence without changing the request. For example, an entity request
+fully matches a cup. A cup request only partly matches an entity.
 
-Each requested feature sets its own reference specificity `r` after
-axis selection and ancestor alignment. For a coordinate of specificity
-`s`, use `r * min(1, s / r)^2 * overlap`. Overlap is the smaller
-of the two activations, capped at the requested feature's activation.
-A zero reference contributes zero. The cap keeps manually assigned
-ancestor weights from exceeding the request. Only the relative
-specificity is squared. A full match retains its original weight.
+A whole concept includes its labels and requested attributes. An explicit
+axis selects the corresponding attribute values or inherited branch.
+Within a branch, project each direct coordinate independently and keep
+the strongest activation per axis. A weak additional match cannot dilute
+existing evidence. Remove redundant shortcuts before counting paths.
 
-For example, matching an axis of specificity 0.3 directly contributes
-0.3 at full activation. Reaching that same axis through a request of
-specificity 0.6 contributes 0.15.
+For each requested feature of specificity `r`, use the following rule.
 
-Select the maximum weighted overlap on each inheritance path. A tie
-selects the finer axis. Paths that converge on the same winning axis
-count it once. Average the distinct winners for each requested feature.
-If multiple requested features select the same axis, count its largest
-share once. Candidate-only features cannot add weight to the denominator.
+1. Count the request paths from its most specific features to each
+   coordinate. This is independent of the candidate.
+2. For a coordinate with specificity `s` reached by `n` paths, compute
+   `r * min(1, s / r)^2 * overlap / n`. Overlap is the smaller activation,
+   capped at the activation of the requested feature. The division
+   allocates shared evidence across incoming paths exactly once.
+3. Take the maximum along each path, then average over all requested
+   paths of the feature, including paths with zero overlap.
 
-Normalize the resulting overlap by the sum of requested feature
-weights times their activations. The specificity reported for
-scoring is that available weight divided by total requested activation.
-Multiplying agreement by specificity thus applies the winning weights
-once. An all-zero specificity request has zero contribution.
+For example, suppose a request has three paths. Two converge on D and
+one reaches E. If only D and E match, their weighted overlaps contribute
+`(D / 2 + D / 2 + E) / 3`. The denominator stays three if a more specific
+match later wins on one path. Matching the request itself satisfies all
+three paths.
 
-- Whole concepts include requested attributes in the denominator. A
-  missing value reduces coverage. A conflicting value reduces observed
-  agreement. Both give zero overlap on that attribute. A more general
-  value can match within the branch, but membership in the attribute
-  dimension alone gives no agreement between different values.
-- Explicit slot weights select attribute values or the corresponding
-  branch of inherited features. A forwarding slot without operations or
-  weights supplies no additional evidence.
-- An unweighted source with vocabulary properties selects those axes.
-  Operation context compares attribute values or direct branch features.
+Normalize the sum by the requested specificity weights times their
+activations. The specificity passed to scoring is this same capacity
+divided by total requested activation. A full match retains the requested
+specificity. Zero specificity contributes zero.
+
+- Missing requested attributes lower coverage. Conflicting values lower
+  agreement. Both supply zero overlap. More general attribute values
+  can match, but a shared dimension alone does not imply matching values.
+- An unweighted slot that simply forwards an operand supplies no
+  additional evidence.
 - An explicit origin comparison adds one log unit for agreement or
   subtracts one for disagreement, scaled by confidence. Unknown origins
   contribute zero.

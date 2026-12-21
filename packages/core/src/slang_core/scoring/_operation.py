@@ -20,22 +20,12 @@ class Comparison:
 
     @classmethod
     def connection(cls, projections, left, right, weights=()):
-        """Use declared slots, then source properties, then the whole concept."""
-        source = left
-        if isinstance(left, Composition) and not left.changes and len(left.labels) == 1:
-            (source,) = left.labels
-        if not weights and isinstance(source, str):
-            properties = projections.space.properties(source)
-            if properties:
-                return tuple(
-                    c
-                    for axis in sorted({k for k, _ in properties})
-                    if (c := cls.compare(projections, left, right, axis)) is not None
-                )
+        """Each selected axis uses the same directional comparison."""
         return tuple(
-            cls(left, right, axis, fit.score, weight, fit.specificity)
+            comparison
             for axis, weight in weights or ((None, 1.0),)
-            if (fit := match_terms(projections, left, right, axis)) is not None
+            if (comparison := cls.compare(projections, left, right, axis, weight))
+            is not None
         )
 
     @classmethod
@@ -44,13 +34,13 @@ class Comparison:
         projections: TurnProjections,
         left: str | Composition,
         right: str | Composition,
-        axis: str,
+        axis: str | None = None,
+        importance: float = 1.0,
     ) -> "Comparison | None":
-        """Compare the declared features of an operation's context axis."""
-        fit = match_terms(projections, left, right, axis, direct=True)
+        fit = match_terms(projections, left, right, axis)
         if fit is None:
             return None
-        return cls(left, right, axis, fit.score, specificity=fit.specificity)
+        return cls(left, right, axis, fit.score, importance, fit.specificity)
 
 
 def log_score(

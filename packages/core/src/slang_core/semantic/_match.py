@@ -1,140 +1,122 @@
 """Directional matching of concepts and explicitly selected semantic axes."""
 
+from collections import Counter
 from graphlib import TopologicalSorter
-from itertools import zip_longest
 from math import fsum
+from typing import NamedTuple
 
 from ._composition import Composition
 from ._fit import SemanticFit
 from ._space import TurnProjections
-from ._vector import SemanticVector
 
 
 def _labels(term):
     return frozenset({term}) if isinstance(term, str) else term.labels
 
 
-def _align(space, labels, other):
-    """Use an explicitly supplied ancestor in place of its finer label."""
-    aligned = set()
-    for label in labels:
-        if label in other:
-            aligned.add(label)
-        else:
-            parents = {k for k in other if space.has_axis(label, k)}
-            aligned.update(parents or {label})
-    return aligned
+def _most_specific(space, keys):
+    """Drop a shortcut when another key already implies that ancestor."""
+    return {a for a in keys if not any(space.has_axis(b, a) for b in keys if a != b)}
 
 
-def _features(space, labels, axis=None, *, direct=False):
-    """Retain each coordinate at its first resolution, even in a diamond."""
-    seen = set(labels) if axis is None else set()
-    if not direct and axis in labels:
-        seen.add(axis)
-    if seen:
-        yield SemanticVector(dict.fromkeys(sorted(seen), 1.0))
-    profiles = [
-        (space.concepts[name].vector,) if direct else space.concept_levels(name)
-        for name in sorted(labels)
-    ]
-    for level in zip_longest(*profiles):
-        values = {}
-        for vector in level:
-            if vector is None:
+def _features(space, labels, axis=None, *, values=False):
+    """Retain the strongest activation of each coordinate within the scope."""
+
+    def selected(key):
+        return axis is None or key == axis or space.has_axis(key, axis)
+
+    features = {}
+    for name in labels:
+        if axis is None or name == axis or values:
+            features[name] = 1.0
+        for key, activation in space.concepts[name].vector.coordinates.items():
+            if not selected(key):
                 continue
-            for key, strength in vector.coordinates.items():
-                if key in seen:
-                    continue
-                if axis is None or key == axis or space.has_axis(key, axis):
-                    values.setdefault(key, []).append(strength)
-        if values:
-            yield SemanticVector({k: fsum(v) / len(v) for k, v in values.items()})
-            seen.update(values)
+            features[key] = max(features.get(key, 0.0), activation)
+            # Project each direct coordinate independently. A weak sibling
+            # cannot dilute evidence already supplied by a stronger path.
+            for level in space.concept_levels(key):
+                for ancestor in level.coordinates:
+                    if selected(ancestor):
+                        features[ancestor] = max(
+                            features.get(ancestor, 0.0), activation
+                        )
+    return features
 
 
-def _path_scores(space, expected, actual, parents, root):
-    """Select path winners relative to one requested feature."""
+class _RequestGraph(NamedTuple):
+    parents: dict[str, set[str]]
+    order: tuple[str, ...]
+    roots: set[str]
+    incoming: Counter[str]
+
+
+def _request_graph(space, expected) -> _RequestGraph:
+    """Remove shortcuts so that an explicitly repeated ancestor adds no path."""
+    parents = {}
+    for key in expected:
+        links = space.concepts[key].labels.intersection(expected)
+        parents[key] = _most_specific(space, links)
+    order = tuple(TopologicalSorter(parents).static_order())
+    roots = expected.keys() - set().union(*parents.values())
+    # A shared ancestor divides its evidence among all incoming request paths.
+    incoming = Counter(roots)
+    for key in reversed(order):
+        for parent in parents[key]:
+            incoming[parent] += incoming[key]
+    return _RequestGraph(parents, order, roots, incoming)
+
+
+def _path_score(space, expected, actual, graph, root):
+    """Average the maxima of the fixed request paths without enumerating paths."""
     reference = space.weights[root]
     if not reference:
-        return {}
-    # An ancestor can belong to requests with different reference weights.
-    branch = {}
-    pending = [root]
-    while pending:
-        key = pending.pop()
-        if key not in branch:
-            branch[key] = parents[key]
-            pending.extend(parents[key])
-
-    scores = {}
-    winners = {}
-    for key in TopologicalSorter(branch).static_order():
+        return 0.0
+    # A histogram retains multiplicity even when distinct paths have equal scores.
+    maxima = {}
+    for key in graph.order:
         relative = min(1.0, space.weights[key] / reference)
         overlap = min(expected[root], expected[key], actual.get(key, 0))
-        scores[key] = reference * relative**2 * overlap
-        # Extend distinct winners without enumerating every inheritance path.
-        winners[key] = {
-            key if scores[key] >= scores[winner] else winner
-            for parent in branch[key]
-            for winner in winners[parent]
-        } or {key}
-    return {key: scores[key] / len(winners[root]) for key in winners[root]}
+        score = reference * relative**2 * overlap / graph.incoming[key]
+        counts = Counter()
+        for parent in graph.parents[key]:
+            for inherited, count in maxima[parent].items():
+                counts[max(score, inherited)] += count
+        maxima[key] = counts or {score: 1}
+        if key == root:
+            break
+    return fsum(v * n for v, n in maxima[root].items()) / sum(maxima[root].values())
 
 
-def _match(space, requested, candidate, *, direct=False):
-    actual = {k: v for level in candidate for k, v in level.coordinates.items()}
-    expected = {k: v for level in requested for k, v in level.coordinates.items()}
+def _match(space, expected, actual):
     if not expected:
         return None
-
-    parents = {
-        k: set() if direct else space.concepts[k].labels.intersection(expected)
-        for k in expected
-    }
-    roots = expected.keys() - set().union(*parents.values())
-    # Each requested feature supplies one horizontal vote. If several
-    # branches reach the same winner, keep just its largest share.
-    shares = {}
-    for root in roots:
-        for winner, share in _path_scores(
-            space, expected, actual, parents, root
-        ).items():
-            shares[winner] = max(shares.get(winner, 0), share)
+    graph = _request_graph(space, expected)
+    roots = graph.roots
     total = fsum(space.weights[k] * expected[k] for k in roots)
     strength = fsum(expected[k] for k in roots)
-    specificity = min(1.0, total / strength)
+    specificity = total / strength
     if not actual:
         return SemanticFit(None, 0.0, specificity), strength
     if not total:
         overlap = fsum(min(expected[k], actual.get(k, 0)) for k in roots)
         return SemanticFit(overlap / strength, 1.0, 0.0), strength
-    agreement = min(1.0, fsum(shares.values()) / total)
-    return SemanticFit(agreement, 1.0, specificity), strength
-
-
-def _value_features(space, labels, axis):
-    # The attribute itself describes the dimension, not a matching value.
-    for level in _features(space, labels):
-        yield SemanticVector(
-            {
-                k: v
-                for k, v in level.coordinates.items()
-                if k in labels or space.has_axis(k, axis)
-            }
-        )
+    overlap = fsum(_path_score(space, expected, actual, graph, root) for root in roots)
+    return SemanticFit(min(1.0, overlap / total), 1.0, specificity), strength
 
 
 def _attribute_match(projections, left, right, axis):
-    a = projections.attribute(left, axis).coordinates.keys()
-    b = projections.attribute(right, axis).coordinates.keys()
+    space = projections.space
+    a = _most_specific(space, projections.attribute(left, axis).coordinates)
     if not a:
         return None
-    space = projections.space
-    return _match(
-        space,
-        _value_features(space, _align(space, a, b), axis),
-        _value_features(space, _align(space, b, a), axis),
-    )
+    b = _most_specific(space, projections.attribute(right, axis).coordinates)
+    expected = _features(space, a, axis, values=True)
+    actual = _features(space, b, axis, values=True)
+    # A dimension shared by two distinct values is not itself a value.
+    if axis not in a and axis not in b:
+        actual.pop(axis, None)
+    return _match(space, expected, actual)
 
 
 def match_terms(
@@ -142,34 +124,17 @@ def match_terms(
     left: str | Composition,
     right: str | Composition,
     axis: str | None = None,
-    *,
-    direct: bool = False,
 ) -> SemanticFit | None:
-    """Compare labels and their common attribute paths at compatible resolutions."""
+    """Compare the requested concept or one selected semantic branch."""
     space = projections.space
     a, b = _labels(left), _labels(right)
     if axis is not None:
         values = _attribute_match(projections, left, right, axis)
         if values:
             return values[0]
-        if not direct:
-            a, b = _align(space, a, b), _align(space, b, a)
-        candidate = tuple(_features(space, b, axis, direct=direct))
-        if not candidate:
-            return None
-        features = _match(
-            space,
-            _features(space, a, axis, direct=direct),
-            candidate,
-            direct=direct,
-        )
-        return features[0] if features else None
-
-    labels = _match(
-        space,
-        _features(space, _align(space, a, b)),
-        _features(space, _align(space, b, a)),
-    )
+    labels = _match(space, _features(space, a, axis), _features(space, b, axis))
+    if axis is not None:
+        return labels[0] if labels else None
     parts = [labels] if labels else []
     axes = {key for name in a for key, _ in space.properties(name)}
     if isinstance(left, Composition):

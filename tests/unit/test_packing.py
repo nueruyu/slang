@@ -46,6 +46,7 @@ def _pending(state):
         "cup is not not red",
         "cup moves to garden",
         "cup belongs in kitchen",
+        "mouse belongs in office",
     ],
 )
 def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):

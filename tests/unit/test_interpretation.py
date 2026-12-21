@@ -60,10 +60,12 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     result = execute(state, readings)
     assert result.unresolved
     (group,) = state.branches
-    # The candidate supplies 1% of the requested aquatic feature and
-    # all of the industrial one. Its additional features carry no penalty.
+    # The industrial feature supplies full evidence for the common
+    # ancestor, which competes with the 1% direct aquatic match.
+    aquatic = space.weights["context_aquatic"]
+    inherited = (space.weights["typical_context"] / aquatic) ** 2
     expected = {
-        "crane_bird": (0.01, space.weights["context_aquatic"]),
+        "crane_bird": (max(0.01, inherited), aquatic),
         "crane_machine": (1, space.weights["context_industrial"]),
     }
     assert len(group) == len(expected)

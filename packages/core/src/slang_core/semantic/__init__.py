@@ -5,7 +5,7 @@ from ._concept import Concept
 from ._fit import SemanticFit, comparison_specificity
 from ._hierarchy import hierarchy_specificity
 from ._match import match_terms
-from ._membership import branch_affinity, membership, membership_levels, shared_levels
+from ._membership import membership, membership_levels
 from ._optimization import AdaptiveComparison
 from ._optimization._comparisons import compare_vectors
 from ._optimization._matrix import (
@@ -16,7 +16,6 @@ from ._optimization._matrix import (
     semantic_affinities,
     symmetric_errors,
 )
-from ._optimization._specificity import Specificity
 from ._space import SemanticSpace, TurnProjections
 from ._specificity import vector_information
 from ._statistics import AxisStatistics, axis_statistics
@@ -30,8 +29,6 @@ __all__ = [
     "match_terms",
     "membership",
     "membership_levels",
-    "branch_affinity",
-    "shared_levels",
     "compare_vectors",
     "comparison_specificity",
     "vector_information",
@@ -43,7 +40,6 @@ __all__ = [
     "SemanticSpace",
     "TurnProjections",
     "SemanticVector",
-    "Specificity",
     "SemanticFit",
     "axis_statistics",
     "hierarchy_specificity",

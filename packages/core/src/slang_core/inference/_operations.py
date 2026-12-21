@@ -202,7 +202,9 @@ class _Compiler:
             for index, child in enumerate(children)
         ]
         result = node.shape.result
-        for index, (slot, child) in enumerate(zip(node.shape.slots, children, strict=True)):
+        for index, (slot, child) in enumerate(
+            zip(node.shape.slots, children, strict=True)
+        ):
             # Forwarding an operand unchanged supplies no additional evidence.
             if child is not None and (operations or slot.weights or index != result):
                 self.comparisons.extend(
@@ -363,8 +365,8 @@ class _Compiler:
         if isinstance(edge.target, (str, Composition)) and isinstance(
             edge.value, (str, Composition)
         ):
-            comparison = Comparison.compare(
-                self.projections, edge.target, edge.value, axis
+            self.comparisons.extend(
+                self.connection(
+                    self.projections, edge.target, edge.value, ((axis, 1.0),)
+                )
             )
-            if comparison is not None:
-                self.comparisons.append(comparison)
