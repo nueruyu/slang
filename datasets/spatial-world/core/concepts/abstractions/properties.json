@@ -1,65 +1,65 @@
 {
   "attribute": {
     "description": "Entity property",
-    "labels": [
-      "world"
-    ]
+    "labels": {
+      "world": {"scale": 0.2}
+    }
   },
   "color_value": {
     "description": "color_value property",
-    "labels": [
-      "attribute",
-      "value",
-      "chromatic"
-    ]
+    "labels": {
+      "attribute": {"scale": 0.04},
+      "value": {"scale": 0.2},
+      "chromatic": {"scale": 0.2}
+    }
   },
   "weight": {
     "description": "weight property",
-    "labels": [
-      "attribute",
-      "value"
-    ]
+    "labels": {
+      "attribute": {"scale": 0.2},
+      "value": {"scale": 0.2}
+    }
   },
   "brightness": {
     "description": "brightness property",
-    "labels": [
-      "attribute",
-      "value"
-    ]
+    "labels": {
+      "attribute": {"scale": 0.2},
+      "value": {"scale": 0.2}
+    }
   },
   "material": {
     "description": "material property",
-    "labels": [
-      "attribute",
-      "value"
-    ]
+    "labels": {
+      "attribute": {"scale": 0.2},
+      "value": {"scale": 0.2}
+    }
   },
   "color_relation": {
     "description": "Color predication",
-    "labels": [
-      "attribute",
-      "relation",
-      "chromatic"
-    ]
+    "labels": {
+      "attribute": {"scale": 0.01},
+      "relation": {"scale": 0.05},
+      "chromatic": {"scale": 0.05}
+    }
   },
   "color_query": {
     "description": "Request for color",
-    "labels": [
-      "attribute",
-      "speech_act",
-      "chromatic"
-    ]
+    "labels": {
+      "attribute": {"scale": 0.01},
+      "speech_act": {"scale": 0.05},
+      "chromatic": {"scale": 0.05}
+    }
   },
   "value": {
     "description": "A concrete value of a semantic dimension, rather than a request or relation about that dimension",
-    "labels": [
-      "world"
-    ]
+    "labels": {
+      "world": {"scale": 0.2}
+    }
   },
   "chromatic": {
     "description": "Chromatic attribute",
-    "labels": [
-      "attribute"
-    ]
+    "labels": {
+      "attribute": {"scale": 0.2}
+    }
   }
 }

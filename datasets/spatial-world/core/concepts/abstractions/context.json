@@ -1,56 +1,56 @@
 {
   "typical_context": {
     "description": "Typical setting",
-    "labels": [
-      "relation"
-    ]
+    "labels": {
+      "relation": {"scale": 0.2}
+    }
   },
   "context_aquatic": {
     "description": "Association with a aquatic setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   },
   "context_woodland": {
     "description": "Association with a woodland setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   },
   "context_sports": {
     "description": "Association with a sports setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   },
   "context_industrial": {
     "description": "Association with a industrial setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   },
   "context_music": {
     "description": "Association with a music setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   },
   "context_office": {
     "description": "Association with a office setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   },
   "context_household": {
     "description": "Association with a household setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   },
   "context_garden": {
     "description": "Association with a garden setting",
-    "labels": [
-      "typical_context"
-    ]
+    "labels": {
+      "typical_context": {"scale": 0.1}
+    }
   }
 }

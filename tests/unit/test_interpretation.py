@@ -18,6 +18,7 @@ def modified_space(engine, changes):
         concept = concepts[key]
         concepts[key] = replace(
             concept,
+            scales={p: v for p, v in concept.scales.items() if coordinates.get(p, 1)},
             labels=SemanticVector({**concept.parent_links.coordinates, **coordinates}),
         )
     return SemanticSpace(tuple(concepts.values()))

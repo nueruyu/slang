@@ -1,8 +1,8 @@
 {
   "red": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "red"
@@ -10,9 +10,9 @@
     }
   },
   "blue": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "blue"
@@ -20,9 +20,9 @@
     }
   },
   "green": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "green"
@@ -30,9 +30,9 @@
     }
   },
   "yellow": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "yellow"
@@ -40,9 +40,9 @@
     }
   },
   "black": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "black"
@@ -50,9 +50,9 @@
     }
   },
   "white": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "white"
@@ -60,9 +60,9 @@
     }
   },
   "orange_color": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "orange_color"
@@ -70,9 +70,9 @@
     }
   },
   "rose_color": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "rose_color"
@@ -80,9 +80,9 @@
     }
   },
   "gold_color": {
-    "labels": [
-      "color_value"
-    ],
+    "labels": {
+      "color_value": {"scale": 0.1}
+    },
     "attributes": {
       "color_value": [
         "gold_color"
@@ -90,9 +90,9 @@
     }
   },
   "light_weight": {
-    "labels": [
-      "weight"
-    ],
+    "labels": {
+      "weight": {"scale": 0.1}
+    },
     "attributes": {
       "weight": [
         "light_weight"
@@ -100,9 +100,9 @@
     }
   },
   "light_brightness": {
-    "labels": [
-      "brightness"
-    ],
+    "labels": {
+      "brightness": {"scale": 0.1}
+    },
     "attributes": {
       "brightness": [
         "light_brightness"
@@ -110,9 +110,9 @@
     }
   },
   "hard_solid": {
-    "labels": [
-      "material"
-    ],
+    "labels": {
+      "material": {"scale": 0.1}
+    },
     "attributes": {
       "material": [
         "hard_solid"
@@ -120,9 +120,9 @@
     }
   },
   "hard_difficult": {
-    "labels": [
-      "attribute"
-    ],
+    "labels": {
+      "attribute": {"scale": 0.05}
+    },
     "attributes": {
       "attribute": [
         "hard_difficult"

@@ -9,40 +9,40 @@
   },
   "entity": {
     "description": "Entity-related meaning",
-    "labels": [
-      "world"
-    ]
+    "labels": {
+      "world": {"scale": 0.5}
+    }
   },
   "change": {
     "description": "Change-related meaning",
-    "labels": [
-      "world"
-    ]
+    "labels": {
+      "world": {"scale": 0.2}
+    }
   },
   "relation": {
     "description": "Relational meaning",
-    "labels": [
-      "world",
-      "communication"
-    ]
+    "labels": {
+      "world": {"scale": 0.2},
+      "communication": {"scale": 0.2}
+    }
   },
   "speech_act": {
     "description": "Communicative act",
-    "labels": [
-      "communication"
-    ]
+    "labels": {
+      "communication": {"scale": 0.5}
+    }
   },
   "unknown_response": {
     "description": "Response indicating lack of knowledge",
-    "labels": [
-      "speech_act",
-      "uncertainty"
-    ]
+    "labels": {
+      "speech_act": {"scale": 0.01},
+      "uncertainty": {"scale": 0.05}
+    }
   },
   "uncertainty": {
     "description": "Expression of uncertainty or lack of support",
-    "labels": [
-      "speech_act"
-    ]
+    "labels": {
+      "speech_act": {"scale": 0.2}
+    }
   }
 }
