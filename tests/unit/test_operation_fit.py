@@ -46,7 +46,7 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
     assert match_terms(TurnProjections(space), "a", "b", "family").score == 1
     assert match_terms(TurnProjections(space), "a", "b", "noise").coverage == 0
     for key, concept in space.concepts.items():
-        assert space.concept_levels(key) == space.abstraction_levels(concept.vector)
+        assert space.concept_levels(key) == space.abstraction_levels(concept.parent_links)
 
 
 def test_specificity_changes_the_relative_weight_of_branch_features():

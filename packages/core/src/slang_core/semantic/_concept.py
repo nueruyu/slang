@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
+from graphlib import TopologicalSorter
 from types import MappingProxyType
 
 from ._vector import SemanticVector
@@ -8,13 +9,14 @@ from ._vector import SemanticVector
 
 @dataclass(frozen=True)
 class Concept:
-    """A named set of labels and direct, axis-qualified references."""
+    """An implicit identity attribute, inheritance links and scoped values."""
 
-    id: str
+    id: str | int
     labels: frozenset[str] = frozenset()
     description: str = ""
     specificity: float | None = None
     attributes: Mapping[str, frozenset[str]] = field(default_factory=dict, hash=False)
+    exclusions: frozenset[tuple[str, str]] = frozenset()
     _weights: tuple[tuple[str, float], ...] = field(init=False, default=(), repr=False)
 
     def __post_init__(self) -> None:
@@ -31,6 +33,7 @@ class Concept:
         if isinstance(labels, str):
             raise ValueError("Expected a set of labels")
         object.__setattr__(self, "labels", frozenset(labels))
+        object.__setattr__(self, "exclusions", frozenset(self.exclusions))
         if any(isinstance(v, str) for v in self.attributes.values()):
             raise ValueError("Expected a set of attribute values")
         object.__setattr__(
@@ -42,7 +45,58 @@ class Concept:
             raise ValueError("Specificity must be in [0, 1]")
 
     @cached_property
-    def vector(self) -> SemanticVector:
+    def parent_links(self) -> SemanticVector:
         return SemanticVector(
             dict.fromkeys(sorted(self.labels), 1.0) | dict(self._weights)
         )
+
+    def identities(self, concepts: Mapping[str, "Concept"]) -> dict[str | int, float]:
+        """Inherit each ancestor's own ID once, retaining the strongest path."""
+        result = {self.id: 1.0}
+        pending = list(self.parent_links.coordinates.items())
+        while pending:
+            key, strength = pending.pop()
+            if strength <= result.get(key, 0):
+                continue
+            result[key] = strength
+            pending.extend((parent, strength) for parent in concepts[key].labels)
+        return result
+
+    def properties(self, concepts: Mapping[str, "Concept"]) -> set[tuple[str, str]]:
+        nodes = {
+            key: self if key == self.id else concepts[key]
+            for key in self.identities(concepts)
+        }
+        resolved = {}
+        for key in TopologicalSorter(
+            {k: c.labels for k, c in nodes.items()}
+        ).static_order():
+            node = nodes[key]
+            pairs = {
+                (axis, v) for axis, values in node.attributes.items() for v in values
+            }
+            for parent in node.labels:
+                pairs.update(resolved[parent])
+            resolved[key] = pairs - node.exclusions
+        return resolved[self.id]
+
+    def scoped_identities(self, concepts, axis=None, *, value=False):
+        for key, strength in self.identities(concepts).items():
+            if axis is None or key == axis:
+                yield key, strength
+            elif key == self.id:
+                if value:
+                    yield key, strength
+            elif axis in concepts[key].identities(concepts):
+                yield key, strength
+
+    def meaning(self, concepts: Mapping[str, "Concept"]) -> SemanticVector:
+        """Qualify value coordinates by their axis. A value can refer to itself."""
+        coordinates = self.identities(concepts)
+        for axis, value in self.properties(concepts):
+            for key, strength in concepts[value].scoped_identities(
+                concepts, axis, value=True
+            ):
+                pair = (axis, key)
+                coordinates[pair] = max(coordinates.get(pair, 0.0), strength)
+        return SemanticVector(coordinates)

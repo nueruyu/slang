@@ -87,3 +87,13 @@ Temporary addresses expire at scope exit. Publication traces dynamic
 references from static roots, published compound subjects and pending
 branches, including cycles. Vocabulary indexes and abstraction caches
 belong to the vocabulary and can outlive a session.
+
+### Inheritance and meaning
+
+Parent links describe one step of traversal. Each concept contributes its own
+ID at unit strength, including concepts materialized from a composition.
+Inheritance brings in those ID attributes and scoped values. A value's identity
+stays under its axis, so a subject carrying a color does not become a color.
+Arithmetic uses the resulting sparse coordinates. Matching selects the requested
+scopes from the same identity traversal. A pending composition has no allocated
+ID. Its construction edits remain separate from mutable branch facts.
