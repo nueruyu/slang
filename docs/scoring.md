@@ -11,21 +11,47 @@ positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
 Arithmetic addition and subtraction clamp each coordinate to [0, 1].
 
-For two projections, omit redundant ancestors and treat missing
-coordinates as zero. With specificity weights `w`, affinity is
-`2 * sum(w * min(x, y)) / sum(w * (x + y))`, or zero for zero mass.
-Shared specificity averages the weights of shared axes using their
-combined activation. This discounts agreement on broad categories.
+Inference uses `match_terms` for whole concepts, slots and operation
+contexts. The left operand is the request. The right operand supplies
+evidence without changing the request. For example, an entity request
+fully matches a cup. A cup request only partly matches an entity.
 
-- For explicit slot weights, compare attribute values on each requested
-  axis when both are available. Otherwise pool the corresponding branch
-  levels by shared specificity. The slot weight sets importance.
-- Without explicit weights, a source with properties selects its own axes.
-  Otherwise average affinity times shared specificity across corresponding
-  nonempty levels.
-- A missing comparison supplies no evidence. An explicit origin comparison
-  adds one log unit for agreement or subtracts one for disagreement,
-  scaled by confidence. Unknown origins contribute zero.
+A whole concept includes its labels and requested attributes. An explicit
+axis selects the corresponding attribute values or inherited branch.
+Within a branch, project each direct coordinate independently and keep
+the strongest activation per axis. A weak additional match cannot dilute
+existing evidence. Remove redundant shortcuts before counting paths.
+
+For each requested feature of specificity `r`, use the following rule.
+
+1. Count the request paths from its most specific features to each
+   coordinate. This is independent of the candidate.
+2. For a coordinate with specificity `s` reached by `n` paths, compute
+   `r * min(1, s / r)^2 * overlap / n`. Overlap is the smaller activation,
+   capped at the activation of the requested feature. The division
+   allocates shared evidence across incoming paths exactly once.
+3. Take the maximum along each path, then average over all requested
+   paths of the feature, including paths with zero overlap.
+
+For example, suppose a request has three paths. Two converge on D and
+one reaches E. If only D and E match, their weighted overlaps contribute
+`(D / 2 + D / 2 + E) / 3`. The denominator stays three if a more specific
+match later wins on one path. Matching the request itself satisfies all
+three paths.
+
+Normalize the sum by the requested specificity weights times their
+activations. The specificity passed to scoring is this same capacity
+divided by total requested activation. A full match retains the requested
+specificity. Zero specificity contributes zero.
+
+- Missing requested attributes lower coverage. Conflicting values lower
+  agreement. Both supply zero overlap. More general attribute values
+  can match, but a shared dimension alone does not imply matching values.
+- An unweighted slot that simply forwards an operand supplies no
+  additional evidence.
+- An explicit origin comparison adds one log unit for agreement or
+  subtracts one for disagreement, scaled by confidence. Unknown origins
+  contribute zero.
 
 ## Relative weights
 
@@ -34,7 +60,7 @@ of each meaning. Imported entries can supply explicit priors.
 
 A reading starts with the sum of the log priors of its lexical senses.
 A shared token contributes once. Implicit nodes have no lexical prior.
-An observation contributes `confidence * affinity * importance` for each distinct
+An observation contributes `confidence * affinity * specificity * importance` for each distinct
 comparison in the reading. The default confidence is 1. Values in [0, 1]
 scale the observation separately from the specificity already used by
 the semantic comparison. Zero affinity adds zero to the log weight.

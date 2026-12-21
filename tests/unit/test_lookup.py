@@ -1,11 +1,8 @@
 import pytest
 from slang_core.semantic import (
-    AdaptiveComparison,
     Concept,
     SemanticSpace,
     SemanticVector,
-    branch_affinity,
-    compare_vectors,
 )
 from slang_language.language import LexicalSense, Lexicon
 
@@ -22,27 +19,6 @@ def test_reverse_lookup_preserves_priority_and_spelling_ties():
     assert lexicon.realize("second") == "a"
     with pytest.raises(ValueError):
         lexicon.realize("missing")
-
-
-@pytest.mark.parametrize("size", [1, 3, 6, 7, 12])
-def test_branch_kernel_matches_matrix_with_shared_ancestors(size):
-    root = Concept("root", SemanticVector({}))
-    features = [Concept(str(i), SemanticVector({"root": 1})) for i in range(size)]
-    for strength in (0.1, 0.7):
-        a = Concept(
-            "a", SemanticVector({"root": 1, **{c.id: strength for c in features}})
-        )
-        b = Concept(
-            "b", SemanticVector({"root": 1, **{c.id: 0.4 for c in features[::2]}})
-        )
-        space = SemanticSpace([root, *features, a, b], comparison=AdaptiveComparison())
-        simple = SemanticSpace([root, *features, a, b])
-        expected = compare_vectors([a.vector], [b.vector], space.weights)[0].item()
-        assert branch_affinity(simple, "a", "b", "root") == pytest.approx(
-            expected, abs=1e-14
-        )
-        assert branch_affinity(space, "b", "a", "root") == expected
-        assert branch_affinity(space, "a", "b", "root") == expected
 
 
 def test_axis_presence_stops_early_but_scoring_resumes_at_the_next_depth(monkeypatch):

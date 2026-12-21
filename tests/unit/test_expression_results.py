@@ -77,12 +77,12 @@ def test_projected_levels_are_shared_without_conflating_equal_vector_names(
 
 
 def test_compound_branch_comparison_uses_evaluated_meaning(engine):
-    from slang_core.semantic import TurnProjections, branch_affinity
+    from slang_core.semantic import TurnProjections, match_terms
 
     space = engine.knowledge.space
     turn = TurnProjections(space)
-    assert branch_affinity(space, "cup", "red", "color_value") is None
-    assert branch_affinity(space, turn.vector(RED), "red", "color_value") is None
+    assert match_terms(turn, "cup", "red", "color_value") is None
+    assert match_terms(turn, RED, "red", "color_value").score == 1
 
 
 def test_property_edits_affect_only_relevant_comparisons(engine):

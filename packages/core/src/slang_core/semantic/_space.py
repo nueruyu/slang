@@ -2,7 +2,6 @@ from collections.abc import Sequence
 from functools import cached_property
 from types import MappingProxyType
 
-from ._affinity import SparseComparison, VectorComparison
 from ._composition import Composition
 from ._concept import Concept
 from ._hierarchy import _HierarchyWeights, hierarchy_specificity
@@ -27,10 +26,7 @@ class _Levels:
 
 
 class SemanticSpace:
-    def __init__(
-        self, concepts: Sequence[Concept], *, comparison: VectorComparison | None = None
-    ) -> None:
-        self.comparison = comparison or SparseComparison()
+    def __init__(self, concepts: Sequence[Concept]) -> None:
         by_id = {concept.id: concept for concept in concepts}
         if len(by_id) != len(concepts) or any(not key for key in by_id):
             raise ValueError("Concept identifiers must be nonempty and unique")
@@ -192,12 +188,6 @@ class TurnProjections:
                 self._vectors[signature] = _Levels(vector)
             self._terms[term] = self._vectors[signature]
         return self._terms[term]
-
-    def comparison_vector(self, term: str | Composition) -> SemanticVector:
-        """Align a modified concept with its base at the same resolution."""
-        if isinstance(term, Composition) and len(term.labels) == 1:
-            term = next(iter(term.labels))
-        return self.vector(term)
 
     def attribute(self, term: str | Composition, axis: str) -> SemanticVector:
         """Project value identities separately from the subject's labels."""

@@ -1,3 +1,1 @@
-from ._affinity import AdaptiveComparison
-
-__all__ = ["AdaptiveComparison"]
+"""Batch projection and directional matching kernels."""

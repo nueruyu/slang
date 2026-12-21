@@ -24,6 +24,15 @@ def world():
     return replace(knowledge, space=SemanticSpace(tuple(concepts.values())))
 
 
+def context_share(world, axis="context_office", *, confidence=1, prior=0.5):
+    # The other reading only matches the common context ancestor.
+    other = ({"context_office", "context_woodland"} - {axis}).pop()
+    w = world.space.weights
+    advantage = w[axis] - w["typical_context"] ** 2 / w[other]
+    support = prior * exp(confidence * advantage)
+    return support / (support + (1 - prior))
+
+
 def weights(engine, question):
     result = engine.interact(question)
     return {c.value: c.weight for c in result.execution.candidates}
@@ -34,7 +43,7 @@ def test_measured_evidence_and_unanswered_mass_are_preserved(world, confidence):
     engine = Engine(world)
     result = engine.interact("mouse belongs in office", confidence=confidence)
     assert result.execution.unresolved
-    expected = exp(confidence) / (1 + exp(confidence))
+    expected = context_share(world, confidence=confidence)
     assert weights(engine, "computer-mouse home?") == pytest.approx(
         {"office": expected, None: 1 - expected}
     )
@@ -53,7 +62,7 @@ def test_prior_is_counted_once_for_a_shared_subject(world):
     assert sorted(
         r.formation.log_prior for r in result.execution.readings
     ) == pytest.approx([log(0.2), log(0.8)])
-    expected = 0.2 * exp(1) / (0.2 * exp(1) + 0.8)
+    expected = context_share(world, prior=0.2)
     assert weights(engine, "computer-mouse home?")["office"] == pytest.approx(expected)
 
 
@@ -150,12 +159,13 @@ def test_independent_contexts_in_separate_dialogues(world, place, favored):
     engine = Engine(world)
     engine.interact(f"mouse belongs in {place}")
     (group,) = engine.memory.branches
+    axis = "context_office" if place == "office" else "context_woodland"
     assert group[
         frozenset({((favored, "home_relation"), place)})
-    ].weight == pytest.approx(exp(1) / (1 + exp(1)))
+    ].weight == pytest.approx(context_share(world, axis))
 
 
-def test_opposing_evidence_balances_without_collapsing_subjects(world):
+def test_opposing_evidence_keeps_both_context_strengths_and_subjects(world):
     engine = Engine(world)
     engine.interact("mouse belongs in office")
     engine.interact("mouse belongs in forest")
@@ -163,14 +173,19 @@ def test_opposing_evidence_balances_without_collapsing_subjects(world):
     office, forest = state.branches
     assert office[
         frozenset({(("mouse_device", "home_relation"), "office")})
-    ].weight == pytest.approx(exp(1) / (1 + exp(1)))
+    ].weight == pytest.approx(context_share(world))
     # Joint histories use each turn's own scores. A new reference sees both.
     assert forest[
         frozenset({(("mouse_animal", "home_relation"), "forest")})
-    ].weight == pytest.approx(exp(1) / (1 + exp(1)))
+    ].weight == pytest.approx(context_share(world, "context_woodland"))
     engine.interact("mouse at garden")
+    w = world.space.weights
+    shared = w["typical_context"] ** 2
+    office_gain = exp(w["context_office"] + shared / w["context_office"])
+    forest_gain = exp(w["context_woodland"] + shared / w["context_woodland"])
+    share = office_gain / (office_gain + forest_gain)
     assert weights(engine, "computer-mouse where?") == pytest.approx(
-        {"garden": 0.5, None: 0.5}
+        {"garden": share, None: 1 - share}
     )
     keys = {("mouse_device", "home_relation"), ("mouse_animal", "home_relation")}
     # Both same-address overwrites and distinct-address histories survive.
@@ -200,14 +215,14 @@ def test_context_follows_addresses_across_aliases_and_attributes(world):
     resumed = Engine(knowledge, engine.memory)
     resumed.interact("alias belongs in office", observation_id="a")
     resumed.interact("alias at garden")
-    expected = exp(0.5) / (1 + exp(0.5))
+    expected = context_share(world, confidence=0.5)
     assert weights(resumed, "computer-mouse where?") == pytest.approx(
         {"garden": expected, None: 1 - expected}
     )
     resumed.interact("alias belongs in office", confidence=0.5)
     resumed.interact("mouse is white")
     assert weights(resumed, "computer-mouse what-color?")["white"] == pytest.approx(
-        exp(1) / (1 + exp(1))
+        context_share(world)
     )
     assert resumed.interact("computer-mouse what-color?").output == "unknown"
 
@@ -226,7 +241,7 @@ def test_new_question_uses_context_without_reinforcing_it(world):
     engine.interact("mouse belongs in office")
     for _ in range(2):
         assert weights(engine, "mouse where?") == pytest.approx(
-            {"garden": exp(1) / (1 + exp(1)), "forest": 1 / (1 + exp(1))}
+            {"garden": context_share(world), "forest": 1 - context_share(world)}
         )
 
 
@@ -240,7 +255,7 @@ def test_prior_is_not_relearned_from_a_neutral_turn(world):
     engine.interact("mouse at kitchen")
     engine.interact("mouse is white")
     assert weights(engine, "computer-mouse what-color?")["white"] == pytest.approx(
-        0.2 * exp(1) / (0.2 * exp(1) + 0.8)
+        context_share(world, prior=0.2)
     )
 
 
@@ -252,7 +267,7 @@ def test_context_can_arrive_later_without_repeating_a_factor_in_joint_history(
     turns = ["mouse belongs in office", "mouse at garden"]
     for turn in reversed(turns) if reverse else turns:
         engine.interact(turn)
-    expected = exp(1) / (1 + exp(1))
+    expected = context_share(world)
     assert weights(engine, "computer-mouse where?") == pytest.approx(
         {"garden": expected, None: 1 - expected}
     )
@@ -301,7 +316,8 @@ def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
     assert all(r.comparisons for r in scored.readings)
     masses = {
         r.effects[0].attribute: exp(
-            r.log_prior + sum(c.affinity * c.importance for c in r.comparisons)
+            r.log_prior
+            + sum(c.affinity * c.specificity * c.importance for c in r.comparisons)
         )
         for r in scored.readings
     }

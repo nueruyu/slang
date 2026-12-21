@@ -6,7 +6,6 @@ from slang_core.semantic import (
     SemanticVector,
     matching_errors,
     project_vectors,
-    symmetric_errors,
 )
 
 
@@ -41,7 +40,7 @@ def test_local_matrix_preserves_missing_and_explicit_zero() -> None:
     assert local.decode(rows[1]) == b
 
 
-def test_matching_and_relation_errors_preserve_unknowns() -> None:
+def test_matching_errors_preserve_unknowns() -> None:
     local = LocalSemanticSpace(("x", "y"))
     rows = local.encode(
         (
@@ -53,7 +52,6 @@ def test_matching_and_relation_errors_preserve_unknowns() -> None:
     target = local.encode((SemanticVector({"x": 0.0}),))
 
     np.testing.assert_allclose(matching_errors(rows, target)[:, 0], (0.0, 1.0, 1.0))
-    np.testing.assert_allclose(symmetric_errors(rows, rows[:1])[:, 0], (0.0, 0.5, 0.5))
 
 
 def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
@@ -76,45 +74,3 @@ def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
     )
     assert tuple(space.project(v, 1) for v in vectors) == expected
     assert project_vectors(space, vectors, 1) == expected
-
-
-def test_affinity_counts_one_sided_mass_and_ignores_inactive_axes():
-    from slang_core.semantic import semantic_affinities
-
-    local = LocalSemanticSpace(("first", "second"))
-    rows = local.encode(
-        (
-            SemanticVector({"first": 1, "second": 1}),
-            SemanticVector({"first": 1}),
-            SemanticVector({"first": 1, "second": 0}),
-            SemanticVector({}),
-            SemanticVector({"first": 0, "second": 0}),
-        )
-    )
-    scores = semantic_affinities(rows, rows)
-    np.testing.assert_allclose(scores[0], (1, 2 / 3, 2 / 3, 0, 0))
-    np.testing.assert_allclose(scores, scores.T)
-    assert scores[-1, -1] == 0
-
-
-def test_weighted_affinity_matches_sparse_union_formula():
-    from slang_core.semantic import compare_vectors
-
-    weights = {"x": 0.7, "y": 0.3, "z": 0.4}
-    vectors = (
-        SemanticVector({"x": 0.4, "y": 1}),
-        SemanticVector({"x": 0.6, "z": 0.2}),
-        SemanticVector({"x": 0.6, "z": 0.2, "y": 0}),
-        SemanticVector({}),
-    )
-    scores, details = compare_vectors(vectors, vectors, weights)
-    np.testing.assert_array_equal(scores[1], scores[2])
-    np.testing.assert_array_equal(details[1], details[2])
-    for i, left in enumerate(vectors):
-        for j, right in enumerate(vectors):
-            a, b = left.coordinates, right.coordinates
-            axes = a.keys() | b.keys()
-            mass = sum(weights[k] * (a.get(k, 0) + b.get(k, 0)) for k in axes)
-            delta = sum(weights[k] * abs(a.get(k, 0) - b.get(k, 0)) for k in axes)
-            expected = 1 - delta / mass if mass else 0
-            np.testing.assert_allclose(scores[i, j], expected, atol=1e-15)

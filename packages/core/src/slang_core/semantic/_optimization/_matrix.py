@@ -25,13 +25,6 @@ class LocalSemanticSpace:
         axes = {axis for vector in vectors for axis in vector.coordinates}
         return cls(tuple(axes))
 
-    def relevance(self, weights: Mapping[str, float] | None) -> _FloatMatrix | None:
-        return (
-            None
-            if weights is None
-            else np.array([weights[a] for a in self.axes], dtype=np.float64)
-        )
-
     def ancestor_pairs(
         self,
         weights: Mapping[str, float] | None,
@@ -130,9 +123,8 @@ def project_vectors(
     return tuple(local.decode(row) for row in rows)
 
 
-def _distance_terms(
-    left: _FloatMatrix, right: _FloatMatrix
-) -> tuple[_FloatMatrix, _FloatMatrix, _FloatMatrix]:
+def matching_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
+    """Mean squared error on the known axes of each right-hand target."""
     left_known = (~np.isnan(left)).astype(np.float64)
     right_known = (~np.isnan(right)).astype(np.float64)
     a = np.nan_to_num(left, nan=0.0)
@@ -141,22 +133,10 @@ def _distance_terms(
     squared = (
         np.square(a) @ right_known.T + left_known @ np.square(b).T - 2.0 * (a @ b.T)
     )
-    return np.maximum(squared, 0.0), overlap, right_known.sum(axis=1)
-
-
-def matching_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
-    """Mean squared error on the known axes of each right-hand target."""
-    squared, overlap, requested = _distance_terms(left, right)
+    squared = np.maximum(squared, 0.0)
+    requested = right_known.sum(axis=1)
     errors = (squared + requested[None, :] - overlap) / np.maximum(requested, 1.0)
     return np.where(requested[None, :] > 0, np.clip(errors, 0.0, 1.0), 1.0)
-
-
-def symmetric_errors(left: _FloatMatrix, right: _FloatMatrix) -> _FloatMatrix:
-    """Mean squared error on the union of known axes; missing is not zero."""
-    squared, overlap, requested = _distance_terms(left, right)
-    union = (~np.isnan(left)).sum(axis=1)[:, None] + requested[None, :] - overlap
-    errors = (squared + union - overlap) / np.maximum(union, 1.0)
-    return np.clip(errors, 0.0, 1.0)
 
 
 def _redundant_mask(
@@ -171,24 +151,6 @@ def _redundant_mask(
     np.logical_or.at(redundant, (..., parent), matched)
     redundant &= (a == b) & (a > 0)
     return redundant
-
-
-def semantic_affinities(
-    left: _FloatMatrix,
-    right: _FloatMatrix,
-    relevance: _FloatMatrix | None = None,
-    ancestors: Sequence[tuple[int, int]] = (),
-) -> _FloatMatrix:
-    """Specificity-weighted Dice over the union of active coordinates."""
-    a = np.where(np.isnan(left), 0.0, left)[..., :, None, :]
-    b = np.where(np.isnan(right), 0.0, right)[..., None, :, :]
-    if ancestors:
-        redundant = _redundant_mask(a, b, ancestors)
-        a, b = np.where(redundant, 0.0, a), np.where(redundant, 0.0, b)
-    weights = 1.0 if relevance is None else relevance
-    shared = (np.minimum(a, b) * weights).sum(axis=-1)
-    mass = ((a + b) * weights).sum(axis=-1)
-    return np.divide(2 * shared, mass, out=np.zeros_like(shared), where=mass > 0)
 
 
 def _agreement(

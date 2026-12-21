@@ -2,24 +2,7 @@ from dataclasses import dataclass
 from math import fsum
 
 from slang_core.common import log_sum_exp
-from slang_core.semantic import (
-    Composition,
-    TurnProjections,
-    branch_affinity,
-    comparison_specificity,
-    shared_levels,
-)
-
-
-def _attribute_affinity(projections, left, right, axis):
-    a = projections.attribute(left, axis)
-    if not a.coordinates:
-        return None
-    b = projections.attribute(right, axis)
-    if not b.coordinates:
-        return None
-    space = projections.space
-    return space.comparison.affinity(a, b, space.weights)
+from slang_core.semantic import Composition, TurnProjections, match_terms
 
 
 @dataclass(frozen=True)
@@ -29,60 +12,21 @@ class Comparison:
     axis: str | None
     affinity: float
     importance: float = 1.0
+    specificity: float = 1.0
+
+    @property
+    def contribution(self) -> float:
+        return self.affinity * self.specificity * self.importance
 
     @classmethod
     def connection(cls, projections, left, right, weights=()):
-        """Measure a connection at corresponding resolutions, or along selected axes."""
-        # Attribute-bearing sources constrain their declared dimensions. A
-        # common ancestor outside those dimensions says nothing about the edit.
-        if weights:
-            return tuple(
-                cls(left, right, axis, score, weight)
-                for axis, weight in weights
-                if (score := cls._axis_score(projections, left, right, axis))
-                is not None
-            )
-        if isinstance(left, str) and (properties := projections.space.properties(left)):
-            return tuple(
-                c
-                for axis in sorted({k for k, _ in properties})
-                if (c := cls.compare(projections, left, right, axis)) is not None
-            )
-        a, b = projections.comparison_vector(left), projections.comparison_vector(right)
-        if not a.coordinates or not b.coordinates:
-            return ()
-        space = projections.space
-        levels = zip(space.abstraction_levels(a), space.abstraction_levels(b))
-        scores = [
-            space.comparison.affinity(x, y, space.weights)
-            * comparison_specificity(x, y, space.weights)
-            for x, y in levels
-            if x.coordinates and y.coordinates
-        ]
-        return (cls(left, right, None, fsum(scores) / len(scores)),) if scores else ()
-
-    @staticmethod
-    def _axis_score(projections, left, right, axis):
-        space = projections.space
-        if (score := _attribute_affinity(projections, left, right, axis)) is not None:
-            return score
-        levels = shared_levels(
-            space,
-            projections.comparison_vector(left),
-            projections.comparison_vector(right),
-            axis,
+        """Each selected axis uses the same directional comparison."""
+        return tuple(
+            comparison
+            for axis, weight in weights or ((None, 1.0),)
+            if (comparison := cls.compare(projections, left, right, axis, weight))
+            is not None
         )
-        fits = [
-            (
-                space.comparison.affinity(x, y, space.weights),
-                comparison_specificity(x, y, space.weights),
-            )
-            for x, y in levels
-        ]
-        mass = fsum(weight for _, weight in fits)
-        if not mass:
-            return 0.0 if fits else None
-        return fsum(score * weight for score, weight in fits) / mass
 
     @classmethod
     def compare(
@@ -90,21 +34,13 @@ class Comparison:
         projections: TurnProjections,
         left: str | Composition,
         right: str | Composition,
-        axis: str,
+        axis: str | None = None,
+        importance: float = 1.0,
     ) -> "Comparison | None":
-        """Measure context without deciding which readings can execute."""
-        if (score := _attribute_affinity(projections, left, right, axis)) is not None:
-            return cls(left, right, axis, score)
-        if isinstance(left, str) and isinstance(right, str):
-            score = branch_affinity(projections.space, left, right, axis)
-        else:
-            score = branch_affinity(
-                projections.space,
-                projections.comparison_vector(left),
-                projections.comparison_vector(right),
-                axis,
-            )
-        return None if score is None else cls(left, right, axis, score)
+        fit = match_terms(projections, left, right, axis)
+        if fit is None:
+            return None
+        return cls(left, right, axis, fit.score, importance, fit.specificity)
 
 
 def log_score(
@@ -112,7 +48,7 @@ def log_score(
 ) -> float:
     """Combine each distinct observation once, independent of its derivations."""
     return log_prior + confidence * fsum(
-        c.affinity * c.importance for c in dict.fromkeys(comparisons)
+        c.contribution for c in dict.fromkeys(comparisons)
     )
 
 
