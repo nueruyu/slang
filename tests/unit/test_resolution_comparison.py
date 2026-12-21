@@ -8,6 +8,7 @@ from slang_core.semantic import (
     Composition,
     Concept,
     SemanticSpace,
+    SemanticVector,
     TurnProjections,
     match_terms,
 )
@@ -38,8 +39,10 @@ def test_extra_match_cannot_dilute_an_existing_match():
     before = match_terms(terms, "q", "x")
     after = match_terms(terms, "q", "y")
     assert after.score > before.score
-    assert before.score == pytest.approx((0.2 * 0.5 / 2 + 0.4 * 0.2 / 2 + 0.6) / 3)
-    assert after.score == pytest.approx((0.2 * 0.5 / 2 + 0.4 + 0.6) / 3)
+    assert before.score == pytest.approx((0.5 + 0.5 + 1) / 3)
+    assert after.score == pytest.approx((0.5 + 1 + 1) / 3)
+    assert before.contribution == 0
+    assert after.contribution == pytest.approx((1 - 0.2) / 3)
 
 
 def test_every_candidate_extension_is_monotone():
@@ -48,10 +51,10 @@ def test_every_candidate_extension_is_monotone():
     for n in range(1, len(keys)):
         for subset in combinations(sorted(keys), n):
             labels = set(subset)
-            score = match_terms(terms, "q", Composition(labels)).score
+            score = match_terms(terms, "q", Composition(labels)).contribution
             for extra in keys - labels:
                 assert (
-                    match_terms(terms, "q", Composition(labels | {extra})).score
+                    match_terms(terms, "q", Composition(labels | {extra})).contribution
                     >= score
                 )
 
@@ -74,12 +77,12 @@ def test_context_and_slot_compare_the_same_inherited_features():
 
 
 def test_weak_new_coordinate_does_not_dilute_a_shared_ancestor():
-    from slang_core.semantic import SemanticVector
 
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("base"),
+                Concept("domain"),
+                Concept("base", {"domain"}, scales={"domain": 0.7}),
                 Concept("a", {"base"}, scales={"base": 0.5}),
                 Concept("b", {"base"}, scales={"base": 0.2}),
                 Concept("request", {"a"}, scales={"a": 0.2}),
@@ -90,11 +93,12 @@ def test_weak_new_coordinate_does_not_dilute_a_shared_ancestor():
     )
     before = match_terms(terms, "request", "before")
     after = match_terms(terms, "request", "after")
-    assert before.score == pytest.approx(0.2 * 0.5)
+    assert before.contribution == pytest.approx(0.3)
+    assert after.contribution == before.contribution
     assert after.score == before.score
 
 
-def test_unscaled_edge_keeps_denominator_and_evidence_below_gap():
+def test_unscaled_edge_keeps_agreement_without_inventing_resolution():
     terms = TurnProjections(
         SemanticSpace(
             [
@@ -105,8 +109,9 @@ def test_unscaled_edge_keeps_denominator_and_evidence_below_gap():
             ]
         )
     )
-    assert match_terms(terms, "item", "root").score == 0
-    assert match_terms(terms, "item", "branch").score == 0.4 / 2
+    assert match_terms(terms, "item", "root").score == 0.5
+    assert match_terms(terms, "item", "branch").score == 0.5
+    assert match_terms(terms, "item", "item").contribution == 0
     assert match_terms(terms, "branch", "item").score == 1
     assert match_terms(terms, "item", "item").score == 1
 
@@ -124,8 +129,9 @@ def test_derived_constraint_scales_reach_the_comparison():
         )
     )
     fit = match_terms(terms, "child", "parent")
-    # The parent supplies one of two requested features at half resolution.
-    assert fit.agreement == 0.5
+    # The additional property affects coverage once.
+    assert fit.agreement == 1
+    assert match_terms(terms, "child", "child").specificity == 0.5
     assert fit.coverage == 0.5
     assert match_terms(terms, "parent", "child").score == 1
 
@@ -141,4 +147,72 @@ def test_equivalent_subdivision_preserves_the_path_product():
                 ]
             )
         )
-        assert match_terms(terms, "request", "root").score == 0.1
+        assert match_terms(terms, "request", "request").specificity == pytest.approx(
+            0.9
+        )
+
+
+def test_formed_and_named_terms_share_paths_and_keep_their_ids_local():
+    red = Composition({"cup"}).modified("color", "red")
+    space = SemanticSpace(
+        [
+            Concept("entity"),
+            Concept("physical", {"entity"}, scales={"entity": 0.5}),
+            Concept("mobile", {"entity"}, scales={"entity": 0.25}),
+            Concept(
+                "cup", {"physical", "mobile"}, scales={"physical": 0.2, "mobile": 0.1}
+            ),
+            Concept("color"),
+            Concept("red", {"color"}, scales={"color": 0.1}),
+            red.materialize("named"),
+        ]
+    )
+    terms = TurnProjections(space)
+    for left in (red, "named"):
+        fit = match_terms(terms, left, "cup")
+        assert fit.agreement == 1
+        assert fit.coverage == pytest.approx(2 / 3)
+        assert fit.contribution == pytest.approx((0.9 + 0.975) / 3)
+        assert match_terms(terms, "cup", left) == match_terms(terms, "cup", "cup")
+        assert match_terms(terms, left, left).contribution == pytest.approx(
+            (0.99 + 0.9975 + 0.9) / 3
+        )
+    assert terms.concept(red).id != "named"
+    assert terms.concept(red).id not in space.concepts
+    assert match_terms(terms, red, "named").contribution == pytest.approx(
+        (0.9 + 0.975 + 0.9) / 3
+    )
+
+
+def test_scoped_and_whole_resolution_start_at_the_requested_reference():
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("domain"),
+                Concept("axis", {"domain"}, scales={"domain": 0.5}),
+                Concept("value", {"axis"}, scales={"axis": 0.2}),
+                Concept("subject", attributes={"axis": {"value"}}),
+            ]
+        )
+    )
+    scoped = match_terms(terms, "subject", "subject", "axis")
+    whole = match_terms(terms, "subject", "subject")
+    assert scoped.score == whole.score == 1
+    assert scoped.contribution == pytest.approx(0.8)
+    assert whole.contribution == pytest.approx((0 + 0.9) / 2)
+
+
+def test_contributions_are_multiplied_before_pooling_paths():
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("domain"),
+                Concept("a", {"domain"}, scales={"domain": 0.2}),
+                Concept("b", {"domain"}, scales={"domain": 0.8}),
+                Concept("peer", SemanticVector({"a": 0.25, "b": 1})),
+            ]
+        )
+    )
+    fit = match_terms(terms, Composition({"a", "b"}), "peer")
+    assert fit.score == pytest.approx((0.25 + 1) / 2)
+    assert fit.contribution == pytest.approx((0.25 * 0.8 + 1 * 0.2) / 2)

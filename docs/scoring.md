@@ -23,32 +23,37 @@ Within a branch, project each direct coordinate independently and keep
 the strongest activation per axis. A weak additional match cannot dilute
 existing evidence. Remove redundant shortcuts before counting paths.
 
-Each requested feature starts at its own resolution with scale 1.
+Pool the paths of implicit IDs and scoped attribute values together.
+Each path has the activation of its requested feature as its weight.
+Never average a subject to one vote before adding its attributes.
+For example, two subject paths and one missing value path with unit
+activations give coverage 2/3.
 
-1. Count paths from the most specific requested features to each coordinate.
-   The candidate cannot change these counts.
-2. Divide overlap by the number of incoming request paths. Overlap is the
-   smaller activation, capped at the activation of the requested feature.
-3. Multiply this share by the product of child-to-parent scales along the
-   path from the request to that coordinate. Take the maximum along each
-   path, then average over all its paths, including zero matches.
+1. Use the selected axis as the reference, or the top of each path for
+   a whole-concept request. For a scoped value the reference may lie
+   above its axis, but only coordinates inside the scope supply evidence.
+2. At each level take the smaller activation, capped by the requested
+   feature's activation. Split the overlap across incoming request paths.
+3. Compute the extent of the matched level by multiplying scales between
+   that level and the reference. Scales below the match play no role.
+   The provisional specificity is one minus that extent. The reference
+   itself has zero specificity. An unknown extent supplies no specificity.
+4. Keep the level with the greatest product of overlap and specificity
+   per path, breaking ties by overlap. Keep both factors from that level.
+5. Divide the sum of winning products by the total requested path weight.
+   Missing paths remain in the denominator. Report affinity separately
+   as agreement times coverage. The aggregate specificity is weighted
+   by matched mass, so affinity times specificity reproduces the pooled
+   contribution without cross terms between paths.
 
-An uncalibrated edge supplies no partial credit across the gap. The
-request still retains its full denominator and closer matches. WordNet
-imports declare hypernyms without estimating ranges from vocabulary size.
-Regenerate fragments containing the removed `specificity` field.
+This provisional transformation saturates for small extents. An association
+that branches into two distinct references supplies two paths. In the
+bundled world, cup and kitchen share a household association through both
+world and communication. High contribution alone cannot establish identity.
 
-For example, suppose a request has three paths. Two converge on D and
-one reaches E. If only D and E match, their weighted overlaps contribute
-`(D / 2 + D / 2 + E) / 3`. The denominator stays three if a more specific
-match later wins on one path. Matching the request itself satisfies all
-three paths.
-
-Normalize by the sum of requested activations. Pool attributes and
-subject evidence using their requested activation mass. The relative scale
-has already been applied to each inherited match. For example a request
-for cup fully matches red cup, while the reverse request has half coverage
-when cup and red have equal activation and no color is known.
+WordNet imports declare hypernyms without estimating ranges from vocabulary
+size. Regenerate fragments containing the removed concept field
+`specificity`.
 
 - Missing requested attributes lower coverage. Conflicting values lower
   agreement. Both supply zero overlap. More general attribute values
@@ -66,7 +71,7 @@ of each meaning. Imported entries can supply explicit priors.
 
 A reading starts with the sum of the log priors of its lexical senses.
 A shared token contributes once. Implicit nodes have no lexical prior.
-An observation contributes `confidence * affinity * importance` for each distinct
+An observation contributes `confidence * affinity * specificity * importance` for each distinct
 comparison in the reading. The default confidence is 1. Values in [0, 1]
 scale the observation once. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.

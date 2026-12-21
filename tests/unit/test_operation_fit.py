@@ -21,12 +21,13 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
 
     projections = TurnProjections(load_knowledge("datasets/spatial-world").space)
     axis = "typical_context"
-    partial = projections.space.relative_scale("context_woodland", axis)
-    assert (
-        Comparison.compare(projections, "mouse_animal", "office", axis).affinity
-        == partial
+    broad = Comparison.compare(projections, "mouse_animal", "office", axis)
+    narrow = Comparison.compare(projections, "mouse_device", "office", axis)
+    assert broad.affinity == narrow.affinity == 1
+    assert broad.contribution == 0
+    assert narrow.contribution == 1 - projections.space.relative_scale(
+        "context_office", axis
     )
-    assert Comparison.compare(projections, "mouse_device", "office", axis).affinity == 1
     assert Comparison.compare(projections, "red", "office", axis) is None
 
 
@@ -64,8 +65,8 @@ def test_requested_branch_features_follow_their_own_scale():
     )
     assert match_terms(TurnProjections(space), "a", "b", "root").score == 1
     assert (
-        match_terms(TurnProjections(space), "b", "a", "root").score
-        == (1 + 0.75 / 2) / 2
+        match_terms(TurnProjections(space), "b", "a", "root").contribution
+        == (1 - 0.25) / 2
     )
 
 
@@ -124,21 +125,22 @@ def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance
 
     concepts = [
         Concept("feature"),
-        Concept("first", {"feature"}, scales={"feature": 0.2}),
-        Concept("second", {"feature"}),
+        Concept("detail", {"feature"}, scales={"feature": 0.5}),
+        Concept("first", {"detail"}, scales={"detail": 0.2}),
+        Concept("second", {"detail"}),
     ]
     space = SemanticSpace(concepts)
     point = Shape("point")
-    child = Formation(Occurrence(1, concepts[2], point), (), point)
+    child = Formation(Occurrence(1, concepts[3], point), (), point)
 
     def score(weights):
         pair = Shape(
             "pair", declared_slots=(Slot("adjacent", "point", weights=weights),)
         )
-        node = Formation(Occurrence(0, concepts[1], pair), (child,), pair)
+        node = Formation(Occurrence(0, concepts[2], pair), (child,), pair)
         reading = interpret(node, space)
         return log_score(0, reading.comparisons, 1)
 
     assert score(()) > 0
-    assert score((("feature", 0.25),)) == 0.25
-    assert score((("feature", 0.75),)) == 0.75
+    assert score((("feature", 0.25),)) == 0.25 * 0.5
+    assert score((("feature", 0.75),)) == 0.75 * 0.5

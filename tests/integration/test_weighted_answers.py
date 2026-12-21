@@ -319,7 +319,8 @@ def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
     assert all(r.comparisons for r in scored.readings)
     masses = {
         r.effects[0].attribute: exp(
-            r.log_prior + sum(c.affinity * c.importance for c in r.comparisons)
+            r.log_prior
+            + sum(c.affinity * c.specificity * c.importance for c in r.comparisons)
         )
         for r in scored.readings
     }

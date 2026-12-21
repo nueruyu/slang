@@ -61,13 +61,8 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     result = execute(state, readings)
     assert result.unresolved
     (group,) = state.branches
-    # The industrial feature supplies full evidence for the common
-    # ancestor, which competes with the 1% direct aquatic match.
-    inherited = space.relative_scale("context_aquatic", "typical_context")
-    expected = {
-        "crane_bird": max(0.01, inherited),
-        "crane_machine": 1,
-    }
+    # The selected context reference itself carries no specificity.
+    expected = {"crane_bird": 0.01, "crane_machine": 1}
     assert len(group) == len(expected)
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")

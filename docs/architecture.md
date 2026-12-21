@@ -95,8 +95,9 @@ ID at unit strength, including concepts materialized from a composition.
 Inheritance brings in those ID attributes and scoped values. A value's identity
 stays under its axis, so a subject carrying a color does not become a color.
 Arithmetic uses the resulting sparse coordinates. Matching selects the requested
-scopes from the same identity traversal. A pending composition has no allocated
-ID. Its construction edits remain separate from mutable branch facts.
+scopes from the same identity traversal. Turn projections materialize each pending
+composition as a concept with a turn-local ID. These IDs are private to the
+projection and never allocate memory addresses or publish branch facts.
 
 ### Relative resolution along a path
 

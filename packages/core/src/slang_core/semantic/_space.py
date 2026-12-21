@@ -41,7 +41,9 @@ class SemanticSpace:
             for member in concept.partition:
                 child = by_id[member]
                 if concept.id not in child.labels or concept.id in child.scales:
-                    raise ValueError("Partition members require an unscaled direct link")
+                    raise ValueError(
+                        "Partition members require an unscaled direct link"
+                    )
         self._validate_abstraction_graph()
         self._levels: dict[str, _Levels] = {}
         self._properties: dict[str, tuple[tuple[str, str], ...]] = {}
@@ -163,6 +165,7 @@ class TurnProjections:
 
     def __init__(self, space: SemanticSpace):
         self.space = space
+        self._formed: dict[Composition, Concept] = {}
         self._terms: dict[Composition, _Levels] = {}
         self._vectors: dict[tuple[tuple[str, float], ...], _Levels] = {}
 
@@ -175,20 +178,22 @@ class TurnProjections:
             self._terms[term] = self._vectors[signature]
         return self._terms[term]
 
+    def concept(self, term: str | Composition) -> Concept:
+        """Resolve a construction without allocating or publishing a memory fact."""
+        if isinstance(term, str):
+            return self.space.concepts[term]
+        if term not in self._formed:
+            self._formed[term] = term.materialize(-1 - len(self._formed))
+        return self._formed[term]
+
+    def properties(self, term: str | Composition):
+        if isinstance(term, str):
+            return self.space.properties(term)
+        return self.concept(term).properties(self.space.concepts)
+
     def attribute(self, term: str | Composition, axis: str) -> SemanticVector:
-        """Project value identities separately from the subject's labels."""
-        names = (term,) if isinstance(term, str) else term.labels
-        values = {
-            v for key in names for a, v in self.space.properties(key) if a == axis
-        }
-        if isinstance(term, Composition):
-            for edit in term.changes:
-                if edit.attribute == axis:
-                    if edit.kind == "include":
-                        values.add(edit.value)
-                    elif edit.kind == "remove":
-                        values.discard(edit.value)
-        return SemanticVector(dict.fromkeys(sorted(values), 1.0))
+        values = sorted(v for a, v in self.properties(term) if a == axis)
+        return SemanticVector(dict.fromkeys(values, 1.0))
 
     def observations(
         self, term: str | Composition, axis: str
