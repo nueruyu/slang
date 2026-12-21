@@ -39,9 +39,9 @@
     "query": {"slots": {"subject": {"shape": "noun", "relation": "either"}}}
   },
   "structures": {
-    "description": {"slots": {}, "resolution": "open"},
-    "reference": {"slots": {}, "resolution": "refer"},
-    "qualify": {"slots": {"target": {}}, "resolution": "refer"},
+    "description": {"slots": {}, "formula": ["input"]},
+    "reference": {"slots": {}, "formula": ["memory"]},
+    "qualify": {"slots": {"target": {}}, "formula": ["memory", "target"]},
     "modify": {"slots": {
       "target": {"effect": {"result_kind": "expression", "action": "include"}}
     }},

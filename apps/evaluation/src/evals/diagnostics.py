@@ -57,6 +57,12 @@ def diagnostics() -> dict:
                         "alternatives": len(engine.memory.branches),
                     }
                 )
+    probes = json.loads((_SPATIAL / "evaluation/operand-probes.json").read_text())
+    for case in probes:
+        engine = Engine(spatial)
+        for text in case["inputs"]:
+            result = engine.interact(text)
+        records.append({"group": "operands", **case, "actual": result.output})
     summary = {}
     for group in sorted({row["group"] for row in records}):
         rows = [row for row in records if row["group"] == group]
@@ -64,7 +70,7 @@ def diagnostics() -> dict:
             "correct": sum(r["actual"] == r["expected"] for r in rows),
             "total": len(rows),
         }
-    if len(records) != 117:
+    if len(records) != 117 + len(probes):
         raise ValueError(
             "Expected 72 direction, 36 departure and nine interpretation probes"
         )

@@ -115,7 +115,15 @@ Replay the same cases twice. The spatial world uses open nouns by default,
 including operands. The fixed control disables introduction for this shape
 (`--shape noun` by default). The open run also enables introduction for
 unmarked uses. Both keep explicit references. Tests that require a fixed
-subject or inspect vocabulary addresses use the fixed control explicitly. Only turns with `answer_concept` contribute to this report.
+subject or inspect vocabulary addresses use the fixed control explicitly.
+Only turns with `answer_concept` contribute to this report.
+
+The diagnostics command also replays [operand probes](../datasets/spatial-world/evaluation/operand-probes.json)
+on the unmodified spatial world. These track earlier dialogue expectations
+independently of the fixed control. They do not change the frozen suite.
+A location is itself an operand. It can compete with the subject on a
+later query and contribute an unknown answer even if the intended
+destination ranks first.
 
 - `exact_id` retains the original vocabulary-ID check.
 - `agreed_address_with_label` requires a single resolved answer with the

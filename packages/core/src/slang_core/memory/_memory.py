@@ -61,10 +61,12 @@ class Memory:
             if len(options) > 1
             else None
         )
-        promoted = {s for s, k in changes if isinstance(k, Presence)}
-        for subject in promoted:
+        presence = {s for s, k in changes if isinstance(k, Presence)}
+        promoted = {s for s in presence if changes[s, Presence()] is not None}
+        for subject in presence:
             del changes[subject, Presence()]
         self._branches.commit(self.heap, changes, overwritten, new, subjects)
+        self.heap.active.update(s for s in promoted if isinstance(s, str))
         self.heap.conditional.difference_update(promoted)
         if new:
             self.heap.conditional.update(

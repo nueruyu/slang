@@ -1,0 +1,16 @@
+[
+  {"inputs": ["key at office", "drum is at library", "where is key?"], "expected": "office"},
+  {"inputs": ["drum is at library", "key at office", "where is key?"], "expected": "office"},
+  {"inputs": ["mouse belongs in office", "mouse home?"], "expected": "office"},
+  {"inputs": ["mouse belongs in office", "computer-mouse home?"], "expected": "unknown"},
+  {"inputs": ["ball move to the kitchen", "ball where?"], "expected": "kitchen"},
+  {"inputs": ["mouse is white", "computer-mouse what-color?"], "expected": "unknown"},
+  {"inputs": ["mouse is white", "mouse what-color?"], "expected": "white"},
+  {"inputs": ["rabbit move from forest to school", "drum is at library", "rabbit where?"], "expected": "school"},
+  {"inputs": ["rabbit move from forest to school", "drum is at garden", "rabbit where?"], "expected": "school"},
+  {"inputs": ["cup is red", "it at garden", "that red cup where?"], "expected": "garden"},
+  {"inputs": ["cup is red", "this at garden", "that red cup where?"], "expected": "garden"},
+  {"inputs": ["cup is red", "that at garden", "that red cup where?"], "expected": "garden"},
+  {"inputs": ["cup at kitchen", "red cup at garden", "cup where?"], "expected": "unknown"},
+  {"inputs": ["kitchen at garden", "cup at kitchen", "cup where?"], "expected": "unknown"}
+]

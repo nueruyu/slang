@@ -3,36 +3,38 @@
 from dataclasses import replace
 
 from slang_core.memory import (
+    Confidence,
     Memory,
     Support,
     members,
 )
 from slang_core.scoring import agreement
-from slang_core.semantic import Composition, Reference
+from slang_core.semantic import Composition
 
 from ._apply import apply_plan
 from ._operations import Interpretation
 from ._plans import prepare
-from ._references import references_for
+from ._references import comparison, variable
 
 
 def _memory_score(heap, expectations, local):
     pairs = []
+    affinities = []
     for e in dict.fromkeys(expectations):
         actual = heap.read(*e.key, local)
         if actual is None:
             continue
-        if isinstance(e.value, Reference):
-            pairs.append(
-                any(
-                    candidate in members(actual) and heap.matches_all(filters, local)
-                    for candidate, filters in references_for(heap, e.value)
+        if variable(e.value):
+            values = members(actual)
+            if values:
+                affinities.append(
+                    sum(comparison(heap, e.value, v, local) for v in values)
+                    / len(values)
                 )
-            )
             continue
         expected = heap.lookup(e.value) if isinstance(e.value, Composition) else e.value
         pairs.append(expected in members(actual))
-    return agreement(pairs)
+    return (agreement(pairs) or 0.0) + sum(affinities) if pairs or affinities else None
 
 
 def updates(state: Memory, viable: list[Interpretation], confidence: float):
@@ -50,10 +52,14 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
     measured = False
     for before, prior in snapshots.items():
         local = dict(before)
-        inherited = {key: state.heap.read(*key, local) for key in inputs}
+        inherited = {
+            key: state.heap.read(*key, local)
+            for key in inputs
+            if not isinstance(key[1], Confidence)
+        }
         start = len(branches)
         for plan in plans.for_branch(before):
-            patch = apply_plan(state, plan, inherited, local, derived)
+            patch = apply_plan(state, plan, inherited, local, derived, confidence)
             if patch is None:
                 continue
             applicable = True

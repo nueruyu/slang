@@ -6,6 +6,21 @@ from slang_core.semantic import Composition, Meaning, SemanticSpace
 from .slots import Formation
 
 
+def _role(tree, index, child):
+    # Bind by operation, independently of surface slot names and ordering.
+    for op in child.shape.operations:
+        if op.result_kind is ResultKind.ROLE:
+            return op.role
+    for op in tree.shape.operations:
+        if index == op.target:
+            return "target"
+        if index == op.operand:
+            return op.role or "value"
+        if index == op.predicate:
+            return "predicate"
+    return "target" if tree.shape.result == index else str(index)
+
+
 def project(
     tree: Formation,
     space: SemanticSpace,
@@ -17,7 +32,16 @@ def project(
         def evaluate(part: Formula | int) -> Meaning:
             if isinstance(part, int):
                 return children[tree.arguments[part]]
-            return evaluate(part.left).combine(evaluate(part.right), part.operation)
+            if part.operation in {"input", "memory"}:
+                return (
+                    evaluate(part.left)
+                    if part.left is not None
+                    else Meaning.from_term(space, term)
+                )
+            left = evaluate(part.left)
+            if part.operation == "not":
+                return left.negate()
+            return left.combine(evaluate(part.right), part.operation)
 
         return evaluate(tree.shape.formula)
 
@@ -36,7 +60,6 @@ def project(
     result = Meaning.from_term(space, tree.source.concept.id)
     for index, child in enumerate(tree.arguments):
         if child is not None:
-            slot = tree.shape.slots[index]
-            part = children[child].under("slot", slot.name or str(index))
+            part = children[child].under("role", _role(tree, index, child))
             result = result.combine(part, "add")
     return result

@@ -8,6 +8,7 @@ from math import isfinite, log
 
 from slang_core.common import log_sum_exp
 from slang_core.memory import (
+    Confidence,
     Memory,
     Patch,
     Removals,
@@ -15,11 +16,10 @@ from slang_core.memory import (
 )
 from slang_core.relational import ResultKind
 from slang_core.scoring import log_score
-from slang_core.semantic import Reference
 
 from ._answers import AnswerCandidate, answer_candidates
 from ._operations import Effect, Interpretation
-from ._references import requests_for
+from ._references import requests_for, variable
 from ._updates import updates
 
 
@@ -92,7 +92,13 @@ def observe(state: Memory, observation: Observation) -> Execution:
             )
         return result
     if not statements:
-        return Execution(readings, unresolved=len({r.expression for r in viable}) > 1)
+        return Execution(
+            readings,
+            unresolved=len(
+                {r.meaning if r.meaning is not None else r.expression for r in viable}
+            )
+            > 1,
+        )
     if observation_id is not None and observation_id in state.observation_ids:
         return Execution(readings, duplicate=True)
     with state.heap.temporary():
@@ -147,9 +153,7 @@ def _query(
         multiple |= len(reads) > 1
         for read in reads:
             options = list(requests_for(state.heap, read, conditions))
-            by_axis[read.attribute].append(
-                (options, weight, isinstance(read.target, Reference))
-            )
+            by_axis[read.attribute].append((options, weight, read.target))
     if not by_axis:
         return Execution(all_readings, query=True)
     masses = {
@@ -163,7 +167,7 @@ def _query(
         keys = {key for key, _ in requests}
         # A reference can bind an existing subject whose requested value
         # is unknown. A witness for another subject cannot settle that read.
-        if any(reference for _, _, reference in weighted):
+        if any(variable(term) for _, _, term in weighted):
             options = answer_candidates(state, weighted)
         else:
             agreed = (
@@ -198,7 +202,9 @@ def _update(state, readings, viable, confidence):
     state.turn += 1
     return Execution(
         readings,
-        frozenset((k, v) for k, v in changes if not isinstance(k[1], Removals)),
+        frozenset(
+            (k, v) for k, v in changes if not isinstance(k[1], (Removals, Confidence))
+        ),
         unresolved=len({p for p, _ in branches}) > 1,
         published=True,
     )

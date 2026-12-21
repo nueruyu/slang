@@ -16,15 +16,42 @@ from slang_core.memory import (
     members,
 )
 from slang_core.relational import ACTIONS
-from slang_core.semantic import Composition, Reference
+from slang_core.scoring import meaning_affinity
+from slang_core.semantic import Composition, Meaning
 
 from ._effects import _compatible_effects
 from ._operations import Effect, Interpretation
 
 
+def variable(term):
+    return isinstance(term, Composition) and term.key is not None
+
+
+def describe(heap, address, local, axes):
+    """Read the requested dimensions only from this possibility."""
+    term = heap.origin(address)
+    result = Composition(term.labels)
+    for axis in axes:
+        for key, kind in [(axis, "include"), (Removals(axis), "remove")]:
+            for value in members(heap.read(address, key, local)):
+                if isinstance(value, str):
+                    result = result.modified(axis, value, kind)
+    return result
+
+
+def comparison(heap, term, address, local):
+    axes = {e.attribute for e in term.changes}
+    actual = describe(heap, address, local, axes)
+    return meaning_affinity(
+        heap.space,
+        Meaning.from_term(heap.space, term),
+        Meaning.from_term(heap.space, actual),
+    )
+
+
 def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
-    if isinstance(term, Reference):
-        return tuple(heap.matching(term.labels))
+    if variable(term):
+        return heap.candidates()
     if isinstance(term, int):
         return (term,)
     if isinstance(term, Composition):
@@ -49,9 +76,7 @@ _Choices = dict[_Term, tuple[tuple[_Term, _Filters], ...]]
 def references_for(heap: ConceptHeap, term: _Term):
     for subject in _subjects(heap, term):
         required = ()
-        if isinstance(term, Reference):
-            required = term.changes
-        elif isinstance(term, Composition):
+        if isinstance(term, Composition) and not variable(term):
             required = term.changes - heap.origin(subject).changes
         filters = {_condition(subject, p.attribute, p.kind, p.value) for p in required}
         if subject in heap.conditional:
@@ -65,7 +90,7 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
         dict.fromkeys(
             term
             for term in _terms(conditions)
-            if isinstance(term, Reference) and term != read.target
+            if variable(term) and term != read.target
         )
     )
     choices = tuple(tuple(references_for(heap, term)) for term in terms)
@@ -96,7 +121,7 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
 def _terms(effects):
     for effect in effects:
         yield effect.target
-        if isinstance(effect.value, Reference):
+        if variable(effect.value):
             yield effect.value
 
 
@@ -107,28 +132,24 @@ def subject_choices(heap: ConceptHeap, readings: Sequence[Interpretation]) -> _C
         for term in _terms(reading.effects):
             if term in choices:
                 continue
-            if type(term) is Composition and heap.lookup(term) is None:
+            if (
+                isinstance(term, Composition)
+                and not variable(term)
+                and heap.lookup(term) is None
+            ):
                 choices[term] = ((term, frozenset()),)
             else:
                 choices[term] = tuple(references_for(heap, term))
     for term in choices:
-        if isinstance(term, Reference) and term.introduce:
-            fresh = heap.create(Composition(term.labels))
-            choices[term] += ((fresh, frozenset()),)
+        if variable(term) and term.source is not None:
+            # The vocabulary definition and a derivation of it are both operands.
+            seed = term.source
+            derived = heap.create(Composition({seed}))
+            choices[term] = tuple((s, f) for s, f in choices[term] if s != seed) + (
+                (seed, frozenset()),
+                (derived, frozenset()),
+            )
     return choices
-
-
-def _compatible_description(heap, subject, changes, local):
-    """A missing property can be learned. Explicit exclusions still constrain it."""
-    for change in changes:
-        values = members(heap.read(subject, change.attribute, local))
-        removed = members(heap.read(subject, Removals(change.attribute), local))
-        if change.kind == "include":
-            if change.value in removed or (values and change.value not in values):
-                return False
-        elif change.kind == "remove" and change.value in values:
-            return False
-    return True
 
 
 def bind_writes(
@@ -136,7 +157,7 @@ def bind_writes(
     effects: tuple[Effect, ...],
     choices: _Choices,
     local: Mapping[Attribute, Values],
-) -> Iterator[tuple[tuple[Effect, ...], tuple[Effect, ...]]]:
+) -> Iterator[tuple[tuple[Effect, ...], tuple[Effect, ...], dict]]:
     """Resolve each distinct subject once in the current pre-turn history."""
     # Raw references must already exist. Only a construction may introduce
     # a new instance in a world where it has not yet been observed.
@@ -149,7 +170,7 @@ def bind_writes(
     terms = tuple(dict.fromkeys(_terms(effects)))
 
     def candidates(term):
-        if type(term) is Composition:
+        if isinstance(term, Composition) and not variable(term):
             known = heap.lookup(term)
             if known in heap.conditional and not heap.matches(
                 local.get((known, Presence())), known
@@ -157,26 +178,21 @@ def bind_writes(
                 yield term
                 return
         for address, filters in choices[term]:
-            if isinstance(term, Reference):
-                if (
-                    address in heap.conditional
-                    and local.get((address, Presence())) is None
-                ):
-                    continue
-                if _compatible_description(heap, address, term.changes, local):
-                    yield address
-            elif heap.matches_all(filters, local):
+            if heap.matches_all(filters, local):
                 yield address
 
     options = (candidates(t) for t in terms)
     for selected in product(*options):
-        bound, initial = _bind(
-            heap, effects, dict(zip(terms, selected, strict=True)), local
-        )
+        mapping = dict(zip(terms, selected, strict=True))
+        bound, initial = _bind(heap, effects, mapping, local)
         conflicts = set()
         checked = _compatible_effects(bound, conflicts)
         if not conflicts:
-            yield checked, initial
+            alternatives = {}
+            for change in initial:
+                alternatives.setdefault((change.key, change.value), []).append(change)
+            for variant in product(*alternatives.values()):
+                yield checked, variant, mapping
 
 
 def _bind(
@@ -191,7 +207,7 @@ def _bind(
     def materialize(term, binding):
         address = heap.materialize(binding)
         if isinstance(term, Composition) and (
-            isinstance(term, Reference)
+            variable(term)
             or heap.is_temporary(address)
             or (
                 address in heap.conditional and local.get((address, Presence())) is None
@@ -204,11 +220,11 @@ def _bind(
         target = materialize(effect.target, selected[effect.target])
         value = effect.value
         if value is not None:
-            binding = selected[value] if isinstance(value, Reference) else value
+            binding = selected[value] if variable(value) else value
             value = materialize(value, binding)
         bound.append(
             replace(effect, target=target, value=value)
             if target != effect.target or value != effect.value
             else effect
         )
-    return tuple(bound), tuple(initial)
+    return tuple(bound), tuple(sorted(initial, key=repr))

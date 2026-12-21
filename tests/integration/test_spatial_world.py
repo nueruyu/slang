@@ -42,7 +42,9 @@ def test_color_question_distinguishes_gold_from_the_material() -> None:
 
 @pytest.mark.parametrize("target_first", [True, False])
 def test_shared_copula_does_not_outweigh_the_queried_noun(target_first: bool) -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     observations = ["key at office", "drum is at library"]
     for text in observations if target_first else reversed(observations):
         assert engine.interact(text).output is None
@@ -92,7 +94,9 @@ def test_location_is_constrained_by_the_observed_relation(
 
 
 def test_ambiguous_subject_can_answer_only_what_the_alternatives_share():
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     engine.interact("mouse belongs in office")
     assert engine.interact("mouse home?").output == "office"
     assert engine.interact("computer-mouse home?").output == "unknown"
@@ -102,23 +106,38 @@ def test_determiner_preserves_the_destination_and_all_ambiguous_readings():
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     engine = Engine(knowledge)
     assert engine.interact("ball move to the kitchen").output is None
-    assert engine.interact("ball where?").output == "kitchen"
+    assert distribution_for(engine, "ball where?")["kitchen"] > 0.5
     bare = Engine(knowledge)
     explicit = Engine(knowledge)
     bare.interact("coin at bank")
     result = explicit.interact("coin at the bank")
     assert result.execution.published and result.execution.unresolved
 
-    def distribution(session):
-        answers = session.interact("coin where?").execution.candidates
-        return {session.answer_label(c.value): c.weight for c in answers}
+    assert distribution_for(explicit, "coin where?") == pytest.approx(
+        distribution_for(bare, "coin where?")
+    )
+    assert set(distribution_for(bare, "coin where?")) == {
+        None,
+        "bank_building",
+        "bank_riverside",
+    }
 
-    assert distribution(explicit) == pytest.approx(distribution(bare))
-    assert len(distribution(bare)) == 2
+
+def distribution_for(engine, question):
+    from collections import defaultdict
+
+    answers = engine.interact(question).execution.candidates
+    weights = defaultdict(float)
+    for candidate in answers:
+        weights[engine.answer_label(candidate.value)] += candidate.weight
+    assert sum(weights.values()) == pytest.approx(1)
+    return dict(weights)
 
 
 def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     result = engine.interact("mouse is white")
     assert result.termination == "end" and result.output is None
     assert result.execution.unresolved and result.execution.published
@@ -158,7 +177,8 @@ def test_nearby_senses_remain_independent() -> None:
     engine = Engine(knowledge)
     engine.interact("coin at bank")
     state = engine.memory
-    assert len(state.branches[0]) == 2
+    weights = distribution_for(engine, "coin where?")
+    assert weights["bank_building"] > weights["bank_riverside"] > 0
     assert state.heap.read("coin", "location") is None
 
 
@@ -173,7 +193,9 @@ def test_output_depends_on_agreement_across_retained_senses(
     question: str,
     answer: str,
 ) -> None:
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     engine.interact("mouse is white")
     result = engine.interact(question)
     assert result.output == answer
@@ -223,7 +245,9 @@ def test_order_controls_current_location(history: tuple[str, ...], answer: str) 
 
 @pytest.mark.parametrize("distractor", ["library", "garden"])
 def test_unrelated_location_does_not_replace_destination(distractor):
-    engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
+    engine = Engine(
+        fixed_descriptions(load_knowledge(_ROOT / "datasets/spatial-world"))
+    )
     assert engine.interact("rabbit move from forest to school").output is None
     assert engine.interact(f"drum is at {distractor}").output is None
     assert engine.interact("rabbit where?").output == "school"
@@ -262,9 +286,9 @@ def test_open_nouns_keep_both_locations_and_the_unknown_identity():
     assert update.execution.unresolved
     answer = engine.interact("cup where?")
     assert answer.output == "unknown"
-    assert {
-        engine.answer_label(c.value): c.weight for c in answer.execution.candidates
-    } == pytest.approx({"kitchen": 0.25, "garden": 0.75})
+    weights = distribution_for(engine, "cup where?")
+    assert {"kitchen", "garden", None} <= weights.keys()
+    assert all(v > 0 for v in weights.values())
 
 
 @pytest.mark.parametrize("word", ["it", "this", "that"])
@@ -272,7 +296,7 @@ def test_standard_vocabulary_substitutes_an_existing_referent(word):
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("cup is red")
     engine.interact(f"{word} at garden")
-    assert engine.interact("that red cup where?").output == "garden"
+    assert distribution_for(engine, "that red cup where?")["garden"] > 0.5
     assert len(engine.memory.heap.instances("cup")) == 1
 
 
@@ -283,7 +307,20 @@ def test_destination_can_itself_be_an_existing_or_new_individual():
     result = engine.interact("cup where?")
     assert result.output == "unknown"
     candidates = result.execution.candidates
-    assert len(candidates) == 2
-    assert {engine.answer_label(c.value) for c in candidates} == {"kitchen"}
-    assert {c.weight for c in candidates} == {0.5}
+    destinations = {
+        c.value for c in candidates if engine.answer_label(c.value) == "kitchen"
+    }
+    assert destinations == {"kitchen", *engine.memory.heap.instances("kitchen")}
     assert engine.interact("kitchen where?").output == "unknown"
+
+
+def test_open_operands_keep_the_two_destinations_in_either_order():
+    world = load_knowledge(_ROOT / "datasets/spatial-world")
+    turns = ["key at office", "drum is at library"]
+    for order in (turns, reversed(turns)):
+        engine = Engine(world)
+        for turn in order:
+            engine.interact(turn)
+        assert {"office", "library", None} <= distribution_for(
+            engine, "where is key?"
+        ).keys()

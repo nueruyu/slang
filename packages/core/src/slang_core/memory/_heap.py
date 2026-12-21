@@ -4,9 +4,10 @@ from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import cached_property
 from typing import TypeAlias
 
-from slang_core.semantic import Composition, Concept, SemanticVector
+from slang_core.semantic import Composition, Concept, SemanticSpace, SemanticVector
 
 Address: TypeAlias = str | int
 
@@ -34,11 +35,32 @@ class Presence:
     """Identity is interned once, but existence is branch-local."""
 
 
-Axis: TypeAlias = Address | Removals | Presence
+@dataclass(frozen=True)
+class Confidence:
+    """Evidence for an attribute member, or for an assignment to a whole axis."""
+
+    axis: Address
+    member: Address | None = None
+
+
+@dataclass(frozen=True)
+class SupportLevels:
+    positive: float | None = None
+    negative: float | None = None
+
+    def observe(self, positive: bool, confidence: float):
+        prior = self.positive if positive else self.negative
+        strength = confidence if prior is None else max(prior, confidence)
+        if positive:
+            return SupportLevels(strength, self.negative)
+        return SupportLevels(self.positive, strength)
+
+
+Axis: TypeAlias = Address | Removals | Presence | Confidence
 Attribute: TypeAlias = tuple[Address, Axis]
 
 
-Values: TypeAlias = Address | frozenset[Address] | None
+Values: TypeAlias = Address | frozenset[Address] | SupportLevels | None
 
 
 def members(value: Values) -> frozenset[Address]:
@@ -57,7 +79,10 @@ def pack(values: Iterable[Address]) -> Values:
 
 class ConceptHeap:
     def __init__(self, vocabulary: Mapping[str, Concept]):
+        self._confidence = {}
         self._static = vocabulary
+
+        self.active: set[Address] = set()
         self._dynamic: dict[int, SemanticVector] = {}
         self._edges: dict[Address, dict[Axis, frozenset[Address]]] = {}
         self._static_refs: Counter[int] = Counter()
@@ -70,6 +95,10 @@ class ConceptHeap:
         self._subjects: set[int] = set()
         self._next = 0
         self._temporary: set[int] | None = None
+
+    @cached_property
+    def space(self):
+        return SemanticSpace(tuple(self._static.values()))
 
     def uses(self, concepts: Mapping[str, Concept]) -> bool:
         return concepts is self._static
@@ -87,6 +116,8 @@ class ConceptHeap:
         return frozenset()
 
     def local(self, subject: Address, attribute: Axis) -> Values:
+        if isinstance(attribute, Confidence):
+            return self._confidence.get((subject, attribute))
         values = self._edges.get(subject, {}).get(attribute)
         return pack(values) if values else values
 
@@ -218,20 +249,14 @@ class ConceptHeap:
             else self._origins[address]
         )
 
-    def matching(self, labels: frozenset[str]) -> Iterator[int]:
-        """Search stored descriptions, including ancestors of direct labels."""
-        for address, origin in self._origins.items():
-            if self.is_temporary(address):
-                continue
-            pending = list(origin.labels)
-            seen = set()
-            while pending and not labels <= seen:
-                label = pending.pop()
-                if label not in seen:
-                    seen.add(label)
-                    pending.extend(self.labels(label))
-            if labels <= seen:
-                yield address
+    def candidates(self):
+        """Addresses in the current dialogue, including conditional vocabulary uses."""
+        return sorted(
+            self.active
+            | self.conditional
+            | {k for k in self._origins if not self.is_temporary(k)},
+            key=repr,
+        )
 
     def instances(self, label: str) -> tuple[int, ...]:
         return tuple(self._instances.get(label, {}))
@@ -263,6 +288,10 @@ class ConceptHeap:
         )
 
     def _discard(self, address: int) -> None:
+        self.active.discard(address)
+        for key in list(self._confidence):
+            if address in (key[0], key[1].member):
+                del self._confidence[key]
         self.conditional.discard(address)
         if origin := self._origins.pop(address, None):
             if self._interned.get(origin) == address:
@@ -301,6 +330,9 @@ class ConceptHeap:
             self.meaning(root)
         for (subject, key), value in changes.items():
             self.meaning(subject)
+            if isinstance(key, Confidence):
+                self.meaning(key.axis)
+                continue
             self.meaning(key.axis if isinstance(key, Removals) else key)
             for ref in members(value):
                 self.meaning(ref)
@@ -308,6 +340,12 @@ class ConceptHeap:
         dirty = external != self._roots
         self._roots = external
         for (subject, key), value in changes.items():
+            if isinstance(key, Confidence):
+                if value is None:
+                    self._confidence.pop((subject, key), None)
+                else:
+                    self._confidence[subject, key] = value
+                continue
             old = self._edges.get(subject, {}).get(key)
             clear = value is None
             previous = members(old)

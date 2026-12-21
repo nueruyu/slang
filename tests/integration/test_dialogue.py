@@ -226,7 +226,13 @@ def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
         [{location: "kitchen", color: "red"}, {location: "garden", color: "blue"}]
     )
     engine.infer(f"cup move from {origin} to school", confidence=confidence)
-    assert engine.memory.resolve({location}) == "school"
+    if confidence:
+        assert engine.memory.resolve({location}) == "school"
+    else:
+        assert {dict(p)[location] for p in engine.memory.snapshots({location})} == {
+            "kitchen",
+            "garden",
+        }
     weights = {
         dict(p)[color]: s.weight for p, s in engine.memory.snapshots({color}).items()
     }

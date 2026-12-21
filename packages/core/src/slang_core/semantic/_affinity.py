@@ -21,6 +21,6 @@ class SparseComparison(VectorComparison):
         shared = mass = 0.0
         for axis in sorted((x.keys() | y.keys()) - redundant_axes(x, y, weights)):
             u, v = x.get(axis, 0.0), y.get(axis, 0.0)
-            shared += min(u, v) * weights[axis]
-            mass += (u + v) * weights[axis]
+            shared += min(abs(u), abs(v)) * (1 if u * v > 0 else -1) * weights[axis]
+            mass += (abs(u) + abs(v)) * weights[axis]
         return 2 * shared / mass if mass else 0.0

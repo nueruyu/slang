@@ -12,7 +12,7 @@ def intersection(
     b = Meaning.project(space, {(): right})
     return SemanticVector(
         {
-            axis: value
-            for (_, axis), (_, value) in a.combine(b, "and").coordinates.items()
+            axis: occurrences[0][1]
+            for (_, axis), occurrences in a.combine(b, "and").coordinates.items()
         }
     )

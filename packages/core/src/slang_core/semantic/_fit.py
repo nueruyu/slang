@@ -17,7 +17,9 @@ class SemanticFit:
     def __post_init__(self) -> None:
         if not 0 <= self.specificity <= 1:
             raise ValueError("Specificity must be in [0, 1]")
-        if not 0 <= self.coverage <= 1 or (self.agreement is None) != (self.coverage == 0):
+        if not 0 <= self.coverage <= 1 or (self.agreement is None) != (
+            self.coverage == 0
+        ):
             raise ValueError("Agreement requires nonzero coverage in (0, 1]")
         if self.agreement is not None and not 0 <= self.agreement <= 1:
             raise ValueError("Semantic agreement must be in [0, 1]")
@@ -28,7 +30,9 @@ class SemanticFit:
 
     @classmethod
     def compare(
-        cls, actual: SemanticVector, expected: SemanticVector,
+        cls,
+        actual: SemanticVector,
+        expected: SemanticVector,
         weights: Mapping[str, float] | None = None,
     ) -> "SemanticFit":
         known = actual.coordinates.keys() & expected.coordinates.keys()
@@ -40,13 +44,14 @@ class SemanticFit:
         mass = sum(weights[a] for a in axes) if weights is not None else 0.0
         # A zero-mass overlap still has observable agreement, but no specificity.
         errors = sum(
-            (weights[a] if mass else 1.0) * (actual.coordinates[a] - expected.coordinates[a]) ** 2
+            (weights[a] if mass else 1.0)
+            * (actual.coordinates[a] - expected.coordinates[a]) ** 2
             for a in axes
         )
         # A disagreement with an explicit zero still carries information.
         specificity = comparison_specificity(actual, expected, weights)
         return cls(
-            1 - errors / (mass or len(axes)),
+            max(0.0, 1 - errors / (mass or len(axes))),
             len(axes) / (len(expected.coordinates) - len(redundant)),
             specificity,
         )
@@ -73,7 +78,9 @@ class SemanticFit:
 
 
 def comparison_specificity(
-    actual: SemanticVector, expected: SemanticVector, weights: Mapping[str, float] | None,
+    actual: SemanticVector,
+    expected: SemanticVector,
+    weights: Mapping[str, float] | None,
 ) -> float:
     """Use symmetric mean activation over known pairs. Missing axes have no vote."""
     if weights is None:
@@ -82,7 +89,7 @@ def comparison_specificity(
     redundant = redundant_axes(a, b, weights)
     total = mass = 0.0
     for axis in sorted((a.keys() & b.keys()) - redundant):
-        strength = a[axis] + b[axis]
+        strength = abs(a[axis]) + abs(b[axis])
         total += weights[axis] * strength
         mass += strength
     return total / mass if mass else 0.0

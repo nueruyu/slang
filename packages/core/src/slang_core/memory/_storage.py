@@ -8,6 +8,7 @@ from ._heap import (
     Address,
     Attribute,
     ConceptHeap,
+    Confidence,
     Expected,
     Presence,
     Removals,
@@ -48,6 +49,11 @@ def _refs(group: Alternatives):
     for patch in group:
         for key, value in patch:
             yield key[0]
+            if isinstance(key[1], Confidence):
+                yield key[1].axis
+                if key[1].member is not None:
+                    yield key[1].member
+                continue
             if not isinstance(key[1], Presence):
                 yield key[1].axis if isinstance(key[1], Removals) else key[1]
             yield from members(value)

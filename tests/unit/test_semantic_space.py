@@ -38,7 +38,7 @@ def test_vector_is_a_snapshot() -> None:
     assert vector.coordinates["axis"] == 0.5
 
 
-@pytest.mark.parametrize("value", [-0.1, 1.1, float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [-1.1, 1.1, float("nan"), float("inf")])
 def test_invalid_coordinates_are_rejected(value: float) -> None:
     with pytest.raises(ValueError, match="Invalid semantic coordinate"):
         SemanticVector({"axis": value})

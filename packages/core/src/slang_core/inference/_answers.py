@@ -5,10 +5,19 @@ from dataclasses import dataclass
 from math import exp, log
 
 from slang_core.common import log_sum_exp
-from slang_core.memory import Address, Attribute, Expected, Memory, Values, members
+from slang_core.memory import (
+    Address,
+    Attribute,
+    Expected,
+    Memory,
+    Removals,
+    Values,
+    members,
+)
 from slang_core.possibility import paths as possibilities
 
 from ._context import projected_context, reference_evidence
+from ._references import comparison, variable
 
 _Request = tuple[Attribute, frozenset[tuple[Attribute, Expected]]]
 
@@ -25,12 +34,18 @@ class AnswerCandidate:
 
 
 def answer_candidates(
-    state: Memory, weighted_requests: list[tuple[list[_Request], float, bool]]
+    state: Memory, weighted_requests: list[tuple[list[_Request], float, object]]
 ) -> tuple[AnswerCandidate, ...]:
     keys = set()
-    for requests, _, _ in weighted_requests:
+    for requests, _, term in weighted_requests:
         for key, filters in requests:
             keys.add(key)
+            if variable(term):
+                keys.update(
+                    (key[0], axis)
+                    for e in term.changes
+                    for axis in (e.attribute, Removals(e.attribute))
+                )
             keys.update(k for k, _ in filters)
     subjects = {k[0] for k in keys}
     observations = reference_evidence(state, subjects)
@@ -41,13 +56,18 @@ def answer_candidates(
         history = support.log_weight + adjustment
         local = dict(patch)
         matches = defaultdict(list)
-        for requests, log_prior, reference in weighted_requests:
+        for requests, log_prior, term in weighted_requests:
             values = []
             for key, filters in requests:
                 if state.heap.matches_all(filters, local):
                     value = state.heap.read(*key, local)
-                    if reference or value is not None:
-                        values.append((value, context[key[0]]))
+                    if variable(term) or value is not None:
+                        gain = (
+                            comparison(state.heap, term, key[0], local)
+                            if variable(term)
+                            else 0
+                        )
+                        values.append((value, context[key[0]] + gain))
             for value, gain in values:
                 matches[value].append(log_prior - log(len(values)) + gain)
         if not matches:

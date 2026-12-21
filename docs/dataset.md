@@ -109,37 +109,22 @@ through the lexicon. A label alone does not give it a spelling.
 
 ## Resolving a description in memory
 
-Try `uv run slang examples/references/knowledge.json --trace`.
-The [reference fixture](../examples/references/knowledge.json) declares
-resolution on a structure. It contains no per-word scoring rules.
+The spatial world applies the input formula to both ends of a relation.
+The [example](../examples/references/knowledge.json) uses formulas to
+supply operands. A structure without a formula keeps its declared value.
 
-| Structure field | Binding |
+| Formula | Operand |
 | --- | --- |
-| omitted | Preserve the existing address or interned construction semantics |
-| `"resolution": "open"` | Search memory by description. A statement also considers a fresh address. |
-| `"resolution": "refer"` | Substitute a matching stored concept. Without an argument, consider all stored constructions. |
+| `["input"]` | A vocabulary concept, a new derivation on writes, or a concept in the current branch |
+| `["memory"]` | A concept in the current branch |
+| `["memory", "target"]` | The same substitution with a description from the target slot |
 
-A forwarded result supplies the description for a determiner. The fixture
-maps *it*, *that* and *this* to the same concept. A standalone reference
-without a candidate cannot create a fact. The fixture uses stable place
-values to isolate subject ambiguity. The core accepts references on
-either end. No reference operation depends on English or on token order.
+A shared occurrence binds once. Separate occurrences can choose different
+operands. Modifiers contribute to comparison before they are applied. A
+mismatch alone cannot eliminate a candidate. Reads create no addresses.
+A missing answer in one possibility contributes unknown mass.
 
-For an open subject the vocabulary label itself is not an extra individual.
-Candidate addresses must have the requested labels (including inherited
-labels). Reads require evidence for modifiers. Writes may supply missing
-attributes on a compatible subject in just that branch. Each occurrence gets one fresh option per description
-on writes. Shared uses of an occurrence bind together. Queries never
-introduce an address. An eligible subject with no answer contributes unknown mass. Presence and subsequent changes stay correlated.
-
-With `red cup at kitchen` then `red cup at garden`, one branch moves the
-cup and the other introduces a second cup. Each has half the mass without
-other evidence. For `red cup where?` the first branch contributes only
-garden, the second splits between garden and kitchen. The resulting 0.75
-and 0.25 are answer weights. The answer remains unknown. Future evidence
-can change the weights without merging the addresses.
-
-The spatial world uses open descriptions for nouns, including destinations.
-The evaluation control binds them to fixed vocabulary addresses.
-Open bindings can grow combinatorially. No pruning, recency bias or
-preference for a familiar subject is applied.
+After *red cup at kitchen* and *red cup at garden*, one possibility
+updates the same concept. Others retain both places on distinct
+concepts. Substitution sees only the operands present in its branch.
+No recency preference or candidate cap is applied.

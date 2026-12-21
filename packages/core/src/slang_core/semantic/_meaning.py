@@ -6,10 +6,10 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
-from statistics import fmean
+from itertools import zip_longest
 from types import MappingProxyType
 
-from ._arithmetic import combine_strength, combine_values
+from ._arithmetic import combine_strength
 from ._composition import Composition
 from ._space import SemanticSpace, TurnProjections
 from ._vector import SemanticVector
@@ -54,12 +54,6 @@ class Meaning:
         axes.update(edit.attribute for edit in term.changes)
         for axis in axes:
             fields["attribute", axis] = projections.attribute(term, axis)
-        for edit in term.changes:
-            if edit.kind == "remove":
-                path = ("remove", edit.attribute)
-                fields[path] = combine_values(
-                    fields.get(path, _EMPTY), space.project_concept(edit.value), "add"
-                )
         return cls.project(space, fields)
 
     def branch(self, space: SemanticSpace, root: str) -> Meaning:
@@ -95,40 +89,48 @@ class Meaning:
         return self.levels[depth].get(path, _EMPTY)
 
     @cached_property
-    def coordinates(self) -> Mapping[tuple[Path, str], tuple[int, float]]:
-        """Count a shared ancestor once even if several paths lead to it."""
+    def coordinates(self):
+        """Keep every occurrence, ordered from the input towards its ancestors."""
         occurrences = defaultdict(list)
         for depth, level in enumerate(self.levels):
             for path, vector in level.items():
                 for axis, value in vector.coordinates.items():
                     occurrences[path, axis].append((depth, value))
-        return MappingProxyType(
-            {
-                key: (entries[0][0], fmean(v for _, v in entries))
-                for key, entries in occurrences.items()
-            }
-        )
+        return MappingProxyType({k: tuple(v) for k, v in occurrences.items()})
 
     def __hash__(self):
         return hash(frozenset(self.coordinates.items()))
 
+    def negate(self, *path: str) -> Meaning:
+        """Invert only the selected operand. Its type and other roles are unchanged."""
+        if not self.levels or path not in self.levels[0]:
+            return self
+        direct = dict(self.levels[0])
+        direct[path] = SemanticVector(
+            {k: -x for k, x in direct[path].coordinates.items()}
+        )
+        return Meaning((direct, *self.levels[1:]))
+
     def combine(self, other: Meaning, operation: str) -> Meaning:
         if operation not in ("and", "add", "subtract"):
             raise ValueError("Unknown semantic operation")
-        # Depth counts hops from each input, not absolute abstraction.
-        # Match the inherited axis itself, keeping the shorter projection.
         levels = [
             defaultdict(dict) for _ in range(max(len(self.levels), len(other.levels)))
         ]
         a, b = self.coordinates, other.coordinates
         for key in a.keys() | b.keys():
             path, axis = key
-            i, x = a.get(key, (len(levels), 0.0))
-            j, y = b.get(key, (len(levels), 0.0))
-            value = combine_strength(x, y, operation)
-            if value:
-                depth = i if operation == "subtract" else min(i, j)
-                levels[depth][path][axis] = value
+            # Pair occurrences one to one. A hop count is relative to each operand.
+            for (i, x), (j, y) in zip_longest(
+                a.get(key, ()), b.get(key, ()), fillvalue=(None, 0.0)
+            ):
+                value = combine_strength(x, y, operation)
+                if value:
+                    if i is None or j is None or operation == "subtract":
+                        depth = i if i is not None else j
+                    else:
+                        depth = min(i, j)
+                    levels[depth][path][axis] = value
         return Meaning(
             tuple({p: SemanticVector(v) for p, v in level.items()} for level in levels)
         )

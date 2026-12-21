@@ -78,8 +78,7 @@ def test_parent_attributes_are_inherited_edited_and_compared_by_axis():
     assert base.at(0, "attribute", "finish").coordinates == {"metal": 1}
     changed = item.modified("finish", "metal", "remove").modified("finish", "matte")
     updated = Meaning.from_term(space, changed)
-    assert updated.at(0, "attribute", "finish").coordinates == {"matte": 1}
-    assert updated.at(0, "remove", "finish").coordinates == {"metal": 1}
+    assert updated.at(0, "attribute", "finish").coordinates == {"matte": 1, "metal": -1}
     assert base == Meaning.from_term(space, item)
 
 
@@ -115,3 +114,24 @@ def test_alignment_uses_shared_ancestor_regardless_of_hop_count():
     assert cup.combine(container, "subtract").levels == (cup.levels[0],)
     (score,) = Comparison.connection(TurnProjections(space), "cup", "container")
     assert score.affinity == meaning_affinity(space, cup, container)
+
+
+def test_negative_values_are_scoped_and_agreement_is_directional():
+    from slang_core.scoring import meaning_affinity, meaning_relatedness
+
+    space = SemanticSpace(
+        [Concept("cup"), Concept("color"), Concept("red", {"color"}), Concept("heavy")]
+    )
+    value = Meaning.from_term(space, Composition({"cup"}).modified("color", "red"))
+    negative = value.negate("attribute", "color")
+    assert negative.at(0).coordinates == {"cup": 1}
+    assert negative.at(1, "attribute", "color").coordinates == {"color": 1}
+    assert negative.at(0, "attribute", "color").coordinates == {"red": -1}
+    assert negative.negate("attribute", "color") == value
+    a = Meaning.from_term(space, "red")
+    assert meaning_relatedness(space, a, a.negate()) == 1
+    assert meaning_affinity(space, a, a.negate()) == -1
+    assert meaning_relatedness(space, a, Meaning.from_term(space, "heavy")) == 0
+    assert a.combine(a.negate(), "and").at(0).coordinates == {}
+    b = Meaning.project(space, {(): SemanticVector({"red": -0.5})})
+    assert b.combine(a.negate(), "and").at(0).coordinates == {"red": -0.5}

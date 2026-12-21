@@ -201,16 +201,23 @@
   },
   "description": {
     "slots": {},
-    "resolution": "open"
+    "formula": [
+      "input"
+    ]
   },
   "reference": {
     "slots": {},
-    "resolution": "refer"
+    "formula": [
+      "memory"
+    ]
   },
   "qualify": {
     "slots": {
       "target": {}
     },
-    "resolution": "refer"
+    "formula": [
+      "memory",
+      "target"
+    ]
   }
 }
