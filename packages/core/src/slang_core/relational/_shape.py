@@ -41,6 +41,7 @@ class Shape:
     slots: tuple[Slot, ...] = field(init=False)
     implicit: bool = False
     formula: Formula | None = None
+    sources: frozenset[str] = frozenset()
 
     @cached_property
     def operations(self) -> tuple[Operation, ...]:
@@ -77,6 +78,8 @@ class Shape:
         if type(self.implicit) is not bool or (self.implicit and not slots):
             raise ValueError("An implicit shape needs a slot")
         object.__setattr__(self, "slots", slots)
+        if self.sources - {"memory", "labels", "composition"}:
+            raise ValueError("Unknown operand source")
         if self.formula is not None:
             for i in self.formula.inputs():
                 if i >= len(slots) or slots[i].optional:

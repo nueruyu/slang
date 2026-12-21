@@ -2,7 +2,7 @@ from slang_core.semantic import Composition
 
 from .._operations import _Compiler
 
-__all__ = ["compile_shared"]
+__all__ = ["compile_shared", "cached_comparisons"]
 
 
 class _SharedCompiler(_Compiler):
@@ -27,3 +27,16 @@ def compile_shared(item, projections, folded, connection):
     if not item.complete:
         raise ValueError("Incomplete formation")
     return _SharedCompiler(projections, folded, connection).compile(item)
+
+
+def cached_comparisons(projections):
+    """Only share scores for equal, already materialized branch descriptions."""
+    from functools import cache
+
+    from .._references import bound_comparisons
+
+    @cache
+    def compare(reading, bindings):
+        return bound_comparisons(projections, reading, dict(bindings))
+
+    return compare

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 from types import MappingProxyType
 
+from ._formula import Formula
 from ._shape import Shape
 
 
@@ -58,6 +59,7 @@ class Operation:
     predicate: int | None = None
     transforms: tuple[tuple[str, str], ...] = ()
     compare_role: str | None = None
+    formula: Formula | None = None
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
         writes = ACTIONS.keys()
@@ -67,6 +69,12 @@ class Operation:
             raise ValueError("Clearing takes no operand")
         if not isinstance(self.result_kind, ResultKind):
             raise ValueError("Expected a result kind")
+        if self.formula and (
+            self.transforms
+            or self.formula.operation != "not"
+            or self.formula.left != self.predicate
+        ):
+            raise ValueError("A predicate formula must negate its own operand")
         if self.predicate is not None:
             if (
                 self.action
@@ -83,9 +91,13 @@ class Operation:
                 for action in pair
             ):
                 raise ValueError("Invalid action mapping")
-            if self.result_kind is ResultKind.EXPRESSION and (
-                not self.transforms
-                or any(not ACTIONS[b].edits_member for _, b in self.transforms)
+            if (
+                self.result_kind is ResultKind.EXPRESSION
+                and not self.formula
+                and (
+                    not self.transforms
+                    or any(not ACTIONS[b].edits_member for _, b in self.transforms)
+                )
             ):
                 raise ValueError("Expression requires a set update")
         elif self.transforms:
@@ -147,6 +159,16 @@ def compose_action(kind: str, operations: tuple[Operation, ...]) -> str | None:
     """
     scope = None
     for op in operations:
+        if op.formula:
+            action = ACTIONS.get(kind)
+            if not action or not action.member:
+                return None
+            if action.replacement:
+                scope = kind
+            strength = 1 if action.member == "include" else -1
+            value = op.formula.evaluate(lambda _: strength, lambda x: -x, None)
+            kind = "include" if value > 0 else "remove"
+            continue
         if not op.transforms:
             continue
         mapping = dict(op.transforms)

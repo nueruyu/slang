@@ -26,13 +26,14 @@ class Composition:
     labels: frozenset[str]
     changes: frozenset[Effect] = frozenset()
     key: Hashable = None
-    source: str | None = None
+    sources: frozenset[str] = frozenset({"memory"})
 
     def __post_init__(self):
         if isinstance(self.labels, str):
             raise ValueError("Expected a label set")
         object.__setattr__(self, "labels", frozenset(self.labels))
         object.__setattr__(self, "changes", frozenset(self.changes))
+        object.__setattr__(self, "sources", frozenset(self.sources))
 
     @property
     def properties(self) -> frozenset[tuple[str, str]]:

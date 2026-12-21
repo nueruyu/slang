@@ -1,6 +1,13 @@
 import pytest
 from slang_core.inference import Effect, Interpretation, Observation, observe
-from slang_core.memory import BranchList, ConceptHeap, Memory, Presence, new_memory
+from slang_core.memory import (
+    BranchList,
+    ConceptHeap,
+    Confidence,
+    Memory,
+    Presence,
+    new_memory,
+)
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
 
@@ -131,6 +138,17 @@ def test_qualified_reference_can_apply_despite_different_attributes(engine):
     assert locations(engine.memory) == {("garden",): 1}
     assert engine.interact("red cup where?").output == "garden"
     engine.interact("that blue cup at office")
+    # A conflicting qualifier can supply a proposal, but cannot silently
+    # replace a stronger location. Check each branch, including absence.
+    assert locations(engine.memory) == {("garden",): 1}
+    addresses = ("cup", *engine.memory.heap.instances("cup"))
+    keys = {(s, Confidence("location")) for s in addresses}
+    for patch in engine.memory.snapshots(keys):
+        (levels,) = [value for _, value in patch if value is not None]
+        alternatives = dict(levels.alternatives)
+        assert alternatives["garden"] == 1
+        assert 0 < alternatives["office"] < 1
+    engine.interact("that cup at office")
     assert locations(engine.memory) == {("office",): 1}
 
 
@@ -140,3 +158,70 @@ def test_unanswered_referent_is_not_eliminated(engine):
     result = engine.interact("it where?")
     assert result.output == "unknown"
     assert {c.value for c in result.execution.candidates} == {"kitchen", None}
+
+
+def test_spatial_negation_is_signed_in_the_statement_and_in_memory():
+    world = load_knowledge("datasets/spatial-world")
+    engine = Engine(world)
+    for count, sign in [(0, 1), (1, -1), (2, 1)]:
+        sentence = "cup is " + "not " * count + "red"
+        (reading,) = engine.interpret(sentence)
+        meaning = reading.meaning
+        assert (
+            meaning.at(0, "role", "predicate", "attribute", "color_value").coordinates[
+                "red"
+            ]
+            == sign
+        )
+        assert meaning.at(0, "role", "target").coordinates == {"cup": 1}
+        assert reading.effects[0].kind == ("include" if sign > 0 else "remove")
+    engine.interact("cup is not red")
+    assert engine.interact("cup what-color?").output == "unknown"
+
+
+def test_spatial_both_ends_of_a_relation_are_branch_local():
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    engine.interact("cup at kitchen")
+    heap = engine.memory.heap
+    cups = ("cup", *heap.instances("cup"))
+    places = ("kitchen", *heap.instances("kitchen"))
+    keys = {(s, Presence()) for s in cups + places} | {(s, "location") for s in cups}
+    rows = set()
+    for patch in engine.memory.snapshots(keys):
+        local = dict(patch)
+        (cup,) = [a for a in cups if local[a, Presence()] is not None]
+        (place,) = [a for a in places if local[a, Presence()] is not None]
+        assert heap.read(cup, "location", local) == place
+        assert all(heap.read(a, "location", local) is None for a in cups if a != cup)
+        rows.add((cup, place))
+    assert rows == {(a, b) for a in cups for b in places}
+
+
+@pytest.mark.parametrize("count,sign", [(1, -1), (2, 1)])
+def test_negated_relation_keeps_the_operation_and_subject(count, sign):
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    (reading,) = engine.interpret("cup is " + "not " * count + "at kitchen")
+    value = reading.meaning
+    assert value.at(0, "role", "predicate", "role", "value").coordinates == {
+        "kitchen": sign
+    }
+    assert value.at(0, "role", "predicate").coordinates == {"at": 1}
+    assert value.at(0, "role", "target").coordinates == {"cup": 1}
+
+
+def test_unspecified_operand_does_not_give_each_target_full_source_confidence():
+    from slang_core.semantic import Composition, Concept
+
+    concepts = {k: Concept(k, attributes={"axis": set()}) for k in ("a", "b", "v")}
+    concepts["axis"] = Concept("axis")
+    memory = new_memory(ConceptHeap(concepts))
+    memory.heap.active.update({"a", "b"})
+    target = Composition(set(), key=0)
+    proposal = Interpretation.of(Effect("assign", target, "axis", "v"))
+    observe(memory, Observation((proposal,), confidence=0.8))
+    keys = {(s, Confidence("axis")) for s in ("a", "b")}
+    options = memory.snapshots(keys)
+    assert len(options) == 2
+    for patch in options:
+        (levels,) = [value for _, value in patch if value is not None]
+        assert levels.positive == pytest.approx(0.4)

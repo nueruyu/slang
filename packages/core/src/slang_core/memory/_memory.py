@@ -111,6 +111,18 @@ class Memory:
     def observations(self, subjects: set[Address]) -> set[Evidence]:
         return self._branches.observations(subjects)
 
+    def description_inputs(self, subjects):
+        """Select correlated attributes without importing a sibling's values."""
+        from ._heap import Removals
+
+        return {
+            (s, k)
+            for group in self.branches
+            for patch in group
+            for (s, k), _ in patch
+            if s in subjects and isinstance(k, (str, Removals))
+        }
+
     def branch_inputs(self, keys: set[Attribute]) -> set[Attribute]:
         return {
             key

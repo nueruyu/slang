@@ -50,7 +50,7 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
     """Resolve local slot names once, before any candidates are generated."""
     if (
         "slots" not in structure
-        or set(structure) - {"slots", "formula"}
+        or set(structure) - {"slots", "formula", "sources"}
         or any(set(s) - {"effect", "weights"} for s in structure["slots"].values())
     ):
         raise ValueError("Unexpected structure or slot fields")
@@ -67,6 +67,8 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
         op = slot.effect
         if "effect" in rule:
             op = _operation(index, rule["effect"], indexes)
+            if op.predicate == index:
+                op = replace(op, formula=expression)
             op.validate(shape, axes)
         return replace(slot, effect=op, weights=tuple(weights.items()))
 
@@ -81,11 +83,13 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
 
         return Formula(raw[0], *(operand(part) for part in raw[1:]))
 
+    expression = (
+        formula(structure["formula"]) if "formula" in structure else shape.formula
+    )
     return replace(
         shape,
-        formula=formula(structure["formula"])
-        if "formula" in structure
-        else shape.formula,
+        sources=frozenset(structure.get("sources", shape.sources)),
+        formula=expression,
         declared_slots=tuple(
             compile_slot(i, slot) for i, slot in enumerate(shape.slots)
         ),

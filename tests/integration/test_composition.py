@@ -83,3 +83,18 @@ def test_roles_align_across_slot_permutations():
     original = meaning("cup move to garden from kitchen")
     assert original == meaning("cup move from kitchen to garden")
     assert original != meaning("cup move from garden to kitchen")
+
+
+def test_rebinding_the_same_subject_preserves_predicates_and_their_sign():
+    from slang_core.inference._projection import substitute
+    from slang_core.semantic import Meaning
+
+    world = load_knowledge("datasets/spatial-world")
+    engine = Engine(world)
+    for text in ("cup is red", "cup is not red", "cup is not at kitchen"):
+        reading = next(r for r in engine.interpret(text) if r.viable)
+        subject = reading.effects[0].target
+        bound = substitute(
+            world.space, reading, {subject: Meaning.from_term(world.space, "cup")}
+        )
+        assert bound == reading.meaning, text

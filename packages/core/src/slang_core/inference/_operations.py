@@ -27,6 +27,12 @@ class Interpretation:
     expression: Composition | frozenset[Effect] | None = None
     expectations: tuple[Effect, ...] = ()
 
+    components: tuple[tuple[Formation, Composition, Meaning], ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    statements: frozenset[Formation] = field(
+        default=frozenset(), kw_only=True, repr=False, compare=False
+    )
     meaning: Meaning | None = field(default=None, kw_only=True)
     verifying: bool = field(default=False, kw_only=True)
 
@@ -61,7 +67,7 @@ class _Predicate:
     operations: tuple[Operation, ...] = ()
 
     def apply(self, op: Operation) -> "_Predicate":
-        if not op.transforms and not op.attribute:
+        if not op.transforms and not op.attribute and not op.formula:
             return self
         return _Predicate(self.source, (*self.operations, op))
 
@@ -187,6 +193,12 @@ class _Compiler:
             if not result and item not in self.statements and not self.conflicts
             else None,
             tuple(self.expectations),
+            components=tuple(
+                (node, term, self.meanings[node]) for node, term in self.terms.items()
+            )
+            if any(t.key is not None for t in self.terms.values())
+            else (),
+            statements=frozenset(self.statements),
             meaning=self.meanings[item] if not self.conflicts else None,
         )
 
@@ -243,21 +255,18 @@ class _Compiler:
             if forwarded
             else Composition(frozenset({node.head.concept.id}))
         )
-        formula = node.shape.formula
-        if formula and formula.operation in {"input", "memory"}:
-            operand = children[formula.left] if formula.left is not None else None
-            if operand in self.statements:
+        if sources := node.shape.sources:
+            if forwarded in self.statements:
                 self.conflicts.add(node.source.concept.id)
-            source = node.head.concept.id if formula.operation == "input" else None
             template = (
-                self.terms[operand]
-                if operand
-                else Composition({source} if source else set())
+                self.terms[node]
+                if forwarded or sources - {"memory"}
+                else Composition(set())
             )
             self.terms[node] = replace(
                 template,
                 key=node.source.key if node.source.key is not None else node,
-                source=source,
+                sources=sources,
             )
         if forwarded in self.statements or (
             any(

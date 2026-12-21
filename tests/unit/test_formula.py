@@ -110,7 +110,7 @@ def test_alignment_uses_shared_ancestor_regardless_of_hop_count():
     cup, container = (Meaning.from_term(space, key) for key in ("cup", "container"))
     for a, b in ((cup, container), (container, cup)):
         assert a.combine(b, "and") == container
-        assert 0 < meaning_affinity(space, a, b) < 1
+        assert meaning_affinity(space, a, b) == 1
     assert cup.combine(container, "subtract").levels == (cup.levels[0],)
     (score,) = Comparison.connection(TurnProjections(space), "cup", "container")
     assert score.affinity == meaning_affinity(space, cup, container)

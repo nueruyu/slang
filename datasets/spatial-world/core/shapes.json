@@ -168,15 +168,15 @@
       "predicate": {
         "effect": {
           "result_kind": "expression",
-          "transforms": {
-            "include": "remove",
-            "remove": "include"
-          },
           "transform": true
         }
       },
       "target": {}
-    }
+    },
+    "formula": [
+      "not",
+      "predicate"
+    ]
   },
   "apply_predicate": {
     "slots": {
@@ -201,13 +201,15 @@
   },
   "description": {
     "slots": {},
-    "formula": [
-      "input"
+    "sources": [
+      "memory",
+      "labels",
+      "composition"
     ]
   },
   "reference": {
     "slots": {},
-    "formula": [
+    "sources": [
       "memory"
     ]
   },
@@ -215,9 +217,8 @@
     "slots": {
       "target": {}
     },
-    "formula": [
-      "memory",
-      "target"
+    "sources": [
+      "memory"
     ]
   }
 }

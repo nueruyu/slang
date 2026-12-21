@@ -109,15 +109,24 @@ through the lexicon. A label alone does not give it a spelling.
 
 ## Resolving a description in memory
 
-The spatial world applies the input formula to both ends of a relation.
-The [example](../examples/references/knowledge.json) uses formulas to
-supply operands. A structure without a formula keeps its declared value.
+The spatial world uses the same operand sources on both sides of a
+relation. The [example](../examples/references/knowledge.json) keeps
+the destination fixed to isolate ambiguity in the subject.
 
-| Formula | Operand |
+A structure can declare a set of `sources`. Each entry contributes
+operands for the same comparison. The order has no significance.
+
+| Source | Contribution |
 | --- | --- |
-| `["input"]` | A vocabulary concept, a new derivation on writes, or a concept in the current branch |
-| `["memory"]` | A concept in the current branch |
-| `["memory", "target"]` | The same substitution with a description from the target slot |
+| `memory` | Concepts present in this branch before the operation |
+| `labels` | The definition of each input label on writes |
+| `composition` | A fresh construction of the input labels on writes |
+
+Omitting sources keeps the declared value. A memory-only slot can
+forward a description or leave it unspecified. Both forms substitute
+the selected concept before evaluating the enclosing operation.
+The standard negative predicate uses `["not", "predicate"]` for both
+its projected meaning and the polarity of its effect.
 
 A shared occurrence binds once. Separate occurrences can choose different
 operands. Modifiers contribute to comparison before they are applied. A

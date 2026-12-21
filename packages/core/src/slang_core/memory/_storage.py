@@ -51,6 +51,12 @@ def _refs(group: Alternatives):
             yield key[0]
             if isinstance(key[1], Confidence):
                 yield key[1].axis
+                if value is not None:
+                    yield from (
+                        address
+                        for address, _ in value.alternatives
+                        if address is not None
+                    )
                 if key[1].member is not None:
                     yield key[1].member
                 continue

@@ -44,8 +44,8 @@ def _attribute_affinity(projections, left, right, axis):
 
 @dataclass(frozen=True)
 class Comparison:
-    left: str | Composition
-    right: str | Composition
+    left: str | Composition | Meaning
+    right: str | Composition | Meaning
     axis: str | None
     affinity: float
     importance: float = 1.0

@@ -6,30 +6,31 @@ from collections import defaultdict
 from dataclasses import replace
 from pathlib import Path
 
-from slang_core.relational import Formula
 from slang_language import Engine, Knowledge, load_knowledge
 from slang_language.language import Lexicon
 
 from .measure import ranking
 
+_SOURCES = frozenset({"memory", "labels", "composition"})
+
 
 def fixed_descriptions(knowledge: Knowledge, shape_id: str = "noun") -> Knowledge:
     """Closed control for experiments explicitly assuming stable identities."""
-    return _with_formula(knowledge, shape_id, Formula("input"), None)
+    return _with_sources(knowledge, shape_id, _SOURCES, frozenset())
 
 
 def open_descriptions(knowledge: Knowledge, shape_id: str) -> Knowledge:
-    return _with_formula(knowledge, shape_id, None, Formula("input"))
+    return _with_sources(knowledge, shape_id, frozenset(), _SOURCES)
 
 
-def _with_formula(knowledge, shape_id, source, target):
+def _with_sources(knowledge, shape_id, source, target):
     """Vary one shape in memory. Leave explicit bindings and the source data intact."""
     if shape_id not in knowledge.shapes:
         raise ValueError(f"Unknown shape {shape_id}")
 
     def resolve(shape):
-        if shape and shape.id == shape_id and shape.formula == source:
-            return replace(shape, formula=target)
+        if shape and shape.id == shape_id and shape.sources == source:
+            return replace(shape, sources=target)
         return shape
 
     return replace(

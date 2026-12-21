@@ -70,6 +70,30 @@ def apply_plan(state, plan, inherited, local, derived, confidence):
     return patch
 
 
+def _accept(patch, local, action, effect, current, previous, strength):
+    """Record competing strengths even when a stronger value stays active."""
+    if not action.edits_member and not action.replacement:
+        return True
+    member = effect.value if action.edits_member else None
+    trust = effect.target, Confidence(effect.attribute, member)
+    levels = patch.get(trust, local.get(trust))
+    if levels is None:
+        values = members(current)
+        present = member in values if action.edits_member else bool(values)
+        excluded = member in previous
+        conflict = excluded if action.member == "include" else present
+        if strength == 1 and not (action.edits_member and conflict):
+            return True
+        levels = SupportLevels(1.0 if present else None, 1.0 if excluded else None)
+    if action.replacement:
+        patch[trust], accepted = levels.assign(current, effect.value, strength)
+        return accepted
+    positive = action.member == "include"
+    patch[trust] = levels.observe(positive, strength)
+    opposite = levels.negative if positive else levels.positive
+    return opposite is None or strength >= opposite
+
+
 def _evaluate(
     state: Memory,
     before: dict[Attribute, Values],
@@ -83,36 +107,16 @@ def _evaluate(
     patch: dict[Attribute, Values] = {}
     heap = state.heap
     for effect in effects:
+        strength = confidence[effect.target]
         key = effect.key
         history = effect.target, Removals(effect.attribute)
         previous = members(
             patch.get(history, before.get(history, heap.local(*history)))
         )
         action = ACTIONS[effect.kind]
-        member = effect.value if action.edits_member else None
-        trust = effect.target, Confidence(effect.attribute, member)
-        current = before.get(key)
-        levels = patch.get(trust, local.get(trust))
-        if levels is not None or confidence < 1:
-            values = members(patch.get(key, current))
-            if levels is None:
-                levels = SupportLevels(
-                    1.0
-                    if (member in values if action.edits_member else bool(values))
-                    else None,
-                    1.0 if member in previous else None,
-                )
-            if action.edits_member:
-                positive = action.member == "include"
-                levels = levels.observe(positive, confidence)
-                patch[trust] = levels
-                opposite = levels.negative if positive else levels.positive
-                if opposite is not None and opposite > confidence:
-                    continue
-            elif action.replacement:
-                if levels.positive is not None and levels.positive > confidence:
-                    continue
-                patch[trust] = SupportLevels(confidence)
+        current = patch.get(key, before.get(key))
+        if not _accept(patch, local, action, effect, current, previous, strength):
+            continue
         if action.replacement:
             if previous:
                 patch[history] = None
@@ -121,7 +125,7 @@ def _evaluate(
         if action.edits_member:
             if effect.value is None:
                 return None
-            values = members(patch.get(key, current))
+            values = members(current)
             updated, removed = action.edit(values, previous, effect.value)
             if removed != previous:
                 patch[history] = pack(removed)

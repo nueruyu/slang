@@ -15,13 +15,12 @@ from slang_core.memory import (
     Support,
 )
 from slang_core.relational import ACTIONS
-from slang_core.scoring import Comparison, log_score
-from slang_core.semantic import Composition, TurnProjections
+from slang_core.scoring import log_score
+from slang_core.semantic import Composition
 
 from ._operations import Effect, Interpretation
 from ._references import (
     bind_writes,
-    comparison,
     describe,
     references_for,
     subject_choices,
@@ -36,17 +35,23 @@ class _Plan:
     initial: tuple[Effect, ...]
     expectations: tuple[Effect, ...]
     operands: frozenset
+    applicability: frozenset
 
 
 def _plans(
-    state: Memory, viable: list[Interpretation], confidence: float, choices, local
+    state: Memory,
+    viable: list[Interpretation],
+    confidence: float,
+    choices,
+    local,
+    compare,
 ) -> list[_Plan]:
     paths = defaultdict(list)
     # Bindings without comparisons describe the target only. Repeating a
     # neutral binding creates no new likelihood factor to track or replay.
     observation = state.turn + 1 if any(r.comparisons for r in viable) else 0
     heap = state.heap
-    projections = TurnProjections(heap.space)
+
     for r in viable:
         bindings = list(bind_writes(state.heap, r.effects, choices, local))
         if not bindings:
@@ -54,30 +59,13 @@ def _plans(
         base = r.log_prior - log(len(bindings))
         for effects, initial, mapping in bindings:
             operands = {t: a for t, a in mapping.items() if variable(t)}
-            comparisons = []
-            for c in r.comparisons:
-                if c.right in operands:
-                    addr = operands[c.right]
-                    value = describe(
-                        heap, addr, local, {e.attribute for e in c.right.changes}
-                    )
-                    comparisons.extend(
-                        Comparison.connection(
-                            projections,
-                            c.left,
-                            value,
-                            ((c.axis, c.importance),) if c.axis else (),
-                        )
-                    )
-                else:
-                    comparisons.append(c)
-            for term, addr in operands.items():
-                if term.labels or term.changes:
-                    comparisons.append(
-                        Comparison(
-                            term, addr, None, comparison(heap, term, addr, local)
-                        )
-                    )
+            comparisons, relevance = compare(
+                r,
+                tuple(
+                    (term, describe(heap, addr, local))
+                    for term, addr in operands.items()
+                ),
+            )
             weight = log_score(base, tuple(comparisons), confidence)
             affinities = tuple(c.affinity for c in dict.fromkeys(comparisons))
             targets = {
@@ -102,17 +90,34 @@ def _plans(
                 for e in r.expectations
                 if e.target in targets
             )
+            applicability = frozenset(
+                (operands[term], match) for term, match in relevance
+            )
             paths[
-                effects, initial, evidence, expectations, frozenset(operands.values())
+                effects,
+                initial,
+                evidence,
+                expectations,
+                frozenset(operands.values()),
+                applicability,
             ].append((base, weight))
     plans = []
-    for (effects, initial, evidence, expectations, operands), scores in paths.items():
+    for (
+        effects,
+        initial,
+        evidence,
+        expectations,
+        operands,
+        applicability,
+    ), scores in paths.items():
         base = log_sum_exp(b for b, _ in scores)
         support = Support(
             log_sum_exp(w for _, w in scores),
             frozenset({replace(evidence, log_prior=base)}),
         )
-        plans.append(_Plan(support, effects, initial, expectations, operands))
+        plans.append(
+            _Plan(support, effects, initial, expectations, operands, applicability)
+        )
     return plans
 
 
@@ -125,17 +130,22 @@ def _inputs(state, plans, dependencies, confidence):
     for plan in plans:
         for e in (*plan.initial, *plan.effects):
             action = ACTIONS[e.kind]
-            key = (
-                e.target,
-                Confidence(e.attribute, e.value if action.edits_member else None),
-            )
-            if (
-                confidence < 1
-                or state.heap.local(*key) is not None
-                or state.branch_inputs({key})
-            ):
-                inputs.update((key, e.key))
+            if action.edits_member or action.replacement:
+                key = (
+                    e.target,
+                    Confidence(e.attribute, e.value if action.edits_member else None),
+                )
+                if (
+                    confidence < 1
+                    or plan.operands
+                    or state.heap.local(*key) is not None
+                    or state.branch_inputs({key})
+                ):
+                    inputs.update((key, e.key))
     inputs.update(e.key for plan in plans for e in plan.expectations)
+    inputs.update(
+        (e.target, Confidence(e.attribute)) for plan in plans for e in plan.expectations
+    )
     tracked = {
         (e.target, Removals(e.attribute))
         for plan in plans
@@ -171,7 +181,7 @@ def _context(patch, dependencies):
     return frozenset((key, value) for key, value in patch if key in dependencies)
 
 
-def prepare(state, viable, confidence):
+def prepare(state, viable, confidence, compare):
     choices = subject_choices(state.heap, viable)
     filters = {
         key
@@ -179,12 +189,16 @@ def prepare(state, viable, confidence):
         for _, conditions in refs
         for key, _ in conditions
     }
-    for term, options in choices.items():
-        if variable(term):
-            for address, _ in options:
-                for change in term.changes:
-                    filters.add((address, change.attribute))
-                    filters.add((address, Removals(change.attribute)))
+    filters.update(
+        state.description_inputs(
+            {
+                addr
+                for term, options in choices.items()
+                if variable(term)
+                for addr, _ in options
+            }
+        )
+    )
     for reading in viable:
         for expected in reading.expectations:
             if variable(expected.value):
@@ -203,7 +217,8 @@ def prepare(state, viable, confidence):
     # Plan each distinct binding context only once, before evaluating writes.
     contexts = state.snapshots(dependencies)
     by_context = {
-        c: _plans(state, viable, confidence, choices, dict(c)) for c in contexts
+        c: _plans(state, viable, confidence, choices, dict(c), compare)
+        for c in contexts
     }
     plans = [plan for group in by_context.values() for plan in group]
     inputs = _inputs(state, plans, dependencies, confidence)

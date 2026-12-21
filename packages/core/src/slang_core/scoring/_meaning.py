@@ -5,8 +5,31 @@ from math import fsum
 from slang_core.semantic import Meaning, SemanticSpace
 
 
-def _compare(space, left, right, *, signed):
-    a, b = left.coordinates, right.coordinates
+def _aligned(space, meaning, other):
+    """Project finer branches onto an explicitly named coarser operand."""
+    direct = (
+        {path: vector.coordinates for path, vector in other.levels[0].items()}
+        if other.levels
+        else {}
+    )
+    result = {}
+    for key, values in meaning.coordinates.items():
+        path, axis = key
+        if path[-2:-1] == ("attribute",) and path not in direct:
+            continue
+        roots = direct.get(path, {})
+        if axis not in roots and any(
+            (path, root) in meaning.coordinates and space.has_axis(axis, root)
+            for root in roots
+        ):
+            continue
+        result[key] = values
+    return result
+
+
+def meaning_scores(space, left, right):
+    """Signed agreement and unsigned overlap from exactly the same axes."""
+    a, b = _aligned(space, left, right), _aligned(space, right, left)
     contributions, masses = [], []
     opposed = {
         (path, parent)
@@ -24,15 +47,17 @@ def _compare(space, left, right, *, signed):
         weight = space.weights[axis] / max(len(x), len(y))
         masses.extend(abs(v) * weight for _, v in (*x, *y))
         for (_, u), (_, v) in zip(x, y):
-            direction = -1 if signed and u * v < 0 else 1
+            direction = -1 if u * v < 0 else 1
             contributions.append(direction * min(abs(u), abs(v)) * weight)
     mass = fsum(masses)
-    return 2 * fsum(contributions) / mass if mass else 0.0
+    if not mass:
+        return 0.0, 0.0
+    return 2 * fsum(contributions) / mass, 2 * fsum(map(abs, contributions)) / mass
 
 
 def meaning_affinity(space: SemanticSpace, left: Meaning, right: Meaning) -> float:
-    return _compare(space, left, right, signed=True)
+    return meaning_scores(space, left, right)[0]
 
 
 def meaning_relatedness(space: SemanticSpace, left: Meaning, right: Meaning) -> float:
-    return _compare(space, left, right, signed=False)
+    return meaning_scores(space, left, right)[1]

@@ -10,14 +10,8 @@ class Formula:
     right: int | Formula | None = None
 
     def __post_init__(self):
-        if self.operation in {"input", "memory"}:
-            if (
-                self.right is not None
-                or self.left is not None
-                and type(self.left) is not int
-            ):
-                raise ValueError("Expected an optional operand slot")
-            return
+        if self.left is None:
+            raise ValueError("Missing formula operand")
         if (self.operation == "not") != (self.right is None):
             raise ValueError("Invalid operator arity")
         if self.operation not in ("and", "add", "subtract", "not"):
@@ -25,6 +19,17 @@ class Formula:
         for term in self.operands:
             if not isinstance(term, Formula) and (type(term) is not int or term < 0):
                 raise ValueError("Expected a slot index or formula")
+
+    def evaluate(self, lookup, negate, combine):
+        def value(item):
+            if isinstance(item, Formula):
+                return item.evaluate(lookup, negate, combine)
+            return lookup(item)
+
+        left = value(self.left)
+        if self.operation == "not":
+            return negate(left)
+        return combine(left, value(self.right), self.operation)
 
     @property
     def operands(self):

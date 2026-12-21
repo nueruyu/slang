@@ -1,6 +1,6 @@
 """Compose bound operations independently of their memory effects."""
 
-from slang_core.relational import Formula, ResultKind
+from slang_core.relational import ResultKind
 from slang_core.semantic import Composition, Meaning, SemanticSpace
 
 from .slots import Formation
@@ -21,6 +21,47 @@ def _role(tree, index, child):
     return "target" if tree.shape.result == index else str(index)
 
 
+def substitute(space, reading, operands):
+    """Re-evaluate the operation, including nested formulas, before committing edits."""
+    values = {}
+    changed = set()
+    for node, term, original in reading.components:
+        if term in operands and node not in reading.statements:
+            values[node] = operands[term]
+        elif any(child in changed for child in node.arguments):
+            values[node] = project(node, space, term, values)
+        else:
+            values[node] = original
+            continue
+        changed.add(node)
+    return values.get(reading.formation, reading.meaning)
+
+
+def _negate_predicate(value, node):
+    """Follow the bound operand through wrappers, preserving its subject and operation."""
+    while node is not None:
+        wrapper = next(
+            (op for op in node.shape.operations if op.predicate is not None), None
+        )
+        if wrapper is None:
+            break
+        node = node.arguments[wrapper.predicate]
+    if node is not None:
+        paths = set()
+        for op in node.shape.operations:
+            if op.operand is not None and (child := node.arguments[op.operand]):
+                paths.add(("role", _role(node, op.operand, child)))
+        if paths:
+            for path in paths:
+                value = value.negate(*path)
+            return value
+    if value.levels:
+        for path in value.levels[0]:
+            if path[:1] == ("attribute",):
+                value = value.negate(*path)
+    return value.negate()
+
+
 def project(
     tree: Formation,
     space: SemanticSpace,
@@ -28,22 +69,18 @@ def project(
     children: dict[Formation, Meaning],
 ) -> Meaning:
     if tree.shape.formula is not None:
+        predicate = any(op.formula for op in tree.shape.operations)
+        if predicate and term.changes:
+            return Meaning.from_term(space, term)
 
-        def evaluate(part: Formula | int) -> Meaning:
-            if isinstance(part, int):
-                return children[tree.arguments[part]]
-            if part.operation in {"input", "memory"}:
-                return (
-                    evaluate(part.left)
-                    if part.left is not None
-                    else Meaning.from_term(space, term)
-                )
-            left = evaluate(part.left)
-            if part.operation == "not":
-                return left.negate()
-            return left.combine(evaluate(part.right), part.operation)
+        def negate(value):
+            if predicate:
+                return _negate_predicate(value, tree.arguments[tree.shape.formula.left])
+            return value.negate()
 
-        return evaluate(tree.shape.formula)
+        return tree.shape.formula.evaluate(
+            lambda i: children[tree.arguments[i]], negate, Meaning.combine
+        )
 
     if not tree.shape.operations and isinstance(tree.shape.result, int):
         target = tree.arguments[tree.shape.result]

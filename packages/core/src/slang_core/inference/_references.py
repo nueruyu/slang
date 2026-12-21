@@ -16,32 +16,32 @@ from slang_core.memory import (
     members,
 )
 from slang_core.relational import ACTIONS
-from slang_core.scoring import meaning_affinity
+from slang_core.scoring import Comparison, meaning_affinity, meaning_relatedness
 from slang_core.semantic import Composition, Meaning
 
 from ._effects import _compatible_effects
 from ._operations import Effect, Interpretation
+from ._projection import substitute
 
 
 def variable(term):
     return isinstance(term, Composition) and term.key is not None
 
 
-def describe(heap, address, local, axes):
-    """Read the requested dimensions only from this possibility."""
-    term = heap.origin(address)
-    result = Composition(term.labels)
-    for axis in axes:
-        for key, kind in [(axis, "include"), (Removals(axis), "remove")]:
+def describe(heap, address, local):
+    """Resolve current values only after a branch has been selected."""
+    result = Composition(heap.origin(address).labels)
+    for axis in heap.axes(address, local):
+        for key, kind in ((axis, "include"), (Removals(axis), "remove")):
             for value in members(heap.read(address, key, local)):
-                if isinstance(value, str):
-                    result = result.modified(axis, value, kind)
+                labels = (value,) if isinstance(value, str) else heap.labels(value)
+                for label in labels:
+                    result = result.modified(axis, label, kind)
     return result
 
 
 def comparison(heap, term, address, local):
-    axes = {e.attribute for e in term.changes}
-    actual = describe(heap, address, local, axes)
+    actual = describe(heap, address, local)
     return meaning_affinity(
         heap.space,
         Meaning.from_term(heap.space, term),
@@ -49,9 +49,53 @@ def comparison(heap, term, address, local):
     )
 
 
+def bound_comparisons(projections, reading, bindings):
+    """Compare one operation with its branch-local substitution before any edit."""
+    if not bindings:
+        return reading.comparisons, ()
+    space = projections.space
+    result = []
+    for c in reading.comparisons:
+        if c.right in bindings:
+            left = bindings.get(c.left, c.left)
+            result.extend(
+                Comparison.connection(
+                    projections,
+                    left,
+                    bindings[c.right],
+                    ((c.axis, c.importance),) if c.axis else (),
+                )
+            )
+        elif c.left in bindings and c.axis:
+            updated = Comparison.compare(projections, bindings[c.left], c.right, c.axis)
+            if updated:
+                result.append(updated)
+        else:
+            result.append(c)
+    operands = {}
+    applicability = []
+    for term, actual in bindings.items():
+        value = Meaning.from_term(space, actual)
+        operands[term] = value
+        if term.labels or term.changes:
+            expected = Meaning.from_term(space, term)
+            relatedness = meaning_relatedness(space, expected, value)
+            applicability.append((term, relatedness))
+            result.append(Comparison(term, actual, None, relatedness))
+        else:
+            applicability.append((term, None))
+    if reading.components and reading.meaning is not None:
+        original = reading.meaning
+        bound = substitute(space, reading, operands)
+        result.append(
+            Comparison(original, bound, None, meaning_affinity(space, original, bound))
+        )
+    return tuple(result), tuple(applicability)
+
+
 def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
     if variable(term):
-        return heap.candidates()
+        return heap.candidates() if "memory" in term.sources else ()
     if isinstance(term, int):
         return (term,)
     if isinstance(term, Composition):
@@ -140,15 +184,16 @@ def subject_choices(heap: ConceptHeap, readings: Sequence[Interpretation]) -> _C
                 choices[term] = ((term, frozenset()),)
             else:
                 choices[term] = tuple(references_for(heap, term))
-    for term in choices:
-        if variable(term) and term.source is not None:
-            # The vocabulary definition and a derivation of it are both operands.
-            seed = term.source
-            derived = heap.create(Composition({seed}))
-            choices[term] = tuple((s, f) for s, f in choices[term] if s != seed) + (
-                (seed, frozenset()),
-                (derived, frozenset()),
-            )
+    for term, options in choices.items():
+        if not variable(term):
+            continue
+        domains = dict(options)
+        if "labels" in term.sources:
+            for label in sorted(term.labels):
+                domains[label] = frozenset()
+        if "composition" in term.sources:
+            domains[heap.create(Composition(term.labels))] = frozenset()
+        choices[term] = tuple(domains.items())
     return choices
 
 

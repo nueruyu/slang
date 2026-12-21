@@ -48,6 +48,20 @@ class SupportLevels:
     positive: float | None = None
     negative: float | None = None
 
+    alternatives: frozenset[tuple[Address | None, float]] = frozenset()
+
+    def assign(self, current, value, confidence):
+        """Keep one strongest observation per competing value, including a clear."""
+        alternatives = dict(self.alternatives)
+        if self.positive is not None:
+            for member in members(current) or (None,):
+                alternatives[member] = self.positive
+        alternatives[value] = max(alternatives.get(value, 0.0), confidence)
+        strength = max(alternatives.values())
+        return SupportLevels(
+            strength, alternatives=frozenset(alternatives.items())
+        ), confidence >= strength
+
     def observe(self, positive: bool, confidence: float):
         prior = self.positive if positive else self.negative
         strength = confidence if prior is None else max(prior, confidence)
@@ -203,6 +217,18 @@ class ConceptHeap:
     def is_temporary(self, address: Address) -> bool:
         return self._temporary is not None and address in self._temporary
 
+    def axes(self, subject: Address, local):
+        """Visible attribute names, including locally introduced dimensions."""
+        axes = set(self._edges.get(subject, ()))
+        axes.update(k for s, k in local if s == subject)
+        for label in self.origin(subject).labels:
+            axes.update(k for k, _ in self.space.properties(label))
+        return {
+            k.axis if isinstance(k, Removals) else k
+            for k in axes
+            if isinstance(k, (str, Removals))
+        }
+
     def has_facts(self, address: Address) -> bool:
         return any(
             not isinstance(key, Removals) for key in self._edges.get(address, {})
@@ -332,6 +358,10 @@ class ConceptHeap:
             self.meaning(subject)
             if isinstance(key, Confidence):
                 self.meaning(key.axis)
+                if value is not None:
+                    for address, _ in value.alternatives:
+                        if address is not None:
+                            self.meaning(address)
                 continue
             self.meaning(key.axis if isinstance(key, Removals) else key)
             for ref in members(value):
@@ -341,6 +371,7 @@ class ConceptHeap:
         self._roots = external
         for (subject, key), value in changes.items():
             if isinstance(key, Confidence):
+                dirty = True
                 if value is None:
                     self._confidence.pop((subject, key), None)
                 else:
@@ -392,12 +423,22 @@ class ConceptHeap:
         pending = list(self._static_refs)
         pending.extend(self._roots)
         pending.extend(self._subjects)
+        retained = {}
+        for (s, key), levels in self._confidence.items():
+            refs = retained.setdefault(s, set())
+            if isinstance(key.member, int):
+                refs.add(key.member)
+            refs.update(a for a, _ in levels.alternatives if isinstance(a, int))
+        for s, refs in retained.items():
+            if isinstance(s, str):
+                pending.extend(refs)
         live: set[int] = set()
         while pending:
             subject = pending.pop()
             if subject in live:
                 continue
             live.add(subject)
+            pending.extend(retained.get(subject, ()))
             calculation = self._calculations.get(subject)
             if calculation and isinstance(calculation.operand, int):
                 pending.append(calculation.operand)

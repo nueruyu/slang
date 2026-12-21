@@ -56,18 +56,7 @@ class Observation:
             raise ValueError("Expected a nonempty observation ID")
 
 
-def execute(
-    state: Memory,
-    readings: tuple[Interpretation, ...],
-    *,
-    confidence: float = 1.0,
-    observation_id: str | None = None,
-) -> Execution:
-    observation = Observation(readings, confidence, observation_id)
-    return observe(state, observation)
-
-
-def observe(state: Memory, observation: Observation) -> Execution:
+def observe(state: Memory, observation: Observation, compare) -> Execution:
     readings = observation.interpretations
     confidence = observation.confidence
     observation_id = observation.id
@@ -82,7 +71,7 @@ def observe(state: Memory, observation: Observation) -> Execution:
     checks = groups[ResultKind.VERIFY]
     statements = groups[ResultKind.STATEMENT]
     if queries or checks:
-        result = _query(state, readings, queries, confidence)
+        result = _query(state, readings, queries, confidence, compare)
         if checks or statements:
             return replace(
                 result,
@@ -102,7 +91,7 @@ def observe(state: Memory, observation: Observation) -> Execution:
     if observation_id is not None and observation_id in state.observation_ids:
         return Execution(readings, duplicate=True)
     with state.heap.temporary():
-        result = _update(state, readings, viable, confidence)
+        result = _update(state, readings, viable, confidence, compare)
     if observation_id is not None and (not result.unresolved or result.published):
         state.observation_ids.add(observation_id)
     return result
@@ -141,6 +130,7 @@ def _query(
     all_readings: tuple[Interpretation, ...],
     readings: list[Interpretation],
     confidence: float,
+    compare,
 ) -> Execution:
     by_axis = defaultdict(list)
     multiple = False
@@ -153,22 +143,22 @@ def _query(
         multiple |= len(reads) > 1
         for read in reads:
             options = list(requests_for(state.heap, read, conditions))
-            by_axis[read.attribute].append((options, weight, read.target))
+            by_axis[read.attribute].append((options, weight, read.target, reading))
     if not by_axis:
         return Execution(all_readings, query=True)
     masses = {
-        axis: log_sum_exp(w for _, w, _ in rows) for axis, rows in by_axis.items()
+        axis: log_sum_exp(w for _, w, _, _ in rows) for axis, rows in by_axis.items()
     }
     scale = log_sum_exp(masses.values())
     candidates = []
     answer = None
     for axis, weighted in by_axis.items():
-        requests = [request for options, _, _ in weighted for request in options]
+        requests = [request for options, _, _, _ in weighted for request in options]
         keys = {key for key, _ in requests}
         # A reference can bind an existing subject whose requested value
         # is unknown. A witness for another subject cannot settle that read.
-        if any(variable(term) for _, _, term in weighted):
-            options = answer_candidates(state, weighted)
+        if any(variable(term) for _, _, term, _ in weighted):
+            options = answer_candidates(state, weighted, confidence, compare)
         else:
             agreed = (
                 state.resolve_filtered(requests)
@@ -178,7 +168,7 @@ def _query(
             options = (
                 (AnswerCandidate(agreed, 0.0),)
                 if agreed is not None
-                else answer_candidates(state, weighted)
+                else answer_candidates(state, weighted, confidence, compare)
             )
         if not multiple and len(by_axis) == 1 and len(options) == 1:
             answer = options[0].value
@@ -191,8 +181,8 @@ def _query(
     )
 
 
-def _update(state, readings, viable, confidence):
-    result = updates(state, viable, confidence)
+def _update(state, readings, viable, confidence, compare):
+    result = updates(state, viable, confidence, compare)
     if result is None:
         return Execution(readings, unresolved=True)
     branches, subjects = result

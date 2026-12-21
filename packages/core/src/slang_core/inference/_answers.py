@@ -10,14 +10,15 @@ from slang_core.memory import (
     Attribute,
     Expected,
     Memory,
-    Removals,
     Values,
     members,
 )
 from slang_core.possibility import paths as possibilities
+from slang_core.scoring import log_score
 
 from ._context import projected_context, reference_evidence
-from ._references import comparison, variable
+from ._operations import Interpretation
+from ._references import describe, variable
 
 _Request = tuple[Attribute, frozenset[tuple[Attribute, Expected]]]
 
@@ -34,20 +35,27 @@ class AnswerCandidate:
 
 
 def answer_candidates(
-    state: Memory, weighted_requests: list[tuple[list[_Request], float, object]]
+    state: Memory,
+    weighted_requests: list[tuple[list[_Request], float, object, Interpretation]],
+    confidence: float,
+    compare,
 ) -> tuple[AnswerCandidate, ...]:
     keys = set()
-    for requests, _, term in weighted_requests:
+    for requests, _, term, _ in weighted_requests:
         for key, filters in requests:
             keys.add(key)
-            if variable(term):
-                keys.update(
-                    (key[0], axis)
-                    for e in term.changes
-                    for axis in (e.attribute, Removals(e.attribute))
-                )
             keys.update(k for k, _ in filters)
     subjects = {k[0] for k in keys}
+    keys.update(
+        state.description_inputs(
+            {
+                key[0]
+                for requests, _, term, _ in weighted_requests
+                if variable(term)
+                for key, _ in requests
+            }
+        )
+    )
     observations = reference_evidence(state, subjects)
     paths = defaultdict(list)
     for branch in possibilities(state.snapshots(keys | state.inherited_inputs(keys))):
@@ -56,17 +64,19 @@ def answer_candidates(
         history = support.log_weight + adjustment
         local = dict(patch)
         matches = defaultdict(list)
-        for requests, log_prior, term in weighted_requests:
+        for requests, log_prior, term, reading in weighted_requests:
             values = []
             for key, filters in requests:
                 if state.heap.matches_all(filters, local):
                     value = state.heap.read(*key, local)
                     if variable(term) or value is not None:
-                        gain = (
-                            comparison(state.heap, term, key[0], local)
-                            if variable(term)
-                            else 0
-                        )
+                        gain = 0
+                        if variable(term):
+                            actual = describe(state.heap, key[0], local)
+                            bound, _ = compare(reading, ((term, actual),))
+                            gain = log_score(0, bound, confidence) - log_score(
+                                0, reading.comparisons, confidence
+                            )
                         values.append((value, context[key[0]] + gain))
             for value, gain in values:
                 matches[value].append(log_prior - log(len(values)) + gain)

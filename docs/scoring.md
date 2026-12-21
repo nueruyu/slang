@@ -12,7 +12,11 @@ link preserves its input. Fixed-depth projection retains terminal axes.
 Arithmetic addition and subtraction clamp each coordinate to [-1, 1].
 
 Within one role, match axes by identity across abstraction depths.
-Missing coordinates have zero strength. For specificity weights `w`,
+An explicitly named ancestor sets the comparison depth of that branch.
+A finer label below it adds no unmatched mass. Siblings retain their
+differences. Attribute values are compared on paths supplied by both
+operands. Missing coordinates on those paths have zero strength.
+For specificity weights `w`,
 affinity is `2 * sum(w * sign(x*y) * min(abs(x), abs(y))) / sum(w * (abs(x) + abs(y)))`, or zero
 for zero mass.
 
@@ -91,7 +95,11 @@ The low-level `Composition.vector` returns just the direct labels.
 The compiler retains each operation concept and nests arguments under operation roles.
 For example, reversing the operands of a location assignment exchanges
 their roles. The original formation retains the complete slot structure.
-A projection describes the operation before memory resolution.
+The initial projection describes the requested operation. For each
+binding, read the current attributes in its branch and substitute
+the operands into the operation. Recompute the affected subexpressions.
+Unsigned relatedness measures operand overlap. Signed agreement compares
+the requested and substituted operations before their effects run.
 
 A structure can combine required slots with nested formulas such as
 `["subtract", "a", ["and", "a", "b"]]`. Within each role path, AND
@@ -128,11 +136,17 @@ depth zero. No cup or container activation survives subtraction.
 
 ## Source confidence and memory
 
-Input confidence describes the source. It scales evidence for a binding
-without selecting the binding. Each branch applies the resulting operations
-to its own facts. Static facts start at 1. For a member edit, remember the
-strongest positive and negative evidence separately. Repetition does not
-sum their strengths. The initial transition width is zero. Stronger evidence
-wins and equal strength follows operation order. A replacement compares
-against the strength of the previous assignment. This does not accumulate
-a history of displaced values.
+Source confidence scales evidence without selecting a binding. The
+following initial choices are experimental. Within a branch, multiply
+the source confidence by the unsigned relatedness of a supplied
+description. If the operand has no description, use its marginal
+target weight across interpretations of the current branch. If
+multiple descriptions qualify one target, the weakest match bounds
+the strength of its edits. These weights are uncalibrated.
+
+Static facts start at 1. Member edits retain the strongest evidence
+per sign. Weaker assignments remain available for comparison with
+later expectations even when the active value stays unchanged. Repeated
+claims do not sum their strengths. The transition width is zero.
+Stronger evidence wins and equal strength follows operation order.
+An unopposed full-strength replacement requires no confidence record.
