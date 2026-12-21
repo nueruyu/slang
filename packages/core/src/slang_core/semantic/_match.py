@@ -1,12 +1,12 @@
 """Directional matching of concepts and explicitly selected semantic axes."""
 
+from graphlib import TopologicalSorter
 from itertools import zip_longest
 from math import fsum
 
 from ._composition import Composition
-from ._fit import SemanticFit, comparison_specificity
+from ._fit import SemanticFit
 from ._space import TurnProjections
-from ._specificity import vector_information
 from ._vector import SemanticVector
 
 
@@ -52,48 +52,82 @@ def _features(space, labels, axis=None, *, direct=False):
             seen.update(values)
 
 
-def _match(space, requested, candidate):
-    """Compare each requested level with the same axes at any candidate depth."""
+def _path_scores(space, expected, actual, direct):
+    """Keep the strongest weighted match on each path, keyed by winning axis."""
+    parents = {
+        k: set() if direct else space.concepts[k].labels.intersection(expected)
+        for k in expected
+    }
+    roots = expected.keys() - set().union(*parents.values())
+    scores = {}
+    capacities = {}
+    winners = {}
+    for key in TopologicalSorter(parents).static_order():
+        weight = space.weights[key]
+        scores[key] = weight * min(expected[key], actual.get(key, 0))
+        ancestors = parents[key]
+        capacities[key] = max(
+            [weight * expected[key], *(capacities[a] for a in ancestors)]
+        )
+        # Extend all distinct winning paths by one edge. Equal scores
+        # prefer the finer coordinate. No path enumeration is needed.
+        winners[key] = {
+            key if scores[key] >= scores[winner] else winner
+            for parent in ancestors
+            for winner in winners[parent]
+        } or {key}
+
+    return roots, capacities, scores, winners
+
+
+def _match(space, requested, candidate, *, direct=False):
     actual = {k: v for level in candidate for k, v in level.coordinates.items()}
-    if not actual:
-        return None
-    expected = {}
-    levels = []
-    weights = space.weights
-    for level in requested:
-        axes = level.coordinates
-        expected.update(axes)
-        mass = fsum(weights[k] * v for k, v in axes.items())
-        if mass:
-            overlap = fsum(
-                weights[k] * min(v, actual.get(k, 0)) for k, v in axes.items()
-            )
-            levels.append((overlap / mass, vector_information(level, weights)))
+    expected = {k: v for level in requested for k, v in level.coordinates.items()}
     if not expected:
         return None
-    total = fsum(weight for _, weight in levels)
-    if total:
-        agreement = fsum(score * weight for score, weight in levels) / total
-    else:
-        # Zero-specificity evidence has agreement but contributes no score.
-        total = fsum(expected.values())
-        agreement = fsum(min(v, actual.get(k, 0)) for k, v in expected.items()) / total
-    specificity = comparison_specificity(
-        SemanticVector(expected), SemanticVector(actual), weights
-    )
-    return SemanticFit(agreement, 1.0, specificity), total
+
+    roots, capacities, scores, winners = _path_scores(space, expected, actual, direct)
+    # Each requested feature supplies one horizontal vote. If several
+    # branches reach the same winner, keep just its largest share.
+    shares = {}
+    for root in roots:
+        for winner in winners[root]:
+            share = scores[winner] / len(winners[root])
+            shares[winner] = max(shares.get(winner, 0), share)
+    total = fsum(capacities[k] for k in roots)
+    strength = fsum(expected[k] for k in roots)
+    specificity = min(1.0, total / strength)
+    if not actual:
+        return SemanticFit(None, 0.0, specificity), strength
+    if not total:
+        overlap = fsum(min(expected[k], actual.get(k, 0)) for k in roots)
+        return SemanticFit(overlap / strength, 1.0, 0.0), strength
+    agreement = min(1.0, fsum(shares.values()) / total)
+    return SemanticFit(agreement, 1.0, specificity), strength
+
+
+def _value_features(space, labels, axis):
+    # The attribute itself describes the dimension, not a matching value.
+    for level in _features(space, labels):
+        yield SemanticVector(
+            {
+                k: v
+                for k, v in level.coordinates.items()
+                if k in labels or space.has_axis(k, axis)
+            }
+        )
 
 
 def _attribute_match(projections, left, right, axis):
     a = projections.attribute(left, axis).coordinates.keys()
     b = projections.attribute(right, axis).coordinates.keys()
-    if not a or not b:
+    if not a:
         return None
     space = projections.space
     return _match(
         space,
-        (SemanticVector(dict.fromkeys(sorted(_align(space, a, b)), 1.0)),),
-        (SemanticVector(dict.fromkeys(sorted(_align(space, b, a)), 1.0)),),
+        _value_features(space, _align(space, a, b), axis),
+        _value_features(space, _align(space, b, a), axis),
     )
 
 
@@ -114,10 +148,14 @@ def match_terms(
             return values[0]
         if not direct:
             a, b = _align(space, a, b), _align(space, b, a)
+        candidate = tuple(_features(space, b, axis, direct=direct))
+        if not candidate:
+            return None
         features = _match(
             space,
             _features(space, a, axis, direct=direct),
-            _features(space, b, axis, direct=direct),
+            candidate,
+            direct=direct,
         )
         return features[0] if features else None
 
@@ -134,4 +172,15 @@ def match_terms(
         values = _attribute_match(projections, left, right, key)
         if values:
             parts.append(values)
-    return SemanticFit.combine(parts) if parts else None
+    if not parts:
+        return None
+    # Weight horizontal agreement by requested specificity once. Keep
+    # missing values in the denominator and out of observed agreement.
+    capacity = fsum(fit.specificity * strength for fit, strength in parts)
+    if not capacity:
+        return SemanticFit.combine(parts)
+    pooled = SemanticFit.combine(
+        (fit, fit.specificity * strength) for fit, strength in parts if fit.specificity
+    )
+    strength = fsum(strength for _, strength in parts)
+    return SemanticFit(pooled.agreement, pooled.coverage, min(1.0, capacity / strength))

@@ -5,7 +5,14 @@ from slang_core.inference import interpret
 from slang_core.inference.slots import Formation, Occurrence
 from slang_core.relational import Shape, Slot
 from slang_core.scoring import Comparison, log_score
-from slang_core.semantic import Composition, Concept, SemanticSpace, TurnProjections
+from slang_core.semantic import (
+    Composition,
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+    TurnProjections,
+    match_terms,
+)
 
 
 @pytest.fixture
@@ -40,10 +47,9 @@ def test_compiler_keeps_matching_label_specificity_and_inherited_evidence(projec
     exact, sibling = compiled("cup"), compiled("coin")
     assert exact.affinity == 1
     assert log_score(0, (exact,), 1) == pytest.approx(0.8)
-    # Both paths to entity supply a single observation.
-    inherited = (0.3 + 0.5) / 2 + 0.1
-    assert sibling.affinity == pytest.approx(inherited / (0.8 + inherited))
-    assert sibling.specificity == pytest.approx((0.3 + 0.5) / 2)
+    # The two independent paths win at physical and mobile, not entity.
+    assert sibling.contribution == pytest.approx((0.3 + 0.5) / 2)
+    assert sibling.affinity == pytest.approx(0.4 / 0.8)
     assert 0 < sibling.contribution < exact.contribution
 
 
@@ -57,10 +63,18 @@ def test_resolution_matches_explicit_ancestor_in_both_orders(projections):
 def test_unspecified_color_and_different_color_are_distinct(projections):
     red = Composition({"cup"}).modified("color", "red")
     blue = Composition({"cup"}).modified("color", "blue")
-    for left, right in (("cup", red), (red, "cup")):
-        (match,) = Comparison.connection(projections, left, right)
-        assert match.affinity == 1
-        assert log_score(0, (match,), 1) == pytest.approx(0.8)
+    (plain,) = Comparison.connection(projections, "cup", red)
+    assert plain.affinity == 1
+    assert plain.contribution == pytest.approx(0.8)
+    (missing,) = Comparison.connection(projections, red, "cup")
+    assert missing.affinity == pytest.approx(0.8 / (0.8 + 0.7))
+    assert missing.contribution == pytest.approx(0.8 / 2)
+    unknown = match_terms(projections, red, "cup")
+    conflict = match_terms(projections, red, blue)
+    assert unknown.agreement == 1
+    assert unknown.coverage == pytest.approx(0.8 / (0.8 + 0.7))
+    assert conflict.coverage == 1
+    assert conflict.agreement == pytest.approx(unknown.score)
     (different,) = Comparison.connection(projections, red, blue)
     assert 0 < different.affinity < 1
     (color,) = Comparison.connection(projections, red, blue, (("color", 1),))
@@ -125,11 +139,63 @@ def test_only_request_levels_and_axes_set_the_denominator(projections):
     (forward,) = Comparison.connection(terms, "cup", "room")
     (reverse,) = Comparison.connection(terms, "room", "cup")
 
-    # Label agreement is zero, entity agreement is complete. At the
-    # intermediate level only the cup request also asks for mobility.
-    middle = (0.3 + 0.5) / 2
-    fraction = 0.3 / (0.3 + 0.5)
-    assert forward.affinity == pytest.approx(
-        (middle * fraction + 0.1) / (0.8 + middle + 0.1)
+    # The mobile path still matches at entity. Room asks only for physical.
+    assert forward.affinity == pytest.approx((0.3 + 0.1) / 2 / 0.8)
+    assert reverse.affinity == pytest.approx(0.3 / 0.8)
+
+
+def test_converging_paths_share_one_winner(projections):
+    space = SemanticSpace(
+        [
+            *projections.space.concepts.values(),
+            Concept("other", {"entity"}, specificity=0.4),
+            Concept("item", {"physical", "mobile", "color"}, specificity=0.9),
+            Concept("peer", {"other", "color"}, specificity=0.9),
+        ]
     )
-    assert reverse.affinity == pytest.approx((0.3 + 0.1) / (0.8 + 0.3 + 0.1))
+    (match,) = Comparison.connection(TurnProjections(space), "item", "peer")
+    # physical and mobile converge at entity. Color remains independent.
+    assert match.contribution == pytest.approx((0.1 + space.weights["color"]) / 2)
+
+
+def test_stronger_ancestor_beats_a_weak_fine_match():
+    space = SemanticSpace(
+        [
+            Concept("root", specificity=0.3),
+            Concept("fine", {"root"}, specificity=0.6),
+            Concept("left", {"fine"}, specificity=0.9),
+            Concept("right", SemanticVector({"fine": 0.1, "root": 1}), specificity=0.9),
+        ]
+    )
+    (match,) = Comparison.connection(TurnProjections(space), "left", "right")
+    assert match.contribution == pytest.approx(max(0.6 * 0.1, 0.3))
+
+
+def test_requested_attribute_can_match_at_an_intermediate_value(projections):
+    space = SemanticSpace(
+        [
+            *projections.space.concepts.values(),
+            Concept("scarlet", {"red"}, specificity=0.9),
+            Concept("crimson", {"red"}, specificity=0.9),
+        ]
+    )
+    a, b = (Composition({"cup"}).modified("color", v) for v in ("scarlet", "crimson"))
+    (match,) = Comparison.connection(TurnProjections(space), a, b, (("color", 1),))
+    assert match.contribution == pytest.approx(0.7)
+
+
+def test_adding_intermediate_ancestors_cannot_repeat_shared_evidence():
+    def score(extra):
+        space = SemanticSpace(
+            [
+                Concept("root", specificity=0.1),
+                Concept("middle", {"root"}, specificity=0.2),
+                Concept("shared", {"middle" if extra else "root"}, specificity=0.4),
+                Concept("left", {"shared"}, specificity=0.8),
+                Concept("right", {"shared"}, specificity=0.8),
+            ]
+        )
+        (match,) = Comparison.connection(TurnProjections(space), "left", "right")
+        return match.contribution
+
+    assert score(False) == score(True) == pytest.approx(0.4)

@@ -17,19 +17,24 @@ A whole concept contributes its own labels and inherited coordinates.
 Count each coordinate at its first resolution, even when multiple paths
 reach it. The same coordinate may occur at different depths on each side.
 
-At each requested level, compute `sum(w * min(x, y)) / sum(w * x)`
-over the request's axes. Extra candidate axes carry no penalty.
-Average these level scores using each requested level's specificity
-as its weight. This is the activation-weighted mean specificity of its
-nonredundant axes. A wider level does not get a larger vote merely by
-having more axes. If all requested weights
-are zero, use unweighted agreement with zero specificity. Shared
-specificity averages the weights of shared axes by combined activation,
-excluding ancestors already represented by shared descendants.
+For each inheritance path of a requested feature, take the maximum
+of `specificity * min(requested, supplied)` along that path. A tie
+selects the finer axis. Paths that converge on the same winning axis
+count it once. Average the distinct winners for each requested feature.
+If multiple requested features select the same axis, count its largest
+share once. Candidate-only features cannot add weight to the denominator.
 
-- Whole concepts also compare attribute values when both specify them.
-  Pool labels and comparable attributes by summed level specificity. An unspecified
-  color provides no evidence. Different known colors disagree on color.
+Normalize the resulting overlap by the same request's maximum available
+weight per feature, summed across features. The specificity reported for
+scoring is that available weight divided by total requested activation.
+Multiplying agreement by specificity thus applies the winning weights
+once. An all-zero specificity request has zero contribution.
+
+- Whole concepts include requested attributes in the denominator. A
+  missing value reduces coverage. A conflicting value reduces observed
+  agreement. Both give zero overlap on that attribute. A more general
+  value can match within the branch, but membership in the attribute
+  dimension alone gives no agreement between different values.
 - Explicit slot weights select attribute values or the corresponding
   branch of inherited features. A forwarding slot without operations or
   weights supplies no additional evidence.
