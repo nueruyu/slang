@@ -52,32 +52,33 @@ def _features(space, labels, axis=None, *, direct=False):
             seen.update(values)
 
 
-def _path_scores(space, expected, actual, direct):
-    """Keep the strongest weighted match on each path, keyed by winning axis."""
-    parents = {
-        k: set() if direct else space.concepts[k].labels.intersection(expected)
-        for k in expected
-    }
-    roots = expected.keys() - set().union(*parents.values())
+def _path_scores(space, expected, actual, parents, root):
+    """Select path winners relative to one requested feature."""
+    reference = space.weights[root]
+    if not reference:
+        return {}
+    # An ancestor can belong to requests with different reference weights.
+    branch = {}
+    pending = [root]
+    while pending:
+        key = pending.pop()
+        if key not in branch:
+            branch[key] = parents[key]
+            pending.extend(parents[key])
+
     scores = {}
-    capacities = {}
     winners = {}
-    for key in TopologicalSorter(parents).static_order():
-        weight = space.weights[key]
-        scores[key] = weight * min(expected[key], actual.get(key, 0))
-        ancestors = parents[key]
-        capacities[key] = max(
-            [weight * expected[key], *(capacities[a] for a in ancestors)]
-        )
-        # Extend all distinct winning paths by one edge. Equal scores
-        # prefer the finer coordinate. No path enumeration is needed.
+    for key in TopologicalSorter(branch).static_order():
+        relative = min(1.0, space.weights[key] / reference)
+        overlap = min(expected[root], expected[key], actual.get(key, 0))
+        scores[key] = reference * relative**2 * overlap
+        # Extend distinct winners without enumerating every inheritance path.
         winners[key] = {
             key if scores[key] >= scores[winner] else winner
-            for parent in ancestors
+            for parent in branch[key]
             for winner in winners[parent]
         } or {key}
-
-    return roots, capacities, scores, winners
+    return {key: scores[key] / len(winners[root]) for key in winners[root]}
 
 
 def _match(space, requested, candidate, *, direct=False):
@@ -86,15 +87,20 @@ def _match(space, requested, candidate, *, direct=False):
     if not expected:
         return None
 
-    roots, capacities, scores, winners = _path_scores(space, expected, actual, direct)
+    parents = {
+        k: set() if direct else space.concepts[k].labels.intersection(expected)
+        for k in expected
+    }
+    roots = expected.keys() - set().union(*parents.values())
     # Each requested feature supplies one horizontal vote. If several
     # branches reach the same winner, keep just its largest share.
     shares = {}
     for root in roots:
-        for winner in winners[root]:
-            share = scores[winner] / len(winners[root])
+        for winner, share in _path_scores(
+            space, expected, actual, parents, root
+        ).items():
             shares[winner] = max(shares.get(winner, 0), share)
-    total = fsum(capacities[k] for k in roots)
+    total = fsum(space.weights[k] * expected[k] for k in roots)
     strength = fsum(expected[k] for k in roots)
     specificity = min(1.0, total / strength)
     if not actual:

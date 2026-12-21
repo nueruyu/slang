@@ -17,15 +17,26 @@ A whole concept contributes its own labels and inherited coordinates.
 Count each coordinate at its first resolution, even when multiple paths
 reach it. The same coordinate may occur at different depths on each side.
 
-For each inheritance path of a requested feature, take the maximum
-of `specificity * min(requested, supplied)` along that path. A tie
+Each requested feature sets its own reference specificity `r` after
+axis selection and ancestor alignment. For a coordinate of specificity
+`s`, use `r * min(1, s / r)^2 * overlap`. Overlap is the smaller
+of the two activations, capped at the requested feature's activation.
+A zero reference contributes zero. The cap keeps manually assigned
+ancestor weights from exceeding the request. Only the relative
+specificity is squared. A full match retains its original weight.
+
+For example, matching an axis of specificity 0.3 directly contributes
+0.3 at full activation. Reaching that same axis through a request of
+specificity 0.6 contributes 0.15.
+
+Select the maximum weighted overlap on each inheritance path. A tie
 selects the finer axis. Paths that converge on the same winning axis
 count it once. Average the distinct winners for each requested feature.
 If multiple requested features select the same axis, count its largest
 share once. Candidate-only features cannot add weight to the denominator.
 
-Normalize the resulting overlap by the same request's maximum available
-weight per feature, summed across features. The specificity reported for
+Normalize the resulting overlap by the sum of requested feature
+weights times their activations. The specificity reported for
 scoring is that available weight divided by total requested activation.
 Multiplying agreement by specificity thus applies the winning weights
 once. An all-zero specificity request has zero contribution.
