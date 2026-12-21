@@ -15,9 +15,9 @@ Within one role, match axes by identity across abstraction depths.
 An explicitly named ancestor sets the comparison depth of that branch.
 A finer label below it adds no unmatched mass. Siblings retain their
 differences. The left operand is the request and the right operand is
-the candidate. Only the request contributes to the denominator. Missing
-requested attributes contribute no overlap. Extra candidate attributes
-carry no penalty. A slot uses its source as the request, a lookup uses
+the candidate. Only the request contributes to the denominator. An attribute
+specified on only one side is omitted at the coarser resolution.
+When both sides supply a value, compare their signed coordinates. A slot uses its source as the request, a lookup uses
 the supplied description, and substitution uses the original operation.
 
 For specificity weights `w`, signed affinity is
@@ -119,8 +119,10 @@ The same inherited axis can occur at unequal depths in the operands.
 Specificity only enters scoring. Signed agreement uses the overlap of
 magnitudes with the sign of their product. Relatedness uses unsigned
 overlap. Each distinct strength of a coordinate contributes once, even when
-several paths reach it. Equal inherited coordinates already represented
-by a shared descendant do not add evidence. An explicitly named ancestor
+several paths reach it. A matching label and its inherited axes all contribute.
+Only explicit opposition suppresses equal ancestors of the opposing value.
+Scoring pools coordinates across depths after alignment. There is no
+separate score per depth. An explicitly named ancestor
 sets the resolution for the matching label, leaving independent labels
 and roles intact.
 

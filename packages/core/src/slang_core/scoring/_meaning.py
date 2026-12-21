@@ -10,10 +10,16 @@ def _aligned(space, meaning, other):
     retained = {}
     for path, vector in meaning.levels[0].items() if meaning.levels else ():
         roots = other.at(0, *path).coordinates
+        attribute = path[-2:-1] == ("attribute",)
+        if attribute and not roots:
+            # An unspecified attribute sets the coarser resolution.
+            retained[path] = set()
+            continue
         resolved = set()
         for axis in vector.coordinates:
             matches = {r for r in roots if space.has_axis(axis, r)}
             resolved.update(matches if axis not in roots and matches else {axis})
+
         if resolved != vector.coordinates.keys():
             retained[path] = resolved | space.weights.ancestors(resolved)
     return {
@@ -23,16 +29,14 @@ def _aligned(space, meaning, other):
     }
 
 
-def _redundant(space, a, b):
-    """A shared descendant already accounts for equal inherited evidence."""
-    shared = {}
-    for path, axis in a.keys() & b.keys():
-        shared.setdefault(path, set()).add(axis)
+def _opposed_ancestors(space, a, b):
+    """A positive category must not cancel explicit opposition on its value."""
     return {
-        (path, axis)
-        for path, axes in shared.items()
-        for axis in axes & space.weights.ancestors(axes)
-        if a[path, axis] == b[path, axis]
+        (path, parent)
+        for path, axis in a.keys() & b.keys()
+        if a[path, axis][0] * b[path, axis][0] < 0
+        for parent in space.weights.ancestors({axis})
+        if a.get((path, parent)) == b.get((path, parent))
     }
 
 
@@ -40,8 +44,8 @@ def meaning_scores(space, left, right):
     """Measure how much of the left operand the right operand covers."""
     a, b = _aligned(space, left, right), _aligned(space, right, left)
     contributions, masses = [], []
-    redundant = _redundant(space, a, b)
-    for key in sorted(a.keys() - redundant):
+    opposed = _opposed_ancestors(space, a, b)
+    for key in sorted(a.keys() - opposed):
         _, axis = key
         x, y = a[key], b.get(key, ())
         weight = space.weights[axis] / len(x)
