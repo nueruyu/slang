@@ -91,7 +91,13 @@ def observe(state: Memory, observation: Observation) -> Execution:
             )
         return result
     if not statements:
-        return Execution(readings, unresolved=len({r.expression for r in viable}) > 1)
+        return Execution(
+            readings,
+            unresolved=len(
+                {r.meaning if r.meaning is not None else r.expression for r in viable}
+            )
+            > 1,
+        )
     if observation_id is not None and observation_id in state.observation_ids:
         return Execution(readings, duplicate=True)
     with state.heap.temporary():

@@ -127,7 +127,10 @@ class SemanticSpace:
                 links = {axis: 1.0}
             for parent, weight in links.items():
                 if weight > 0:
-                    totals[parent] = totals.get(parent, 0.0) + value * weight
+                    totals[parent] = (
+                        totals.get(parent, 0.0)
+                        + (value if parent == axis else abs(value)) * weight
+                    )
                     masses[parent] = masses.get(parent, 0.0) + weight
         return SemanticVector({k: total / masses[k] for k, total in totals.items()})
 
@@ -205,14 +208,15 @@ class TurnProjections:
         values = {
             v for key in names for a, v in self.space.properties(key) if a == axis
         }
+        signed = dict.fromkeys(sorted(values), 1.0)
         if isinstance(term, Composition):
             for edit in term.changes:
                 if edit.attribute == axis:
                     if edit.kind == "include":
-                        values.add(edit.value)
+                        signed[edit.value] = 1.0
                     elif edit.kind == "remove":
-                        values.discard(edit.value)
-        return SemanticVector(dict.fromkeys(sorted(values), 1.0))
+                        signed[edit.value] = -1.0
+        return SemanticVector(signed)
 
     def vector(self, term: str | Composition) -> SemanticVector:
         if isinstance(term, str):

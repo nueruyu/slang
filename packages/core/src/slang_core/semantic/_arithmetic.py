@@ -16,9 +16,13 @@ def combine_values(
 
 def combine_strength(left: float, right: float, kind: str) -> float:
     if kind == "and":
-        return min(left, right)
+        return (
+            (min(left, right) if left > 0 else max(left, right))
+            if left * right > 0
+            else 0.0
+        )
     if kind == "add":
-        return min(1.0, left + right)
+        return max(-1.0, min(1.0, left + right))
     if kind == "subtract":
-        return max(0.0, left - right)
+        return combine_strength(left, -right, "add")
     raise ValueError("Unknown semantic operation")

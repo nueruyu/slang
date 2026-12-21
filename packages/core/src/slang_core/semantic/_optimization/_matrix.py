@@ -166,7 +166,7 @@ def _redundant_mask(
 ) -> NDArray[np.bool_]:
     # Vectorized equivalent of redundant_axes. Preserve explicit conflicts.
     child, parent = np.asarray(ancestors).T
-    matched = (a[..., child] > 0) & (b[..., child] > 0)
+    matched = (abs(a[..., child]) > 0) & (abs(b[..., child]) > 0)
     redundant = np.zeros(np.broadcast_shapes(a.shape, b.shape), dtype=bool)
     np.logical_or.at(redundant, (..., parent), matched)
     redundant &= (a == b) & (a > 0)
@@ -186,8 +186,8 @@ def semantic_affinities(
         redundant = _redundant_mask(a, b, ancestors)
         a, b = np.where(redundant, 0.0, a), np.where(redundant, 0.0, b)
     weights = 1.0 if relevance is None else relevance
-    shared = (np.minimum(a, b) * weights).sum(axis=-1)
-    mass = ((a + b) * weights).sum(axis=-1)
+    shared = (np.sign(a * b) * np.minimum(abs(a), abs(b)) * weights).sum(axis=-1)
+    mass = ((abs(a) + abs(b)) * weights).sum(axis=-1)
     return np.divide(2 * shared, mass, out=np.zeros_like(shared), where=mass > 0)
 
 
@@ -216,7 +216,7 @@ def match_rows(
     if len(axes) == 1:
         axis = axes[0]
         actual = rows[:, columns[0]]
-        agreement = 1 - np.square(actual - endpoint.coordinates[axis])
+        agreement = np.clip(1 - np.square(actual - endpoint.coordinates[axis]), 0, 1)
         return np.where(np.isnan(actual), 0.0, agreement)
     actual = rows[:, columns]
     known = ~np.isnan(actual)

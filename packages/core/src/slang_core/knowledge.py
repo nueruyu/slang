@@ -48,8 +48,10 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
 
 def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
     """Resolve local slot names once, before any candidates are generated."""
-    if "slots" not in structure or set(structure) - {"slots", "formula"} or any(
-        set(s) - {"effect", "weights"} for s in structure["slots"].values()
+    if (
+        "slots" not in structure
+        or set(structure) - {"slots", "formula"}
+        or any(set(s) - {"effect", "weights"} for s in structure["slots"].values())
     ):
         raise ValueError("Unexpected structure or slot fields")
     slots = structure["slots"]
@@ -69,7 +71,7 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
         return replace(slot, effect=op, weights=tuple(weights.items()))
 
     def formula(raw):
-        if not isinstance(raw, list) or len(raw) != 3:
+        if not isinstance(raw, list) or len(raw) not in (2, 3):
             raise ValueError("Expected [operation, left, right]")
 
         def operand(value):
@@ -77,11 +79,13 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
                 return indexes[value]
             return formula(value)
 
-        return Formula(raw[0], operand(raw[1]), operand(raw[2]))
+        return Formula(raw[0], *(operand(part) for part in raw[1:]))
 
     return replace(
         shape,
-        formula=formula(structure["formula"]) if "formula" in structure else shape.formula,
+        formula=formula(structure["formula"])
+        if "formula" in structure
+        else shape.formula,
         declared_slots=tuple(
             compile_slot(i, slot) for i, slot in enumerate(shape.slots)
         ),

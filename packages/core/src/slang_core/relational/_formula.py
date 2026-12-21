@@ -7,17 +7,23 @@ from dataclasses import dataclass
 class Formula:
     operation: str
     left: int | Formula
-    right: int | Formula
+    right: int | Formula | None = None
 
     def __post_init__(self):
-        if self.operation not in ("and", "add", "subtract"):
+        if (self.operation == "not") != (self.right is None):
+            raise ValueError("Invalid operator arity")
+        if self.operation not in ("and", "add", "subtract", "not"):
             raise ValueError("Unknown semantic operation")
-        for term in (self.left, self.right):
+        for term in self.operands:
             if not isinstance(term, Formula) and (type(term) is not int or term < 0):
                 raise ValueError("Expected a slot index or formula")
 
+    @property
+    def operands(self):
+        return (self.left,) if self.right is None else (self.left, self.right)
+
     def inputs(self):
-        for term in (self.left, self.right):
+        for term in self.operands:
             if isinstance(term, Formula):
                 yield from term.inputs()
             else:

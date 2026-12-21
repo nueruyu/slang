@@ -31,12 +31,14 @@ class _HierarchyWeights(Mapping[str, float]):
 
 
 def redundant_axes(
-    a: Mapping[str, float], b: Mapping[str, float], weights: Mapping[str, float] | None,
+    a: Mapping[str, float],
+    b: Mapping[str, float],
+    weights: Mapping[str, float] | None,
 ) -> set[str]:
     """Only a shared active descendant can subsume a matching positive ancestor."""
     if not isinstance(weights, _HierarchyWeights):
         return set()
-    shared = {k for k in a.keys() & b.keys() if a[k] > 0 and b[k] > 0}
+    shared = {k for k in a.keys() & b.keys() if a[k] != 0 and b[k] != 0}
     if len(shared) < 2:
         return set()
     return {k for k in shared & weights.ancestors(shared) if a[k] == b[k]}
