@@ -60,18 +60,18 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     result = execute(state, readings)
     assert result.unresolved
     (group,) = state.branches
-    water = space.weights["context_aquatic"]
-    industrial = space.weights["context_industrial"]
-    harbor_mass = 0.01 * water + industrial
+    # The candidate supplies 1% of the requested aquatic feature and
+    # all of the industrial one. Its additional features carry no penalty.
     expected = {
-        "crane_bird": 0.02 * water / (water + harbor_mass),
-        "crane_machine": 2 * industrial / (industrial + harbor_mass),
+        "crane_bird": (0.01, space.weights["context_aquatic"]),
+        "crane_machine": (1, space.weights["context_industrial"]),
     }
     assert len(group) == len(expected)
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")
         assert (comparison.right, comparison.axis) == ("harbor", "typical_context")
-        affinity = expected[comparison.left]
+        affinity, specificity = expected[comparison.left]
+        assert comparison.specificity == pytest.approx(specificity)
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})
         (support,) = group[patch].evidence

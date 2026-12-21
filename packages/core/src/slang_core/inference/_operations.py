@@ -201,8 +201,10 @@ class _Compiler:
             else {}
             for index, child in enumerate(children)
         ]
-        for slot, child in zip(node.shape.slots, children, strict=True):
-            if child is not None:
+        result = node.shape.result
+        for index, (slot, child) in enumerate(zip(node.shape.slots, children, strict=True)):
+            # Forwarding an operand unchanged supplies no additional evidence.
+            if child is not None and (operations or slot.weights or index != result):
                 self.comparisons.extend(
                     self.connection(
                         self.projections,
@@ -211,7 +213,6 @@ class _Compiler:
                         slot.weights,
                     )
                 )
-        result = node.shape.result
         forwarded = children[result] if isinstance(result, int) else None
         self.terms[node] = (
             self.terms[forwarded]

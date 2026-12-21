@@ -193,12 +193,6 @@ class TurnProjections:
             self._terms[term] = self._vectors[signature]
         return self._terms[term]
 
-    def comparison_vector(self, term: str | Composition) -> SemanticVector:
-        """Align a modified concept with its base at the same resolution."""
-        if isinstance(term, Composition) and len(term.labels) == 1:
-            term = next(iter(term.labels))
-        return self.vector(term)
-
     def attribute(self, term: str | Composition, axis: str) -> SemanticVector:
         """Project value identities separately from the subject's labels."""
         names = (term,) if isinstance(term, str) else term.labels

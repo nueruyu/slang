@@ -11,21 +11,33 @@ positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
 Arithmetic addition and subtraction clamp each coordinate to [0, 1].
 
-For two projections, omit redundant ancestors and treat missing
-coordinates as zero. With specificity weights `w`, affinity is
-`2 * sum(w * min(x, y)) / sum(w * (x + y))`, or zero for zero mass.
-Shared specificity averages the weights of shared axes using their
-combined activation. This discounts agreement on broad categories.
+Inference compares a request (left) to a candidate (right). When one
+label explicitly names an ancestor of the other, compare at that ancestor.
+A whole concept contributes its own labels and inherited coordinates.
+Count each coordinate at its first resolution, even when multiple paths
+reach it. The same coordinate may occur at different depths on each side.
 
-- For explicit slot weights, compare attribute values on each requested
-  axis when both are available. Otherwise pool the corresponding branch
-  levels by shared specificity. The slot weight sets importance.
-- Without explicit weights, a source with properties selects its own axes.
-  Otherwise average affinity times shared specificity across corresponding
-  nonempty levels.
-- A missing comparison supplies no evidence. An explicit origin comparison
-  adds one log unit for agreement or subtracts one for disagreement,
-  scaled by confidence. Unknown origins contribute zero.
+For each level of the request, accumulate overlap `sum(w * min(x, y))`
+and requested mass `sum(w * x)`. Divide total overlap by total requested
+mass. Extra candidate axes carry no penalty. If all requested weights
+are zero, use unweighted agreement with zero specificity. Shared
+specificity averages the weights of shared axes by combined activation,
+excluding ancestors already represented by shared descendants.
+
+- Whole concepts also compare attribute values when both specify them.
+  Pool labels and comparable attributes by requested mass. An unspecified
+  color provides no evidence. Different known colors disagree on color.
+- Explicit slot weights select attribute values or the corresponding
+  branch of inherited features. A forwarding slot without operations or
+  weights supplies no additional evidence.
+- An unweighted source with vocabulary properties selects those axes.
+  Operation context compares attribute values or direct branch features.
+- An explicit origin comparison adds one log unit for agreement or
+  subtracts one for disagreement, scaled by confidence. Unknown origins
+  contribute zero.
+
+The standalone symmetric vector affinity remains available for numerical
+experiments. It does not calculate directional connection scores.
 
 ## Relative weights
 
@@ -34,7 +46,7 @@ of each meaning. Imported entries can supply explicit priors.
 
 A reading starts with the sum of the log priors of its lexical senses.
 A shared token contributes once. Implicit nodes have no lexical prior.
-An observation contributes `confidence * affinity * importance` for each distinct
+An observation contributes `confidence * affinity * specificity * importance` for each distinct
 comparison in the reading. The default confidence is 1. Values in [0, 1]
 scale the observation separately from the specificity already used by
 the semantic comparison. Zero affinity adds zero to the log weight.

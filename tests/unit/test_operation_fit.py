@@ -130,5 +130,5 @@ def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance
         return log_score(0, reading.comparisons, 1)
 
     assert score(()) > 0
-    assert score((("feature", 0.25),)) == 0.25
-    assert score((("feature", 0.75),)) == 0.75
+    assert score((("feature", 0.25),)) == 0.25 * space.weights["feature"]
+    assert score((("feature", 0.75),)) == 0.75 * space.weights["feature"]
