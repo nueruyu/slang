@@ -22,9 +22,10 @@ for sense in lexicon.lookup("cat"):
 - Each synset becomes a concept. At depth zero, `project_concept` uses its own
   ID with strength 1. Each hop follows hypernyms and instance hypernyms with
   strength 1. Identity requires no stored self-edge.
-- Specificity is `1 - log(covered) / log(max(2, concept_count))`. Coverage
-  includes the concept and each distinct descendant once. Leaves and isolated
-  concepts both score 1. This estimates hierarchy coverage only.
+- The importer writes parent IDs in `labels`. It leaves relative scales
+  unspecified. Concept and descendant counts describe the vocabulary only.
+  Rebuild older fragments containing `vector` or `specificity` before loading
+  them. See [comparison without calibration](scoring.md#information-weighted-overlap).
 - Lemmas and listed forms preserve spelling and case. Each distinct sense of
   a form gets equal prior weight. Multiword forms are stored in `phrases.json`
   separately from the single-token lexicon.

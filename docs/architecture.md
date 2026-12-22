@@ -88,58 +88,22 @@ references from static roots, published compound subjects and pending
 branches, including cycles. Vocabulary indexes and abstraction caches
 belong to the vocabulary and can outlive a session.
 
-### Inheritance and meaning
+## Computing meaning
 
-Parent links describe one step of traversal. Each concept contributes its own
-ID at unit strength, including concepts materialized from a composition.
-Inheritance brings in those ID attributes and scoped values. A value's identity
-stays under its axis, so a subject carrying a color does not become a color.
-Arithmetic uses the resulting sparse coordinates. Matching selects the requested
-scopes from the same identity traversal. Turn projections materialize each pending
-composition as a concept with a turn-local ID. These IDs are private to the
-projection and never allocate memory addresses or publish branch facts.
+`Concept` resolves inherited attributes. `TurnProjections` materializes a
+pending composition with a private turn-local ID. Comparing it allocates no
+memory address and publishes no facts. See [named and formed concepts](conceptual-model.md#named-and-formed-concepts).
 
-Use `match_terms` for semantic comparisons. The former scalar and batch
-error APIs (`SemanticFit.compare`, `match_rows`, `matching_errors` and
-`SemanticVector.squared_errors`) and hierarchy weights have been removed.
-Matrix projection and sparse arithmetic remain available independently.
+| Task | Entry point | Behavior |
+| --- | --- | --- |
+| Project to a chosen depth | `space.project_concept` | Average incoming contributions by link weight at each step. Retain terminal axes. |
+| Resolve inherited IDs | `concept.identities` | Multiply activation along a path and retain the strongest occurrence of each ID. |
+| Combine values | `combine_values` | Add or subtract sparse coordinates and clamp each result to [0, 1]. |
+| Compare meanings | `match_terms` | Compare requested attributes and separate affinity from specificity. |
 
 ### Relative resolution along a path
 
-`space.relative_scale(child, parent, ancestor)` multiplies the fractions
-on the specified direct links. The same child can have different resolutions
-through different parents. A scale belongs to an edge, independently of the
-activation carried by that edge.
-
-```json
-{
-  "color": {"labels": []},
-  "red": {"labels": {"color": {"scale": 0.2}}},
-  "size": {"labels": [], "partition": ["small", "large"]},
-  "small": {"labels": ["size"]},
-  "large": {"labels": ["size"]},
-  "cup": {"labels": []},
-  "red_cup": {"labels": {"cup": {}}, "attributes": {"color": ["red"]}}
-}
-```
-
-An explicit scale is in (0, 1]. A partition declares equally sized exclusive
-alternatives. Each listed member needs a direct link without its own scale.
-Numeric label entries remain activations. Vocabulary size supplies no prior.
-
-For a named or materialized child, derive the fraction from additional
-constraints relative to the parent. Inherited facts and the new ID add no
-factor. This first approximation assumes independence across distinct axes.
-Here red contributes 0.2 and adding large gives 0.1. A missing calibration,
-ambiguous value path, removal or unresolved joint range returns `None`.
-The [semantic comparison](scoring.md) converts calibrated ranges to
-information and counts the underlying constraints once per scope.
-
-The two bundled worlds use provisional ranges. A link of 1 denotes the
-same modeled extent, 0.5 a broad subdivision, 0.2 a narrower category,
-0.1 a family of values, 0.05 a specialized kind and 0.01 a very small
-part of a broad domain. These are modeling assumptions, independent of
-the frequency of words, vocabulary size and evaluation results. For
-example, cup covers 0.05 of artifact and 0.01 of movable. Its redundant
-link to physical_object records the product 0.05 × 0.2 along artifact.
-Overlapping domains need not sum to one.
+`space.relative_scale(child, parent, ancestor)` multiplies fractions along
+the specified links. A concept can have different resolutions through
+different parents. See [scale declarations](dataset.md#relative-scales)
+and [how scales affect comparison](scoring.md#information-weighted-overlap).

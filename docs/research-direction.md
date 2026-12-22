@@ -20,41 +20,47 @@ chronological reasoning remain untested.
 
 ## Research hypotheses
 
-These hypotheses must be tested independently.
+Test each claim independently using the [research method](research-method.md).
+The current experiments cover small artificial worlds. A result on one
+task cannot establish the other claims.
 
 | ID | Hypothesis |
 | --- | --- |
 | H1 | Named semantic axes can represent enough meaning for a small language to support context-dependent output prediction. |
 | H2 | Abstract semantic and relational representations can support unseen combinations of known concepts without enumerating every combination in memory. |
 | H3 | Multiscale search can reduce candidate evaluations and CPU time at sufficient scale while preserving useful output prediction quality. |
-| H4 | Explicit temporal associations and observed context can improve predictions from ambiguous or incomplete inputs. |
+| H4 | Explicit relations and observed context can improve predictions from ambiguous or incomplete inputs. |
 | H5 | Editing the semantic model, relations, or memory can produce intended changes in behavior without changing the inference engine or retraining a dense model. |
 | H6 | A common context scoring and search mechanism can produce successive output concepts without specialized parsing or world-update rules. |
 
-Longer-term hypotheses concern learning new concepts, associations, axes and search structures from experience, and maintaining efficiency as the domain expands. The initial experiment does not attempt to validate these.
+## Current evidence and next experiments
 
-## Experiments and open questions
+| Hypothesis | What can be measured now | What remains to test |
+| --- | --- | --- |
+| H1 | Direct semantic comparisons and answers on explicit facts | Vary one property at a time and trace its contribution across contexts. |
+| H2 | Held-out combinations in the minimal world | Test deeper compositions and equivalent named forms beyond the generator. |
+| H3 | Exact search, indexed execution and vocabulary growth probes | Measure candidate survival, CPU time and memory under coarse selection against exact search. |
+| H4 | Alternative readings, context probes and branch-local updates | Compare identical questions with different evidence. Test ordering and elapsed time separately. |
+| H5 | Editable definitions and dialogue updates | Measure intended and unrelated effects of a single data edit with the engine fixed. |
+| H6 | Answer selection and lexical rendering | Evaluate successive output choices independently of reference wording. |
 
-- **Meaning (H1, H2).** Measure agreement, coverage and relative resolution
-  separately, including missing evidence and unequal hierarchy depths in
-  both directions. Test overlapping paths against an equivalent longer
-  path. A shared observation must count once and incompatible senses
-  must stay separate. Path normalization and search budgets remain open.
-- **Search (H3).** Increase vocabulary, ambiguity and memory size
-  independently. Track candidate survival from retrieval to ranking,
-  including the cost of finding relevant observations. Compare exact
-  retrieval with coarse selection on the same inputs.
-- **Context (H4).** Compare ambiguous inputs with and without explicit
-  context. Test distant and nonadjacent observations. Measure the effect
-  of ordering separately. For each axis and level, report mean and
-  variance over defined values alongside their share of candidate mass.
-  Low variance with little coverage provides weak evidence.
-- **Editability (H5).** Change one property or relation at a time. Compare
-  fixed targets before tuning weights. Keep example dialogues out of
-  knowledge and preserve failures in the [evaluation](evaluation.md).
-- **Generation (H6).** Test prediction at missing positions and successive
-  output selection without hand-written answer rules. Measure meaning
-  and wording separately.
+The [evaluation guide](evaluation.md) explains how to reproduce these
+measurements. In particular, successful lexical rendering gives no evidence
+of general sentence generation.
+
+## Open design questions
+
+- **Meaning.** How well do provisional relative scales and the assumption
+  of independent refinements predict useful rankings? Compare overlapping
+  paths, missing values and unequal resolution in both directions.
+- **Reference.** Can the same semantic rules retrieve possible referents
+  without losing compatible alternatives? Direct label lookup and exact
+  memory checks still constrain the current implementation.
+- **Relations.** Which observed links explain changes in ranking? A dialogue
+  has an input order. General reasoning over time and non-text relations
+  needs separate experiments. For context probes, compare nearby and
+  distant evidence. Report mean and variance by axis and level alongside
+  coverage, since low variance can reflect sparse observations.
 
 Longer-term work includes learning lexical meanings and reusable relations
 from observations and comparing statistical and neural baselines under

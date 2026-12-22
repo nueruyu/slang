@@ -32,7 +32,8 @@ uv run python -m evals.measure --split challenge --reports reports/challenge
 ```
 
 The default run combines both splits. Use the separate report directories
-above to inspect each split independently. Each case starts with fresh memory. The engine receives only the input text.
+above to inspect each split independently. Each case starts with fresh
+memory. The engine receives only the input text.
 CI uploads JSON reports without accuracy thresholds. Invalid evaluation data
 and execution errors still fail the job.
 
@@ -58,6 +59,28 @@ and execution errors still fail the job.
   only when the semantic answer was correct. Other references are reported
   as skipped. The current renderer returns lexical values. This metric does
   not judge paraphrases.
+
+## Comparing revisions
+
+Use the [research method](research-method.md) to define the expected change.
+Run the same command in each checkout with an absolute report path outside
+both trees. For example, set `RESULTS` to a shared absolute directory and run
+the following in each clean checkout.
+
+```sh
+export RESULTS="${TMPDIR:-/tmp}/slang-comparison"
+uv sync --locked
+uv run --locked python -m evals.measure --reports "$RESULTS/$(git rev-parse HEAD)"
+```
+
+Keep the dataset, targets, split, interpreter and dependency versions fixed
+for a model comparison. Record any unavoidable differences. Pair inference
+records by case ID and turn. Check input text and target first. Report added,
+removed and changed cases separately. Compare publication, alternatives,
+match status, rank, ties, margin, weight and unanswered mass where available.
+Inspect the individual comparisons when scores change or unchanged totals
+could conceal a different mechanism. Compare generation on the same eligible
+turns and report changes to eligibility. Measure timing separately.
 
 ## Frozen comparison
 
