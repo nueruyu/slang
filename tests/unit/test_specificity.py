@@ -34,10 +34,14 @@ def test_zero_and_missing_axes_do_not_change_a_concept_match():
 
 
 def test_unrelated_growth_cannot_change_path_scales():
-    original = [Concept("root"), Concept("leaf", {"root"}, scales={"root": 0.2})]
+    original = [
+        Concept("domain"),
+        Concept("root", {"domain"}, scales={"domain": 0.2}),
+        Concept("leaf", {"root"}, scales={"root": 0.2}),
+    ]
     for extra in ([], [Concept("other", {"root"}), Concept("unrelated")]):
         terms = TurnProjections(SemanticSpace(original + extra))
-        assert match_terms(terms, "leaf", "leaf").specificity == pytest.approx(0.8)
+        assert match_terms(terms, "root", "leaf").specificity == pytest.approx(0.5)
 
 
 def test_implicit_identity_distinguishes_siblings_without_changing_projection() -> None:
@@ -51,7 +55,7 @@ def test_implicit_identity_distinguishes_siblings_without_changing_projection() 
     terms = TurnProjections(space)
     assert match_terms(terms, "a", "a").score == 1
     assert match_terms(terms, "a", "b").contribution == 0
-    assert match_terms(terms, "a", "a").contribution == 0.75
+    assert match_terms(terms, "a", "a").contribution == 1
     assert space.project_concept("a", 1).coordinates == {"parent": 1}
 
 

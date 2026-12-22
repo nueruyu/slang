@@ -127,7 +127,8 @@ constraints relative to the parent. Inherited facts and the new ID add no
 factor. This first approximation assumes independence across distinct axes.
 Here red contributes 0.2 and adding large gives 0.1. A missing calibration,
 ambiguous value path, removal or unresolved joint range returns `None`.
-Directional comparison uses these scales along the request paths.
+The [semantic comparison](scoring.md) converts calibrated ranges to
+information and counts the underlying constraints once per scope.
 
 The two bundled worlds use provisional ranges. A link of 1 denotes the
 same modeled extent, 0.5 a broad subdivision, 0.2 a narrower category,

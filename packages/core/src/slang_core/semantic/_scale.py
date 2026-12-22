@@ -1,6 +1,6 @@
 """Relative resolution of inheritance edges, independent of activation."""
 
-from math import prod
+from math import log2, prod
 
 
 def relative_scale(space, term, path):
@@ -16,12 +16,32 @@ def relative_scale(space, term, path):
     return result
 
 
-def _edge(space, term, parent, active):
+def _declared(space, term, parent):
     if parent in term.scales:
         return term.scales[parent]
     partition = space.concepts[parent].partition
     if term.id in partition:
         return 1 / len(partition)
+    return None
+
+
+def _edge(space, term, parent, active):
+    declared = _declared(space, term, parent)
+    if declared is not None:
+        return declared
+    return _derived(space, term, parent, active)
+
+
+def additional_bits(space, term, parent):
+    """Only charge information that the term's constraints do not supply."""
+    declared = _declared(space, term, parent)
+    if declared is None or declared == 1:
+        return 0.0
+    explained = _derived(space, term, parent, set()) if term.attributes else None
+    return max(0.0, log2(explained or 1.0) - log2(declared))
+
+
+def _derived(space, term, parent, active):
     edge = term.id, parent
     if edge in active or term.exclusions:
         return None

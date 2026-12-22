@@ -2,7 +2,8 @@ from dataclasses import replace
 from math import exp, log
 
 import pytest
-from slang_core.semantic import SemanticSpace
+from slang_core.scoring import Comparison
+from slang_core.semantic import SemanticSpace, TurnProjections
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
@@ -26,10 +27,20 @@ def world():
     return replace(knowledge, space=SemanticSpace(tuple(concepts.values())))
 
 
+def context_score(world, subject, place):
+    return Comparison.compare(
+        TurnProjections(world.space), subject, place, "typical_context"
+    ).contribution
+
+
 def context_share(world, axis="context_office", *, confidence=1, prior=0.5):
-    # The other reading only matches the common context ancestor.
-    other = ({"context_office", "context_woodland"} - {axis}).pop()
-    advantage = 1 - world.space.relative_scale(other, "typical_context")
+    preferred, other, place = {
+        "context_office": ("mouse_device", "mouse_animal", "office"),
+        "context_woodland": ("mouse_animal", "mouse_device", "forest"),
+    }[axis]
+    advantage = context_score(world, preferred, place) - context_score(
+        world, other, place
+    )
     support = prior * exp(confidence * advantage)
     return support / (support + (1 - prior))
 
@@ -180,13 +191,14 @@ def test_opposing_evidence_keeps_both_context_strengths_and_subjects(world):
         frozenset({(("mouse_animal", "home_relation"), "forest")})
     ].weight == pytest.approx(context_share(world, "context_woodland"))
     engine.interact("mouse at garden")
-    office_gain = exp(
-        1 + world.space.relative_scale("context_office", "typical_context")
-    )
-    forest_gain = exp(
-        1 + world.space.relative_scale("context_woodland", "typical_context")
-    )
-    share = office_gain / (office_gain + forest_gain)
+
+    def gain(subject):
+        return exp(
+            sum(context_score(world, subject, place) for place in ("office", "forest"))
+        )
+
+    device, animal = gain("mouse_device"), gain("mouse_animal")
+    share = device / (device + animal)
     assert weights(engine, "computer-mouse where?") == pytest.approx(
         {"garden": share, None: 1 - share}
     )

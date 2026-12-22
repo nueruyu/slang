@@ -17,39 +17,63 @@ contexts. The left operand is the request. The right operand supplies
 evidence without changing the request. For example, an entity request
 fully matches a cup. A cup request only partly matches an entity.
 
-A whole concept includes its labels and requested attributes. An explicit
-axis selects the corresponding attribute values or inherited branch.
-Within a branch, project each direct coordinate independently and keep
-the strongest activation per axis. A weak additional match cannot dilute
-existing evidence. Remove redundant shortcuts before counting paths.
+### Information-weighted overlap
 
-Pool the paths of implicit IDs and scoped attribute values together.
-Each path has the activation of its requested feature as its weight.
-Never average a subject to one vote before adding its attributes.
-For example, two subject paths and one missing value path with unit
-activations give coverage 2/3.
+The matcher compares the information carried by scoped attributes
+and inherited IDs. With an explicit axis, restrict both operands to that
+axis. Otherwise include every subject and value scope. An attribute value
+outside its axis hierarchy retains its own ancestry within the binding.
 
-1. Use the selected axis as the reference, or the top of each path for
-   a whole-concept request. For a scoped value the reference may lie
-   above its axis, but only coordinates inside the scope supply evidence.
-2. At each level take the smaller activation, capped by the requested
-   feature's activation. Split the overlap across incoming request paths.
-3. Compute the extent of the matched level by multiplying scales between
-   that level and the reference. Scales below the match play no role.
-   The provisional specificity is one minus that extent. The reference
-   itself has zero specificity. An unknown extent supplies no specificity.
-4. Keep the level with the greatest product of overlap and specificity
-   per path, breaking ties by overlap. Keep both factors from that level.
-5. Divide the sum of winning products by the total requested path weight.
-   Missing paths remain in the denominator. Report affinity separately
-   as agreement times coverage. The aggregate specificity is weighted
-   by matched mass, so affinity times specificity reproduces the pooled
-   contribution without cross terms between paths.
+For a declared range fraction `r`, use `-log2(r)` bits. The ranges in the
+bundled worlds are provisional. These units describe the model's relative
+ranges and do not estimate empirical word frequencies.
 
-This provisional transformation saturates for small extents. An association
-that branches into two distinct references supplies two paths. In the
-bundled world, cup and kitchen share a household association through both
-world and communication. High contribution alone cannot establish identity.
+- Record each direct refinement once per scope, omitting shortcuts implied
+  by another parent. Distinct parent links are assumed additive. Multiple
+  paths reaching the same link keep the strongest activation.
+- Derived ranges already occur in the underlying constraints. Where an
+  explicit scale and a derivable scale both apply, retain only the positive
+  excess of declared bits over explained bits. For instance, a color
+  occupying a tenth of its axis adds 3.322 bits, even if the compound also
+  declares a tenth of its parent's range.
+- Scale each refinement by its activation. Use componentwise minima for
+  shared information and maxima for the union. IDs that carry no independent
+  information do not distinguish two otherwise equivalent descriptions.
+
+Let A be requested bits, K requested bits in observed scopes, C common bits
+and U union bits. Agreement is C/K when K is positive. Coverage is K/A.
+Their product gives directional affinity C/A. Candidate-only information
+enters through specificity A/U. The contribution before importance and
+confidence is the weighted Jaccard coefficient C/U.
+
+If A is zero, compare the coordinates for structural agreement and give the
+comparison zero log contribution. A missing request scope yields no
+comparison. A missing candidate scope reduces coverage.
+
+| Request | Candidate | Affinity | Specificity | Contribution |
+| --- | --- | ---: | ---: | ---: |
+| cup | red cup | 1.000 | 0.912 | 0.912 |
+| red cup | cup | 0.912 | 1.000 | 0.912 |
+| red cup | blue cup | 0.912 | 0.919 | 0.837 |
+| cup | kitchen | 0.398 | 0.656 | 0.261 |
+
+These are measurements on spatial-world with no slot weight. Cup carries
+34.219 bits across its inherited links. Red adds 3.322 bits. Only the
+conflicting color adds candidate-only information in the last two color
+comparisons.
+
+### Selecting an axis
+
+A selected concept retains the information it inherits. Only refinements
+along the selected branch enter the comparison. In spatial-world, selecting
+`spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
+add 5.322 and 7.644 distinct bits, respectively. Their shared 2.322 bits
+give an affinity of 0.304 and a contribution of 0.152. Selecting `cup`
+itself likewise preserves all 34.219 bits of its ancestry.
+
+For a bound property, the axis qualifies the value. Sharing the field name
+alone supplies no evidence that two values agree. Red and blue therefore
+have zero overlap when comparing only their color values.
 
 WordNet imports declare hypernyms without estimating ranges from vocabulary
 size. Regenerate fragments containing the removed concept field

@@ -1,6 +1,7 @@
 """Directional comparison invariants on overlapping inheritance graphs."""
 
 from itertools import combinations
+from math import log2
 
 import pytest
 from slang_core.scoring import Comparison
@@ -39,13 +40,12 @@ def test_extra_match_cannot_dilute_an_existing_match():
     before = match_terms(terms, "q", "x")
     after = match_terms(terms, "q", "y")
     assert after.score > before.score
-    assert before.score == pytest.approx((0.5 + 0.5 + 1) / 3)
-    assert after.score == pytest.approx((0.5 + 1 + 1) / 3)
-    assert before.contribution == 0
-    assert after.contribution == pytest.approx((1 - 0.2) / 3)
+    total = -log2(0.5 * 0.2 * 0.2 * 0.4 * 0.6)
+    assert before.score == before.contribution == 0
+    assert after.score == after.contribution == pytest.approx(-log2(0.2) / total)
 
 
-def test_every_candidate_extension_is_monotone():
+def test_adding_requested_features_is_monotone():
     terms = graph()
     keys = set(terms.space.concepts)
     for n in range(1, len(keys)):
@@ -93,9 +93,11 @@ def test_weak_new_coordinate_does_not_dilute_a_shared_ancestor():
     )
     before = match_terms(terms, "request", "before")
     after = match_terms(terms, "request", "after")
-    assert before.contribution == pytest.approx(0.3)
-    assert after.contribution == before.contribution
-    assert after.score == before.score
+    base = -log2(0.7)
+    union = base + 1 - 2 * log2(0.2)
+    assert before.contribution == pytest.approx(base / union)
+    assert after.contribution == pytest.approx((base + 0.01) / union)
+    assert after.score > before.score
 
 
 def test_unscaled_edge_keeps_agreement_without_inventing_resolution():
@@ -109,9 +111,10 @@ def test_unscaled_edge_keeps_agreement_without_inventing_resolution():
             ]
         )
     )
-    assert match_terms(terms, "item", "root").score == 0.5
-    assert match_terms(terms, "item", "branch").score == 0.5
-    assert match_terms(terms, "item", "item").contribution == 0
+    assert match_terms(terms, "item", "root").score == 0
+    assert match_terms(terms, "item", "branch").score == 0
+    assert match_terms(terms, "item", "item").contribution == 1
+    assert match_terms(terms, "branch", "item").contribution == 0
     assert match_terms(terms, "branch", "item").score == 1
     assert match_terms(terms, "item", "item").score == 1
 
@@ -120,7 +123,8 @@ def test_derived_constraint_scales_reach_the_comparison():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("parent"),
+                Concept("domain"),
+                Concept("parent", {"domain"}, scales={"domain": 0.5}),
                 Concept("property", partition={"a", "b"}),
                 Concept("a", {"property"}),
                 Concept("b", {"property"}),
@@ -131,7 +135,7 @@ def test_derived_constraint_scales_reach_the_comparison():
     fit = match_terms(terms, "child", "parent")
     # The additional property affects coverage once.
     assert fit.agreement == 1
-    assert match_terms(terms, "child", "child").specificity == 0.5
+    assert match_terms(terms, "child", "child").specificity == 1
     assert fit.coverage == 0.5
     assert match_terms(terms, "parent", "child").score == 1
 
@@ -141,14 +145,15 @@ def test_equivalent_subdivision_preserves_the_path_product():
         terms = TurnProjections(
             SemanticSpace(
                 [
-                    Concept("root"),
+                    Concept("domain"),
+                    Concept("root", {"domain"}, scales={"domain": 0.5}),
                     Concept("middle", {"root"}, scales={"root": 0.5}),
                     Concept("request", set(links), scales=links),
                 ]
             )
         )
-        assert match_terms(terms, "request", "request").specificity == pytest.approx(
-            0.9
+        assert match_terms(terms, "request", "root").contribution == pytest.approx(
+            1 / (1 - log2(0.1))
         )
 
 
@@ -171,17 +176,16 @@ def test_formed_and_named_terms_share_paths_and_keep_their_ids_local():
     for left in (red, "named"):
         fit = match_terms(terms, left, "cup")
         assert fit.agreement == 1
-        assert fit.coverage == pytest.approx(2 / 3)
-        assert fit.contribution == pytest.approx((0.9 + 0.975) / 3)
-        assert match_terms(terms, "cup", left) == match_terms(terms, "cup", "cup")
-        assert match_terms(terms, left, left).contribution == pytest.approx(
-            (0.99 + 0.9975 + 0.9) / 3
-        )
+        cup = -log2(0.5 * 0.25 * 0.2 * 0.1)
+        assert fit.coverage == pytest.approx(cup / (cup - log2(0.1)))
+        assert fit.contribution == fit.coverage
+        forward = match_terms(terms, "cup", left)
+        assert forward.score == 1
+        assert forward.contribution == fit.contribution
+        assert match_terms(terms, left, left).contribution == 1
     assert terms.concept(red).id != "named"
     assert terms.concept(red).id not in space.concepts
-    assert match_terms(terms, red, "named").contribution == pytest.approx(
-        (0.9 + 0.975 + 0.9) / 3
-    )
+    assert match_terms(terms, red, "named").contribution == 1
 
 
 def test_scoped_and_whole_resolution_start_at_the_requested_reference():
@@ -191,18 +195,29 @@ def test_scoped_and_whole_resolution_start_at_the_requested_reference():
                 Concept("domain"),
                 Concept("axis", {"domain"}, scales={"domain": 0.5}),
                 Concept("value", {"axis"}, scales={"axis": 0.2}),
-                Concept("subject", attributes={"axis": {"value"}}),
+                Concept(
+                    "subject",
+                    {"domain"},
+                    scales={"domain": 0.0625},
+                    attributes={"axis": {"value"}},
+                ),
             ]
         )
     )
     scoped = match_terms(terms, "subject", "subject", "axis")
     whole = match_terms(terms, "subject", "subject")
     assert scoped.score == whole.score == 1
-    assert scoped.contribution == pytest.approx(0.8)
-    assert whole.contribution == pytest.approx((0 + 0.9) / 2)
+    assert scoped.contribution == whole.contribution == 1
+    other = Composition({"domain"}).modified("axis", "value")
+    assert match_terms(terms, "subject", other, "axis").contribution == 1
+    value = -log2(0.2)
+    residual = 4 - value
+    assert match_terms(terms, "subject", other).contribution == pytest.approx(
+        value / (value + residual)
+    )
 
 
-def test_contributions_are_multiplied_before_pooling_paths():
+def test_activation_weights_each_refinement_before_pooling():
     terms = TurnProjections(
         SemanticSpace(
             [
@@ -214,5 +229,5 @@ def test_contributions_are_multiplied_before_pooling_paths():
         )
     )
     fit = match_terms(terms, Composition({"a", "b"}), "peer")
-    assert fit.score == pytest.approx((0.25 + 1) / 2)
-    assert fit.contribution == pytest.approx((0.25 * 0.8 + 1 * 0.2) / 2)
+    a, b = -log2(0.2), -log2(0.8)
+    assert fit.score == fit.contribution == pytest.approx((0.25 * a + b) / (a + b))

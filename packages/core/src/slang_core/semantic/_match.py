@@ -1,116 +1,98 @@
-"""Directional matching of concepts and explicitly selected semantic axes."""
+"""Information-weighted directional overlap and symmetric contribution."""
 
-from collections import ChainMap, Counter
-from graphlib import TopologicalSorter
-from typing import NamedTuple
+from dataclasses import dataclass, field
+from math import fsum
 
 from ._composition import Composition
+from ._concept import Concept
 from ._fit import SemanticFit
-from ._space import TurnProjections
+from ._scale import additional_bits
+from ._space import SemanticSpace, TurnProjections
 
 
-def _most_specific(space, keys):
-    """Drop a shortcut when another key already implies that ancestor."""
-    return {a for a in keys if not any(space.has_axis(b, a) for b in keys if a != b)}
+@dataclass
+class _Profile:
+    bits: dict[tuple[str | None, str | int, str], float] = field(default_factory=dict)
+    coordinates: dict[tuple[str | None, str | int], float] = field(default_factory=dict)
+    scopes: set[str | None] = field(default_factory=set)
+
+    def add(
+        self, space: SemanticSpace, concept: Concept, scope: str | None, *, value=False
+    ):
+        identities = concept.identities(space.concepts)
+        if scope is not None and scope not in identities and not value:
+            return
+        # An attribute binding can point outside the axis hierarchy.
+        reference = scope if scope in identities else None
+        strengths = {
+            k: v
+            for k, v in identities.items()
+            if reference is None
+            or k == reference
+            or k == concept.id
+            or space.has_axis(k, reference)
+        }
+        self.scopes.add(scope)
+        for key, strength in strengths.items():
+            # Structural comparison uses the selected branch or the bound
+            # value. A temporary handle adds no constraint of its own.
+            if key == concept.id and concept.labels:
+                if reference is not None and not value and key != reference:
+                    continue
+                if key not in space.concepts:
+                    continue
+            coordinate = scope, key
+            self.coordinates[coordinate] = max(
+                self.coordinates.get(coordinate, 0), strength
+            )
+        self._record(space, concept, scope, strengths)
+        if reference is not None and not value:
+            # Inherit the selected axis's own information without reopening
+            # unrelated paths from the subject into its ancestors.
+            axis = space.concepts[reference]
+            inherited = {
+                k: v * strengths[reference]
+                for k, v in axis.identities(space.concepts).items()
+            }
+            self._record(space, axis, scope, inherited)
+
+    def _record(self, space, concept, scope, strengths):
+        for key, strength in strengths.items():
+            node = concept if key == concept.id else space.concepts[key]
+            links = node.labels.intersection(strengths)
+            for parent in links:
+                if any(
+                    space.has_axis(other, parent) for other in links if other != parent
+                ):
+                    continue
+                bits = additional_bits(space, node, parent) * min(
+                    strength, strengths[parent]
+                )
+                if not bits:
+                    continue
+                feature = scope, key, parent
+                self.bits[feature] = max(self.bits.get(feature, 0.0), bits)
 
 
-def _features(space, concepts, axis=None, *, values=False):
-    """Retain the strongest activation of each coordinate within the scope."""
-
-    features = {}
-    for concept in concepts:
-        for key, activation in concept.scoped_identities(
-            space.concepts, axis, value=values
+def _information(projections, term, axis):
+    space = projections.space
+    subject = projections.concept(term)
+    properties = projections.properties(term)
+    result = _Profile()
+    if axis is None or not any(a == axis for a, _ in properties):
+        result.add(space, subject, axis)
+    for key, value in properties:
+        if axis is not None and key != axis:
+            continue
+        if (
+            axis is None
+            and (None, key) in result.coordinates
+            and (None, value) in result.coordinates
+            and (value == key or space.has_axis(value, key))
         ):
-            features[key] = max(features.get(key, 0.0), activation)
-    return features
-
-
-class _RequestGraph(NamedTuple):
-    parents: dict[str | int, set[str]]
-    order: tuple[str | int, ...]
-    roots: set[str | int]
-    incoming: Counter[str | int]
-
-
-def _request_graph(space, expected, concepts) -> _RequestGraph:
-    """Remove shortcuts so that an explicitly repeated ancestor adds no path."""
-    parents = {}
-    for key in expected:
-        links = concepts[key].labels.intersection(expected)
-        parents[key] = _most_specific(space, links)
-    order = tuple(TopologicalSorter(parents).static_order())
-    roots = expected.keys() - set().union(*parents.values())
-    # A shared ancestor divides its evidence among all incoming request paths.
-    incoming = Counter(roots)
-    for key in reversed(order):
-        for parent in parents[key]:
-            incoming[parent] += incoming[key]
-    return _RequestGraph(parents, order, roots, incoming)
-
-
-class _Path(NamedTuple):
-    extent: float | None
-    agreement: float
-    specificity: float
-
-    def extend(self, scale, overlap):
-        extent = None if self.extent is None or scale is None else self.extent * scale
-        specificity = 0.0 if extent is None else 1 - extent
-        # Keep both factors from one level. Prefer stronger agreement on ties.
-        if (overlap * specificity, overlap) > (
-            self.agreement * self.specificity,
-            self.agreement,
-        ):
-            return _Path(extent, overlap, specificity)
-        return self._replace(extent=extent)
-
-
-def _paths(space, concepts, expected, actual, graph, root):
-    """Descend from each reference to the request, merging equal path states."""
-    paths = {}
-    for key in graph.order:
-        overlap = (
-            min(expected[root], expected[key], actual.get(key, 0)) / graph.incoming[key]
-        )
-        counts = Counter()
-        for parent in graph.parents[key]:
-            scale = space.relative_scale(concepts[key], parent)
-            for path, count in paths[parent].items():
-                counts[path.extend(scale, overlap)] += count
-        # The reference itself spans its entire domain.
-        paths[key] = counts or {_Path(1.0, overlap, 0.0): 1}
-        if key == root:
-            return paths[key]
-
-
-def _match(space, requested, candidates, axis, *, values=False, global_reference=False):
-    expected = _features(space, requested, axis, values=values)
-    if not expected:
-        return []
-    actual = _features(space, candidates, axis, values=values)
-    known = bool(actual)
-    if values and axis not in {c.id for c in (*requested, *candidates)}:
-        actual.pop(axis, None)
-    if global_reference and axis in expected:
-        # Extend the reference beyond the property scope without admitting
-        # unqualified ancestor evidence from the candidate.
-        for name in space.concepts[axis].identities(space.concepts):
-            expected.setdefault(name, 0.0)
-    concepts = ChainMap({c.id: c for c in requested}, space.concepts)
-    graph = _request_graph(space, expected, concepts)
-    parts = []
-    for root in graph.roots:
-        strength = expected[root]
-        for path, count in _paths(
-            space, concepts, expected, actual, graph, root
-        ).items():
-            if known:
-                fit = SemanticFit(path.agreement / strength, 1.0, path.specificity)
-            else:
-                fit = SemanticFit(None, 0.0)
-            parts.append((fit, strength * count))
-    return parts
+            continue
+        result.add(space, space.concepts[value], key, value=True)
+    return result
 
 
 def match_terms(
@@ -119,31 +101,22 @@ def match_terms(
     right: str | Composition,
     axis: str | None = None,
 ) -> SemanticFit | None:
-    """Pool the paths of implicit IDs and scoped values in one denominator."""
-    space = projections.space
-
-    def values(term, key):
-        ids = _most_specific(space, projections.attribute(term, key).coordinates)
-        return [space.concepts[v] for v in sorted(ids)]
-
-    axes = {key for key, _ in projections.properties(left)}
-    parts = []
-    for key in sorted(axes):
-        if axis is None or key == axis:
-            parts.extend(
-                _match(
-                    space,
-                    values(left, key),
-                    values(right, key),
-                    key,
-                    values=True,
-                    global_reference=axis is None,
-                )
-            )
-    if axis is None or not parts:
-        parts.extend(
-            _match(
-                space, [projections.concept(left)], [projections.concept(right)], axis
-            )
+    request = _information(projections, left, axis)
+    if not request.scopes:
+        return None
+    candidate = _information(projections, right, axis)
+    requested, actual = request.bits, candidate.bits
+    specificity = 0.0
+    if requested:
+        union = fsum(
+            max(requested.get(k, 0.0), actual.get(k, 0.0))
+            for k in requested.keys() | actual.keys()
         )
-    return SemanticFit.combine(parts) if parts else None
+        specificity = fsum(requested.values()) / union
+    else:
+        # Structural agreement remains observable without any calibrated bits.
+        requested, actual = request.coordinates, candidate.coordinates
+    total = fsum(requested.values())
+    known = fsum(mass for key, mass in requested.items() if key[0] in candidate.scopes)
+    common = fsum(min(mass, actual.get(key, 0.0)) for key, mass in requested.items())
+    return SemanticFit(common / known if known else None, known / total, specificity)
