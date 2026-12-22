@@ -17,10 +17,50 @@ following definitions. Evaluation targets stay outside inference.
 
 Each concept requires `labels`. Use an empty list for a root. A list of
 parent IDs assigns unit activation. A mapping can specify numeric activation
-or a relative scale as shown in the [inheritance example](architecture.md#relative-resolution-along-a-path).
+or a relative scale.
+
 To migrate an old `vector` mapping, rename the key to `labels` and preserve
 its numeric entries as activations. The loader rejects `vector` and
 absolute `specificity` fields.
+
+The `attributes` mapping gives simultaneous values by axis. For example,
+`{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}` describes
+one two-colored cup. All IDs must exist. A spelling comes from the lexicon.
+
+### Relative scales
+
+```json
+{
+  "color": {"labels": []},
+  "red": {"labels": {"color": {"scale": 0.2}}},
+  "size": {"labels": [], "partition": ["small", "large"]},
+  "small": {"labels": ["size"]},
+  "large": {"labels": ["size"]},
+  "cup": {"labels": []},
+  "red_cup": {"labels": {"cup": {}}, "attributes": {"color": ["red"]}}
+}
+```
+
+An explicit scale is in (0, 1]. A partition declares equally sized exclusive
+alternatives. Each listed member needs a direct link without its own scale.
+Numeric label entries remain activations. Vocabulary size supplies no prior.
+
+Without an explicit scale, derive the fraction for a named or materialized
+child from constraints added to the parent. Inherited facts and the new ID add no
+factor. This first approximation assumes independence across distinct axes.
+In this example red contributes 0.2 and adding large gives 0.1. A missing calibration,
+ambiguous value path, removal or unresolved joint range returns `None`.
+The [semantic comparison](scoring.md) converts calibrated ranges to
+information and counts the underlying constraints once per scope.
+
+The two bundled worlds use provisional ranges. A link of 1 denotes the
+same modeled extent, 0.5 a broad subdivision, 0.2 a narrower category,
+0.1 a family of values, 0.05 a specialized kind and 0.01 a very small
+part of a broad domain. These are modeling assumptions, independent of
+the frequency of words, vocabulary size and evaluation results. For
+example, cup covers 0.05 of artifact and 0.01 of movable. Its redundant
+link to physical_object records the product 0.05 × 0.2 along artifact.
+Overlapping domains need not sum to one.
 
 ## From definitions to effects
 
@@ -43,7 +83,7 @@ their local slot names and compiles references to slot indices. A slot's
 `effect` declares an operation. Binding concrete arguments produces the
 effects of an interpretation.
 
-## Example — cup at kitchen
+## Position example
 
 The English lexicon links the spelling to a concept, a grammatical shape
 and a reusable structure.
@@ -108,10 +148,3 @@ compares the origin with the location before the update.
 The adjective binds a target for modification. The noun can stand alone.
 Both refer to the same concept. Use distinct concept IDs for independently
 selectable meanings. The example worlds need no explicit lexical priors.
-
-In a concept definition, `labels` are direct abstraction links.
-`attributes` maps concept IDs to simultaneous values, also concept IDs.
-For example, `{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}`
-describes one two-colored cup. Only labels are followed for abstraction.
-All referenced IDs must exist. A concept becomes a lexical candidate
-through the lexicon. A label alone does not give it a spelling.
