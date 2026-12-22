@@ -7,7 +7,7 @@ repair a missing required operand or authorize an incompatible update.
 
 Each concept supplies its implicit ID attribute at unit strength.
 Labels specify which concepts supply inherited attributes.
-Imported weighted vectors retain their strengths. Projection follows
+Numeric parent links retain their activation strengths. Projection follows
 positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
 Arithmetic addition and subtraction clamp each coordinate to [0, 1].
@@ -44,32 +44,45 @@ ranges and do not estimate empirical word frequencies.
   shared information and maxima for the union. IDs that carry no independent
   information do not distinguish two otherwise equivalent descriptions.
 
-For calibrated comparisons, let A be requested bits, K requested bits in observed scopes, C common bits
-and U union bits. Agreement is C/K when K is positive. Coverage is K/A.
-Their product gives directional affinity C/A. Candidate-only information
-enters through specificity A/U. The contribution before importance and
-confidence is the weighted Jaccard coefficient C/U.
+For calibrated comparisons, the denominator depends on which fields the
+request specifies. An inherited ID is a separate coordinate. For a bound
+field, include the union of the requested information and competing values
+on that field. A more specific value satisfying the request adds detail
+below its resolution. That detail and unrelated fields affect specificity.
 
-Uncalibrated property values still participate in agreement and coverage.
-Compare their IDs within their own field. For mixed requests, pool the
-calibrated result by the number of distinct calibrated scopes and the
-structural result by the number of independent uncalibrated values.
-Subdividing a path cannot change these weights. Only calibrated bits set
-specificity. With no calibrated request bits, structural agreement remains
-observable and the log contribution is zero. A missing request scope yields
-no comparison. A missing candidate scope reduces coverage.
+| Quantity | Meaning |
+| --- | --- |
+| D | Requested information including alternatives on requested fields |
+| K | The portion of D in observed scopes |
+| C | Common information |
+| U | Union of all information on both sides |
+
+Agreement is C/K when K is positive. Coverage is K/D. Their product is
+directional affinity C/D. Specificity is D/U. The contribution before slot
+importance and confidence remains C/U. Each difference enters once.
+
+When a value on a requested field lacks calibration, use structural
+coordinates for the entire affinity calculation. Compare independent
+constraints by activation, including alternative values on the same field.
+Inherited coordinates can satisfy a request without adding redundant
+conditions. This avoids pooling a count of values with a count of scopes.
+Only measured bits set specificity. With no calibrated request bits the
+contribution is zero. A declared scale of 1 carries zero bits and is known.
+A missing request scope yields no comparison.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
 | cup | red cup | 1.000 | 0.912 | 0.912 |
 | red cup | cup | 0.912 | 1.000 | 0.912 |
-| red cup | blue cup | 0.912 | 0.919 | 0.837 |
+| red cup | blue cup | 0.837 | 1.000 | 0.837 |
+| red cup | light cup (weight) | 0.912 | 0.919 | 0.837 |
 | cup | kitchen | 0.398 | 0.656 | 0.261 |
 
 These are measurements on spatial-world with no slot weight. Cup carries
-34.219 bits across its inherited links. Red adds 3.322 bits. Only the
-conflicting color adds candidate-only information in the last two color
-comparisons.
+34.219 bits across its inherited links. Red, blue and light each add
+3.322 bits. Blue enters D because the request specifies color. Light
+enters only U because the request leaves weight unspecified. The last
+two cup variants have the same contribution and different affinities.
 
 ### Selecting an axis
 

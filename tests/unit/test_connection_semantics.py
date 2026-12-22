@@ -89,9 +89,10 @@ def test_unspecified_color_and_different_color_are_distinct(projections):
     assert unknown.agreement == 1
     assert unknown.coverage == pytest.approx(CUP / (CUP + COLOR))
     assert conflict.coverage == 1
-    assert conflict.agreement == pytest.approx(unknown.score)
+    assert conflict.agreement == pytest.approx(CUP / (CUP + 2 * COLOR))
     (different,) = Comparison.connection(projections, red, blue)
-    assert different.affinity == missing.affinity
+    assert different.affinity < missing.affinity
+    assert different.specificity == 1
     assert different.contribution == pytest.approx(CUP / (CUP + 2 * COLOR))
     (color,) = Comparison.connection(projections, red, blue, (("color", 1),))
     assert color.affinity == 0

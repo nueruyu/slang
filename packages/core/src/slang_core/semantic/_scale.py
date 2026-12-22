@@ -52,7 +52,7 @@ def _derived(space, term, parent, active):
     factors = []
     others = {k for k in term.labels if k != parent and not space.has_axis(parent, k)}
     for key in sorted(direct_refinements(space, others)):
-        factor = _range(space, key, parent, active)
+        factor = value_range(space, key, parent, active)
         if factor is None:
             return None
         factors.append(factor)
@@ -64,7 +64,7 @@ def _derived(space, term, parent, active):
         # Multiple values on the same axis have no assumed joint distribution.
         if axis in used or value == term.id:
             return None
-        factor = _range(space, value, axis, active)
+        factor = value_range(space, value, axis, active)
         if factor is None:
             return None
         factors.append(factor)
@@ -93,7 +93,7 @@ def direct_bindings(space, properties):
     }
 
 
-def _range(space, value, axis, active):
+def value_range(space, value, axis, active=frozenset()):
     """An unqualified constraint needs an unambiguous calibrated path."""
     if value == axis:
         return 1.0
@@ -107,5 +107,5 @@ def _range(space, value, axis, active):
     factor = _edge(space, term, parent, active)
     if factor is None:
         return None
-    rest = _range(space, parent, axis, active)
+    rest = value_range(space, parent, axis, active)
     return None if rest is None else factor * rest

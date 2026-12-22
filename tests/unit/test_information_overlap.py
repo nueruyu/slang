@@ -237,3 +237,135 @@ def test_independent_paths_remain_ambiguous_for_scale_derivation():
         ]
     )
     assert space.relative_scale(A.materialize(1), "object") is None
+
+
+def test_requested_conflict_and_unrequested_detail_are_charged_once():
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("root"),
+                Concept("object", {"root"}, scales={"root": 0.125}),
+                Concept("axis"),
+                Concept("a", {"axis"}, scales={"axis": 0.5}),
+                Concept("b", {"axis"}, scales={"axis": 0.25}),
+                Concept("other"),
+                Concept("detail", {"other"}, scales={"other": 0.25}),
+            ]
+        )
+    )
+    # Three shared bits, one requested, two conflicting, two unrelated.
+    extra = Composition({"object"}).modified("other", "detail")
+    cases = [
+        ("object", 3 / 4, 1),
+        (B, 3 / 6, 1),
+        (extra, 3 / 4, 4 / 6),
+        (B.modified("other", "detail"), 3 / 6, 6 / 8),
+        (A.modified("other", "detail"), 1, 4 / 6),
+    ]
+    for candidate, affinity, specificity in cases:
+        fit = match_terms(terms, A, candidate)
+        assert fit.score == pytest.approx(affinity)
+        assert fit.specificity == pytest.approx(specificity)
+        assert fit.contribution == pytest.approx(affinity * specificity)
+        assert match_terms(terms, candidate, A).contribution == pytest.approx(
+            fit.contribution
+        )
+    assert match_terms(terms, A, B, "axis").specificity == 1
+
+
+def test_actual_world_distinguishes_a_different_color_from_missing_color():
+    terms = TurnProjections(load_knowledge("datasets/spatial-world").space)
+    red = Composition({"cup"}).modified("color_value", "red")
+    blue = Composition({"cup"}).modified("color_value", "blue")
+    light = Composition({"cup"}).modified("weight", "light_weight")
+    missing = match_terms(terms, red, "cup")
+    conflict = match_terms(terms, red, blue)
+    unrelated = match_terms(terms, red, light)
+    assert conflict.score < missing.score == unrelated.score
+    assert conflict.specificity == missing.specificity == 1
+    assert unrelated.specificity < 1
+    assert conflict.contribution == pytest.approx(unrelated.contribution)
+    assert match_terms(terms, "cup", red).score == 1
+
+
+def test_more_specific_value_satisfies_requested_value_without_repeating_ancestors():
+    for labels in ({"a"}, {"a", "axis"}):
+        terms = TurnProjections(
+            SemanticSpace(
+                [
+                    Concept("root"),
+                    Concept("object", {"root"}, scales={"root": 0.5}),
+                    Concept("axis"),
+                    Concept("a", {"axis"}, scales={"axis": 0.5}),
+                    Concept("fine", labels, scales={"a": 0.25}),
+                ]
+            )
+        )
+        detail = Composition({"object"}).modified("axis", "fine")
+        broad = match_terms(terms, A, detail)
+        assert broad.score == 1
+        assert broad.specificity == 0.5
+        assert match_terms(terms, detail, A).score == 0.5
+        assert match_terms(terms, A, detail, "axis").score == 1
+
+
+def test_unscaled_conflict_is_distinct_from_unknown_and_unrelated_fields():
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("root"),
+                Concept("object", {"root"}, scales={"root": 0.5}),
+                Concept("axis"),
+                Concept("a", {"axis"}),
+                Concept("b", {"axis"}),
+                Concept("other"),
+                Concept("detail", {"other"}),
+            ]
+        )
+    )
+    missing = match_terms(terms, A, "object")
+    conflict = match_terms(terms, A, B)
+    unrelated = Composition({"object"}).modified("other", "detail")
+    assert conflict.score < missing.score == match_terms(terms, A, unrelated).score
+    assert conflict.coverage == 1
+    assert missing.agreement == 1
+    assert match_terms(terms, A, B, "axis").contribution == 0
+
+
+@pytest.mark.parametrize("scales", [{}, {"root": 0.2}])
+def test_unscaled_property_uses_same_constraints_for_named_and_formed_terms(scales):
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("root"),
+                Concept("object", {"root"}, scales=scales),
+                Concept("axis"),
+                Concept("a", {"axis"}),
+                Concept("b", {"axis"}),
+                Concept("named", {"object"}, attributes={"axis": {"a"}}),
+            ]
+        )
+    )
+    for left, right in ((A, "named"), ("named", A)):
+        assert match_terms(terms, left, right).score == 1
+        for candidate in ("object", B):
+            assert match_terms(terms, left, candidate) == match_terms(
+                terms, right, candidate
+            )
+
+
+def test_known_unit_scale_does_not_trigger_structural_fallback():
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("root"),
+                Concept("object", {"root"}, scales={"root": 0.125}),
+                Concept("axis"),
+                Concept("a", {"axis"}, scales={"axis": 0.5}),
+                Concept("other"),
+                Concept("alias", {"other"}, scales={"other": 1}),
+            ]
+        )
+    )
+    request = A.modified("other", "alias")
+    assert match_terms(terms, request, "object") == match_terms(terms, A, "object")

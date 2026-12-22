@@ -1,12 +1,13 @@
 """Directional overlap of calibrated information and observed attributes."""
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from math import fsum
 
 from ._composition import Composition
 from ._concept import Concept
 from ._fit import SemanticFit
-from ._scale import additional_bits, direct_bindings, direct_refinements
+from ._scale import additional_bits, direct_bindings, direct_refinements, value_range
 from ._space import SemanticSpace, TurnProjections
 
 
@@ -16,6 +17,39 @@ class _Profile:
     coordinates: dict[tuple[str | None, str | int], float] = field(default_factory=dict)
     bindings: set[tuple[str, str]] = field(default_factory=set)
     scopes: set[str | None] = field(default_factory=set)
+
+    def has_unscaled_values(
+        self, space: SemanticSpace, fields: dict[str, set[str]]
+    ) -> bool:
+        if not self.bindings:
+            return False
+        calibrated = {(scope, child) for scope, child, _ in self.bits}
+        return any(
+            key in fields
+            and (key, value) not in calibrated
+            and value_range(space, value, key) is None
+            for key, value in self.bindings
+        )
+
+    def constraints(self, space: SemanticSpace):
+        """Only independent requests carry mass. All ancestors can supply evidence."""
+        if not self.bindings:
+            return self.coordinates
+        # A compound name adds no structural condition beyond its parents
+        # and values unless it contributes an independent refinement.
+        independent = {child for scope, child, _ in self.bits if scope is None}
+        subject = set()
+        for scope, key in self.coordinates:
+            if scope is not None:
+                continue
+            node = space.concepts.get(key)
+            if node and node.labels and node.attributes and key not in independent:
+                continue
+            subject.add(key)
+        keys = self.bindings | {
+            (None, key) for key in direct_refinements(space, subject)
+        }
+        return {key: self.coordinates[key] for key in keys}
 
     def add(
         self, space: SemanticSpace, concept: Concept, scope: str | None, *, value=False
@@ -105,41 +139,47 @@ def match_terms(
     if not request.scopes:
         return None
     candidate = _information(projections, right, axis)
+    fields = defaultdict(set)
+    for key, value in request.bindings:
+        fields[key].add(value)
+    space = projections.space
     requested, actual = request.bits, candidate.bits
-    parts = []
-    specificity = 0.0
-    if requested:
-        union = fsum(
-            max(requested.get(k, 0.0), actual.get(k, 0.0))
-            for k in requested.keys() | actual.keys()
-        )
-        specificity = fsum(requested.values()) / union
-        fit = _overlap(requested, actual, candidate.scopes, specificity)
-        # Refining an edge into several steps does not create more scopes.
-        parts.append((fit, len({scope for scope, _, _ in requested})))
 
-    # A missing scale never adds bits. Retain the requested value as a
-    # structural observation, even when other refinements are calibrated.
-    unscaled = request.bindings - {(scope, child) for scope, child, _ in requested}
-    if unscaled:
-        structural = _overlap(
-            {key: request.coordinates[key] for key in unscaled},
-            candidate.coordinates,
-            candidate.scopes,
-            specificity,
-        )
-        parts.append((structural, len(unscaled)))
-    if not parts:
-        return _overlap(
-            request.coordinates, candidate.coordinates, candidate.scopes, 0.0
-        )
-    if len(parts) == 1:
-        return parts[0][0]
-    return SemanticFit.combine(parts)
+    # An inherited ID is its own axis. Only a bound field groups different
+    # values into one requested axis. Other details affect specificity alone.
+    within = _requested_union(space, requested, actual, fields)
+    union = fsum(
+        max(requested.get(k, 0.0), actual.get(k, 0.0))
+        for k in requested.keys() | actual.keys()
+    )
+    specificity = fsum(within.values()) / union if requested else 0.0
 
+    if (
+        not requested
+        or request.has_unscaled_values(space, fields)
+        or candidate.has_unscaled_values(space, fields)
+    ):
+        # Compare one representation throughout. Never mix counts with bits.
+        expected = request.constraints(space)
+        observed = candidate.constraints(space)
+        within = _requested_union(space, expected, observed, fields)
+        requested, actual = expected, candidate.coordinates
 
-def _overlap(requested, actual, scopes, specificity):
-    total = fsum(requested.values())
-    known = fsum(mass for key, mass in requested.items() if key[0] in scopes)
+    total = fsum(within.values())
+    known = fsum(mass for key, mass in within.items() if key[0] in candidate.scopes)
     common = fsum(min(mass, actual.get(key, 0.0)) for key, mass in requested.items())
     return SemanticFit(common / known if known else None, known / total, specificity)
+
+
+def _requested_union(space, requested, actual, fields):
+    """Charge alternatives on a requested field, leaving finer details outside."""
+    within = requested.copy()
+    if not fields:
+        return within
+    for key, mass in actual.items():
+        scope, child = key[:2]
+        values = fields.get(scope)
+        if not values or any(space.has_axis(child, value) for value in values):
+            continue
+        within[key] = max(within.get(key, 0.0), mass)
+    return within

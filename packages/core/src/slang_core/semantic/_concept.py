@@ -22,7 +22,7 @@ class Concept:
 
     def __post_init__(self) -> None:
         labels = self.labels
-        # Preserve fractional inputs from the numerical experiments and legacy files.
+        # Keep activation separate from the set of inherited IDs.
         if isinstance(labels, SemanticVector):
             coordinates = labels.sparse().coordinates
             object.__setattr__(

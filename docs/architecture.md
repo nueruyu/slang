@@ -99,6 +99,11 @@ scopes from the same identity traversal. Turn projections materialize each pendi
 composition as a concept with a turn-local ID. These IDs are private to the
 projection and never allocate memory addresses or publish branch facts.
 
+Use `match_terms` for semantic comparisons. The former scalar and batch
+error APIs (`SemanticFit.compare`, `match_rows`, `matching_errors` and
+`SemanticVector.squared_errors`) and hierarchy weights have been removed.
+Matrix projection and sparse arithmetic remain available independently.
+
 ### Relative resolution along a path
 
 `space.relative_scale(child, parent, ancestor)` multiplies the fractions

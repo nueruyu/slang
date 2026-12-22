@@ -3,8 +3,6 @@ from dataclasses import dataclass
 from math import isfinite
 from types import MappingProxyType
 
-import numpy as np
-
 Coordinate = str | int | tuple[str, str]
 
 
@@ -35,11 +33,3 @@ class SemanticVector:
         return SemanticVector(
             {key: value for key, value in self.coordinates.items() if value}
         )
-
-    def squared_errors(self, target: "SemanticVector") -> dict[Coordinate, float]:
-        """Compare requested coordinates; absence incurs maximal error."""
-        axes = tuple(target.coordinates)
-        actual = np.array([self.coordinates.get(axis, np.nan) for axis in axes])
-        expected = np.array([target.coordinates[axis] for axis in axes])
-        errors = np.where(np.isnan(actual), 1.0, np.square(actual - expected))
-        return dict(zip(axes, errors.tolist(), strict=True))
