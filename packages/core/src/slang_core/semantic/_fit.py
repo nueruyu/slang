@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from ._hierarchy import redundant_axes
-from ._vector import SemanticVector
+from ._vector import Coordinate, SemanticVector, coordinate_order
 
 
 @dataclass(frozen=True)
@@ -37,14 +37,14 @@ class SemanticFit:
         cls,
         actual: SemanticVector,
         expected: SemanticVector,
-        weights: Mapping[str, float] | None = None,
+        weights: Mapping[Coordinate, float] | None = None,
     ) -> "SemanticFit":
         known = actual.coordinates.keys() & expected.coordinates.keys()
         redundant = redundant_axes(actual.coordinates, expected.coordinates, weights)
         known -= redundant
         if not known:
             return cls(None, 0.0)
-        axes = sorted(known)
+        axes = sorted(known, key=coordinate_order)
         mass = sum(weights[a] for a in axes) if weights is not None else 0.0
         # With zero total weight, average the observable errors.
         errors = sum(

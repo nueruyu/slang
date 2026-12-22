@@ -5,7 +5,7 @@ from ._composition import Composition
 from ._concept import Concept
 from ._hierarchy import _HierarchyWeights
 from ._scale import relative_scale
-from ._vector import SemanticVector
+from ._vector import Coordinate, SemanticVector
 
 
 class _Levels:
@@ -60,7 +60,7 @@ class SemanticSpace:
             self._properties[key] = tuple(sorted(pairs))
         return self._properties[key]
 
-    def axis_weights(self, values: dict[str, float]) -> _HierarchyWeights:
+    def axis_weights(self, values: dict[Coordinate, float]) -> _HierarchyWeights:
         """Attach hierarchy metadata to caller-supplied numerical axis weights."""
         parents = {name: set(concept.labels) for name, concept in self.concepts.items()}
         return _HierarchyWeights(dict(values), parents)

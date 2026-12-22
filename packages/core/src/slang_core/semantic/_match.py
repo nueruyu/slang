@@ -1,4 +1,4 @@
-"""Information-weighted directional overlap and symmetric contribution."""
+"""Directional overlap of calibrated information and observed attributes."""
 
 from dataclasses import dataclass, field
 from math import fsum
@@ -6,7 +6,7 @@ from math import fsum
 from ._composition import Composition
 from ._concept import Concept
 from ._fit import SemanticFit
-from ._scale import additional_bits
+from ._scale import additional_bits, direct_bindings, direct_refinements
 from ._space import SemanticSpace, TurnProjections
 
 
@@ -14,6 +14,7 @@ from ._space import SemanticSpace, TurnProjections
 class _Profile:
     bits: dict[tuple[str | None, str | int, str], float] = field(default_factory=dict)
     coordinates: dict[tuple[str | None, str | int], float] = field(default_factory=dict)
+    bindings: set[tuple[str, str]] = field(default_factory=set)
     scopes: set[str | None] = field(default_factory=set)
 
     def add(
@@ -60,14 +61,9 @@ class _Profile:
         for key, strength in strengths.items():
             node = concept if key == concept.id else space.concepts[key]
             links = node.labels.intersection(strengths)
-            for parent in links:
-                if any(
-                    space.has_axis(other, parent) for other in links if other != parent
-                ):
-                    continue
-                bits = additional_bits(space, node, parent) * min(
-                    strength, strengths[parent]
-                )
+            for parent in direct_refinements(space, links):
+                activation = strength * node.parent_links.coordinates[parent]
+                bits = additional_bits(space, node, parent) * activation
                 if not bits:
                     continue
                 feature = scope, key, parent
@@ -77,21 +73,25 @@ class _Profile:
 def _information(projections, term, axis):
     space = projections.space
     subject = projections.concept(term)
-    properties = projections.properties(term)
     result = _Profile()
-    if axis is None or not any(a == axis for a, _ in properties):
+    result.bindings = direct_bindings(
+        space,
+        (
+            (key, value)
+            for key, value in projections.properties(term)
+            if axis is None or key == axis
+        ),
+    )
+    if axis is None or not result.bindings:
         result.add(space, subject, axis)
-    for key, value in properties:
-        if axis is not None and key != axis:
-            continue
-        if (
-            axis is None
-            and (None, key) in result.coordinates
-            and (None, value) in result.coordinates
-            and (value == key or space.has_axis(value, key))
-        ):
-            continue
+    for key, value in result.bindings:
         result.add(space, space.concepts[value], key, value=True)
+    # Prefer the qualified occurrence so the same refinement can match a
+    # property on another subject without contributing twice on this one.
+    if axis is None:
+        for scope, child, parent in tuple(result.bits):
+            if scope is not None and (None, scope) in result.coordinates:
+                result.bits.pop((None, child, parent), None)
     return result
 
 
@@ -106,6 +106,7 @@ def match_terms(
         return None
     candidate = _information(projections, right, axis)
     requested, actual = request.bits, candidate.bits
+    parts = []
     specificity = 0.0
     if requested:
         union = fsum(
@@ -113,10 +114,32 @@ def match_terms(
             for k in requested.keys() | actual.keys()
         )
         specificity = fsum(requested.values()) / union
-    else:
-        # Structural agreement remains observable without any calibrated bits.
-        requested, actual = request.coordinates, candidate.coordinates
+        fit = _overlap(requested, actual, candidate.scopes, specificity)
+        # Refining an edge into several steps does not create more scopes.
+        parts.append((fit, len({scope for scope, _, _ in requested})))
+
+    # A missing scale never adds bits. Retain the requested value as a
+    # structural observation, even when other refinements are calibrated.
+    unscaled = request.bindings - {(scope, child) for scope, child, _ in requested}
+    if unscaled:
+        structural = _overlap(
+            {key: request.coordinates[key] for key in unscaled},
+            candidate.coordinates,
+            candidate.scopes,
+            specificity,
+        )
+        parts.append((structural, len(unscaled)))
+    if not parts:
+        return _overlap(
+            request.coordinates, candidate.coordinates, candidate.scopes, 0.0
+        )
+    if len(parts) == 1:
+        return parts[0][0]
+    return SemanticFit.combine(parts)
+
+
+def _overlap(requested, actual, scopes, specificity):
     total = fsum(requested.values())
-    known = fsum(mass for key, mass in requested.items() if key[0] in candidate.scopes)
+    known = fsum(mass for key, mass in requested.items() if key[0] in scopes)
     common = fsum(min(mass, actual.get(key, 0.0)) for key, mass in requested.items())
     return SemanticFit(common / known if known else None, known / total, specificity)

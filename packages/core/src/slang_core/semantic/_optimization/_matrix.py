@@ -5,7 +5,7 @@ from numpy.typing import NDArray
 
 from .._hierarchy import _HierarchyWeights
 from .._space import SemanticSpace
-from .._vector import SemanticVector
+from .._vector import Coordinate, SemanticVector, coordinate_order
 
 _FloatMatrix = NDArray[np.float64]
 
@@ -13,8 +13,8 @@ _FloatMatrix = NDArray[np.float64]
 class LocalSemanticSpace:
     """Compact coordinate system for the vectors participating in an operation."""
 
-    def __init__(self, axes: Sequence[str]) -> None:
-        self.axes = tuple(sorted(set(axes)))
+    def __init__(self, axes: Sequence[Coordinate]) -> None:
+        self.axes = tuple(sorted(set(axes), key=coordinate_order))
         self._indices = {axis: i for i, axis in enumerate(self.axes)}
 
     @classmethod
@@ -27,7 +27,7 @@ class LocalSemanticSpace:
 
     def ancestor_pairs(
         self,
-        weights: Mapping[str, float] | None,
+        weights: Mapping[Coordinate, float] | None,
     ) -> tuple[tuple[int, int], ...]:
         """Index only relationships inside the current comparison block."""
         if not isinstance(weights, _HierarchyWeights):
@@ -85,7 +85,7 @@ class LocalSemanticSpace:
             np.divide(totals, masses, out=result, where=masses > 0)
         return result
 
-    def columns(self, axes: Sequence[str]) -> tuple[int, ...]:
+    def columns(self, axes: Sequence[Coordinate]) -> tuple[int, ...]:
         return tuple(self._indices[axis] for axis in axes)
 
 
@@ -169,10 +169,10 @@ def match_rows(
     rows: _FloatMatrix,
     local: LocalSemanticSpace,
     endpoint: SemanticVector,
-    weights: Mapping[str, float] | None = None,
+    weights: Mapping[Coordinate, float] | None = None,
 ) -> _FloatMatrix:
     """Batched SemanticFit.support for a directional semantic comparison."""
-    axes = tuple(sorted(endpoint.coordinates))
+    axes = tuple(sorted(endpoint.coordinates, key=coordinate_order))
     columns = local.columns(axes)
     # Most temporal endpoints are unary. The known fraction is either zero or one.
     if len(axes) == 1:

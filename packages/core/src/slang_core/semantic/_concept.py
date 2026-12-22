@@ -64,7 +64,10 @@ class Concept:
             if strength <= result.get(key, 0):
                 continue
             result[key] = strength
-            pending.extend((parent, strength) for parent in concepts[key].labels)
+            pending.extend(
+                (parent, strength * weight)
+                for parent, weight in concepts[key].parent_links.coordinates.items()
+            )
         return result
 
     def properties(self, concepts: Mapping[str, "Concept"]) -> set[tuple[str, str]]:

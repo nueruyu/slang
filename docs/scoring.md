@@ -30,7 +30,11 @@ ranges and do not estimate empirical word frequencies.
 
 - Record each direct refinement once per scope, omitting shortcuts implied
   by another parent. Distinct parent links are assumed additive. Multiple
-  paths reaching the same link keep the strongest activation.
+  paths reaching the same link keep the strongest activation. Activation
+  multiplies along the path, independently of the range fraction.
+- If a value describes itself on an axis, count a duplicated refinement
+  under that axis. This lets a standalone value match its occurrence on a
+  different subject. Repeated ancestors within one field add no evidence.
 - Derived ranges already occur in the underlying constraints. Where an
   explicit scale and a derivable scale both apply, retain only the positive
   excess of declared bits over explained bits. For instance, a color
@@ -40,15 +44,20 @@ ranges and do not estimate empirical word frequencies.
   shared information and maxima for the union. IDs that carry no independent
   information do not distinguish two otherwise equivalent descriptions.
 
-Let A be requested bits, K requested bits in observed scopes, C common bits
+For calibrated comparisons, let A be requested bits, K requested bits in observed scopes, C common bits
 and U union bits. Agreement is C/K when K is positive. Coverage is K/A.
 Their product gives directional affinity C/A. Candidate-only information
 enters through specificity A/U. The contribution before importance and
 confidence is the weighted Jaccard coefficient C/U.
 
-If A is zero, compare the coordinates for structural agreement and give the
-comparison zero log contribution. A missing request scope yields no
-comparison. A missing candidate scope reduces coverage.
+Uncalibrated property values still participate in agreement and coverage.
+Compare their IDs within their own field. For mixed requests, pool the
+calibrated result by the number of distinct calibrated scopes and the
+structural result by the number of independent uncalibrated values.
+Subdividing a path cannot change these weights. Only calibrated bits set
+specificity. With no calibrated request bits, structural agreement remains
+observable and the log contribution is zero. A missing request scope yields
+no comparison. A missing candidate scope reduces coverage.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |

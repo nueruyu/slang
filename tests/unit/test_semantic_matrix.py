@@ -74,3 +74,21 @@ def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
     )
     assert tuple(space.project(v, 1) for v in vectors) == expected
     assert project_vectors(space, vectors, 1) == expected
+
+
+def test_numeric_comparisons_accept_materialized_ids_and_qualified_values():
+    from slang_core.semantic import Composition, SemanticFit, match_rows
+
+    concepts = {key: Concept(key) for key in ("item", "axis", "value")}
+    term = Composition({"item"}).modified("axis", "value").materialize(1)
+    vector = term.meaning(concepts)
+    assert SemanticFit.compare(vector, vector).score == 1
+    local = LocalSemanticSpace.from_vectors([vector])
+    rows = local.encode([vector])
+    assert local.decode(rows[0]) == vector
+    weights = SemanticSpace(list(concepts.values())).axis_weights(
+        dict(vector.coordinates)
+    )
+    for importance in (None, weights):
+        assert match_rows(rows, local, vector, importance).tolist() == [1]
+        assert SemanticFit.compare(vector, vector, importance).score == 1

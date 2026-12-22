@@ -1,5 +1,6 @@
 """Relative resolution of inheritance edges, independent of activation."""
 
+from collections import defaultdict
 from math import log2, prod
 
 
@@ -50,9 +51,7 @@ def _derived(space, term, parent, active):
     covered = set(space.properties(parent))
     factors = []
     others = {k for k in term.labels if k != parent and not space.has_axis(parent, k)}
-    for key in sorted(others):
-        if any(space.has_axis(other, key) for other in others if other != key):
-            continue
+    for key in sorted(direct_refinements(space, others)):
         factor = _range(space, key, parent, active)
         if factor is None:
             return None
@@ -60,7 +59,8 @@ def _derived(space, term, parent, active):
         covered.update(space.properties(key))
 
     used = {axis for axis, _ in covered}
-    for axis, value in sorted(term.properties(space.concepts) - covered):
+    constraints = direct_bindings(space, term.properties(space.concepts)) - covered
+    for axis, value in sorted(constraints):
         # Multiple values on the same axis have no assumed joint distribution.
         if axis in used or value == term.id:
             return None
@@ -72,15 +72,38 @@ def _derived(space, term, parent, active):
     return prod(factors) if factors else None
 
 
+def direct_refinements(space, links):
+    """Keep the closest parents, dropping shortcuts to their ancestors."""
+    return {
+        parent
+        for parent in links
+        if not any(other != parent and space.has_axis(other, parent) for other in links)
+    }
+
+
+def direct_bindings(space, properties):
+    """A more specific value implies its ancestors only within the same axis."""
+    groups = defaultdict(set)
+    for axis, value in properties:
+        groups[axis].add(value)
+    return {
+        (axis, value)
+        for axis, values in groups.items()
+        for value in direct_refinements(space, values)
+    }
+
+
 def _range(space, value, axis, active):
     """An unqualified constraint needs an unambiguous calibrated path."""
     if value == axis:
         return 1.0
     term = space.concepts[value]
-    paths = [p for p in term.labels if p == axis or space.has_axis(p, axis)]
+    paths = direct_refinements(
+        space, {p for p in term.labels if p == axis or space.has_axis(p, axis)}
+    )
     if len(paths) != 1:
         return None
-    parent = paths[0]
+    (parent,) = paths
     factor = _edge(space, term, parent, active)
     if factor is None:
         return None
