@@ -16,6 +16,7 @@ class _Profile:
     bits: dict[tuple[str | None, str | int, str], float] = field(default_factory=dict)
     coordinates: dict[tuple[str | None, str | int], float] = field(default_factory=dict)
     bindings: set[tuple[str, str]] = field(default_factory=set)
+    excluded: set[tuple[str, str]] = field(default_factory=set)
     scopes: set[str | None] = field(default_factory=set)
 
     def has_unscaled_values(
@@ -108,14 +109,18 @@ def _information(projections, term, axis):
     space = projections.space
     subject = projections.concept(term)
     result = _Profile()
-    result.bindings = direct_bindings(
-        space,
-        (
-            (key, value)
-            for key, value in projections.properties(term)
-            if axis is None or key == axis
-        ),
-    )
+    properties = set(projections.properties(term))
+    # A later inclusion restores the value. Keep exclusions local to their
+    # binding, without negating the subject or its other attributes.
+    excluded = {
+        pair
+        for key in subject.identities(space.concepts)
+        for pair in (subject if key == subject.id else space.concepts[key]).exclusions
+    } - properties
+    result.excluded = direct_bindings(space, excluded)
+    result.bindings = direct_bindings(space, properties) | result.excluded
+    if axis is not None:
+        result.bindings = {pair for pair in result.bindings if pair[0] == axis}
     if axis is None or not result.bindings:
         result.add(space, subject, axis)
     for key, value in result.bindings:
@@ -154,21 +159,46 @@ def match_terms(
     )
     specificity = fsum(within.values()) / union if requested else 0.0
 
+    observed = actual
     if (
         not requested
         or request.has_unscaled_values(space, fields)
         or candidate.has_unscaled_values(space, fields)
     ):
         # Compare one representation throughout. Never mix counts with bits.
-        expected = request.constraints(space)
+        requested = request.constraints(space)
+        actual = candidate.coordinates
         observed = candidate.constraints(space)
-        within = _requested_union(space, expected, observed, fields)
-        requested, actual = expected, candidate.coordinates
 
-    total = fsum(within.values())
-    known = fsum(mass for key, mass in within.items() if key[0] in candidate.scopes)
-    common = fsum(min(mass, actual.get(key, 0.0)) for key, mass in requested.items())
-    return SemanticFit(common / known if known else None, known / total, specificity)
+    total = fsum(requested.values())
+    known = fsum(mass for key, mass in requested.items() if key[0] in candidate.scopes)
+    signed = _signed_overlap(
+        requested, actual, observed, fields, request.excluded ^ candidate.excluded
+    )
+    return SemanticFit(signed / known if known else None, known / total, specificity)
+
+
+def _signed_overlap(requested, actual, observed, fields, opposed):
+    """Only residuals on the same requested property can oppose each other."""
+    shared = defaultdict(list)
+    missing = defaultdict(list)
+    supplied = defaultdict(list)
+    for key, mass in requested.items():
+        overlap = 0.0 if key[:2] in opposed else min(mass, actual.get(key, 0.0))
+        shared[key[0]].append(overlap)
+        if key[0] in fields:
+            missing[key[0]].append(mass - overlap)
+    for key, mass in observed.items():
+        if key[0] in missing:
+            supplied[key[0]].append(mass)
+
+    # In structural comparisons inherited coordinates can satisfy a request
+    # even though only independent constraints count toward supplied mass.
+    penalties = []
+    for scope, gaps in missing.items():
+        remaining = max(0.0, fsum(supplied[scope]) - fsum(shared[scope]))
+        penalties.append(min(fsum(gaps), remaining))
+    return fsum(v for group in shared.values() for v in group) - fsum(penalties)
 
 
 def _requested_union(space, requested, actual, fields):

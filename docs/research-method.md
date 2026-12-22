@@ -47,10 +47,10 @@ For semantic comparisons, inspect the following where applicable.
 - Verify that alternatives survive and that facts stay on compatible branches.
 
 For example, request a red cup and compare a plain cup, a blue cup and
-a lightweight cup. With equal information in blue and light, the last two
-can have identical contributions. Only blue competes on the requested
-color field. A test of the final score alone cannot detect an incorrect
-allocation between affinity and specificity. See the [worked example](scoring.md#information-weighted-overlap).
+a lightweight cup. Only blue competes on the requested color field.
+The plain and lightweight cups should have equal affinity, while the
+extra weight detail should lower specificity. Test both quantities
+independently. See the [worked example](scoring.md#information-weighted-overlap).
 
 ## Diagnose a failure
 

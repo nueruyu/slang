@@ -92,8 +92,12 @@ def test_property_edits_affect_only_relevant_comparisons(engine):
     projections = TurnProjections(engine.knowledge.space)
     blue = Composition({"cup"}).modified("color_value", "blue")
     assert Comparison.compare(projections, "red", RED, "color_value").affinity == 1
-    assert Comparison.compare(projections, "red", blue, "color_value").affinity == 0
-    for term in ("cup", RED, blue):
+    assert Comparison.compare(projections, "red", blue, "color_value").affinity == -1
+    (negative,) = engine.interpret("not red cup")
+    assert Comparison.compare(
+        projections, "red", negative.expression, "color_value"
+    ).affinity == -1
+    for term in ("cup", RED, blue, negative.expression):
         (score,) = Comparison.connection(projections, "at", term, (("spatial", 1),))
         assert score.affinity > 0
         if term == "cup":
