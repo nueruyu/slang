@@ -1,4 +1,5 @@
 from dataclasses import replace
+from math import log2
 
 import pytest
 from slang_core.inference import Effect, execute, interpret
@@ -61,18 +62,16 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     result = execute(state, readings)
     assert result.unresolved
     (group,) = state.branches
-    # The industrial feature supplies full evidence for the common
-    # ancestor, which competes with the 1% direct aquatic match.
-    inherited = space.relative_scale("context_aquatic", "typical_context")
-    expected = {
-        "crane_bird": max(0.01, inherited),
-        "crane_machine": 1,
-    }
+    # Both readings share the context axis. Harbor activates each category differently.
+    base, category, leaf = -3 * log2(0.2), -log2(0.1), -log2(0.05)
+    expected = {"crane_bird": 0.01, "crane_machine": 1}
     assert len(group) == len(expected)
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")
         assert (comparison.right, comparison.axis) == ("harbor", "typical_context")
-        affinity = expected[comparison.left]
+        affinity = (base + category * expected[comparison.left]) / (
+            base + category + leaf
+        )
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})
         (support,) = group[patch].evidence

@@ -26,9 +26,6 @@ def test_unknown_coordinate_is_not_zero() -> None:
 
     assert space.abstract(SemanticVector({})).coordinates == {}
     assert space.abstract(SemanticVector({"child": 0.0})).coordinates == {"parent": 0.0}
-    target = SemanticVector({"child": 0.0})
-    assert SemanticVector({}).squared_errors(target) == {"child": 1.0}
-    assert SemanticVector({"child": 0.0}).squared_errors(target) == {"child": 0.0}
 
 
 def test_vector_is_a_snapshot() -> None:

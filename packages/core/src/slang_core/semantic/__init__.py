@@ -6,8 +6,6 @@ from ._match import match_terms
 from ._membership import membership, membership_levels
 from ._optimization._matrix import (
     LocalSemanticSpace,
-    match_rows,
-    matching_errors,
     project_vectors,
 )
 from ._space import SemanticSpace, TurnProjections
@@ -29,7 +27,5 @@ __all__ = [
     "SemanticVector",
     "SemanticFit",
     "axis_statistics",
-    "match_rows",
-    "matching_errors",
     "project_vectors",
 ]
