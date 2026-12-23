@@ -1,21 +1,22 @@
 """Resolve construction values only at the dialogue boundary."""
 
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from itertools import product
+from math import fsum
 
+from slang_core.common import log_sum_exp
 from slang_core.memory import (
     Address,
     Attribute,
     Calculation,
     ConceptHeap,
-    Expected,
     Presence,
     Removals,
     Values,
 )
 from slang_core.relational import ACTIONS
-from slang_core.semantic import Composition
+from slang_core.semantic import Composition, TurnProjections, match_terms
 
 from ._effects import _compatible_effects
 from ._operations import Effect, Interpretation
@@ -39,8 +40,6 @@ def _condition(subject, axis, action, value):
 
 
 _Term = Address | Composition
-_Filters = frozenset[tuple[Attribute, Expected]]
-_Choices = dict[_Term, tuple[tuple[_Term, _Filters], ...]]
 
 
 def _references(heap: ConceptHeap, term: _Term):
@@ -76,68 +75,119 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
             yield (subject, read.attribute), frozenset(filters)
 
 
-def subject_choices(heap: ConceptHeap, readings: Sequence[Interpretation]) -> _Choices:
-    """Freeze references before creating the first instance of any new term."""
-    choices = {}
-    for reading in readings:
-        for effect in reading.effects:
-            term = effect.target
-            if term in choices:
-                continue
-            if isinstance(term, Composition) and heap.lookup(term) is None:
-                # First formation is unchanged. No prior for a new individual.
-                choices[term] = ((term, frozenset()),)
-            else:
-                choices[term] = tuple(_references(heap, term))
-    return choices
+@dataclass(frozen=True)
+class _Binding:
+    subject: Address
+    log_mass: float = 0.0
+    fresh: bool = False
 
 
-def bind_writes(
-    heap: ConceptHeap,
-    effects: tuple[Effect, ...],
-    choices: _Choices,
-    local: Mapping[Attribute, Values],
-) -> Iterator[tuple[tuple[Effect, ...], tuple[Effect, ...]]]:
-    """Resolve each distinct subject once in the current pre-turn history."""
-    # Raw references must already exist. Only a construction may introduce
-    # a new instance in a world where it has not yet been observed.
-    for effect in effects:
-        if (
-            effect.value in heap.conditional
-            and local.get((effect.value, Presence())) is None
-        ):
-            return
-    terms = tuple(dict.fromkeys(e.target for e in effects))
+class SubjectChoices:
+    """One candidate pool and one fresh address per term for the whole turn."""
 
-    def candidates(term):
-        if isinstance(term, Composition):
-            known = heap.lookup(term)
-            if known in heap.conditional and not heap.matches(
-                local.get((known, Presence())), known
-            ):
-                yield term
-                return
-        for address, filters in choices[term]:
-            if heap.matches_all(filters, local):
-                yield address
+    def __init__(self, state, readings: Sequence[Interpretation]):
+        self.heap = state.heap
+        self.prior = state.reference_prior
+        terms = dict.fromkeys(e.target for r in readings for e in r.effects)
+        self.pool = {term: _subjects(self.heap, term) for term in terms}
+        self.fresh: dict[_Term, int] = {}
+        self.projections = TurnProjections(self.heap.space)
 
-    options = (candidates(t) for t in terms)
-    for selected in product(*options):
-        bound, initial = _bind(
-            heap, effects, dict(zip(terms, selected, strict=True)), local
+    def dependencies(self, state):
+        pool = {s for subjects in self.pool.values() for s in subjects}
+        # Presence is enough for conditional addresses. Other subjects with
+        # committed facts need no projection of unrelated branch attributes.
+        pending = {
+            s
+            for s in pool
+            if s not in self.heap.conditional and not self.heap.has_facts(s)
+        }
+        keys = {(s, Presence()) for s in pool & self.heap.conditional}
+        if pending:
+            keys.update(
+                key
+                for group in state.branches
+                for patch in group
+                for key, _ in patch
+                if key[0] in pending
+            )
+        return keys
+
+    def _visible(self, subject, local):
+        if subject in self.heap.conditional:
+            return local.get((subject, Presence())) == subject
+        return self.heap.has_facts(subject) or any(
+            s == subject and value is not None for (s, _), value in local.items()
         )
+
+    def _new(self, term, existing):
+        if isinstance(term, str) and term not in existing:
+            return term
+        if term not in self.fresh:
+            description = self.heap.origin(term) if isinstance(term, str) else term
+            self.fresh[term] = self.heap.create(description)
+        return self.fresh[term]
+
+    def bindings(self, term, local):
+        if isinstance(term, int):
+            if term in self.heap.conditional and not self._visible(term, local):
+                return ()
+            return (_Binding(term),)
+        existing = tuple(s for s in self.pool[term] if self._visible(s, local))
+        contributions = tuple(
+            match_terms(self.projections, term, self.heap.origin(s)).contribution
+            for s in existing
+        )
+        first, *weights = self.prior.log_weights(contributions)
+        new = self._new(term, existing)
+        return (
+            _Binding(new, first, fresh=isinstance(new, int)),
+            *(_Binding(s, w) for s, w in zip(existing, weights, strict=True)),
+        )
+
+
+def bind_writes(state, effects, choices, local):
+    """Choose once per distinct subject, then condition on compatible bindings."""
+    heap = state.heap
+    if any(
+        e.value in heap.conditional and local.get((e.value, Presence())) is None
+        for e in effects
+    ):
+        return
+    terms = tuple(dict.fromkeys(e.target for e in effects))
+    paths = []
+    for selected in product(*(choices.bindings(t, local) for t in terms)):
+        targets = {t: option.subject for t, option in zip(terms, selected, strict=True)}
+        fresh = frozenset(option.subject for option in selected if option.fresh)
+        bound, initial = _bind(heap, effects, targets, local)
+        for subject in fresh:
+            initial.update(
+                replace(p, target=subject) for p in heap.origin(subject).changes
+            )
         conflicts = set()
         checked = _compatible_effects(bound, conflicts)
         if not conflicts:
-            yield checked, initial
+            paths.append(
+                (
+                    checked,
+                    targets,
+                    tuple(initial),
+                    fresh,
+                    fsum(option.log_mass for option in selected),
+                )
+            )
+    if paths:
+        total = log_sum_exp(path[-1] for path in paths)
+        for bound, targets, initial, fresh, weight in paths:
+            yield bound, targets, initial, fresh, weight - total
 
 
 def _bind(
     heap: ConceptHeap,
     effects: tuple[Effect, ...],
-    selected: dict[_Term, _Term],
+    selected: dict[_Term, Address],
     local: Mapping[Attribute, Values],
-) -> tuple[tuple[Effect, ...], tuple[Effect, ...]]:
+):
     bound = []
     initial = set()
 
@@ -153,11 +203,11 @@ def _bind(
         return address
 
     for effect in effects:
-        target = materialize(selected[effect.target])
+        target = selected[effect.target]
         value = materialize(effect.value) if effect.value is not None else None
         bound.append(
             replace(effect, target=target, value=value)
             if target != effect.target or value != effect.value
             else effect
         )
-    return tuple(bound), tuple(initial)
+    return tuple(bound), initial

@@ -4,9 +4,10 @@ from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import cached_property
 from typing import TypeAlias
 
-from slang_core.semantic import Composition, Concept, SemanticVector
+from slang_core.semantic import Composition, Concept, SemanticSpace, SemanticVector
 
 Address: TypeAlias = str | int
 
@@ -31,7 +32,7 @@ Expected: TypeAlias = Address | Calculation | None
 
 @dataclass(frozen=True)
 class Presence:
-    """Identity is interned once, but existence is branch-local."""
+    """Existence of a retained address is branch-local."""
 
 
 Axis: TypeAlias = Address | Removals | Presence
@@ -67,10 +68,14 @@ class ConceptHeap:
         self.conditional: set[int] = set()
         self._origins: dict[int, Composition] = {}
         self._instances: dict[str, dict[int, None]] = {}
-        self._interned: dict[Composition, int] = {}
+        self._by_origin: dict[Composition, dict[int, None]] = {}
         self._subjects: set[int] = set()
         self._next = 0
         self._temporary: set[int] | None = None
+
+    @cached_property
+    def space(self):
+        return SemanticSpace(tuple(self._static.values()))
 
     def uses(self, concepts: Mapping[str, Concept]) -> bool:
         return concepts is self._static
@@ -199,16 +204,20 @@ class ConceptHeap:
         known = self.lookup(expression)
         if known is not None:
             return known
+        return self.create(expression)
+
+    def create(self, expression: Composition) -> int:
+        """Allocate a distinct subject even for an already known description."""
         concept = expression.materialize(self._next)
         address = self.allocate(concept.meaning(self._static))
         self._origins[address] = expression
-        self._interned[expression] = address
+        self._by_origin.setdefault(expression, {})[address] = None
         for label in expression.labels:
             self._instances.setdefault(label, {})[address] = None
         return address
 
     def lookup(self, expression: Composition) -> int | None:
-        return self._interned.get(expression)
+        return next(iter(self._by_origin.get(expression, ())), None)
 
     def origin(self, address: Address) -> Composition:
         return (
@@ -249,7 +258,9 @@ class ConceptHeap:
     def _discard(self, address: int) -> None:
         self.conditional.discard(address)
         if origin := self._origins.pop(address, None):
-            del self._interned[origin]
+            del self._by_origin[origin][address]
+            if not self._by_origin[origin]:
+                del self._by_origin[origin]
             for label in origin.labels:
                 index = self._instances[label]
                 del index[address]

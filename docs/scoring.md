@@ -127,7 +127,34 @@ comparison in the reading. The default confidence is 1. Values in [0, 1]
 scale the observation once. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.
 
-Each unqualified subject binding starts with an equal share of the reading's mass.
+### Choosing a subject for a write
+
+Freeze the retrievable subjects before the turn. Within each history,
+compare the incoming description with each present subject's construction
+using the directional contribution above. A vocabulary entry alone is
+not evidence of an earlier observation. An explicit heap address already
+selects its subject.
+
+Given contributions `s_i` and uncertainty `e` (default 0.05), allocate
+
+- `existing = e + (1 - 2e) * max(0, max_i s_i)`
+- `fresh = 1 - existing`
+- `weight_i = existing * exp(s_i) / sum_j exp(s_j)`
+
+Without existing candidates, fresh receives all the mass. Duplicating an
+existing candidate cannot change the split. Zero and negative contributions
+have the same effect on the split, but compete differently within the
+existing group. For example, an exact match leaves 5% for a new subject
+whether one or ten such subjects exist. These are provisional priors,
+not measured frequencies. Configure them with `ReferencePrior(uncertainty=...)`
+when creating memory. Source confidence and subsequent evidence are separate.
+
+Select once for all effects on the same term. Condition the joint choices
+on compatible writes before applying evidence. Reading a question never
+introduces a new subject.
+
+### Tracking evidence
+
 Pending alternatives carry their own binding, lexical prior, comparison
 contributions and observation provenance. Neutral bindings can be shared.
 A joint path contains each turn's own log weight. There is no
@@ -139,8 +166,8 @@ the same reference. For one subject, let b be a
 binding's log prior and g its comparison score. The contribution is
 `logsumexp(b + g) - logsumexp(b)` over alternative readings, so the
 prior is not learned again. This conditional view is distinct from the
-joint path in which the two references can differ. It does not assign
-prior odds to a new individual versus a previously mentioned one.
+joint path in which the two references can differ. It does not apply
+the reference prior again.
 Superseded groups cease to contribute.
 
 Independent groups combine by adding log weights. When mutually

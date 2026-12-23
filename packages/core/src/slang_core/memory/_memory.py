@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 
-from slang_core.possibility import Evidence, Support
+from slang_core.possibility import Evidence, ReferencePrior, Support
 from slang_core.possibility import group as _group
 
 from ._heap import Address, Attribute, ConceptHeap, Presence, Values, pack
@@ -10,7 +10,14 @@ from ._storage import Alternatives, BranchStorage, Conditions, Patch
 
 
 class Memory:
-    def __init__(self, heap: ConceptHeap, storage: BranchStorage):
+    def __init__(
+        self,
+        heap: ConceptHeap,
+        storage: BranchStorage,
+        *,
+        reference_prior: ReferencePrior = ReferencePrior(),
+    ):
+        self.reference_prior = reference_prior
         self.heap = heap
         self._branches = storage
         self.turn = 0

@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from math import log
 
 from slang_core.common import log_sum_exp
 from slang_core.memory import (
@@ -18,7 +17,7 @@ from slang_core.scoring import log_score
 from slang_core.semantic import Composition
 
 from ._operations import Effect, Interpretation
-from ._references import bind_writes, subject_choices
+from ._references import SubjectChoices, bind_writes
 
 
 @dataclass(frozen=True)
@@ -27,6 +26,7 @@ class _Plan:
     effects: tuple[Effect, ...]
     initial: tuple[Effect, ...]
     expectations: tuple[Effect, ...]
+    fresh: frozenset[int]
 
 
 def _plans(
@@ -37,17 +37,11 @@ def _plans(
     # neutral binding creates no new likelihood factor to track or replay.
     observation = state.turn + 1 if any(r.comparisons for r in viable) else 0
     for r in viable:
-        bindings = list(bind_writes(state.heap, r.effects, choices, local))
-        if not bindings:
-            continue
-        base = r.log_prior - log(len(bindings))
-        weight = log_score(base, r.comparisons, confidence)
+        bindings = bind_writes(state, r.effects, choices, local)
         affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
-        for effects, initial in bindings:
-            targets = {
-                e.target: bound.target
-                for e, bound in zip(r.effects, effects, strict=True)
-            }
+        for effects, targets, initial, fresh, log_mass in bindings:
+            base = r.log_prior + log_mass
+            weight = log_score(base, r.comparisons, confidence)
             gains = defaultdict(list)
             for comparison in r.comparisons:
                 if comparison.left in targets:
@@ -66,15 +60,17 @@ def _plans(
                 for e in r.expectations
                 if e.target in targets
             )
-            paths[effects, initial, evidence, expectations].append((base, weight))
+            paths[effects, initial, evidence, expectations, fresh].append(
+                (base, weight)
+            )
     plans = []
-    for (effects, initial, evidence, expectations), scores in paths.items():
+    for (effects, initial, evidence, expectations, fresh), scores in paths.items():
         base = log_sum_exp(b for b, _ in scores)
         support = Support(
             log_sum_exp(w for _, w in scores),
             frozenset({replace(evidence, log_prior=base)}),
         )
-        plans.append(_Plan(support, effects, initial, expectations))
+        plans.append(_Plan(support, effects, initial, expectations, fresh))
     return plans
 
 
@@ -121,13 +117,8 @@ def _context(patch, dependencies):
 
 
 def prepare(state, viable, confidence):
-    choices = subject_choices(state.heap, viable)
-    filters = {
-        key
-        for refs in choices.values()
-        for _, conditions in refs
-        for key, _ in conditions
-    }
+    choices = SubjectChoices(state, viable)
+    filters = choices.dependencies(state)
     for reading in viable:
         for e in reading.effects:
             ref = (

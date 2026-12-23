@@ -125,8 +125,10 @@ still differs. A question about its color can be answered throughout.
 The diagram shows logical alternatives. Memory shares common facts and
 keeps correlated differences together. It stores the current consequences
 of observations without recording a replayable timeline. Replacing memory
-starts a fresh session. Two individuals with identical constructions may
-still be indistinguishable. General cross-observation identity remains open.
+starts a fresh session. Identical constructions can occupy distinct
+addresses. A write can refer to a previous subject or establish another
+one with the same description. The [reference prior](scoring.md#choosing-a-subject-for-a-write)
+weights these alternatives separately in each history.
 Currently, reference search starts from direct labels and registered
 instances. A compatible candidate outside this set can be missed. This is
 a limitation of retrieval, separate from the semantic comparison rule.

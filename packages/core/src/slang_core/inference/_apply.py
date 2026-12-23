@@ -37,8 +37,8 @@ def apply_plan(state, plan, inherited, local, derived):
     if writes is None:
         return None
     patch = setup | writes
-    for edge in plan.initial:
-        patch[edge.target, Presence()] = edge.target
+    for subject in plan.fresh | {edge.target for edge in plan.initial}:
+        patch[subject, Presence()] = subject
     for key, value in patch.items():
         if value == frozenset() and state.heap.read(*key, local | {key: None}) is None:
             patch[key] = None

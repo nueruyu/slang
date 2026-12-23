@@ -9,7 +9,9 @@ from typing import Generic, TypeVar
 
 from slang_core.common import log_sum_exp
 
-__all__ = ["Evidence", "Support", "Possibility", "group", "paths"]
+from ._reference import ReferencePrior
+
+__all__ = ["ReferencePrior", "Evidence", "Support", "Possibility", "group", "paths"]
 
 T = TypeVar("T")
 
