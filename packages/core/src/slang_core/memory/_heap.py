@@ -155,15 +155,27 @@ class ConceptHeap:
     ) -> bool:
         return next(self._bindings(subject, attribute, overrides), None) is not None
 
-    def initial_values(
-        self, subject: Address, axis: Address, overrides: Mapping[Attribute, Values]
-    ) -> Values:
-        """An expression takes a snapshot of its operands before applying edits."""
-        return pack(
-            value
-            for label in self.labels(subject)
-            for value in members(self.read(label, axis, overrides))
-        )
+    def observed_attributes(self, subject: Address, local: Mapping[Attribute, Values]):
+        """Current overrides of the construction, including cleared fields."""
+        sources = {subject}
+        if isinstance(subject, str):
+            sources.update(self._static[subject].identities(self._static))
+        axes = {k for s in sources for k in self._edges.get(s, ())}
+        axes.update(k for (s, k), v in local.items() if s in sources and v is not None)
+        fields = {k.axis if isinstance(k, Removals) else k for k in axes}
+        result = {}
+        for axis in fields:
+            if not isinstance(axis, str):
+                continue
+            positive = members(self.read(subject, axis, local))
+            negative = members(self.read(subject, Removals(axis), local))
+            # Only vocabulary values have calibrated refinement paths.
+            result[axis] = {
+                value: value in positive
+                for value in positive | negative
+                if value in self._static
+            }
+        return result
 
     def read(
         self,
@@ -180,10 +192,15 @@ class ConceptHeap:
     def is_temporary(self, address: Address) -> bool:
         return self._temporary is not None and address in self._temporary
 
-    def has_facts(self, address: Address) -> bool:
+    def has_facts(
+        self, address: Address, local: Mapping[Attribute, Values] | None = None
+    ) -> bool:
+        """Explicit removals are evidence too. Absent overrides mask stored facts."""
+        if not local:
+            return bool(self._edges.get(address))
         return any(
-            not isinstance(key, Removals) for key in self._edges.get(address, {})
-        )
+            s == address and v is not None for (s, _), v in local.items()
+        ) or any((address, axis) not in local for axis in self._edges.get(address, ()))
 
     def allocate(
         self, meaning: SemanticVector, *, calculation: Calculation | None = None

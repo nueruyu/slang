@@ -35,7 +35,7 @@ class Memory:
     ) -> Patch:
         patches = [
             frozenset(
-                (key, pack(value) if isinstance(value, frozenset) else value)
+                (key, pack(value) if isinstance(value, frozenset) and value else value)
                 for key, value in p.items()
             )
             for p in updates

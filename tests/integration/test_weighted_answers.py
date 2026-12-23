@@ -100,7 +100,18 @@ def test_a_simultaneous_set_is_one_answer(world):
     engine = Engine(world)
     engine.interact("cup is blue")
     engine.interact("cup is red")
-    assert weights(engine, "cup what-color?") == {frozenset({"red", "blue"}): 1}
+    both = frozenset({"red", "blue"})
+    answers = weights(engine, "cup what-color?")
+    assert set(answers) == {both, "red", "blue"}
+    state = engine.memory
+    key = ("cup", "color_value")
+    reuse = sum(
+        s.weight for p, s in state.snapshots({key}).items() if dict(p)[key] == both
+    )
+    assert 0 < reuse < 1
+    assert answers == pytest.approx(
+        {both: reuse, "red": (1 - reuse) / 2, "blue": (1 - reuse) / 2}
+    )
 
 
 def test_question_priors_distribute_mass_among_supported_answers(world):
@@ -184,14 +195,23 @@ def test_opposing_evidence_keeps_both_context_strengths_and_subjects(world):
     engine.interact("mouse belongs in office")
     engine.interact("mouse belongs in forest")
     state = engine.memory
-    office, forest = state.branches
-    assert office[
-        frozenset({(("mouse_device", "home_relation"), "office")})
-    ].weight == pytest.approx(context_share(world))
-    # Joint histories use each turn's own scores. A new reference sees both.
-    assert forest[
-        frozenset({(("mouse_animal", "home_relation"), "forest")})
-    ].weight == pytest.approx(context_share(world, "context_woodland"))
+
+    def marginal(turn, concept):
+        total = 0.0
+        for group in state.branches:
+            for support in group.values():
+                for path in support.paths():
+                    for evidence in path.evidence:
+                        if evidence.turn == turn:
+                            ((address, _),) = evidence.gains
+                            if concept in state.heap.origin(address).labels:
+                                total += path.weight
+        return total
+
+    assert marginal(1, "mouse_device") == pytest.approx(context_share(world))
+    assert marginal(2, "mouse_animal") == pytest.approx(
+        context_share(world, "context_woodland")
+    )
     engine.interact("mouse at garden")
 
     def gain(subject):
@@ -217,6 +237,8 @@ def test_opposing_evidence_keeps_both_context_strengths_and_subjects(world):
         (None, "forest"),
         ("office", "forest"),
         ("forest", "office"),
+        ("office", None),
+        (None, "office"),
     }
 
 

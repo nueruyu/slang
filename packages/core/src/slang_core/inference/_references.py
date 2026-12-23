@@ -44,11 +44,7 @@ _Term = Address | Composition
 
 def _references(heap: ConceptHeap, term: _Term):
     for subject in _subjects(heap, term):
-        required = (
-            term.changes - heap.origin(subject).changes
-            if isinstance(term, Composition)
-            else ()
-        )
+        required = term.changes if isinstance(term, Composition) else ()
         filters = {_condition(subject, p.attribute, p.kind, p.value) for p in required}
         if subject in heap.conditional:
             filters.add(((subject, Presence()), subject))
@@ -56,7 +52,7 @@ def _references(heap: ConceptHeap, term: _Term):
 
 
 def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
-    """Match construction history and current facts without hiding other subjects."""
+    """Test modifiers against current facts in each visible history."""
     for subject, required in _references(heap, read.target):
         filters = set(required)
         for condition in conditions:
@@ -95,30 +91,28 @@ class SubjectChoices:
 
     def dependencies(self, state):
         pool = {s for subjects in self.pool.values() for s in subjects}
-        # Presence is enough for conditional addresses. Other subjects with
-        # committed facts need no projection of unrelated branch attributes.
-        pending = {
-            s
-            for s in pool
-            if s not in self.heap.conditional and not self.heap.has_facts(s)
-        }
-        keys = {(s, Presence()) for s in pool & self.heap.conditional}
-        if pending:
-            keys.update(
-                key
-                for group in state.branches
-                for patch in group
-                for key, _ in patch
-                if key[0] in pending
+        # Retained instances inherit only static definitions. Named subjects
+        # can additionally inherit live facts through their vocabulary parents.
+        pool.update(
+            ancestor
+            for s in tuple(pool)
+            if isinstance(s, str)
+            for ancestor in self.heap.space.concepts[s].identities(
+                self.heap.space.concepts
             )
-        return keys
+        )
+        return {
+            key
+            for group in state.branches
+            for patch in group
+            for key, _ in patch
+            if key[0] in pool
+        }
 
     def _visible(self, subject, local):
         if subject in self.heap.conditional:
             return local.get((subject, Presence())) == subject
-        return self.heap.has_facts(subject) or any(
-            s == subject and value is not None for (s, _), value in local.items()
-        )
+        return self.heap.has_facts(subject, local)
 
     def _new(self, term, existing):
         if isinstance(term, str) and term not in existing:
@@ -135,7 +129,12 @@ class SubjectChoices:
             return (_Binding(term),)
         existing = tuple(s for s in self.pool[term] if self._visible(s, local))
         contributions = tuple(
-            match_terms(self.projections, term, self.heap.origin(s)).contribution
+            match_terms(
+                self.projections,
+                term,
+                s if isinstance(s, str) else Composition(self.heap.labels(s)),
+                candidate_attributes=self.heap.observed_attributes(s, local),
+            ).contribution
             for s in existing
         )
         first, *weights = self.prior.log_weights(contributions)
@@ -160,18 +159,18 @@ def bind_writes(state, effects, choices, local):
         targets = {t: option.subject for t, option in zip(terms, selected, strict=True)}
         fresh = frozenset(option.subject for option in selected if option.fresh)
         bound, initial = _bind(heap, effects, targets, local)
-        for subject in fresh:
-            initial.update(
-                replace(p, target=subject) for p in heap.origin(subject).changes
-            )
+        for term, subject in targets.items():
+            if isinstance(term, Composition):
+                initial.update(replace(p, target=subject) for p in term.changes)
         conflicts = set()
+        setup = _compatible_effects(tuple(initial), conflicts)
         checked = _compatible_effects(bound, conflicts)
         if not conflicts:
             paths.append(
                 (
                     checked,
                     targets,
-                    tuple(initial),
+                    setup,
                     fresh,
                     fsum(option.log_mass for option in selected),
                 )

@@ -31,7 +31,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
     plans = prepare(state, viable, confidence)
     inputs = plans.inputs
     snapshots = state.snapshots(
-        inputs | state.inherited_inputs(inputs), correlated=True
+        state.branch_inputs(inputs) | state.inherited_inputs(inputs), correlated=True
     )
     derived = {}
     branches = []

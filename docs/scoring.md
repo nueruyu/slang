@@ -130,8 +130,12 @@ These relative weights are uncalibrated.
 ### Choosing a subject for a write
 
 Freeze the retrievable subjects before the turn. Within each history,
-compare the incoming description with each present subject's construction
-using the directional contribution above. A vocabulary entry alone is
+compare the incoming description with the subject as it stands before
+the write. Use the directional contribution above with inherited attributes
+and the current values in that history. A cleared attribute masks earlier
+values. Only explicit exclusions count as negative evidence. Values without
+vocabulary definitions remain in memory but are not recursively expanded
+into comparison axes. A vocabulary entry alone is
 not evidence of an earlier observation. An explicit heap address already
 selects its subject.
 
@@ -149,7 +153,10 @@ whether one or ten such subjects exist. These are provisional priors,
 not measured frequencies. Configure them with `ReferencePrior(uncertainty=...)`
 when creating memory. Source confidence and subsequent evidence are separate.
 
-Select once for all effects on the same term. Condition the joint choices
+Select once for all effects on the same term. Apply the description's
+modifiers to the selected subject before the predicate, whether the
+subject is fresh or reused. A fresh subject inherits static definitions
+and starts without edits from other subjects. Condition the joint choices
 on compatible writes before applying evidence. Reading a question never
 introduces a new subject.
 

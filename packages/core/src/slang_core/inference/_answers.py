@@ -27,11 +27,19 @@ class AnswerCandidate:
 def answer_candidates(
     state: Memory, weighted_requests: list[tuple[list[_Request], float]]
 ) -> tuple[AnswerCandidate, ...]:
-    keys = set()
+    keys = {key for requests, _ in weighted_requests for key, _ in requests}
+    pending = state.branch_inputs(keys)
     for requests, _ in weighted_requests:
         for key, filters in requests:
-            keys.add(key)
-            keys.update(k for k, _ in filters)
+            # A subject with no answer in any history cannot make its
+            # presence a dependency of this question. Projecting that group
+            # would incorrectly consume its independent context evidence.
+            if (
+                key in pending
+                or state.heap.read(*key) is not None
+                or state.inherited_inputs({key})
+            ):
+                keys.update(k for k, _ in filters)
     subjects = {k[0] for k in keys}
     observations = reference_evidence(state, subjects)
     paths = defaultdict(list)

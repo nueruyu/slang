@@ -35,8 +35,14 @@ def test_modifier_requires_positive_evidence(engine):
     before = engine.memory.branches
     result = engine.interact("blue cup where?")
     assert result.output == "garden"
+    # The existing cup carries extra location information.
+    from slang_core.semantic import Composition, TurnProjections, match_terms
+
+    located = Composition({"cup"}).modified("location", "garden")
+    fit = match_terms(TurnProjections(engine.knowledge.space), "cup", located)
+    reuse = 0.05 + 0.9 * fit.contribution
     assert {c.value: c.weight for c in result.execution.candidates} == pytest.approx(
-        {"garden": 0.95, None: 0.05}
+        {"garden": reuse, None: 1 - reuse}
     )
     assert engine.memory.branches is before
 
@@ -108,11 +114,19 @@ def test_conditions_and_updates_share_the_same_history(
 def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     engine.interact("cup at bank")
     state = engine.memory
-    before = state.branches
-    assert len(before[0]) == 2
+
+    def locations():
+        key = ("cup", "location")
+        return {
+            dict(p)[key]: support.weight
+            for p, support in state.snapshots({key}).items()
+        }
+
+    before = locations()
+    assert len(before) == 2
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
-    assert state.branches == before
+    assert locations() == pytest.approx(before)
 
 
 def test_incomplete_predicates_do_not_execute(engine):
@@ -231,10 +245,19 @@ def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
         [{location: "kitchen", color: "red"}, {location: "garden", color: "blue"}]
     )
     engine.infer(f"cup move from {origin} to school", confidence=confidence)
-    assert engine.memory.resolve({location}) == "school"
-    weights = {
-        dict(p)[color]: s.weight for p, s in engine.memory.snapshots({color}).items()
-    }
+    (new,) = engine.memory.heap.instances("cup")
+    worlds = engine.memory.snapshots({location, color, (new, "location")})
+    weights = {}
+    for patch, support in worlds.items():
+        local = dict(patch)
+        if local[location] == "school":
+            weights[local[color]] = support.weight
+        else:
+            assert local[new, "location"] == "school"
+            assert local[location] == {"red": "kitchen", "blue": "garden"}[local[color]]
+    # Source evidence applies to the worlds that moved the remembered cup.
+    total = sum(weights.values())
+    weights = {k: v / total for k, v in weights.items()}
     assert weights == pytest.approx(
         {"red": exp(odds) / (1 + exp(odds)), "blue": 1 / (1 + exp(odds))}
     )

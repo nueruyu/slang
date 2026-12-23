@@ -128,7 +128,10 @@ of observations without recording a replayable timeline. Replacing memory
 starts a fresh session. Identical constructions can occupy distinct
 addresses. A write can refer to a previous subject or establish another
 one with the same description. The [reference prior](scoring.md#choosing-a-subject-for-a-write)
-weights these alternatives separately in each history.
+weights these alternatives using the current attributes in each history.
+For example, after `cup at kitchen`, the statement `red cup at garden`
+can update that cup or introduce another. Both readings put a red cup in
+the garden. Only the second leaves the original cup in the kitchen.
 Currently, reference search starts from direct labels and registered
 instances. A compatible candidate outside this set can be missed. This is
 a limitation of retrieval, separate from the semantic comparison rule.

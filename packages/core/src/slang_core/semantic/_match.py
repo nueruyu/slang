@@ -105,7 +105,7 @@ class _Profile:
                 self.bits[feature] = max(self.bits.get(feature, 0.0), bits)
 
 
-def _information(projections, term, axis):
+def _information(projections, term, axis, overrides=None):
     space = projections.space
     subject = projections.concept(term)
     result = _Profile()
@@ -117,6 +117,14 @@ def _information(projections, term, axis):
         for key in subject.identities(space.concepts)
         for pair in (subject if key == subject.id else space.concepts[key]).exclusions
     } - properties
+    if overrides:
+        # A cleared attribute masks its inherited values without asserting
+        # their negation. Only explicit removals carry negative evidence.
+        properties = {pair for pair in properties if pair[0] not in overrides}
+        excluded = {pair for pair in excluded if pair[0] not in overrides}
+        for scope, values in overrides.items():
+            for value, present in values.items():
+                (properties if present else excluded).add((scope, value))
     result.excluded = direct_bindings(space, excluded)
     result.bindings = direct_bindings(space, properties) | result.excluded
     if axis is not None:
@@ -139,11 +147,13 @@ def match_terms(
     left: str | Composition,
     right: str | Composition,
     axis: str | None = None,
+    *,
+    candidate_attributes: dict[str, dict[str, bool]] | None = None,
 ) -> SemanticFit | None:
     request = _information(projections, left, axis)
     if not request.scopes:
         return None
-    candidate = _information(projections, right, axis)
+    candidate = _information(projections, right, axis, candidate_attributes)
     fields = defaultdict(set)
     for key, value in request.bindings:
         fields[key].add(value)

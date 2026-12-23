@@ -17,12 +17,9 @@ from ._operations import Effect
 
 
 def apply_plan(state, plan, inherited, local, derived):
-    initial = {
-        edge.key: state.heap.initial_values(*edge.key, local) for edge in plan.initial
-    }
-    setup = _evaluate(
-        state, inherited | initial, plan.initial, derived, initialize=True
-    )
+    # The heap reads static declarations for fresh subjects and the
+    # branch's own facts for existing ones. Apply modifiers before predicates.
+    setup = _evaluate(state, inherited, plan.initial, derived, initialize=True)
     if setup is None:
         return None
     current = local | setup
@@ -37,7 +34,15 @@ def apply_plan(state, plan, inherited, local, derived):
     if writes is None:
         return None
     patch = setup | writes
-    for subject in plan.fresh | {edge.target for edge in plan.initial}:
+    for subject in plan.fresh | {
+        e.target
+        for e in plan.initial
+        if state.heap.is_temporary(e.target)
+        or (
+            e.target in state.heap.conditional
+            and local.get((e.target, Presence())) is None
+        )
+    }:
         patch[subject, Presence()] = subject
     for key, value in patch.items():
         if value == frozenset() and state.heap.read(*key, local | {key: None}) is None:

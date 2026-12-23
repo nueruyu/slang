@@ -24,6 +24,18 @@ def state():
     return state
 
 
+@pytest.fixture
+def bound_key(state):
+    """Exercise an operation on a known address without inferring a referent."""
+    from slang_core.semantic import Composition
+
+    with state.heap.temporary():
+        target = state.heap.create(Composition({"item"}))
+        key = target, "property"
+        state.heap.commit({key: "initial"})
+    return key
+
+
 def reading(*effects):
     source = Occurrence(0, Concept("operation", SemanticVector({})))
     formation = Formation(source, (), Shape("statement"))
@@ -104,19 +116,19 @@ def test_missing_operand_leaves_only_that_world_unchanged(state):
             ] == pytest.approx(0.8)
 
 
-def test_empty_result_is_not_an_answer_or_arithmetic_operand(state):
-    removal = reading(Effect("remove", *KEY, "initial"))
+def test_empty_result_is_not_an_answer_or_arithmetic_operand(state, bound_key):
+    removal = reading(Effect("remove", *bound_key, "initial"))
     execute(state, (removal,))
-    assert state.heap.read(*KEY) is None
-    assert state.resolve({KEY}) is None
+    assert state.heap.read(*bound_key) is None
+    assert state.resolve({bound_key}) is None
     assert not execute(state, (removal,)).committed
-    assert execute(state, (reading(Effect("add", *KEY, "delta")),)).unresolved
-    assert state.heap.read(*KEY) is None
+    assert execute(state, (reading(Effect("add", *bound_key, "delta")),)).unresolved
+    assert state.heap.read(*bound_key) is None
 
 
 @pytest.mark.parametrize("kind", ["remove", "subtract"])
-def test_equivalent_operations_share_the_same_derived_reference(state, kind):
-    r = reading(Effect(kind, *KEY, "initial"))
+def test_equivalent_operations_share_the_same_derived_reference(state, bound_key, kind):
+    r = reading(Effect(kind, *bound_key, "initial"))
     assert not execute(state, (r, r)).unresolved
     assert not state.branches
 
@@ -131,16 +143,16 @@ def test_distinct_questions_do_not_share_a_partial_answer(state):
     )
 
 
-def test_include_combines_each_alternative_with_its_own_input(state):
-    state.publish([{KEY: "initial"}, {KEY: "delta"}])
-    execute(state, (reading(Effect("include", *KEY, "initial")),))
-    assert state.resolve({KEY}) is None
-    assert {dict(branch)[KEY] for branch in state.branches[0]} == {
+def test_include_combines_each_alternative_with_its_own_input(state, bound_key):
+    state.publish([{bound_key: "initial"}, {bound_key: "delta"}])
+    execute(state, (reading(Effect("include", *bound_key, "initial")),))
+    assert state.resolve({bound_key}) is None
+    assert {dict(branch)[bound_key] for branch in state.branches[0]} == {
         "initial",
         frozenset({"initial", "delta"}),
     }
-    execute(state, (reading(Effect("include", *KEY, "delta")),))
-    assert state.resolve({KEY}) == {"initial", "delta"}
+    execute(state, (reading(Effect("include", *bound_key, "delta")),))
+    assert state.resolve({bound_key}) == {"initial", "delta"}
     assert not state.branches
 
 
@@ -230,8 +242,11 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
     from slang_core.semantic import Composition
 
     term = Composition({"item"}).modified("property", "delta")
-    execute(state, (reading(Effect("assign", term, "exclude", "initial")),))
-    subject = state.heap.lookup(term)
+    with state.heap.temporary():
+        subject = state.heap.create(term)
+        state.heap.commit(
+            {(subject, "exclude"): "initial", (subject, "property"): "delta"}
+        )
     edits = reading(
         Effect("include", "item", "property", "item"),
         Effect("include", "item", "exclude", "delta"),
@@ -239,10 +254,16 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
     result = execute(state, (edits,))
     assert result.unresolved
     (options,) = state.branches
-    assert len(options) == 2
-    assert {frozenset(dict(branch)) for branch in options} == {
+    _, fresh = state.heap.instances("item")
+    assert len(options) == 3
+    assert {
+        frozenset(
+            (target, axis) for (target, axis), _ in branch if isinstance(axis, str)
+        )
+        for branch in options
+    } == {
         frozenset({(target, "property"), (target, "exclude")})
-        for target in ("item", subject)
+        for target in ("item", subject, fresh)
     }
 
 
@@ -268,20 +289,20 @@ def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(state
         assert first.log_weight - second.log_weight == pytest.approx(1.0)
 
 
-def test_derived_updates_keep_the_weight_of_their_parent_history(state):
+def test_derived_updates_keep_the_weight_of_their_parent_history(state, bound_key):
     from math import log
 
     from slang_core.memory import Support
 
     state.publish_branches(
         [
-            (frozenset({(KEY, "initial")}), Support(log(0.7))),
-            (frozenset({(KEY, "delta")}), Support(log(0.3))),
+            (frozenset({(bound_key, "initial")}), Support(log(0.7))),
+            (frozenset({(bound_key, "delta")}), Support(log(0.3))),
         ]
     )
-    execute(state, (reading(Effect("include", *KEY, "item")),))
-    result = execute(state, (reading(Effect("read", *KEY)),))
-    assert result.answer is None
+    execute(state, (reading(Effect("include", *bound_key, "item")),))
+    result = execute(state, (reading(Effect("read", *bound_key)),))
+    assert result.answer == {"initial", "item"}
     assert {c.value: c.weight for c in result.candidates} == pytest.approx(
         {
             frozenset({"initial", "item"}): 0.7,
@@ -328,16 +349,18 @@ def test_rejected_assignment_cannot_reinforce_a_subject(state):
     assert state.turn == 0 and not state.branches
 
 
-def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(state):
-    query = reading(Effect("read", *KEY))
-    statement = reading(Effect("include", *KEY, "delta"))
+def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(
+    state, bound_key
+):
+    query = reading(Effect("read", *bound_key))
+    statement = reading(Effect("include", *bound_key, "delta"))
     mixed = execute(state, (query, statement))
     assert mixed.proposed == (statement.effects,)
     assert [c.value for c in mixed.candidates] == ["initial"]
-    assert mixed.answer is None and state.heap.read(*KEY) == "initial"
+    assert mixed.answer is None and state.heap.read(*bound_key) == "initial"
     invalid = replace(query, conflicts=frozenset({"invalid"}))
     result = execute(state, (invalid, statement))
-    assert result.published and state.heap.read(*KEY) == {"initial", "delta"}
+    assert result.published and state.heap.read(*bound_key) == {"initial", "delta"}
 
 
 @pytest.mark.parametrize("kind,other", [("add", "subtract"), ("subtract", "add")])
