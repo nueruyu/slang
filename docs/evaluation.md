@@ -3,8 +3,8 @@
 Ruff and pytest are required checks. Unit tests verify individual rules.
 Integration tests cover the guarantees of the combined system, including
 ambiguous inputs. For example, a published statement is accepted silently
-even when multiple branches remain. A question without an agreed answer
-still renders the unknown response. Numeric assertions use explicit
+even when multiple branches remain. A tie for first place or a leading
+unknown yields the unknown response. Numeric assertions use explicit
 evidence fixtures. A real-world intuition about the best interpretation
 belongs in the evaluation dataset.
 

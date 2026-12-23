@@ -246,7 +246,7 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
     }
 
 
-def test_query_cannot_ignore_a_disagreeing_zero_affinity_reading(state):
+def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(state):
     from slang_core.scoring import Comparison
 
     state.publish([{("exclude", "property"): "delta"}])
@@ -260,7 +260,12 @@ def test_query_cannot_ignore_a_disagreeing_zero_affinity_reading(state):
     )
     assert execute(state, (strong,)).answer == "initial"
     assert execute(state, (weak,)).answer == "delta"
-    assert execute(state, (strong, weak)).answer is None
+    for order in ((strong, weak), (weak, strong)):
+        result = execute(state, order)
+        assert result.answer == "initial"
+        first, second = result.candidates
+        assert second.value == "delta"
+        assert first.log_weight - second.log_weight == pytest.approx(1.0)
 
 
 def test_derived_updates_keep_the_weight_of_their_parent_history(state):

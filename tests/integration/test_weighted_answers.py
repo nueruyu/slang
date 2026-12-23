@@ -59,7 +59,9 @@ def test_measured_evidence_and_unanswered_mass_are_preserved(world, confidence):
     assert weights(engine, "computer-mouse home?") == pytest.approx(
         {"office": expected, None: 1 - expected}
     )
-    assert engine.interact("computer-mouse home?").output == "unknown"
+    assert engine.interact("computer-mouse home?").output == (
+        "office" if confidence else "unknown"
+    )
     assert weights(engine, "mouse home?") == {"office": 1}
     assert not engine.memory.heap.has_facts("mouse_device")
 

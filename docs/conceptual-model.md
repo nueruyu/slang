@@ -142,7 +142,8 @@ a limitation of retrieval, separate from the semantic comparison rule.
   An unrelated positive fact alone cannot prove a negative.
 - Arithmetic needs both inputs. A missing operand prevents a partial
   update in that reading. Other viable readings remain eligible.
-- An accepted statement can leave several branches open. A question
-  requires agreement across supported readings. A leading
-  [candidate weight](scoring.md) alone cannot settle it. The language
-  adapter also needs a lexical form to render the agreed value.
+- An accepted statement can leave several branches open. A single-attribute
+  question selects the unique [highest-weight answer](scoring.md).
+  A tie or a leading unknown leaves it unanswered. Selection preserves
+  all alternatives. The language adapter needs a lexical form to render
+  the selected value.

@@ -32,7 +32,13 @@ def test_modifier_requires_positive_evidence(engine):
     assert engine.interact("red cup where?").output == "unknown"
     engine.interact("cup is blue")
     assert engine.interact("red cup where?").output == "unknown"
-    assert engine.interact("blue cup where?").output == "garden"
+    before = engine.memory.branches
+    result = engine.interact("blue cup where?")
+    assert result.output == "garden"
+    assert {c.value: c.weight for c in result.execution.candidates} == pytest.approx(
+        {"garden": 0.95, None: 0.05}
+    )
+    assert engine.memory.branches is before
 
 
 def test_confirmation_of_one_sense_preserves_consensus(engine):
@@ -76,11 +82,11 @@ def test_role_cannot_escape_its_operand_slot(engine):
         (
             ["white mouse at garden", "white computer-mouse at kitchen"],
             "white mouse where?",
-            "unknown",
+            "kitchen",
         ),
         (["mouse is white", "computer-mouse is not red"], "mouse what-color?", "white"),
         (["computer-mouse is white", "mouse is not red"], "mouse what-color?", "white"),
-        (["mouse is white", "mouse is not white"], "mouse what-color?", "unknown"),
+        (["mouse is white", "mouse is not white"], "mouse what-color?", "white"),
         (["cup at garden"], "light cup where?", "unknown"),
         (["cup at garden", "cup is light"], "light cup where?", "garden"),
         (["red cup is not blue"], "cup what-color?", "red"),

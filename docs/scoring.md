@@ -191,6 +191,10 @@ An answer candidate represents the whole set of simultaneous values.
 A path with no supported answer contributes its mass to `None`.
 Within a path, query readings share its mass in proportion to their
 weights, splitting among matching subjects. The same answer in separate
-paths accumulates their mass. The rendered response
-still requires agreement. No confidence cutoff is implied.
+paths accumulates their mass. For one requested attribute and one read
+per interpretation, return the unique highest-weight outcome. A plurality
+is sufficient. A leading `None` or a tie (using the same `math.isclose`
+comparison as the ranking report) yields no answer. Multi-attribute requests
+retain their distributions without selecting a single answer. Selection
+does not update memory or discard the other candidates.
 The CLI exposes candidate and pending weights with `--trace`.

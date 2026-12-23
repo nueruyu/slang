@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import cached_property
-from math import isfinite, log
+from math import isclose, isfinite, log
 
 from slang_core.common import log_sum_exp
 from slang_core.memory import (
@@ -161,8 +161,6 @@ def _query(
             if any(filters for _, filters in requests)
             else state.resolve(keys)
         )
-        if not multiple and len(by_axis) == 1:
-            answer = agreed
         options = (
             (AnswerCandidate(agreed, 0.0),)
             if agreed is not None
@@ -172,6 +170,12 @@ def _query(
             replace(c, attribute=axis, log_weight=c.log_weight + masses[axis] - scale)
             for c in options
         )
+    if not multiple and len(by_axis) == 1:
+        # Within one axis the candidates already combine equal outcomes
+        # across histories and are ordered by decreasing probability.
+        first = candidates[0]
+        if len(candidates) == 1 or not isclose(first.weight, candidates[1].weight):
+            answer = first.value
     return Execution(
         all_readings, query=True, answer=answer, candidates=tuple(candidates)
     )
