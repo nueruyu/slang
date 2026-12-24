@@ -1,7 +1,7 @@
 {
   "red": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -11,7 +11,7 @@
   },
   "blue": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -21,7 +21,7 @@
   },
   "green": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -31,7 +31,7 @@
   },
   "yellow": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -41,7 +41,7 @@
   },
   "black": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -51,7 +51,7 @@
   },
   "white": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -61,7 +61,7 @@
   },
   "orange_color": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -71,7 +71,7 @@
   },
   "rose_color": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [
@@ -81,7 +81,7 @@
   },
   "gold_color": {
     "labels": {
-      "color_value": {"scale": 0.1}
+      "color_value": {"scale": 0.08}
     },
     "attributes": {
       "color_value": [

@@ -81,18 +81,19 @@ A missing request scope yields no comparison.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
-| cup | red cup | 1.000 | 0.767 | 0.767 |
-| red cup | cup | 0.767 | 1.000 | 0.767 |
-| red cup | blue cup | 0.535 | 1.000 | 0.535 |
-| red cup | not red cup | 0.535 | 1.000 | 0.535 |
-| red cup | light cup (weight) | 0.767 | 0.811 | 0.623 |
+| cup | red cup | 1.000 | 0.751 | 0.751 |
+| red cup | cup | 0.751 | 1.000 | 0.751 |
+| red cup | blue cup | 0.501 | 1.000 | 0.501 |
+| red cup | not red cup | 0.501 | 1.000 | 0.501 |
+| red cup | light cup (weight) | 0.751 | 0.815 | 0.612 |
 | cup | kitchen | 0.303 | 0.660 | 0.200 |
 
 These spatial-world measurements omit slot weights. The strongest cup path
 through movable and spatial yields `-log2(0.01 * 0.5 * 0.2) = 9.966` bits.
 The household setting adds one bit, giving 10.966 bits in total.
-Red, blue and light each add 3.322 bits. Blue offsets the requested red
-by 3.322 bits. Light enters only U because the request leaves weight unspecified.
+The nine color values use a provisional relative scale of 0.08.
+Blue offsets the requested red by `-log2(0.08) = 3.644` bits.
+Light adds 3.322 bits only to U because the request leaves weight unspecified.
 
 Cup and kitchen share 2.322 bits through spatial and one through the
 household attribute. Kitchen supplies 8.966 bits including that attribute.
