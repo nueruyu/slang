@@ -55,11 +55,10 @@ corresponding value while preserving the subject and other attributes.
 Each inherited ID is an independent coordinate, so distinct subject IDs
 cannot cancel shared ancestry.
 
-Let `T` be total requested mass and `K` the requested mass in observed
-scopes. With `S = sum(C - X)`, agreement is `S/K` when K is positive and
-unknown otherwise. Coverage is `K/T`. Their product gives directional
-affinity `S/T` in [-1, 1]. For two equal four-bit values, sharing three,
-two or one bits yields affinity 0.5, 0 or -0.5 respectively.
+Let `T` be the total requested mass. Directional affinity is
+`sum(C - X) / T` in [-1, 1]. Missing fields stay in the denominator
+and add nothing to the numerator. For two equal four-bit values, sharing
+three, two or one bits yields affinity 0.5, 0 or -0.5 respectively.
 
 Specificity remains `D/U`. D counts the requested bits and the union with
 competing values on requested fields. U also includes finer refinements
@@ -104,16 +103,12 @@ share zero bits and yield affinity -1 on color alone.
 
 ## Where comparisons apply
 
-Missing requested fields lower coverage. Competing values lower agreement.
-Values can still share an intermediate refinement. A slot that simply
-forwards an operand contributes no extra evidence unless explicitly weighted.
-
-The current origin check compares an expected value with the members of
-the stored location before the update. An exact match adds one log unit,
-a mismatch subtracts one and missing evidence contributes zero. Confidence
-scales that adjustment. This separate memory check does not use `match_terms`.
-The [reference question](research-direction.md#open-design-questions)
-remains open.
+Connections, reference choices and expectations use `match_terms`.
+For an expectation, compare the requested value with each stored member
+before writing. Use the strongest contribution for that expectation.
+Missing values supply no evidence. Distinct expectations add their
+contributions once, scaled by input confidence. A slot that simply forwards
+an operand contributes no extra evidence unless explicitly weighted.
 
 ## Relative weights
 
@@ -139,50 +134,40 @@ into comparison axes. A vocabulary entry alone is
 not evidence of an earlier observation. An explicit heap address already
 selects its subject.
 
-Given contributions `s_i` and uncertainty `e` (default 0.05), allocate
+For contributions `s_i` and uncertainty `e` (default 0.05), compute
 
 - `existing = e + (1 - 2e) * max(0, max_i s_i)`
 - `fresh = 1 - existing`
-- `weight_i = existing * exp(s_i) / sum_j exp(s_j)`
+- `peak = max(existing, fresh)`
+- `fresh multiplier = fresh / peak`
+- `existing multiplier_i = existing / peak * exp(s_i - max_j s_j)`
 
-Without existing candidates, fresh receives all the mass. Duplicating an
-existing candidate cannot change the split. Zero and negative contributions
-have the same effect on the split, but compete differently within the
-existing group. For example, an exact match leaves 5% for a new subject
-whether one or ten such subjects exist. These are provisional priors,
-not measured frequencies. Configure them with `ReferencePrior(uncertainty=...)`
-when creating memory. Source confidence and subsequent evidence are separate.
+With no existing candidate, the fresh multiplier is one. For an exact
+match the fresh-to-best odds are 1:19 regardless of candidate count.
+Additional worlds change normalized shares but never those odds.
+Negative contributions distinguish existing candidates without increasing
+the fresh preference beyond its value at zero. Configure uncertainty with
+`ReferencePrior(uncertainty=...)` when creating memory.
 
 Select once for all effects on the same term. Apply the description's
 modifiers to the selected subject before the predicate, whether the
 subject is fresh or reused. A fresh subject inherits static definitions
-and starts without edits from other subjects. Condition the joint choices
-on compatible writes before applying evidence. Reading a question never
+and starts without edits from other subjects. Discard incompatible writes before applying evidence. Reading a question never
 introduces a new subject.
 
-### Tracking evidence
+### World weights
 
-Pending alternatives carry their own binding, lexical prior, comparison
-contributions and observation provenance. Neutral bindings can be shared.
-A joint path contains each turn's own log weight. There is no
-cumulative score on a concept address.
+Each child inherits the parent's weight multiplied by the new evidence.
+Do not divide the parent weight among compatible bindings. For example,
+if a world with weight 0.6 has two equally supported neutral continuations
+and another with weight 0.4 has one, their normalized weights are 0.375,
+0.375 and 0.25. Normalization preserves all pairwise odds.
 
-When answering, observations already present in the projected path
-are excluded from further scoring. Other active observations can support
-the same reference. For one subject, let b be a
-binding's log prior and g its comparison score. The contribution is
-`logsumexp(b + g) - logsumexp(b)` over alternative readings, so the
-prior is not learned again. This conditional view is distinct from the
-joint path in which the two references can differ. It does not apply
-the reference prior again.
-Superseded groups cease to contribute.
-
-Independent groups combine by adding log weights. When mutually
-exclusive paths have the same result, log-sum-exp adds their mass.
-Chart compaction, projection and overwriting use this same rule.
-Pending branches store normalized log weights and separate evidence.
-After a statement is accepted, repeating its explicit ID skips the update.
-Omitting the ID treats each statement as a fresh observation.
+Storage may factor independent choices or store identical facts together.
+The weight of a shared entry is a storage total. Reads use the individual
+paths inside it. Diagnostic evidence does not contribute a second time.
+An explicit observation ID prevents duplicate writes. Omitting it treats
+each statement as a fresh observation.
 
 ```python
 from slang_language import Engine, load_knowledge
@@ -194,14 +179,15 @@ for candidate in result.execution.candidates:
     print(candidate.value, candidate.weight)
 ```
 
-An answer candidate represents the whole set of simultaneous values.
-A path with no supported answer contributes its mass to `None`.
-Within a path, query readings share its mass in proportion to their
-weights, splitting among matching subjects. The same answer in separate
-paths accumulates their mass. For one requested attribute and one read
-per interpretation, return the unique highest-weight outcome. A plurality
-is sufficient. A leading `None` or a tie (using the same `math.isclose`
-comparison as the ranking report) yields no answer. Multi-attribute requests
-retain their distributions without selecting a single answer. Selection
-does not update memory or discard the other candidates.
-The CLI exposes candidate and pending weights with `--trace`.
+An answer candidate represents one world's simultaneous values. A world
+with no supported answer returns `None`. Within a world each distinct value
+uses its strongest applicable query reading relative to the best one.
+Normalize these candidates together per requested axis. A second referent
+cannot by itself lower the first referent's rank against another world.
+
+For a single read, select the leading value. Tied leaders that disagree,
+a leading unknown or a multi-attribute request produce no single answer.
+Two separate worlds supporting the same value retain separate candidate
+weights. Verification reports the weight of the strongest world satisfying
+all predicates. Neither operation changes memory. The CLI exposes candidates
+and pending weights with `--trace`.

@@ -146,7 +146,8 @@ a limitation of retrieval, separate from the semantic comparison rule.
 - Arithmetic needs both inputs. A missing operand prevents a partial
   update in that reading. Other viable readings remain eligible.
 - An accepted statement can leave several branches open. A single-attribute
-  question selects the unique [highest-weight answer](scoring.md).
-  A tie or a leading unknown leaves it unanswered. Selection preserves
+  question uses the [highest-weight world](scoring.md). Worlds that agree
+  do not pool their weights. Tied leaders with different answers or a
+  leading unknown leave the question unanswered. Selection preserves
   all alternatives. The language adapter needs a lexical form to render
   the selected value.

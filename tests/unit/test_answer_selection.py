@@ -37,3 +37,74 @@ def test_unique_leader_including_unanswered_mass_preserves_histories(weights, ex
             if w
         }
     )
+
+
+@pytest.mark.parametrize("indexed", [False, True])
+def test_equal_answers_do_not_outvote_the_strongest_world(indexed):
+    from slang_core.memory import BranchList, Memory
+
+    heap = ConceptHeap(
+        {k: Concept(k) for k in ("item", "axis", "other", "a", "b", "c")}
+    )
+    state = new_memory(heap) if indexed else Memory(heap, BranchList())
+    state.publish_branches(
+        (
+            frozenset({(("item", "axis"), value), (("other", "axis"), other)}),
+            Support(log(weight)),
+        )
+        for value, other, weight in [
+            ("a", "a", 0.30),
+            ("a", "b", 0.25),
+            ("b", "c", 0.45),
+        ]
+    )
+    for subject, expected in [("item", "b"), ("other", "c")]:
+        result = execute(state, (Interpretation.of(Effect("read", subject, "axis")),))
+        assert result.answer == expected
+        assert [c.weight for c in result.candidates] == pytest.approx(
+            [0.45, 0.30, 0.25]
+        )
+
+
+def test_factored_and_explicit_worlds_produce_the_same_candidates():
+    keys = ("item", "axis", "other", "a", "b")
+
+    def memory():
+        return new_memory(ConceptHeap({key: Concept(key) for key in keys}))
+
+    factored, explicit = memory(), memory()
+    item, other = ("item", "axis"), ("other", "axis")
+    left = [("a", 0.6), ("b", 0.4)]
+    right = [("a", 0.7), ("b", 0.3)]
+    for key, options in [(item, left), (other, right)]:
+        factored.publish_branches(
+            (frozenset({(key, value)}), Support(log(w))) for value, w in options
+        )
+    explicit.publish_branches(
+        (frozenset({(item, a), (other, b)}), Support(log(x * y)))
+        for a, x in left
+        for b, y in right
+    )
+    for state in (explicit, factored):
+        question = Interpretation.of(Effect("read", *item))
+        result = execute(state, (question,))
+        assert result.answer == "a"
+        assert [c.value for c in result.candidates] == ["a", "b", "a", "b"]
+        assert [c.weight for c in result.candidates] == pytest.approx(
+            [0.42, 0.28, 0.18, 0.12]
+        )
+
+
+def test_merged_storage_keeps_competing_worlds_separate_after_overwrite():
+    state = new_memory(
+        ConceptHeap({k: Concept(k) for k in ("item", "other", "axis", "a", "b")})
+    )
+    item, other = ("item", "axis"), ("other", "axis")
+    state.publish_branches(
+        (frozenset({(item, a), (other, b)}), Support(log(w)))
+        for a, b, w in [("a", "a", 0.3), ("a", "b", 0.25), ("b", "a", 0.45)]
+    )
+    state.publish([{other: "b"}])
+    result = execute(state, (Interpretation.of(Effect("read", *item)),))
+    assert result.answer == "b"
+    assert [c.weight for c in result.candidates] == pytest.approx([0.45, 0.30, 0.25])

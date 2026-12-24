@@ -54,7 +54,7 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scale
     assert match_terms(
         TurnProjections(space), "b", "a", "family"
     ).score == pytest.approx(1 / 3)
-    assert match_terms(TurnProjections(space), "a", "b", "noise").coverage == 0
+    assert match_terms(TurnProjections(space), "a", "b", "noise").score == 0
     for key, concept in space.concepts.items():
         assert space.concept_levels(key) == space.abstraction_levels(
             concept.parent_links
@@ -111,17 +111,6 @@ def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observa
         b = log_score(b, (Comparison("b", "y", "context", 1.0),), 1.0)
     assert a == b
     assert log_sum_exp([10000.0, 10000.0]) == pytest.approx(10000 + log(2))
-
-
-def test_context_gain_marginalizes_exclusive_paths_for_one_address():
-    from math import exp, log
-
-    from slang_core.scoring import context_gain
-
-    paths = [(log(0.1), 1.0), (log(0.3), 0.0)]
-    expected = log((0.1 * exp(1) + 0.3) / 0.4)
-    assert context_gain(paths) == pytest.approx(expected)
-    assert context_gain(paths * 2) == pytest.approx(expected)
 
 
 def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance():

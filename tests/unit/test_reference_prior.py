@@ -1,4 +1,4 @@
-from math import exp, fsum
+from math import exp
 
 import pytest
 from slang_core.possibility import ReferencePrior
@@ -9,22 +9,30 @@ def weights(*scores):
 
 
 @pytest.mark.parametrize("best, fresh", [(1, 0.05), (0.5, 0.5), (0, 0.95), (-1, 0.95)])
-def test_count_cannot_change_the_fresh_mass(best, fresh):
+def test_count_cannot_change_fresh_to_best_odds(best, fresh):
     for scores in [(best,), (best,) * 100, (-1, best, -1)]:
         new, *known = weights(*scores)
-        assert new == pytest.approx(fresh)
-        assert fsum(known) == pytest.approx(1 - fresh)
+        assert new / (new + max(known)) == pytest.approx(fresh)
+        assert max(new, *known) == pytest.approx(1)
 
 
 def test_competition_preserves_signed_order_and_does_not_invent_candidates():
     assert weights() == (1,)
     new, neutral, negative = weights(0, -1)
-    assert new == pytest.approx(0.95)
+    assert new / (new + neutral) == pytest.approx(0.95)
     assert neutral / negative == pytest.approx(exp(1))
 
 
 def test_uncertainty_is_configurable():
-    assert exp(ReferencePrior(0.1).log_weights((1,))[0]) == pytest.approx(0.1)
+    fresh, existing = map(exp, ReferencePrior(0.1).log_weights((1,)))
+    assert fresh / (fresh + existing) == pytest.approx(0.1)
     for invalid in (0, -0.1, 0.51):
         with pytest.raises(ValueError):
             ReferencePrior(invalid)
+
+
+def test_neutral_split_inherits_parent_weight():
+    a, b = 0.6, 0.4
+    children = [a * w for w in weights(0.5)]
+    assert children == pytest.approx([a, a])
+    assert min(children) > b * weights()[0]

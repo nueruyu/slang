@@ -181,11 +181,10 @@ def match_terms(
         observed = candidate.constraints(space)
 
     total = fsum(requested.values())
-    known = fsum(mass for key, mass in requested.items() if key[0] in candidate.scopes)
     signed = _signed_overlap(
         requested, actual, observed, fields, request.excluded ^ candidate.excluded
     )
-    return SemanticFit(signed / known if known else None, known / total, specificity)
+    return SemanticFit(signed / total if total else 0.0, specificity)
 
 
 def _signed_overlap(requested, actual, observed, fields, opposed):

@@ -88,11 +88,11 @@ def test_role_cannot_escape_its_operand_slot(engine):
         (
             ["white mouse at garden", "white computer-mouse at kitchen"],
             "white mouse where?",
-            "kitchen",
+            "unknown",
         ),
         (["mouse is white", "computer-mouse is not red"], "mouse what-color?", "white"),
         (["computer-mouse is white", "mouse is not red"], "mouse what-color?", "white"),
-        (["mouse is white", "mouse is not white"], "mouse what-color?", "white"),
+        (["mouse is white", "mouse is not white"], "mouse what-color?", "unknown"),
         (["cup at garden"], "light cup where?", "unknown"),
         (["cup at garden", "cup is light"], "light cup where?", "garden"),
         (["red cup is not blue"], "cup what-color?", "red"),
@@ -201,11 +201,11 @@ def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(e
 def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(engine):
     engine.interact("cup at kitchen")
     state = engine.memory
-    before = state.turn
+    before = state.branches
     assert engine.interact("cup at kitchen?").execution.verification == (1.0,)
     assert engine.interact("cup at garden?").execution.verification == (0.0,)
     assert engine.interact("cup where?").output == "kitchen"
-    assert state.turn == before
+    assert state.branches is before
 
 
 def test_mood_mapping_is_selected_by_the_bound_operation(engine):
@@ -231,14 +231,21 @@ def test_verification_keeps_uncertain_bindings_without_committing(engine):
 
 
 @pytest.mark.parametrize(
-    ("origin", "confidence", "odds"),
-    [("kitchen", 1, 2), ("garden", 1, -2), ("office", 1, 0), ("kitchen", 0, 0)],
+    ("origin", "confidence"),
+    [("kitchen", 1), ("garden", 1), ("office", 1), ("kitchen", 0)],
 )
 def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
-    engine, origin, confidence, odds
+    engine, origin, confidence
 ):
     from math import exp
 
+    from slang_core.semantic import TurnProjections, match_terms
+
+    projections = TurnProjections(engine.knowledge.space)
+    odds = confidence * (
+        match_terms(projections, origin, "kitchen").contribution
+        - match_terms(projections, origin, "garden").contribution
+    )
     location = ("cup", "location")
     color = ("cup", "color_value")
     engine.memory.publish(
@@ -268,4 +275,4 @@ def test_destination_alone_does_not_witness_a_transition(engine):
     check = engine.infer("cup move from garden to kitchen?")
     assert check.execution.verification == (0.0,)
     assert engine.infer("cup at kitchen?").execution.verification == (1.0,)
-    assert engine.memory.turn == 1
+    assert engine.memory.heap.read("cup", "location") == "kitchen"

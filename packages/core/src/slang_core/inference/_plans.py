@@ -11,13 +11,14 @@ from slang_core.memory import (
     Presence,
     Removals,
     Support,
+    members,
 )
 from slang_core.relational import ACTIONS
 from slang_core.scoring import log_score
 from slang_core.semantic import Composition
 
 from ._operations import Effect, Interpretation
-from ._references import SubjectChoices, bind_writes
+from ._references import SubjectChoices, attribute_inputs, bind_writes
 
 
 @dataclass(frozen=True)
@@ -33,9 +34,6 @@ def _plans(
     state: Memory, viable: list[Interpretation], confidence: float, choices, local
 ) -> list[_Plan]:
     paths = defaultdict(list)
-    # Bindings without comparisons describe the target only. Repeating a
-    # neutral binding creates no new likelihood factor to track or replay.
-    observation = state.turn + 1 if any(r.comparisons for r in viable) else 0
     for r in viable:
         bindings = bind_writes(state, r.effects, choices, local)
         affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
@@ -49,7 +47,6 @@ def _plans(
             evidence = Evidence(
                 affinities,
                 confidence,
-                observation,
                 frozenset(
                     (t, log_score(0.0, tuple(gains[t]), confidence))
                     for t in targets.values()
@@ -80,7 +77,17 @@ def _inputs(state, plans, dependencies):
     }
     initial_keys = {e.key for plan in plans for e in plan.initial}
     inputs.update(initial_keys | dependencies)
-    inputs.update(e.key for plan in plans for e in plan.expectations)
+    # An expectation compares the value itself, including its current attributes.
+    expected_keys = {e.key for plan in plans for e in plan.expectations}
+    inputs.update(expected_keys)
+    for key in expected_keys:
+        keys = {key} | state.inherited_inputs({key})
+        values = {
+            value
+            for patch in state.snapshots(keys)
+            for value in members(state.heap.read(*key, dict(patch)))
+        }
+        inputs.update(attribute_inputs(state, values))
     tracked = {
         (e.target, Removals(e.attribute))
         for plan in plans

@@ -1,9 +1,7 @@
-"""Split reference mass before distributing it among known candidates."""
+"""Score reference choices relative to the strongest option."""
 
 from dataclasses import dataclass
 from math import log
-
-from slang_core.common import log_sum_exp
 
 
 @dataclass(frozen=True)
@@ -24,5 +22,8 @@ class ReferencePrior:
         scale = 1 - 2 * self.uncertainty
         existing = self.uncertainty + scale * best
         fresh = self.uncertainty + scale * (1 - best)
-        offset = log(existing) - log_sum_exp(contributions)
-        return (log(fresh), *(offset + score for score in contributions))
+        # Keep the old fresh/best odds and the relative ordering of known
+        # subjects. A tie inherits the parent's full weight on both paths.
+        peak = log(max(fresh, existing))
+        offset = log(existing) - peak - max(contributions)
+        return (log(fresh) - peak, *(offset + score for score in contributions))

@@ -326,9 +326,31 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
         )
         execute(state, alternatives)
     result = execute(state, (reading(Effect("read", "item", "exclude")),))
-    assert {c.value: c.weight for c in result.candidates} == pytest.approx(
-        {"item": exp(2) / (1 + exp(2)), None: 1 / (1 + exp(2))}
+    # Compare the strongest path for each combination of the two readings.
+    # Each positive comparison should multiply the odds by exp(1) exactly once.
+    strongest = {}
+    for local, score in state.worlds():
+        chosen = tuple(
+            any(
+                state.heap.matches(state.heap.read(s, axis, local), value)
+                for s in ("item", *state.heap.instances("item"))
+            )
+            for axis, value in [("property", "delta"), ("exclude", "item")]
+        )
+        strongest[chosen] = max(score, strongest.get(chosen, score))
+    base = strongest[False, False]
+    assert {key: score - base for key, score in strongest.items()} == pytest.approx(
+        {
+            (False, False): 0,
+            (True, False): 1,
+            (False, True): 1,
+            (True, True): 2,
+        }
     )
+    best = {}
+    for candidate in result.candidates:
+        best.setdefault(candidate.value, candidate.weight)
+    assert best["item"] / best[None] == pytest.approx(exp(1))
     assert all(
         t != "delta"
         for group in state.branches
@@ -346,7 +368,7 @@ def test_rejected_assignment_cannot_reinforce_a_subject(state):
         comparisons=(Comparison("item", "property", "exclude", 1.0),),
     )
     assert execute(state, (rejected,)).unresolved
-    assert state.turn == 0 and not state.branches
+    assert not state.branches
 
 
 def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(

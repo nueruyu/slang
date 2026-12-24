@@ -5,7 +5,6 @@ from dataclasses import dataclass, replace
 from itertools import product
 from math import fsum
 
-from slang_core.common import log_sum_exp
 from slang_core.memory import (
     Address,
     Attribute,
@@ -78,6 +77,45 @@ class _Binding:
     fresh: bool = False
 
 
+def attribute_inputs(state, subjects):
+    """Include branch-local overrides for every candidate being compared."""
+    pool = set(subjects)
+    # Retained instances inherit only static definitions. Named subjects
+    # can additionally inherit live facts through their vocabulary parents.
+    pool.update(
+        ancestor
+        for s in tuple(pool)
+        if isinstance(s, str)
+        for ancestor in state.heap.space.concepts[s].identities(
+            state.heap.space.concepts
+        )
+    )
+    return {
+        key
+        for group in state.branches
+        for patch in group
+        for key, _ in patch
+        if key[0] in pool
+    }
+
+
+def remembered_fit(projections, heap, request, address, local):
+    """Resolve a stored value with the attributes of this world only."""
+    if isinstance(address, int):
+        labels = heap.labels(address)
+        if not labels:
+            return None
+        candidate = Composition(labels)
+    else:
+        candidate = address
+    return match_terms(
+        projections,
+        request,
+        candidate,
+        candidate_attributes=heap.observed_attributes(address, local),
+    )
+
+
 class SubjectChoices:
     """One candidate pool and one fresh address per term for the whole turn."""
 
@@ -91,23 +129,7 @@ class SubjectChoices:
 
     def dependencies(self, state):
         pool = {s for subjects in self.pool.values() for s in subjects}
-        # Retained instances inherit only static definitions. Named subjects
-        # can additionally inherit live facts through their vocabulary parents.
-        pool.update(
-            ancestor
-            for s in tuple(pool)
-            if isinstance(s, str)
-            for ancestor in self.heap.space.concepts[s].identities(
-                self.heap.space.concepts
-            )
-        )
-        return {
-            key
-            for group in state.branches
-            for patch in group
-            for key, _ in patch
-            if key[0] in pool
-        }
+        return attribute_inputs(state, pool)
 
     def _visible(self, subject, local):
         if subject in self.heap.conditional:
@@ -128,15 +150,11 @@ class SubjectChoices:
                 return ()
             return (_Binding(term),)
         existing = tuple(s for s in self.pool[term] if self._visible(s, local))
-        contributions = tuple(
-            match_terms(
-                self.projections,
-                term,
-                s if isinstance(s, str) else Composition(self.heap.labels(s)),
-                candidate_attributes=self.heap.observed_attributes(s, local),
-            ).contribution
+        fits = (
+            remembered_fit(self.projections, self.heap, term, s, local)
             for s in existing
         )
+        contributions = tuple(fit.contribution if fit else 0.0 for fit in fits)
         first, *weights = self.prior.log_weights(contributions)
         new = self._new(term, existing)
         return (
@@ -146,7 +164,7 @@ class SubjectChoices:
 
 
 def bind_writes(state, effects, choices, local):
-    """Choose once per distinct subject, then condition on compatible bindings."""
+    """Inherit the parent weight for every compatible binding."""
     heap = state.heap
     if any(
         e.value in heap.conditional and local.get((e.value, Presence())) is None
@@ -154,7 +172,6 @@ def bind_writes(state, effects, choices, local):
     ):
         return
     terms = tuple(dict.fromkeys(e.target for e in effects))
-    paths = []
     for selected in product(*(choices.bindings(t, local) for t in terms)):
         targets = {t: option.subject for t, option in zip(terms, selected, strict=True)}
         fresh = frozenset(option.subject for option in selected if option.fresh)
@@ -166,19 +183,13 @@ def bind_writes(state, effects, choices, local):
         setup = _compatible_effects(tuple(initial), conflicts)
         checked = _compatible_effects(bound, conflicts)
         if not conflicts:
-            paths.append(
-                (
-                    checked,
-                    targets,
-                    setup,
-                    fresh,
-                    fsum(option.log_mass for option in selected),
-                )
+            yield (
+                checked,
+                targets,
+                setup,
+                fresh,
+                fsum(option.log_mass for option in selected),
             )
-    if paths:
-        total = log_sum_exp(path[-1] for path in paths)
-        for bound, targets, initial, fresh, weight in paths:
-            yield bound, targets, initial, fresh, weight - total
 
 
 def _bind(

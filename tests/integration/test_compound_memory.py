@@ -87,7 +87,20 @@ def test_evaluating_a_question_cannot_allocate_a_missing_compound(engine):
 def test_modifiers_are_preserved_through_transfer_and_implicit_roles(engine):
     engine.interact("dog moves red cup to garden")
     engine.interact("blue cup moved to kitchen")
-    assert engine.interact("red cup where?").output == "garden"
+    # The preferred reading is measured in challenge/reference.json.
+    # Reusing the subject and introducing a second one must both be possible.
+    old, new = engine.memory.heap.instances("cup")
+    heap = engine.memory.heap
+    outcomes = {}
+    for local, weight in engine.memory.worlds():
+        original = heap.read(old, "location", local)
+        outcomes[original] = heap.read(new, "location", local)
+        assert heap.matches(heap.read(old, "color_value", local), "red")
+        blue = new if original == "garden" else old
+        assert heap.matches(heap.read(blue, "color_value", local), "blue")
+    assert outcomes == {"garden": "kitchen", "kitchen": None}
+    red = engine.interact("red cup where?").execution
+    assert {c.value for c in red.candidates} == set(outcomes)
     assert engine.interact("blue cup where?").output == "kitchen"
 
 
@@ -96,7 +109,8 @@ def test_read_keeps_all_supported_locations_after_a_bare_write(engine):
     engine.interact("red cup at garden")
     result = engine.interact("red cup where?")
     assert result.output == "garden"
-    assert [(c.value, c.weight) for c in result.execution.candidates] == [("garden", 1)]
+    assert [c.value for c in result.execution.candidates] == ["garden", "garden"]
+    assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
     result = engine.interact("cup at school")
     assert (
         result.output is None
@@ -270,7 +284,11 @@ def test_qualified_write_resolves_membership_inside_each_history(engine):
     key = (blue, Presence())
 
     def prior():
-        return {dict(p)[key]: s.weight for p, s in state.snapshots({key}).items()}
+        best = {}
+        for local, weight in state.worlds():
+            value = local.get(key)
+            best[value] = max(best.get(value, weight), weight)
+        return {k: w - max(best.values()) for k, w in best.items()}
 
     before = prior()
     engine.interact("cup is red")

@@ -159,8 +159,6 @@ def test_relation_comparison_works_in_either_order(first):
             ]
             (subject,) = state.heap.origin(target).labels
             seen.add(subject)
-            (support,) = [e for e in path.evidence if e.turn == state.turn]
-            assert {s for s, _ in support.gains} == {target}
             (reading,) = (
                 r for r in result.execution.readings if r.effects[0].target == subject
             )
@@ -168,8 +166,11 @@ def test_relation_comparison_works_in_either_order(first):
                 c for c in reading.comparisons if c.axis == "typical_context"
             )
             assert comparison.left == subject and comparison.right == place
-            assert support.affinities == tuple(
-                c.affinity for c in dict.fromkeys(reading.comparisons)
+            assert any(
+                {s for s, _ in e.gains} == {target}
+                and e.affinities
+                == tuple(c.affinity for c in dict.fromkeys(reading.comparisons))
+                for e in path.evidence
             )
         assert seen == {"bat_animal", "bat_equipment"}
     result = engine.interact("baseball-bat home?")

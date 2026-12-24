@@ -47,17 +47,18 @@ def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
     (group,) = state.branches
     assert len(group) == count + 1
     assert fsum(s.weight for s in group.values()) == pytest.approx(1)
+    total = expected + count * (1 - expected)
     for patch, support in group.items():
         changes = dict(patch)
         if changes.get((new, Presence())) == new:
             assert changes[new, "link"] == "b"
             assert changes[new, "color"] == "red"
-            assert support.weight == pytest.approx(expected)
+            assert support.weight == pytest.approx(expected / total)
             assert all(heap.read(s, "link", changes) == "a" for s in old)
         else:
             assert (new, "link") not in changes
             assert sum(heap.read(s, "link", changes) == "b" for s in old) == 1
-            assert support.weight == pytest.approx((1 - expected) / count)
+            assert support.weight == pytest.approx((1 - expected) / total)
 
 
 def test_absent_candidate_does_not_take_weight_from_another_branch():
@@ -72,7 +73,9 @@ def test_absent_candidate_does_not_take_weight_from_another_branch():
             dict(p)[s, Presence()] is not None for s in (first, second)
         ): support.weight
         for p, support in snapshots.items()
-    } == pytest.approx({(True, False): 0.475, (True, True): 0.025, (False, True): 0.5})
+    } == pytest.approx(
+        {(True, False): 19 / 39, (True, True): 1 / 39, (False, True): 19 / 39}
+    )
 
 
 def test_same_subject_is_chosen_once_for_multiple_effects():
@@ -140,10 +143,10 @@ def test_compare_each_branch_after_replacing_the_original_color():
         for p, s in worlds.items()
     } == pytest.approx(
         {
-            ("blue", True): 0.25,
-            ("red", True): 0.025,
-            ("red", False): 0.475,
-            (frozenset({"blue", "red"}), False): 0.25,
+            ("blue", True): 19 / 58,
+            ("red", True): 1 / 58,
+            ("red", False): 19 / 58,
+            (frozenset({"blue", "red"}), False): 19 / 58,
         }
     )
 
@@ -219,3 +222,28 @@ def test_fresh_subject_inherits_static_definition_but_no_sibling_edits():
             assert state.heap.read("item", "color", local) == "blue"
         else:
             assert state.heap.read("item", "color", local) == {"blue", "red"}
+
+
+def test_memory_expectation_compares_the_stored_values_current_attributes():
+    from dataclasses import replace
+    from math import exp
+
+    from slang_core.semantic import TurnProjections, match_terms
+
+    state = memory()
+    state.publish([{("a", "link"): "item"}])
+    state.publish([{("item", "color"): "blue"}, {("item", "color"): "red"}])
+    move = replace(write("a", "b"), expectations=(Effect("read", "a", "link", RED),))
+    execute(state, (move,))
+    scores = {
+        local["item", "color"]: score
+        for local, score in state.worlds()
+        if state.heap.read("a", "link", local) == "b"
+    }
+    terms = TurnProjections(state.heap.space)
+    delta = (
+        match_terms(terms, RED, RED).contribution
+        - match_terms(terms, RED, BLUE).contribution
+    )
+    assert 0 < delta < 1
+    assert exp(scores["red"] - scores["blue"]) == pytest.approx(exp(delta))

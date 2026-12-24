@@ -1,7 +1,7 @@
 from collections.abc import Mapping
 from typing import Protocol, TypeAlias
 
-from slang_core.possibility import Evidence, Support
+from slang_core.possibility import Support
 from slang_core.possibility import group as _group
 
 from ._heap import (
@@ -28,7 +28,6 @@ class BranchStorage(Protocol):
     def groups(self) -> tuple[Alternatives, ...]: ...
     def __bool__(self) -> bool: ...
     def relevant(self, keys: set[Attribute]) -> list[Alternatives]: ...
-    def observations(self, subjects: set[Address]) -> set[Evidence]: ...
     def connected(self, keys: set[Attribute]) -> set[Attribute]: ...
     def commit(
         self,
@@ -53,16 +52,6 @@ def _refs(group: Alternatives):
             yield from members(value)
 
 
-def _observed(group: Alternatives):
-    return {
-        a
-        for support in group.values()
-        for e in support.evidence
-        if e.turn
-        for a, _ in e.gains
-    }
-
-
 def _remaining(group: Alternatives, overwritten: set[Attribute]) -> Alternatives:
     remaining = _group(
         (frozenset((k, v) for k, v in patch if k not in overwritten), support)
@@ -82,16 +71,6 @@ class BranchList:
 
     def relevant(self, keys):
         return [group for group in self.groups if keys.intersection(_keys(group))]
-
-    def observations(self, subjects):
-        return {
-            e
-            for group in self.groups
-            if subjects.intersection(_observed(group))
-            for support in group.values()
-            for e in support.evidence
-            if e.turn
-        }
 
     def connected(self, keys):
         connected = set(keys)

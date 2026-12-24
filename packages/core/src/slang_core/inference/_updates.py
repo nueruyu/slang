@@ -1,29 +1,41 @@
 """Prepare changes to independent possibilities."""
 
 from dataclasses import replace
+from math import fsum
 
 from slang_core.memory import (
     Memory,
     Support,
     members,
 )
-from slang_core.scoring import agreement
-from slang_core.semantic import Composition
+from slang_core.semantic import TurnProjections
 
 from ._apply import apply_plan
 from ._operations import Interpretation
 from ._plans import prepare
+from ._references import remembered_fit
 
 
 def _memory_score(heap, expectations, local):
-    pairs = []
+    """Compare requested values with the current members of this branch."""
+    if not expectations:
+        return None
+    projections = TurnProjections(heap.space)
+    scores = []
     for e in dict.fromkeys(expectations):
-        actual = heap.read(*e.key, local)
-        if actual is None:
+        expected = e.value
+        if isinstance(expected, int):
+            expected = heap.origin(expected) if heap.labels(expected) else None
+        if expected is None:
             continue
-        expected = heap.lookup(e.value) if isinstance(e.value, Composition) else e.value
-        pairs.append(expected in members(actual))
-    return agreement(pairs)
+        fits = (
+            remembered_fit(projections, heap, expected, value, local)
+            for value in members(heap.read(*e.key, local))
+        )
+        best = max((fit.contribution for fit in fits if fit is not None), default=None)
+        if best is not None:
+            scores.append(best)
+    return fsum(scores) if scores else None
 
 
 def updates(state: Memory, viable: list[Interpretation], confidence: float):

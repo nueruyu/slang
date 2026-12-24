@@ -133,10 +133,9 @@ def test_derived_constraint_scales_reach_the_comparison():
         )
     )
     fit = match_terms(terms, "child", "parent")
-    # The additional property affects coverage once.
-    assert fit.agreement == 1
+    # The additional property affects the score once.
     assert match_terms(terms, "child", "child").specificity == 1
-    assert fit.coverage == 0.5
+    assert fit.score == 0.5
     assert match_terms(terms, "parent", "child").score == 1
 
 
@@ -175,10 +174,9 @@ def test_formed_and_named_terms_share_paths_and_keep_their_ids_local():
     terms = TurnProjections(space)
     for left in (red, "named"):
         fit = match_terms(terms, left, "cup")
-        assert fit.agreement == 1
         cup = -log2(0.5 * 0.25 * 0.2 * 0.1)
-        assert fit.coverage == pytest.approx(cup / (cup - log2(0.1)))
-        assert fit.contribution == fit.coverage
+        assert fit.score == pytest.approx(cup / (cup - log2(0.1)))
+        assert fit.contribution == fit.score
         forward = match_terms(terms, "cup", left)
         assert forward.score == 1
         assert forward.contribution == fit.contribution
