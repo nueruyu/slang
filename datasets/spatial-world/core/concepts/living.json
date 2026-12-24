@@ -3,157 +3,190 @@
     "labels": {
       "physical_object": {"scale": 0.002},
       "movable": {"scale": 0.01},
-      "person": {"scale": 0.05},
-      "context_household": {"scale": 0.05},
-      "context_garden": {"scale": 0.05}
+      "person": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_household", "context_garden"]
     }
   },
   "teacher": {
     "labels": {
       "physical_object": {"scale": 0.002},
       "movable": {"scale": 0.01},
-      "person": {"scale": 0.05},
-      "context_office": {"scale": 0.05}
+      "person": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_office"]
     }
   },
   "alice": {
     "labels": {
       "physical_object": {"scale": 0.002},
       "movable": {"scale": 0.01},
-      "person": {"scale": 0.05},
-      "context_household": {"scale": 0.05}
+      "person": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_household"]
     }
   },
   "bob": {
     "labels": {
       "physical_object": {"scale": 0.002},
       "movable": {"scale": 0.01},
-      "person": {"scale": 0.05},
-      "context_household": {"scale": 0.05}
+      "person": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_household"]
     }
   },
   "dog": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_household": {"scale": 0.05},
-      "context_garden": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_household", "context_garden"]
     }
   },
   "cat": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_household": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_household"]
     }
   },
   "horse": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_woodland": {"scale": 0.05},
-      "context_garden": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_woodland", "context_garden"]
     }
   },
   "bird": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_woodland": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_woodland"]
     }
   },
   "fish": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_aquatic": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_aquatic"]
     }
   },
   "bear": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_woodland": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_woodland"]
     }
   },
   "bat_animal": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_woodland": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_woodland"]
     }
   },
   "crane_bird": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_aquatic": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_aquatic"]
     }
   },
   "bass_fish": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_aquatic": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_aquatic"]
     }
   },
   "mouse_animal": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_woodland": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_woodland"]
     }
   },
   "seal_animal": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_aquatic": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_aquatic"]
     }
   },
   "plant_organism": {
     "labels": {
       "physical_object": {"scale": 0.002},
       "movable": {"scale": 0.01},
-      "plant_life": {"scale": 0.05},
-      "context_garden": {"scale": 0.05}
+      "plant_life": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_garden"]
     }
   },
   "rose_flower": {
     "labels": {
       "physical_object": {"scale": 0.002},
       "movable": {"scale": 0.01},
-      "plant_life": {"scale": 0.05},
-      "context_garden": {"scale": 0.05}
+      "plant_life": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_garden"]
     }
   },
   "frog": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_aquatic": {"scale": 0.05},
-      "context_garden": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_aquatic", "context_garden"]
     }
   },
   "rabbit": {
     "labels": {
       "physical_object": {"scale": 0.005},
       "movable": {"scale": 0.01},
-      "animal": {"scale": 0.05},
-      "context_woodland": {"scale": 0.05},
-      "context_garden": {"scale": 0.05}
+      "animal": {"scale": 0.05}
+    },
+    "attributes": {
+      "typical_context": ["context_woodland", "context_garden"]
     }
   }
 }

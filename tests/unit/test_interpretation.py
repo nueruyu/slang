@@ -17,9 +17,15 @@ def modified_space(engine, changes):
     concepts = dict(engine.knowledge.concepts)
     for key, coordinates in changes.items():
         concept = concepts[key]
+        # This fixture exercises graded parent links in isolation.
+        scales = {p: v for p, v in concept.scales.items() if coordinates.get(p, 1)}
+        for parent, strength in coordinates.items():
+            if strength and parent not in concept.labels:
+                scales[parent] = 0.05
         concepts[key] = replace(
             concept,
-            scales={p: v for p, v in concept.scales.items() if coordinates.get(p, 1)},
+            scales=scales,
+            attributes={},
             labels=SemanticVector({**concept.parent_links.coordinates, **coordinates}),
         )
     return SemanticSpace(tuple(concepts.values()))
@@ -63,7 +69,7 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     assert result.unresolved
     (group,) = state.branches
     # Both readings share the context axis. Harbor activates each category differently.
-    base, category, leaf = -2 * log2(0.2), -log2(0.1), -log2(0.05)
+    base, category, leaf = -2 * log2(0.2), -log2(0.5), -log2(0.05)
     expected = {"crane_bird": 0.01, "crane_machine": 1}
     assert len(group) == len(expected)
     for reading in readings:

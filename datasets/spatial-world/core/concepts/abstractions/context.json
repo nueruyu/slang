@@ -6,51 +6,51 @@
     }
   },
   "context_aquatic": {
-    "description": "Association with a aquatic setting",
+    "description": "Association with an aquatic setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   },
   "context_woodland": {
     "description": "Association with a woodland setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   },
   "context_sports": {
     "description": "Association with a sports setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   },
   "context_industrial": {
-    "description": "Association with a industrial setting",
+    "description": "Association with an industrial setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   },
   "context_music": {
     "description": "Association with a music setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   },
   "context_office": {
-    "description": "Association with a office setting",
+    "description": "Association with an office setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   },
   "context_household": {
     "description": "Association with a household setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   },
   "context_garden": {
     "description": "Association with a garden setting",
     "labels": {
-      "typical_context": {"scale": 0.1}
+      "typical_context": {"scale": 0.5}
     }
   }
 }
