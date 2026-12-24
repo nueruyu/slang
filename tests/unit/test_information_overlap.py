@@ -54,9 +54,7 @@ def test_missing_and_conflicting_values(terms, term):
     assert forward.score == 1
     assert forward.contribution == pytest.approx(BASE / (BASE + VALUE))
     assert reverse.contribution == pytest.approx(forward.contribution)
-    assert reverse.agreement == 1
-    assert reverse.coverage == pytest.approx(BASE / (BASE + VALUE))
-    assert conflict.coverage == 1
+    assert reverse.score == pytest.approx(BASE / (BASE + VALUE))
     assert conflict.contribution == pytest.approx((BASE - VALUE) / (BASE + VALUE))
     assert match_terms(terms, term, A).contribution == 1
     assert match_terms(terms, term, B, "axis").contribution == -1
@@ -143,10 +141,8 @@ def test_unscaled_value_is_observed_even_beside_calibrated_information():
     missing = match_terms(terms, A, "object")
     conflict = match_terms(terms, A, B)
     assert exact.score == exact.contribution == 1
-    assert missing.agreement == 1
-    assert 0 < missing.coverage < 1
-    assert conflict.coverage == 1
-    assert conflict.agreement == 0
+    assert 0 < missing.score < 1
+    assert conflict.score == 0
     assert conflict.contribution < exact.contribution
     assert match_terms(terms, A, B, "axis").score == -1
     assert match_terms(terms, A, A, "axis").contribution == 0
@@ -326,8 +322,6 @@ def test_unscaled_conflict_is_distinct_from_unknown_and_unrelated_fields():
     conflict = match_terms(terms, A, B)
     unrelated = Composition({"object"}).modified("other", "detail")
     assert conflict.score < missing.score == match_terms(terms, A, unrelated).score
-    assert conflict.coverage == 1
-    assert missing.agreement == 1
     assert match_terms(terms, A, B, "axis").contribution == 0
 
 
@@ -427,3 +421,13 @@ def test_inherited_exclusion_can_be_reversed_by_explicit_inclusion(terms):
     restored = Composition({"inherited"}).modified("axis", "a")
     assert match_terms(terms, A, "inherited", "axis").score == -1
     assert match_terms(terms, A, restored, "axis").score == 1
+
+
+def test_distinct_values_are_not_alternative_paths_to_one_value(terms):
+    both = A.modified("axis", "b")
+    assert match_terms(terms, both, both).score == 1
+    assert match_terms(terms, both, A).score == pytest.approx(
+        (BASE + VALUE) / (BASE + 2 * VALUE)
+    )
+    assert match_terms(terms, both, A, "axis").score == 0.5
+    assert match_terms(terms, A, both, "axis").score == 1

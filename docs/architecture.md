@@ -77,11 +77,11 @@ and unanswered mass, even when the rendered output stays the same.
 
 ## Storage and lifetime
 
-A memory can represent independent choices as separate groups. A read
-projects the relevant groups onto the requested attributes. Dependent edits
-also follow correlations through earlier groups. Identical projected states
-can share storage while retaining distinct evidence. A connected group can
-still grow exponentially.
+A memory can represent independent choices as separate groups. Dependent
+edits follow correlations through earlier groups. Identical projected facts
+can share storage while retaining individual path weights. `Memory.worlds()`
+iterates their product for ranked answers and verification. Exhaustive
+reads can therefore take exponential time even with compact storage.
 
 Temporary addresses expire at scope exit. Publication traces dynamic
 references from static roots, published compound subjects and pending

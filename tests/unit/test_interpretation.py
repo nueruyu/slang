@@ -63,13 +63,13 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     assert result.unresolved
     (group,) = state.branches
     # Both readings share the context axis. Harbor activates each category differently.
-    base, category, leaf = -3 * log2(0.2), -log2(0.1), -log2(0.05)
+    base, category, leaf = -2 * log2(0.2), -log2(0.1), -log2(0.05)
     expected = {"crane_bird": 0.01, "crane_machine": 1}
     assert len(group) == len(expected)
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")
         assert (comparison.right, comparison.axis) == ("harbor", "typical_context")
-        affinity = (base + category * expected[comparison.left]) / (
+        affinity = max(base, (base + category) * expected[comparison.left]) / (
             base + category + leaf
         )
         assert comparison.affinity == pytest.approx(affinity)
