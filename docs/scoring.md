@@ -81,23 +81,24 @@ A missing request scope yields no comparison.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
-| cup | red cup | 1.000 | 0.787 | 0.787 |
-| red cup | cup | 0.787 | 1.000 | 0.787 |
-| red cup | blue cup | 0.574 | 1.000 | 0.574 |
-| red cup | not red cup | 0.574 | 1.000 | 0.574 |
-| red cup | light cup (weight) | 0.787 | 0.825 | 0.649 |
-| cup | kitchen | 0.648 | 0.740 | 0.480 |
+| cup | red cup | 1.000 | 0.751 | 0.751 |
+| red cup | cup | 0.751 | 1.000 | 0.751 |
+| red cup | blue cup | 0.501 | 1.000 | 0.501 |
+| red cup | not red cup | 0.501 | 1.000 | 0.501 |
+| red cup | light cup (weight) | 0.751 | 0.815 | 0.612 |
+| cup | kitchen | 0.303 | 0.660 | 0.200 |
 
-These are spatial-world measurements without slot weights. The strongest
-cup route goes through context_household, typical_context and relation.
-It yields `-log2(0.05 * 0.1 * 0.2 * 0.2) = 12.288` bits. Both final
-parents of relation have scale 0.2. They contribute only once. Red, blue
-and light each add 3.322 bits. Blue offsets the requested red by 3.322 bits.
-Light enters only U because the request leaves weight unspecified.
+These spatial-world measurements omit slot weights. The strongest cup path
+through movable and spatial yields `-log2(0.01 * 0.5 * 0.2) = 9.966` bits.
+The household setting adds one bit, giving 10.966 bits in total.
+The nine color values use a provisional relative scale of 0.08.
+Blue offsets the requested red by `-log2(0.08) = 3.644` bits.
+Light adds 3.322 bits only to U because the request leaves weight unspecified.
 
-The same rule increases cup–kitchen overlap. Both share 7.966 bits
-through context_household. This broad association alone is weak evidence
-of a shared referent, even though it accounts for most of the selected path.
+Cup and kitchen share 2.322 bits through spatial and one through the
+household attribute. Kitchen supplies 8.966 bits including that attribute.
+Their contribution is `3.322 / (10.966 + 8.966 - 3.322) = 0.200`
+with rounding. Comparing only typical_context gives full agreement.
 
 ### Selecting an axis
 
@@ -106,7 +107,7 @@ along the selected branch enter the comparison. In spatial-world, selecting
 `spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
 add 5.322 and 7.644 distinct bits, respectively. Their shared 2.322 bits
 give an affinity of 0.304 and a contribution of 0.152. Selecting `cup`
-itself gives the same 12.288 bits as the unrestricted cup comparison.
+itself keeps 9.966 bits and omits the separate household setting.
 
 For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore

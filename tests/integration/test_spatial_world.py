@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from slang_core.semantic import TurnProjections, match_terms
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
@@ -21,6 +22,20 @@ def test_minimal_dialogue(case: dict) -> None:
             pytest.fail(f"Unexpected observation result for {turn['text']}")
         assert result.output == turn["output"], (turn["text"], result.execution)
         assert result.execution is not None
+
+
+def test_typical_settings_are_attributes_independent_of_classification():
+    space = load_knowledge(_ROOT / "datasets/spatial-world").space
+    contexts = {c.id for c in space.concepts.values() if "typical_context" in c.labels}
+    for concept in space.concepts.values():
+        assert concept.labels.isdisjoint(contexts), concept.id
+        assert concept.attributes.get("typical_context", set()) <= contexts
+    projections = TurnProjections(space)
+    # Spatial overlap and one shared setting are the only common evidence.
+    fit = match_terms(projections, "cup", "kitchen")
+    assert fit.contribution == pytest.approx(0.2)
+    assert match_terms(projections, "cup", "kitchen", "typical_context").score == 1
+    assert match_terms(projections, "cup", "kitchen", "cup").score == 0
 
 
 def test_unrecognized_input_does_not_execute() -> None:
