@@ -26,8 +26,8 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
     axis = "typical_context"
     broad = Comparison.compare(projections, "mouse_animal", "office", axis)
     narrow = Comparison.compare(projections, "mouse_device", "office", axis)
-    # typical_context -> relation and relation -> world, communication
-    base = -3 * log2(0.2)
+    # typical_context -> relation -> either world or communication
+    base = -2 * log2(0.2)
     category, leaf = -log2(0.1), -log2(0.05)
     request = base + category + leaf
     assert broad.affinity == pytest.approx(base / request)
@@ -74,9 +74,7 @@ def test_requested_branch_features_follow_their_own_scale():
         ]
     )
     assert match_terms(TurnProjections(space), "a", "b", "root").score == 1
-    assert match_terms(
-        TurnProjections(space), "b", "a", "root"
-    ).contribution == pytest.approx(2 / (2 - log2(0.75)))
+    assert match_terms(TurnProjections(space), "b", "a", "root").contribution == 1
 
 
 def test_branch_includes_root_and_indirect_descendants():

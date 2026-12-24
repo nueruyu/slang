@@ -16,8 +16,9 @@ from slang_core.semantic import (
     match_terms,
 )
 
-INHERITED = -log2(0.5 * 0.25)
-DETAIL = -log2(0.2 * 0.1)
+# The mobile path carries more information than the physical path.
+INHERITED = -log2(0.25)
+DETAIL = -log2(0.1)
 CUP = INHERITED + DETAIL
 COLOR = -log2(0.2)
 
@@ -103,8 +104,8 @@ def test_direction_uses_only_requested_features(projections):
     (forward,) = Comparison.connection(projections, broad, detailed)
     (reverse,) = Comparison.connection(projections, detailed, broad)
     assert forward.affinity == 1
-    assert reverse.affinity == pytest.approx(1 / 3)
-    assert forward.contribution == reverse.contribution == pytest.approx(1 / 3)
+    assert reverse.affinity == pytest.approx(1 / 2)
+    assert forward.contribution == reverse.contribution == pytest.approx(1 / 2)
 
 
 def test_slot_importance_and_confidence_scale_the_shared_axis_once(projections):
@@ -182,7 +183,7 @@ def test_converging_paths_count_the_shared_link_once(projections):
     )
     (match,) = Comparison.connection(TurnProjections(space), "item", "peer")
     # Both paths reach the same one-bit entity refinement.
-    assert match.affinity == pytest.approx(1 / (1 + CUP - log2(0.4)))
+    assert match.affinity == pytest.approx(1 / (1 + CUP))
     assert match.contribution == match.affinity
 
 
@@ -199,7 +200,9 @@ def test_weak_fine_match_preserves_stronger_ancestor(strength):
     )
     (match,) = Comparison.connection(TurnProjections(space), "left", "right")
     base = -log2(0.8)
-    assert match.affinity == pytest.approx((base + strength * 2) / (base + 2 + 1))
+    assert match.affinity == pytest.approx(
+        max(base, strength * (base + 2)) / (base + 2 + 1)
+    )
     assert match.specificity == 1
     assert match.contribution == match.affinity
 
@@ -277,7 +280,7 @@ def test_each_requested_feature_keeps_its_own_reference():
     request = Composition({"first", "second"})
     (match,) = Comparison.connection(TurnProjections(space), request, "candidate")
     assert match.contribution == pytest.approx(
-        log2(0.6 * 0.7) / log2(0.6 * 0.7 * 0.4 * 0.3)
+        max(-log2(0.6), -log2(0.7)) / max(-log2(0.6 * 0.4), -log2(0.7 * 0.3))
     )
 
 

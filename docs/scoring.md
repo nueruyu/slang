@@ -21,7 +21,7 @@ and inherited IDs. With an explicit axis, restrict both operands to that
 axis. Otherwise include every subject and value scope. An attribute value
 outside its axis hierarchy retains its own ancestry within the binding.
 
-The current formula assumes additive information across distinct refinements.
+The current formula adds information across distinct attributes.
 Correlated properties may overstate the evidence. The numerical examples
 below test the calculation under the bundled ranges. They do not establish
 that these ranges predict human judgments.
@@ -30,9 +30,18 @@ For a declared range fraction `r`, use `-log2(r)` bits. The ranges in the
 bundled worlds are provisional. These units describe the model's relative
 ranges and do not estimate empirical word frequencies.
 
-- Record each direct refinement once per scope, omitting shortcuts implied
-  by another parent. Multiply activation along each path independently of
-  range. Keep the strongest activation when paths meet at the same link.
+- For each allowed route multiply relative scales along the route.
+  With unit activations, the smallest product gives the most information.
+  Compute this without enumerating routes. Starting at the roots with zero,
+  use the maximum of `activation * (additional bits + parent bits)` over
+  direct parents. Omit shortcuts implied by another parent.
+- Keep each ancestor available for matching. The total for one subject
+  is its strongest path. Shared information is the maximum of the minima
+  at common coordinates. A request for an ancestor on a shorter path
+  can still match fully. An explicit axis restricts paths before pooling.
+- Bound values stop at the field. When several distinct values are
+  explicitly specified on one field, each supplies its strongest path.
+  Charge common increments once, keeping the strongest activation.
 - If a value describes itself on an axis, count a duplicated refinement
   under that axis. This lets a standalone value match its occurrence on a
   different subject. Repeated ancestors within one field add no evidence.
@@ -41,19 +50,15 @@ ranges and do not estimate empirical word frequencies.
   excess of declared bits over explained bits. For instance, a color
   occupying a tenth of its axis adds 3.322 bits, even if the compound also
   declares a tenth of its parent's range.
-- Scale each refinement by its activation. Use componentwise minima for
-  shared information and maxima for the union. IDs that carry no independent
-  information do not distinguish two otherwise equivalent descriptions.
 
 ### Signed affinity
 
 For each requested field, let `A` be its requested mass, `B` its observed
-mass and `C` the sum of shared minima. Compute the competing mass
+mass and `C` the shared information. Compute the competing mass
 `X = min(A - C, max(0, B - C))` within that field. It contributes `C - X`.
 A missing value has no competing mass. An explicit exclusion opposes the
 corresponding value while preserving the subject and other attributes.
-Each inherited ID is an independent coordinate, so distinct subject IDs
-cannot cancel shared ancestry.
+Different subject IDs cannot cancel shared ancestry.
 
 Let `T` be the total requested mass. Directional affinity is
 `sum(C - X) / T` in [-1, 1]. Missing fields stay in the denominator
@@ -76,17 +81,23 @@ A missing request scope yields no comparison.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
-| cup | red cup | 1.000 | 0.912 | 0.912 |
-| red cup | cup | 0.912 | 1.000 | 0.912 |
-| red cup | blue cup | 0.823 | 1.000 | 0.823 |
-| red cup | not red cup | 0.823 | 1.000 | 0.823 |
-| red cup | light cup (weight) | 0.912 | 0.919 | 0.837 |
-| cup | kitchen | 0.398 | 0.656 | 0.261 |
+| cup | red cup | 1.000 | 0.787 | 0.787 |
+| red cup | cup | 0.787 | 1.000 | 0.787 |
+| red cup | blue cup | 0.574 | 1.000 | 0.574 |
+| red cup | not red cup | 0.574 | 1.000 | 0.574 |
+| red cup | light cup (weight) | 0.787 | 0.825 | 0.649 |
+| cup | kitchen | 0.648 | 0.740 | 0.480 |
 
-These are measurements on spatial-world with no slot weight. Cup carries
-34.219 bits across its inherited links. Red, blue and light each add
-3.322 bits. Blue offsets the requested red by 3.322 bits. Light
-enters only U because the request leaves weight unspecified.
+These are spatial-world measurements without slot weights. The strongest
+cup route goes through context_household, typical_context and relation.
+It yields `-log2(0.05 * 0.1 * 0.2 * 0.2) = 12.288` bits. Both final
+parents of relation have scale 0.2. They contribute only once. Red, blue
+and light each add 3.322 bits. Blue offsets the requested red by 3.322 bits.
+Light enters only U because the request leaves weight unspecified.
+
+The same rule increases cup–kitchen overlap. Both share 7.966 bits
+through context_household. This broad association alone is weak evidence
+of a shared referent, even though it accounts for most of the selected path.
 
 ### Selecting an axis
 
@@ -95,7 +106,7 @@ along the selected branch enter the comparison. In spatial-world, selecting
 `spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
 add 5.322 and 7.644 distinct bits, respectively. Their shared 2.322 bits
 give an affinity of 0.304 and a contribution of 0.152. Selecting `cup`
-itself likewise preserves all 34.219 bits of its ancestry.
+itself gives the same 12.288 bits as the unrestricted cup comparison.
 
 For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore

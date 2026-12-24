@@ -421,3 +421,13 @@ def test_inherited_exclusion_can_be_reversed_by_explicit_inclusion(terms):
     restored = Composition({"inherited"}).modified("axis", "a")
     assert match_terms(terms, A, "inherited", "axis").score == -1
     assert match_terms(terms, A, restored, "axis").score == 1
+
+
+def test_distinct_values_are_not_alternative_paths_to_one_value(terms):
+    both = A.modified("axis", "b")
+    assert match_terms(terms, both, both).score == 1
+    assert match_terms(terms, both, A).score == pytest.approx(
+        (BASE + VALUE) / (BASE + 2 * VALUE)
+    )
+    assert match_terms(terms, both, A, "axis").score == 0.5
+    assert match_terms(terms, A, both, "axis").score == 1
