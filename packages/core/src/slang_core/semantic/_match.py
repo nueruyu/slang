@@ -11,6 +11,7 @@ from ._concept import Concept
 from ._fit import SemanticFit
 from ._scale import additional_bits, direct_bindings, direct_refinements, value_range
 from ._space import SemanticSpace, TurnProjections
+from ._vector import SemanticVector
 
 
 @dataclass
@@ -33,17 +34,14 @@ class _Profile:
             k: v for k, v in self.increments.items() if k[0] in multiple
         }
 
-    def has_unscaled_values(
-        self, space: SemanticSpace, fields: dict[str, set[str]]
-    ) -> bool:
-        if not self.bindings:
-            return False
-        return any(
-            key in fields
+    def unscaled_fields(self, space, fields):
+        return {
+            key
+            for key, value in self.bindings
+            if key in fields
             and (key, value) not in self.refinements
             and value_range(space, value, key) is None
-            for key, value in self.bindings
-        )
+        }
 
     def constraints(self, space: SemanticSpace):
         """Only independent requests carry mass. All ancestors can supply evidence."""
@@ -155,13 +153,30 @@ class _Profile:
                 key = parent
 
 
+def _labels(term):
+    if isinstance(term, Composition):
+        return term.labels
+    if isinstance(term, SemanticVector):
+        return {key for key in term.coordinates if isinstance(key, str)}
+    return {term}
+
+
 def _information(
     projections, term, axis, overrides=None, resolve=None, path=frozenset()
 ):
     space = projections.space
-    subject = projections.concept(term)
     result = _Profile()
-    properties = set(projections.properties(term))
+    if isinstance(term, SemanticVector):
+        # Calculations already contain inherited coordinates. Use the
+        # surviving IDs and qualified values without replaying the operation.
+        links = {
+            k: term.coordinates[k] for k in direct_refinements(space, _labels(term))
+        }
+        subject = Concept(-1, SemanticVector(links))
+        properties = {k for k in term.coordinates if isinstance(k, tuple)}
+    else:
+        subject = projections.concept(term)
+        properties = set(projections.properties(term))
     # A later inclusion restores the value. Keep exclusions local to their
     # binding, without negating the subject or its other attributes.
     excluded = {
@@ -182,21 +197,26 @@ def _information(
     for key, value in sorted(properties | excluded, key=repr):
         if axis is not None and key != axis:
             continue
-        pair = key, value
-        if isinstance(value, str) and (value == key or space.has_axis(value, key)):
-            result.bindings.add(pair)
-            if pair in excluded:
-                result.excluded.add(pair)
-            continue
-        if value in path:
-            continue
         child, edits = (value, None)
-        if resolve is not None and not isinstance(value, Composition):
+        if resolve is not None and isinstance(value, int):
             child, edits = resolve(value)
         if child is None:
             continue
+        # Resolve the value before deciding whether its ancestry reaches
+        # the field. A stored address and its description share one scope.
+        bound = {v for v in _labels(child) if v == key or space.has_axis(v, key)}
+        if bound:
+            for v in bound:
+                result.bindings.add((key, v))
+                if (key, value) in excluded:
+                    result.excluded.add((key, v))
+            continue
+        if value in path:
+            continue
+        if resolve is not None and isinstance(value, str):
+            child, edits = resolve(value)
         nested = _information(projections, child, None, edits, resolve, path | {value})
-        result.children.setdefault(key, []).append((nested, pair in excluded))
+        result.children.setdefault(key, []).append((nested, (key, value) in excluded))
         result.scopes.add(key)
     result.bindings = direct_bindings(
         space, result.bindings - result.excluded
@@ -239,7 +259,7 @@ def match_terms(
     request = profile(left, False)
     if not request.scopes:
         return None
-    return _compare(projections.space, request, profile(right, True))
+    return _compare(projections.space, request, profile(right, True)).fit()
 
 
 def _mass_without_children(profile):
@@ -253,52 +273,56 @@ def _mass(profile):
     )
 
 
-def _pair_score(space, request, candidate):
-    fit = _compare(space, request, candidate)
-    return fit.contribution if _mass(request) else fit.score
+@dataclass
+class _Overlap:
+    """Accumulate raw evidence across matched attributes before normalizing."""
+
+    signed: float
+    requested: float
+    resolution: float
+    union: float
+
+    def fit(self):
+        return SemanticFit(
+            max(-1, min(1, self.signed / self.requested)) if self.requested else 0.0,
+            self.resolution / self.union if self.union else 0.0,
+        )
 
 
 def _compare(space, request, candidate):
-    base = _flat_fit(space, request, candidate)
-    if not request.children and not candidate.children:
-        return base
-    # Preserve the ordinary request mass and specificity denominator.
-    own = _mass_without_children(request)
-    total = own
-    signed = own * base.score
-    extra = own * (1 / base.specificity - 1) if base.specificity else 0
-    for key in sorted(request.children.keys() | candidate.children.keys()):
-        left = request.children.get(key, ())
+    result = _flat_fit(space, request, candidate)
+    for key, left in sorted(request.children.items()):
         right = candidate.children.get(key, ())
-        weights = [_mass(child) for child, _ in left]
-        if not any(weights) and not own:
-            weights = [1.0] * len(left)
-        total += fsum(weights)
+        comparisons = [[_compare(space, a, b) for b, _ in right] for a, _ in left]
         scores = [
             [
-                weights[i] * _pair_score(space, a, b) * (-1 if neg != other else 1)
-                for b, other in right
+                pair.signed * (-1 if left[i][1] != right[j][1] else 1)
+                for j, pair in enumerate(row)
             ]
-            for i, (a, neg) in enumerate(left)
+            for i, row in enumerate(comparisons)
         ]
-        pairs = best_pairs(scores)
-        signed += fsum(scores[i][j] for i, j in pairs)
-        used = {j for _, j in pairs}
-        extra += fsum(
+        pairs = dict(best_pairs(scores))
+        for i, (child, _) in enumerate(left):
+            if i in pairs:
+                j = pairs[i]
+                part = comparisons[i][j]
+                result.signed += scores[i][j]
+            else:
+                part = _compare(space, child, _Profile())
+            result.requested += part.requested
+            result.resolution += part.resolution
+            result.union += part.union
+        used = set(pairs.values())
+        result.union += fsum(
             _mass(child) for j, (child, _) in enumerate(right) if j not in used
         )
-    calibrated = _mass(request)
-    return SemanticFit(
-        max(-1, min(1, signed / total)) if total else base.score,
-        calibrated / (calibrated + extra) if calibrated else 0.0,
-    )
+    return result
 
 
 def _flat_fit(space, request, candidate):
     fields = defaultdict(set)
     for key, value in request.bindings:
         fields[key].add(value)
-    opposed = request.excluded ^ candidate.excluded
     multiple = {
         scope
         for profile in (request, candidate)
@@ -316,29 +340,48 @@ def _flat_fit(space, request, candidate):
             (scope, child): bits
             for (scope, child), bits in actual.items()
             if scope in fields
+            and wanted.get(scope, 0) > common.get(scope, 0)
             and not any(space.has_axis(child, v) for v in fields[scope])
         },
         multiple,
     )
     total = fsum(wanted.values())
-    extra = fsum(v - common.get(k, 0.0) for k, v in supplied.items())
+    # Keep deeper refinements on those paths, ignoring other fields.
+    extra = fsum(
+        v - common.get(k, 0.0) for k, v in supplied.items() if k in request.scopes
+    )
     within = fsum(max(0.0, v - common.get(k, 0.0)) for k, v in competing.items())
-    specificity = (total + within) / (total + extra) if total else 0.0
-    if (
-        not requested
-        or request.has_unscaled_values(space, fields)
-        or candidate.has_unscaled_values(space, fields)
-    ):
-        # Uncalibrated comparisons use independent structural constraints.
-        requested = request.constraints(space)
-        wanted = _totals(requested)
-        supplied = _totals(candidate.constraints(space))
+
+    # Structural evidence is local to fields that have no scale. It
+    # cannot replace the measured information of other requested fields.
+    unscaled = request.unscaled_fields(space, fields) | candidate.unscaled_fields(
+        space, fields
+    )
+    if not requested:
+        unscaled.update(request.scopes)
+    if unscaled:
+        requested = _with_constraints(requested, request.constraints(space), unscaled)
+        actual = _with_constraints(actual, candidate.constraints(space), unscaled)
+        multiple |= unscaled
+        wanted = _totals(requested, multiple)
         overlap = {
-            k: min(v, candidate.coordinates.get(k, 0.0)) for k, v in requested.items()
+            k: min(
+                v, (candidate.coordinates if k[0] in unscaled else actual).get(k, 0.0)
+            )
+            for k, v in requested.items()
         }
-        multiple = None
-    shared = _totals({k: v for k, v in overlap.items() if k not in opposed}, multiple)
-    return SemanticFit(_signed_score(wanted, supplied, shared, fields), specificity)
+    return _Overlap(
+        _signed_score(request, candidate, requested, actual, overlap, multiple, fields),
+        fsum(wanted.values()),
+        total + within,
+        total + extra,
+    )
+
+
+def _with_constraints(information, constraints, scopes):
+    return {k: v for k, v in information.items() if k[0] not in scopes} | {
+        k: v for k, v in constraints.items() if k[0] in scopes
+    }
 
 
 def _totals(coordinates, additive=None):
@@ -352,13 +395,25 @@ def _totals(coordinates, additive=None):
     }
 
 
-def _signed_score(wanted, supplied, shared, fields):
-    """Only residuals on the same requested property can oppose each other."""
-    total = fsum(wanted.values())
-    if not total:
-        return 0.0
-    penalty = fsum(
-        max(0.0, min(wanted.get(k, 0.0), supplied.get(k, 0.0)) - shared.get(k, 0.0))
-        for k in fields
-    )
-    return (fsum(shared.values()) - penalty) / total
+def _signed_score(request, candidate, requested, actual, overlap, multiple, fields):
+    """Invert only the excluded coordinate. Missing fields supply no evidence."""
+    opposed = request.excluded ^ candidate.excluded
+    common = _totals(overlap, multiple)
+    signed = fsum(common.values()) - 2 * fsum(overlap.get(k, 0) for k in opposed)
+    # A different exclusion is not a competing positive value.
+    if request.excluded or candidate.excluded:
+        requested = {k: v for k, v in requested.items() if k not in request.excluded}
+        actual = {k: v for k, v in actual.items() if k not in candidate.excluded}
+        common = _totals(
+            {k: v for k, v in overlap.items() if k in requested and k in actual},
+            multiple,
+        )
+    wanted = _totals(requested, multiple)
+    supplied = _totals(actual, multiple)
+    for scope in sorted(fields):
+        shared = common.get(scope, 0)
+        missing = wanted.get(scope, 0) - shared
+        competing = supplied.get(scope, 0) - shared
+        if missing > 0 and competing > 0:
+            signed -= missing + competing
+    return signed

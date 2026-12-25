@@ -18,8 +18,8 @@ fully matches a cup. A cup request only partly matches an entity.
 
 The matcher compares the information carried by scoped attributes
 and inherited IDs. With an explicit axis, restrict both operands to that
-axis. Otherwise include every subject and value scope. An attribute value
-outside its axis hierarchy retains its own ancestry within the binding.
+axis. Otherwise use the subject and the requested value scopes. An attribute
+value outside its axis hierarchy retains its own ancestry within the binding.
 
 The current formula adds information across distinct attributes.
 Correlated properties may overstate the evidence. The numerical examples
@@ -54,46 +54,46 @@ ranges and do not estimate empirical word frequencies.
 ### Signed affinity
 
 For each requested field, let `A` be its requested mass, `B` its observed
-mass and `C` the shared information. Compute the competing mass
-`X = min(A - C, max(0, B - C))` within that field. It contributes `C - X`.
-A missing value has no competing mass. An explicit exclusion opposes the
-corresponding value while preserving the subject and other attributes.
-Different subject IDs cannot cancel shared ancestry.
+mass and `C` the shared information. When both positive descriptions
+have unmatched information on this field, subtract both residuals
+`(A - C) + (B - C)` from `C`. A missing field adds nothing to the
+numerator and stays in the denominator. Different subject IDs cannot
+cancel shared ancestry. Opposite signs on the same value invert its
+shared evidence. Excluding a different value supplies no positive rival.
 
-Let `T` be the total requested mass. Directional affinity is
-`sum(C - X) / T` in [-1, 1]. Missing fields stay in the denominator
-and add nothing to the numerator. For two equal four-bit values, sharing
-three, two or one bits yields affinity 0.5, 0 or -0.5 respectively.
+Sum the signed evidence, divide by the requested mass and bound the
+result to [-1, 1]. For two four-bit values sharing three bits, the
+affinity is `(3 - 1 - 1) / 4 = 0.25`.
 
-Specificity remains `D/U`. D counts the requested bits and the union with
-competing values on requested fields. U also includes finer refinements
-below a satisfied value and unrelated fields. The contribution is affinity
-times specificity. A negative contribution lowers the log weight.
+Specificity measures the resolution reached on the requested scopes.
+Its numerator includes the requested information and competing detail
+already charged in affinity. Its denominator includes all extra detail
+on those scopes, including a finer descendant or an additional value on
+a satisfied field. An unrelated field affects neither quantity.
+Multiply affinity by specificity once, after accumulating child evidence.
 
-When a value on a requested field lacks calibration, use structural
-coordinates for the entire affinity calculation. Compare independent
-constraints by activation, including alternative values on the same field.
-Inherited coordinates can satisfy a request without adding redundant
-conditions. This avoids pooling a count of values with a count of scopes.
+A field without a calibrated range uses its independent structural
+coordinates for affinity. Other fields keep their measured information.
 Only measured bits set specificity. With no calibrated request bits the
 contribution is zero. A declared scale of 1 carries zero bits and is known.
 A missing request scope yields no comparison.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
-| cup | red cup | 1.000 | 0.751 | 0.751 |
+| cup | red cup | 1.000 | 1.000 | 1.000 |
 | red cup | cup | 0.751 | 1.000 | 0.751 |
-| red cup | blue cup | 0.501 | 1.000 | 0.501 |
+| red cup | blue cup | 0.252 | 1.000 | 0.252 |
+| red cup | red and blue cup | 1.000 | 0.800 | 0.800 |
 | red cup | not red cup | 0.501 | 1.000 | 0.501 |
-| red cup | light cup (weight) | 0.751 | 0.815 | 0.612 |
+| red cup | light cup (weight) | 0.751 | 1.000 | 0.751 |
 | cup | kitchen | 0.303 | 0.660 | 0.200 |
 
 These spatial-world measurements omit slot weights. The strongest cup path
 through movable and spatial yields `-log2(0.01 * 0.5 * 0.2) = 9.966` bits.
 The household setting adds one bit, giving 10.966 bits in total.
 The nine color values use a provisional relative scale of 0.08.
-Blue offsets the requested red by `-log2(0.08) = 3.644` bits.
-Light adds 3.322 bits only to U because the request leaves weight unspecified.
+Red and blue each contribute `-log2(0.08) = 3.644` competing bits.
+A request for a red cup leaves weight unspecified.
 
 Cup and kitchen share 2.322 bits through spatial and one through the
 household attribute. Kitchen supplies 8.966 bits including that attribute.
@@ -138,9 +138,9 @@ These relative weights are uncalibrated.
 
 Freeze the retrievable subjects before the turn. Within each history,
 compare the incoming description with the subject as it stands before
-the write. Use the directional contribution above with inherited attributes
-and the current values in that history. A cleared attribute masks earlier
-values. Only explicit exclusions count as negative evidence.
+the write. Use the same directional comparison as for connections and
+expectations. A cleared attribute masks earlier values. An explicit
+exclusion records negative evidence about the excluded value.
 Only the current world supplies referenced values. A vocabulary entry alone is
 not evidence of an earlier observation. An explicit heap address already
 selects its subject.
@@ -202,8 +202,7 @@ provenance and verification still require evidence of the requested operation.
 
 Scale each world's proposals relative to its strongest one before normalizing
 the candidates across worlds for that attribute. Alternatives with the same
-answer in different worlds remain separate. Additional unrequested facts
-can reduce specificity enough for no match to lead.
+answer in different worlds remain separate.
 
 For a single read, select the leading value. Tied leaders that disagree,
 a leading unknown or a multi-attribute request produce no single answer.
@@ -221,6 +220,7 @@ above. A reference back to an address already on the current path supplies
 no further information. This does not suppress a sibling's independent path.
 
 For multiple referenced subjects, use a maximum-weight one-to-one assignment
-within each field. The weight of a pair is the requested child's information
-times its directional contribution. Unmatched requests retain their mass
-and earn no overlap. Unmatched candidate details affect specificity.
+within each field. Match pairs by their signed overlap. Unmatched requests
+retain their mass and earn no overlap. Unmatched values on a requested
+field affect specificity. Accumulate the signed overlap and resolution
+of each selected pair separately before normalizing at the outer level.

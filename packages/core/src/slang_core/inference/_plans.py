@@ -87,7 +87,7 @@ def _inputs(state, plans, dependencies):
                 e.value
                 for plan in plans
                 for e in plan.expectations
-                if isinstance(e.value, int)
+                if e.value is not None
             },
         )
     )

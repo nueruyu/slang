@@ -3,7 +3,7 @@ from math import exp
 import pytest
 from slang_core.inference import Effect, Interpretation, execute
 from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import Composition, Concept, TurnProjections, match_terms
+from slang_core.semantic import Composition, Concept
 
 
 def memory():
@@ -22,6 +22,7 @@ def memory():
         Concept("location", attributes={"location": set()}),
         Concept("garden", {"location"}, scales={"location": 0.5}),
         Concept("room", {"location"}, scales={"location": 0.5}),
+        Concept("owner"),
     ]
     return new_memory(ConceptHeap({c.id: c for c in concepts}))
 
@@ -65,14 +66,9 @@ def test_ancestor_request_competes_with_no_match_using_the_same_fit():
     assert ask(state, "container").answer is None
     state.publish([{("cup", "location"): "garden"}])
     result = ask(state, "container")
-    fit = match_terms(
-        TurnProjections(state.heap.space),
-        "container",
-        "cup",
-        candidate_attributes={"location": {"garden": True}},
-    )
+    # Container and cup carry 3 and 4 bits along the same path.
     assert result.answer == "garden"
-    assert result.candidates[0].weight == pytest.approx(0.05 + 0.9 * fit.contribution)
+    assert result.candidates[0].weight == pytest.approx(0.05 + 0.9 * 3 / 4)
     assert result.candidates[1].value is None
 
 
@@ -112,3 +108,13 @@ def test_cached_comparisons_respect_child_changes_and_match_full_scan():
         return ask(state, request).candidates
 
     assert scores(True) == scores(False)
+
+
+@pytest.mark.parametrize(
+    "extra", [{}, {("cup", "color"): "red"}, {("cup", "owner"): "room"}]
+)
+def test_reference_ignores_unrequested_fields_but_retains_subject_resolution(extra):
+    state = memory()
+    state.publish([{("cup", "location"): "garden", **extra}])
+    assert ask(state, "cup").candidates[0].weight == pytest.approx(0.95)
+    assert ask(state, "container").candidates[0].weight == pytest.approx(0.725)

@@ -180,7 +180,7 @@ def test_formed_and_named_terms_share_paths_and_keep_their_ids_local():
         assert fit.contribution == fit.score
         forward = match_terms(terms, "cup", left)
         assert forward.score == 1
-        assert forward.contribution == fit.contribution
+        assert forward.contribution == 1
         assert match_terms(terms, left, left).contribution == 1
     assert terms.concept(red).id != "named"
     assert terms.concept(red).id not in space.concepts
@@ -249,7 +249,7 @@ def test_longest_information_path_keeps_shorter_ancestors_searchable():
     red = Composition({"item"}).modified("color", "red")
     blue = Composition({"item"}).modified("color", "blue")
     # Three bits via short, four via long, plus one independent color bit.
-    assert match_terms(terms, red, blue).score == pytest.approx(3 / 5)
+    assert match_terms(terms, red, blue).score == pytest.approx(2 / 5)
     assert match_terms(terms, "short", "item").score == 1
     assert match_terms(terms, "short", "item").contribution == pytest.approx(1 / 4)
     assert match_terms(terms, "short", "item", "short").contribution == pytest.approx(

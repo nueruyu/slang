@@ -28,7 +28,7 @@ def write(term, value):
 
 
 @pytest.mark.parametrize("count", [1, 3, 10])
-@pytest.mark.parametrize("known, expected", [(RED, 0.05), (BLUE, 0.5)])
+@pytest.mark.parametrize("known, expected", [(RED, 0.05), (BLUE, 0.725)])
 def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
     count, known, expected
 ):
@@ -108,7 +108,9 @@ def test_temporary_duplicate_does_not_replace_or_remove_published_address():
     assert heap.lookup(RED) == first
 
 
-@pytest.mark.parametrize("color, reuse", [("red", 0.95), (None, 0.725), ("blue", 0.5)])
+@pytest.mark.parametrize(
+    "color, reuse", [("red", 0.95), (None, 0.725), ("blue", 0.275)]
+)
 def test_compare_before_applying_modifier_and_keep_new_subject_independent(
     color, reuse
 ):
@@ -138,15 +140,20 @@ def test_compare_each_branch_after_replacing_the_original_color():
     execute(state, (write(RED, "b"),))
     _, new = state.heap.instances("item")
     worlds = state.snapshots({(old, "color"), (new, Presence())})
+    # Three shared bits minus two competing bits, over four requested bits.
+    blue_reuse = 0.05 + 0.9 * (3 - 2) / 4
+    wrong_color_odds = blue_reuse / (1 - blue_reuse)
+    fresh_odds = 1 / 19
+    total = 2 + wrong_color_odds + fresh_odds
     assert {
         (dict(p)[old, "color"], dict(p)[new, Presence()] is not None): s.weight
         for p, s in worlds.items()
     } == pytest.approx(
         {
-            ("blue", True): 19 / 58,
-            ("red", True): 1 / 58,
-            ("red", False): 19 / 58,
-            (frozenset({"blue", "red"}), False): 19 / 58,
+            ("blue", True): 1 / total,
+            ("red", True): fresh_odds / total,
+            ("red", False): 1 / total,
+            (frozenset({"blue", "red"}), False): wrong_color_odds / total,
         }
     )
 

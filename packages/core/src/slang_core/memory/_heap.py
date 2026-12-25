@@ -164,8 +164,15 @@ class ConceptHeap:
         for values in self._edges.get(subject, {}).values():
             yield from values
         if isinstance(subject, str):
-            for values in self._static[subject].attributes.values():
+            definition = self._static[subject]
+            for values in definition.attributes.values():
                 yield from values
+            for _, value in definition.exclusions:
+                yield value
+        elif subject not in self._origins and subject in self._dynamic:
+            for coordinate in self._dynamic[subject].coordinates:
+                if isinstance(coordinate, tuple):
+                    yield coordinate[1]
 
     def observed_attributes(self, subject: Address, local: Mapping[Attribute, Values]):
         """Current overrides of the construction, including cleared fields."""

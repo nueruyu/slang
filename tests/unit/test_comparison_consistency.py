@@ -1,0 +1,138 @@
+"""Comparison results must not depend on evaluation order or storage."""
+
+import pytest
+from slang_core.inference import Effect, Interpretation, execute
+from slang_core.inference._references import SubjectChoices, remembered_fit
+from slang_core.memory import BranchList, ConceptHeap, Memory, new_memory
+from slang_core.semantic import Composition, Concept, TurnProjections, match_terms
+
+
+@pytest.fixture
+def heap():
+    vocabulary = [
+        Concept("root"),
+        Concept("thing", {"root"}, scales={"root": 1 / 16}),
+        Concept("color"),
+        Concept("red", {"color"}, scales={"color": 1 / 4}),
+        Concept("blue", {"color"}, scales={"color": 1 / 4}),
+        Concept("link"),
+        Concept("rel", {"root"}, scales={"root": 1 / 2}),
+        Concept("left", {"thing"}),
+        Concept("right", {"thing"}, attributes={"color": {"red"}}),
+        Concept("mid", {"rel"}, attributes={"link": {"right"}}),
+        Concept("fine", {"thing"}, scales={"thing": 1 / 4}),
+    ]
+    return ConceptHeap({c.id: c for c in vocabulary})
+
+
+def linked(value):
+    return Composition({"rel"}).modified("link", value)
+
+
+def test_nested_request_isolated_in_both_orders(heap):
+    heap.commit({("rel", "link"): "mid"})
+    request = linked(linked("left"))
+    query = Interpretation.of(Effect("read", request, "link"))
+    reference, indexed = Memory(heap, BranchList()), new_memory(heap)
+    for state in (reference, indexed):
+        state.publish([{("left", "color"): color} for color in ("red", "blue")])
+    expected = execute(reference, (query,))
+    assert execute(indexed, (query,)).candidates == expected.candidates
+    worlds = list(indexed.worlds())
+    for order in (worlds, worlds[::-1]):
+        choices = SubjectChoices(indexed)
+        scores = {}
+        for local, _ in order:
+            color = local["left", "color"]
+            scores[color] = dict(choices.contributions(request, local))["rel"]
+            direct = remembered_fit(choices.projections, heap, request, "rel", local)
+            assert scores[color] == direct.contribution
+        assert scores["red"] > scores["blue"]
+
+
+def test_bound_value_uses_same_axis_for_all_storage_forms(heap):
+    projections = TurnProjections(heap.space)
+    request = Composition({"thing"}).modified("color", "red")
+    formed = Composition({"thing"}).modified("color", Composition({"red"}))
+    with heap.temporary():
+        red = heap.create(Composition({"red"}))
+        stored = remembered_fit(
+            projections, heap, request, "thing", {("thing", "color"): red}
+        )
+        expected = match_terms(projections, request, request)
+        assert stored == expected
+        assert match_terms(projections, formed, request) == expected
+        assert match_terms(projections, request, formed) == expected
+
+
+def test_nested_resolution_only_affects_specificity(heap):
+    fit = match_terms(TurnProjections(heap.space), linked("thing"), linked("fine"))
+    assert fit.score == 1
+    assert fit.specificity == pytest.approx(5 / 7)
+
+
+def test_unrequested_attribute_independent_of_caller(heap):
+    heap.commit({("thing", "color"): "red"})
+    state = new_memory(heap)
+    choices = SubjectChoices(state)
+    reference = dict(choices.contributions("thing", {}))["thing"]
+    normal = remembered_fit(choices.projections, heap, "thing", "thing", {})
+    assert normal.contribution == reference == 1
+
+
+def test_negative_coordinate_does_not_reverse_another_value(heap):
+    p = TurnProjections(heap.space)
+    thing = Composition({"thing"})
+    red = thing.modified("color", "red")
+    not_red = thing.modified("color", "red", "remove")
+    not_blue = thing.modified("color", "blue", "remove")
+    assert match_terms(p, red, not_red, "color").score == -1
+    assert match_terms(p, red, not_blue, "color").score == 0
+    assert match_terms(p, not_blue, red, "color").score == 0
+    assert match_terms(p, red, not_blue).score == match_terms(p, red, thing).score
+
+
+def test_satisfied_field_keeps_additional_information_in_its_denominator(heap):
+    p = TurnProjections(heap.space)
+    red = Composition({"thing"}).modified("color", "red")
+    both = red.modified("color", "blue")
+    fit = match_terms(p, red, both)
+    assert fit.score == 1
+    assert fit.specificity == pytest.approx((4 + 2) / (4 + 2 + 2))
+
+
+def test_calculated_coordinates_survive_resolution(heap):
+    from slang_core.semantic import combine_values
+
+    p = TurnProjections(heap.space)
+    with heap.temporary():
+        result = heap.allocate(
+            combine_values(heap.meaning("red"), heap.meaning("blue"), "add")
+        )
+        stored = remembered_fit(p, heap, "thing", "thing", {("thing", "color"): result})
+        assert stored.contribution == 1
+        red = Composition({"thing"}).modified("color", "red")
+        both = red.modified("color", "blue")
+        assert remembered_fit(
+            p, heap, red, "thing", {("thing", "color"): result}
+        ) == match_terms(p, red, both)
+        assert remembered_fit(p, heap, "red", result, {}).score > 0
+
+
+def test_uncalibrated_child_still_affects_agreement():
+    from slang_core.semantic import SemanticSpace
+
+    p = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("root"),
+                Concept("rel", {"root"}, scales={"root": 0.25}),
+                Concept("link"),
+                Concept("x"),
+                Concept("y"),
+            ]
+        )
+    )
+    assert match_terms(p, linked("x"), linked("x")).score == 1
+    assert match_terms(p, linked("x"), "rel").score < 1
+    assert match_terms(p, linked("x"), linked("y")).score < 1

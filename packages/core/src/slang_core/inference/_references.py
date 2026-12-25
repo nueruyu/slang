@@ -105,8 +105,11 @@ def attribute_inputs(state, subjects):
         if subject in seen:
             continue
         seen.add(subject)
-        if isinstance(subject, str):
-            pending.extend(state.heap.labels(subject))
+        if isinstance(subject, Composition):
+            pending.extend(subject.labels)
+            pending.extend(p.value for p in subject.changes if p.value is not None)
+            continue
+        pending.extend(state.heap.labels(subject))
         pending.extend(state.heap.references(subject))
         for key, values in possible.get(subject, {}).items():
             inputs.add(key)
@@ -120,9 +123,7 @@ def remembered_fit(projections, heap, request, address, local):
     def resolve(ref):
         if isinstance(ref, int):
             labels = heap.labels(ref)
-            if not labels:
-                return None, {}
-            term = Composition(labels)
+            term = Composition(labels) if labels else heap.meaning(ref)
         else:
             term = ref
         return term, heap.observed_attributes(ref, local)
@@ -136,14 +137,6 @@ def remembered_fit(projections, heap, request, address, local):
         else None,
         resolve=resolve,
     )
-
-
-def _request_inputs(term):
-    if isinstance(term, str):
-        return {term}
-    return set(term.labels) | {
-        p.value for p in term.changes if isinstance(p.value, (int, str))
-    }
 
 
 class SubjectChoices:
@@ -160,9 +153,7 @@ class SubjectChoices:
         self.fresh: dict[_Term, int] = {}
         self.projections = TurnProjections(self.heap.space)
         self._fit = state.reference_comparison(
-            lambda term, address: attribute_inputs(
-                state, {address} | _request_inputs(term)
-            ),
+            lambda term, address: attribute_inputs(state, {address, term}),
             lambda term, address, local: remembered_fit(
                 self.projections, self.heap, term, address, local
             ),
@@ -195,7 +186,7 @@ class SubjectChoices:
                 and not self._visible(term, local)
             )
         ):
-            fit = remembered_fit(self.projections, self.heap, term, term, local)
+            fit = self._fit(term, term, local)
             if fit is not None:
                 yield term, fit.contribution
         for subject in self.pool:

@@ -81,18 +81,18 @@ def test_unspecified_color_and_different_color_are_distinct(projections):
     blue = Composition({"cup"}).modified("color", "blue")
     (plain,) = Comparison.connection(projections, "cup", red)
     assert plain.affinity == 1
-    assert plain.contribution == pytest.approx(CUP / (CUP + COLOR))
+    assert plain.contribution == 1
     (missing,) = Comparison.connection(projections, red, "cup")
     assert missing.affinity == pytest.approx(CUP / (CUP + COLOR))
     assert missing.contribution == pytest.approx(CUP / (CUP + COLOR))
     unknown = match_terms(projections, red, "cup")
     conflict = match_terms(projections, red, blue)
     assert unknown.score == pytest.approx(CUP / (CUP + COLOR))
-    assert conflict.score == pytest.approx((CUP - COLOR) / (CUP + COLOR))
+    assert conflict.score == pytest.approx((CUP - 2 * COLOR) / (CUP + COLOR))
     (different,) = Comparison.connection(projections, red, blue)
     assert different.affinity < missing.affinity
     assert different.specificity == 1
-    assert different.contribution == pytest.approx((CUP - COLOR) / (CUP + COLOR))
+    assert different.contribution == pytest.approx((CUP - 2 * COLOR) / (CUP + COLOR))
     (color,) = Comparison.connection(projections, red, blue, (("color", 1),))
     assert color.affinity == -1
     assert log_score(0, (color,), 0.5) == -0.5
@@ -218,7 +218,7 @@ def test_requested_attribute_can_match_at_an_intermediate_value(projections):
     a, b = (Composition({"cup"}).modified("color", v) for v in ("scarlet", "crimson"))
     (match,) = Comparison.connection(TurnProjections(space), a, b, (("color", 1),))
     assert match.contribution == pytest.approx(
-        (COLOR + log2(0.3)) / (COLOR - log2(0.3))
+        (COLOR + 2 * log2(0.3)) / (COLOR - log2(0.3))
     )
 
 

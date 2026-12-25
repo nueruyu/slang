@@ -1,5 +1,5 @@
 import pytest
-from slang_core.semantic import Composition, TurnProjections, match_terms
+from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
 
 
@@ -318,9 +318,8 @@ def test_reference_never_materializes_a_sibling_worlds_subject(engine):
         local = dict(patch)
         assert sum(local[i, "location"] is not None for i in instances) == 1
         (subject,) = [s for s in instances if local[s, "location"] is not None]
-        known = memory.heap.origin(subject).modified("location", "garden")
-        fit = match_terms(TurnProjections(engine.knowledge.space), "cup", known)
-        reuse = 0.05 + 0.9 * fit.contribution
+        # Neither the light reading nor the location refines the cup ID.
+        reuse = 0.95
         assert weight.weight == pytest.approx(
             0.5 * (reuse if local[subject, "location"] == "school" else 1 - reuse)
         )
