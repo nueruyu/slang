@@ -13,6 +13,7 @@ from slang_core.memory import (
     Presence,
     Removals,
     Values,
+    members,
 )
 from slang_core.relational import ACTIONS
 from slang_core.semantic import Composition, TurnProjections, match_terms
@@ -79,40 +80,53 @@ class _Binding:
 
 def attribute_inputs(state, subjects):
     """Include branch-local overrides for every candidate being compared."""
-    pool = set(subjects)
-    # Retained instances inherit only static definitions. Named subjects
-    # can additionally inherit live facts through their vocabulary parents.
-    pool.update(
-        ancestor
-        for s in tuple(pool)
-        if isinstance(s, str)
-        for ancestor in state.heap.space.concepts[s].identities(
-            state.heap.space.concepts
-        )
-    )
-    return {
-        key
-        for group in state.branches
-        for patch in group
-        for key, _ in patch
-        if key[0] in pool
-    }
+    if not state.branches:
+        return set()
+    possible = {}
+    for group in state.branches:
+        for patch in group:
+            for key, value in patch:
+                possible.setdefault(key[0], {}).setdefault(key, set()).update(
+                    members(value)
+                )
+    pending = list(subjects)
+    seen = set()
+    inputs = set()
+    while pending:
+        subject = pending.pop()
+        if subject in seen:
+            continue
+        seen.add(subject)
+        if isinstance(subject, str):
+            pending.extend(state.heap.labels(subject))
+        pending.extend(state.heap.references(subject))
+        for key, values in possible.get(subject, {}).items():
+            inputs.add(key)
+            pending.extend(values)
+    return inputs
 
 
 def remembered_fit(projections, heap, request, address, local):
     """Resolve a stored value with the attributes of this world only."""
-    if isinstance(address, int):
-        labels = heap.labels(address)
-        if not labels:
-            return None
-        candidate = Composition(labels)
-    else:
-        candidate = address
+
+    def resolve(ref):
+        if isinstance(ref, int):
+            labels = heap.labels(ref)
+            if not labels:
+                return None, {}
+            term = Composition(labels)
+        else:
+            term = ref
+        return term, heap.observed_attributes(ref, local)
+
     return match_terms(
         projections,
         request,
-        candidate,
-        candidate_attributes=heap.observed_attributes(address, local),
+        address,
+        candidate_attributes=heap.observed_attributes(address, local)
+        if isinstance(address, str)
+        else None,
+        resolve=resolve,
     )
 
 

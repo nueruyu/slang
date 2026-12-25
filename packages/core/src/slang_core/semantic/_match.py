@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
 from math import fsum
 
+from ._assignment import best_pairs
 from ._composition import Composition
 from ._concept import Concept
 from ._fit import SemanticFit
@@ -21,6 +22,8 @@ class _Profile:
     bindings: set[tuple[str, str]] = field(default_factory=set)
     excluded: set[tuple[str, str]] = field(default_factory=set)
     scopes: set[str | None] = field(default_factory=set)
+
+    children: dict[str, list[tuple["_Profile", bool]]] = field(default_factory=dict)
 
     def information(self, multiple):
         """Separate declared values on a field, without repeating their prefixes."""
@@ -152,7 +155,9 @@ class _Profile:
                 key = parent
 
 
-def _information(projections, term, axis, overrides=None):
+def _information(
+    projections, term, axis, overrides=None, resolve=None, path=frozenset()
+):
     space = projections.space
     subject = projections.concept(term)
     result = _Profile()
@@ -172,11 +177,31 @@ def _information(projections, term, axis, overrides=None):
         for scope, values in overrides.items():
             for value, present in values.items():
                 (properties if present else excluded).add((scope, value))
-    result.excluded = direct_bindings(space, excluded)
-    result.bindings = direct_bindings(space, properties) | result.excluded
-    if axis is not None:
-        result.bindings = {pair for pair in result.bindings if pair[0] == axis}
-    if axis is None or not result.bindings:
+    # A bound scalar stops at its field. An independent referent retains
+    # its own scope, so two endpoints never pool their colors or labels.
+    for key, value in sorted(properties | excluded, key=repr):
+        if axis is not None and key != axis:
+            continue
+        pair = key, value
+        if isinstance(value, str) and (value == key or space.has_axis(value, key)):
+            result.bindings.add(pair)
+            if pair in excluded:
+                result.excluded.add(pair)
+            continue
+        if value in path:
+            continue
+        child, edits = (value, None)
+        if resolve is not None and not isinstance(value, Composition):
+            child, edits = resolve(value)
+        if child is None:
+            continue
+        nested = _information(projections, child, None, edits, resolve, path | {value})
+        result.children.setdefault(key, []).append((nested, pair in excluded))
+        result.scopes.add(key)
+    result.bindings = direct_bindings(
+        space, result.bindings - result.excluded
+    ) | direct_bindings(space, result.excluded)
+    if axis is None or not (result.bindings or result.children):
         result.add(space, subject, axis)
     for key, value in result.bindings:
         result.add(space, space.concepts[value], key, value=True)
@@ -191,20 +216,88 @@ def _information(projections, term, axis, overrides=None):
 
 def match_terms(
     projections: TurnProjections,
-    left: str | Composition,
-    right: str | Composition,
+    left: str | int | Composition,
+    right: str | int | Composition,
     axis: str | None = None,
     *,
-    candidate_attributes: dict[str, dict[str, bool]] | None = None,
+    candidate_attributes=None,
+    resolve=None,
 ) -> SemanticFit | None:
-    request = _information(projections, left, axis)
+    """Resolve explicit addresses in the caller's world, never in global state."""
+
+    def profile(term, candidate):
+        edits = candidate_attributes if candidate else None
+        key = term
+        if isinstance(term, int):
+            if resolve is None:
+                raise ValueError("Memory addresses require a world resolver")
+            term, edits = resolve(term)
+            if term is None:
+                return _Profile()
+        return _information(projections, term, axis, edits, resolve, frozenset({key}))
+
+    request = profile(left, False)
     if not request.scopes:
         return None
-    candidate = _information(projections, right, axis, candidate_attributes)
+    return _compare(projections.space, request, profile(right, True))
+
+
+def _mass_without_children(profile):
+    multiple = {k for k, n in Counter(k for k, _ in profile.bindings).items() if n > 1}
+    return fsum(_totals(profile.information(multiple), multiple).values())
+
+
+def _mass(profile):
+    return _mass_without_children(profile) + fsum(
+        _mass(child) for group in profile.children.values() for child, _ in group
+    )
+
+
+def _pair_score(space, request, candidate):
+    fit = _compare(space, request, candidate)
+    return fit.contribution if _mass(request) else fit.score
+
+
+def _compare(space, request, candidate):
+    base = _flat_fit(space, request, candidate)
+    if not request.children and not candidate.children:
+        return base
+    # Preserve the ordinary request mass and specificity denominator.
+    own = _mass_without_children(request)
+    total = own
+    signed = own * base.score
+    extra = own * (1 / base.specificity - 1) if base.specificity else 0
+    for key in sorted(request.children.keys() | candidate.children.keys()):
+        left = request.children.get(key, ())
+        right = candidate.children.get(key, ())
+        weights = [_mass(child) for child, _ in left]
+        if not any(weights) and not own:
+            weights = [1.0] * len(left)
+        total += fsum(weights)
+        scores = [
+            [
+                weights[i] * _pair_score(space, a, b) * (-1 if neg != other else 1)
+                for b, other in right
+            ]
+            for i, (a, neg) in enumerate(left)
+        ]
+        pairs = best_pairs(scores)
+        signed += fsum(scores[i][j] for i, j in pairs)
+        used = {j for _, j in pairs}
+        extra += fsum(
+            _mass(child) for j, (child, _) in enumerate(right) if j not in used
+        )
+    calibrated = _mass(request)
+    return SemanticFit(
+        max(-1, min(1, signed / total)) if total else base.score,
+        calibrated / (calibrated + extra) if calibrated else 0.0,
+    )
+
+
+def _flat_fit(space, request, candidate):
     fields = defaultdict(set)
     for key, value in request.bindings:
         fields[key].add(value)
-    space = projections.space
     opposed = request.excluded ^ candidate.excluded
     multiple = {
         scope

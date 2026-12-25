@@ -24,8 +24,6 @@ def _memory_score(heap, expectations, local):
     scores = []
     for e in dict.fromkeys(expectations):
         expected = e.value
-        if isinstance(expected, int):
-            expected = heap.origin(expected) if heap.labels(expected) else None
         if expected is None:
             continue
         fits = (

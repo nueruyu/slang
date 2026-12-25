@@ -140,9 +140,8 @@ Freeze the retrievable subjects before the turn. Within each history,
 compare the incoming description with the subject as it stands before
 the write. Use the directional contribution above with inherited attributes
 and the current values in that history. A cleared attribute masks earlier
-values. Only explicit exclusions count as negative evidence. Values without
-vocabulary definitions remain in memory but are not recursively expanded
-into comparison axes. A vocabulary entry alone is
+values. Only explicit exclusions count as negative evidence.
+Only the current world supplies referenced values. A vocabulary entry alone is
 not evidence of an earlier observation. An explicit heap address already
 selects its subject.
 
@@ -203,3 +202,16 @@ Two separate worlds supporting the same value retain separate candidate
 weights. Verification reports the weight of the strongest world satisfying
 all predicates. Neither operation changes memory. The CLI exposes candidates
 and pending weights with `--trace`.
+
+### References in attributes
+
+A field can point to a subject in the current world. Compare that subject's
+description recursively, keeping its attributes local to the subject. A
+value on the field's own refinement path still uses the scoped calculation
+above. A reference back to an address already on the current path supplies
+no further information. This does not suppress a sibling's independent path.
+
+For multiple referenced subjects, use a maximum-weight one-to-one assignment
+within each field. The weight of a pair is the requested child's information
+times its directional contribution. Unmatched requests retain their mass
+and earn no overlap. Unmatched candidate details affect specificity.
