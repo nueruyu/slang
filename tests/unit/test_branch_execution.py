@@ -55,6 +55,8 @@ def test_correlated_updates_match_separate_sessions():
         (((both, "x"),), None),
         ((("red", "x"), (both, None)), None),
         (((both, None),), "y"),
+        # The remembered other subject can also receive the edit.
+        ((), "y"),
     }
 
 
@@ -69,7 +71,15 @@ def test_conditional_addresses_cannot_be_used_outside_their_branch(action):
     key = ("other", Removals("color") if action == "remove" else "color")
     exists = (ref, Presence())
     outcomes = {(dict(p)[exists], dict(p)[key]) for p in state.snapshots({key, exists})}
-    assert outcomes == {(ref, ref), (None, None)}
+    assert outcomes == {(ref, ref), (ref, None), (None, None)}
+    # A visible reference can itself be the selected target, never a sibling.
+    for local, _ in state.worlds():
+        destinations = {
+            s
+            for s in ("other", ref)
+            if state.heap.matches(state.heap.read(s, key[1], local), ref)
+        }
+        assert len(destinations) == int(local.get(exists) == ref)
 
 
 def test_resolved_conflicts_are_atomic_in_either_order():

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from .._heap import Attribute, ConceptHeap, Values, members
 from .._memory import Memory
 from .._storage import Alternatives, Conditions
+from ._references import ReferenceFits
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,9 @@ def _resolve_filtered(
 
 class IndexedMemory(Memory):
     """Use a backwards search when inheritance is independent of the branch."""
+
+    def reference_comparison(self, dependencies, compare):
+        return ReferenceFits(dependencies, compare)
 
     def resolve_filtered(self, requests: list[tuple[Attribute, Conditions]]) -> Values:
         keys = {k for k, _ in requests}

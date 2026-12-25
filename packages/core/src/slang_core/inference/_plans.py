@@ -135,7 +135,7 @@ def _context(patch, dependencies):
 
 
 def prepare(state, viable, confidence):
-    choices = SubjectChoices(state, viable)
+    choices = SubjectChoices(state)
     filters = choices.dependencies(state)
     for reading in viable:
         for e in reading.effects:

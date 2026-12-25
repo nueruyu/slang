@@ -27,23 +27,16 @@ def test_unsupported_turn_cannot_supply_an_answer_or_change_state(engine, text):
     assert engine.interact("cup what-color?").output == "white"
 
 
-def test_modifier_requires_positive_evidence(engine):
+def test_missing_modifier_competes_more_strongly_than_an_opposed_value(engine):
     engine.interact("cup at garden")
-    assert engine.interact("red cup where?").output == "unknown"
+    assert engine.interact("red cup where?").output == "garden"
     engine.interact("cup is blue")
     assert engine.interact("red cup where?").output == "unknown"
     before = engine.memory.branches
     result = engine.interact("blue cup where?")
     assert result.output == "garden"
-    # The existing cup carries extra location information.
-    from slang_core.semantic import Composition, TurnProjections, match_terms
-
-    located = Composition({"cup"}).modified("location", "garden")
-    fit = match_terms(TurnProjections(engine.knowledge.space), "cup", located)
-    reuse = 0.05 + 0.9 * fit.contribution
-    assert {c.value: c.weight for c in result.execution.candidates} == pytest.approx(
-        {"garden": reuse, None: 1 - reuse}
-    )
+    assert {c.value for c in result.execution.candidates} == {"garden", None}
+    assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
     assert engine.memory.branches is before
 
 
@@ -93,7 +86,7 @@ def test_role_cannot_escape_its_operand_slot(engine):
         (["mouse is white", "computer-mouse is not red"], "mouse what-color?", "white"),
         (["computer-mouse is white", "mouse is not red"], "mouse what-color?", "white"),
         (["mouse is white", "mouse is not white"], "mouse what-color?", "unknown"),
-        (["cup at garden"], "light cup where?", "unknown"),
+        (["cup at garden"], "light cup where?", "garden"),
         (["cup at garden", "cup is light"], "light cup where?", "garden"),
         (["red cup is not blue"], "cup what-color?", "red"),
         (["red cup is not red"], "cup what-color?", "unknown"),
@@ -195,6 +188,8 @@ def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(e
     assert {(c.attribute, c.value) for c in result.execution.candidates} == {
         ("location", "garden"),
         ("color_value", "blue"),
+        ("location", None),
+        ("color_value", None),
     }
 
 

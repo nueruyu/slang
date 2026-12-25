@@ -63,7 +63,7 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     assert engine.interact("red cup where?").output == "unknown"
     result = engine.interact("blue cup where?")
     assert result.output == "unknown"
-    assert {c.value for c in result.execution.candidates} == {"garden", "kitchen"}
+    assert {c.value for c in result.execution.candidates} == {"garden", "kitchen", None}
     result = engine.interact("cup at school")
     assert result.execution.unresolved and result.execution.published
     assert heap.read(red, "location") == "kitchen"
@@ -100,7 +100,7 @@ def test_modifiers_are_preserved_through_transfer_and_implicit_roles(engine):
         assert heap.matches(heap.read(blue, "color_value", local), "blue")
     assert outcomes == {"garden": "kitchen", "kitchen": None}
     red = engine.interact("red cup where?").execution
-    assert {c.value for c in red.candidates} == set(outcomes)
+    assert {c.value for c in red.candidates} == set(outcomes) | {None}
     assert engine.interact("blue cup where?").output == "kitchen"
 
 
@@ -109,7 +109,8 @@ def test_read_keeps_all_supported_locations_after_a_bare_write(engine):
     engine.interact("red cup at garden")
     result = engine.interact("red cup where?")
     assert result.output == "garden"
-    assert [c.value for c in result.execution.candidates] == ["garden", "garden"]
+    assert [c.value for c in result.execution.candidates].count("garden") == 2
+    assert {c.value for c in result.execution.candidates} == {"garden", "kitchen", None}
     assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
     result = engine.interact("cup at school")
     assert (
@@ -121,8 +122,8 @@ def test_read_keeps_all_supported_locations_after_a_bare_write(engine):
     def locations(query):
         return {c.value for c in engine.interact(query).execution.candidates}
 
-    assert locations("red cup where?") == {"school", "garden"}
-    assert locations("cup where?") == {"school", "garden", "kitchen"}
+    assert locations("red cup where?") == {"school", "garden", "kitchen", None}
+    assert locations("cup where?") == {"school", "garden", "kitchen", None}
     engine.interact("red cup at garden")
     assert engine.interact("red cup where?").output == "garden"
     assert "kitchen" in locations("cup where?")
@@ -256,7 +257,7 @@ def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(en
         )
     assert {
         c.value for c in engine.interact("red cup where?").execution.candidates
-    } == {"garden", "kitchen"}
+    } == {"garden", "kitchen", None}
     engine.interact("red cup at office")
     _, fresh = heap.instances("cup")
     keys = {(s, "location") for s in ("cup", subject, fresh)}

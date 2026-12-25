@@ -155,6 +155,10 @@ class ConceptHeap:
     ) -> bool:
         return next(self._bindings(subject, attribute, overrides), None) is not None
 
+    def stored_subjects(self) -> set[Address]:
+        """Addresses with published facts, excluding calculated vectors."""
+        return {s for s in self._edges if isinstance(s, str) or s in self._origins}
+
     def references(self, subject: Address) -> Iterator[Address]:
         """Follow stored and declared links when finding snapshot dependencies."""
         for values in self._edges.get(subject, {}).values():

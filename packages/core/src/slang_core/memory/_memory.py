@@ -83,6 +83,10 @@ class Memory:
             )
         return frozenset(changes.items())
 
+    def reference_comparison(self, dependencies, compare):
+        """Bind a reference comparison to one immutable turn snapshot."""
+        return compare
+
     def worlds(self):
         """Read each complete alternative once, including independent groups."""
         for choice in product(*(paths(group) for group in self.branches)):

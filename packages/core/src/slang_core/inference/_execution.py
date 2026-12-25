@@ -18,7 +18,7 @@ from slang_core.scoring import log_score
 
 from ._answers import AnswerCandidate, answer_candidates
 from ._operations import Effect, Interpretation
-from ._references import requests_for
+from ._references import verification_requests
 from ._updates import updates
 
 
@@ -113,7 +113,9 @@ def _verify(state: Memory, reading: Interpretation) -> float:
         conditions = tuple(e for e in effects if e.target == target)
         options = [
             filters
-            for _, filters in requests_for(state.heap, conditions[0], conditions)
+            for _, filters in verification_requests(
+                state.heap, conditions[0], conditions
+            )
         ]
         groups.append(options)
     strongest = 0.0
@@ -142,8 +144,7 @@ def _query(
         )
         multiple |= len(reads) > 1
         for read in reads:
-            options = list(requests_for(state.heap, read, conditions))
-            by_axis[read.attribute].append((options, weight))
+            by_axis[read.attribute].append(((read, conditions), weight))
     if not by_axis:
         return Execution(all_readings, query=True)
     masses = {axis: log_sum_exp(w for _, w in rows) for axis, rows in by_axis.items()}

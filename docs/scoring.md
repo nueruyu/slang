@@ -134,7 +134,7 @@ comparison in the reading. The default confidence is 1. Values in [0, 1]
 scale the observation once. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.
 
-### Choosing a subject for a write
+### Choosing a subject for a read or write
 
 Freeze the retrievable subjects before the turn. Within each history,
 compare the incoming description with the subject as it stands before
@@ -190,11 +190,20 @@ for candidate in result.execution.candidates:
     print(candidate.value, candidate.weight)
 ```
 
-An answer candidate represents one world's simultaneous values. A world
-with no supported answer returns `None`. Within a world each distinct value
-uses its strongest applicable query reading relative to the best one.
-Normalize these candidates together per requested axis. A second referent
-cannot by itself lower the first referent's rank against another world.
+For each requested attribute in each world, compare the descriptive
+conditions of the question with visible subjects using the same directional
+fit as a write. Use the reference weights above for the competing matches.
+The fresh alternative here means no match. It receives the strongest
+eligible reading prior. Each existing proposal retains its own reading
+prior. A subject missing the requested value also supplies an unanswered
+candidate. Keep the strongest proposal per value (including unanswered)
+within that world. A bound address is already resolved. Explicit operation
+provenance and verification still require evidence of the requested operation.
+
+Scale each world's proposals relative to its strongest one before normalizing
+the candidates across worlds for that attribute. Alternatives with the same
+answer in different worlds remain separate. Additional unrequested facts
+can reduce specificity enough for no match to lead.
 
 For a single read, select the leading value. Tied leaders that disagree,
 a leading unknown or a multi-attribute request produce no single answer.

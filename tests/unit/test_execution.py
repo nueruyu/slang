@@ -267,16 +267,21 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
     }
 
 
-def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(state):
+def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(
+    state, bound_key
+):
     from slang_core.scoring import Comparison
+    from slang_core.semantic import Composition
 
-    state.publish([{("exclude", "property"): "delta"}])
+    with state.heap.temporary():
+        second_subject = state.heap.create(Composition({"exclude"}))
+        state.heap.commit({(second_subject, "property"): "delta"})
     strong = replace(
-        reading(Effect("read", *KEY)),
+        reading(Effect("read", *bound_key)),
         comparisons=(Comparison("item", "initial", "property", 1.0),),
     )
     weak = replace(
-        reading(Effect("read", "exclude", "property")),
+        reading(Effect("read", second_subject, "property")),
         comparisons=(Comparison("exclude", "delta", "property", 0.0),),
     )
     assert execute(state, (strong,)).answer == "initial"
@@ -387,11 +392,11 @@ def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(
 
 @pytest.mark.parametrize("kind,other", [("add", "subtract"), ("subtract", "add")])
 def test_calculation_conditions_match_the_derivation_of_the_current_value(
-    state, kind, other
+    state, bound_key, kind, other
 ):
-    query = Effect("read", "item", "exclude")
+    query = Effect("read", bound_key[0], "exclude")
     state.publish([{query.key: "initial"}])
-    calculation = Effect(kind, *KEY, "delta")
+    calculation = Effect(kind, *bound_key, "delta")
     filtered = reading(query, calculation)
     assert execute(state, (filtered,)).answer is None
     execute(state, (reading(calculation),))
@@ -404,7 +409,7 @@ def test_calculation_conditions_match_the_derivation_of_the_current_value(
         execute(state, (reading(query, replace(calculation, value="initial")),)).answer
         is None
     )
-    state.publish([{KEY: "delta"}])
+    state.publish([{bound_key: "delta"}])
     assert execute(state, (filtered,)).answer is None
 
 

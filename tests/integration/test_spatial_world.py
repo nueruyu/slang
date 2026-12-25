@@ -109,9 +109,9 @@ def test_ambiguous_subject_can_answer_when_one_outcome_leads():
     assert engine.interact("mouse home?").output == "office"
     result = engine.interact("computer-mouse home?")
     assert result.output == "office"
-    leader, other = result.execution.candidates
-    assert leader.weight > other.weight > 0
-    assert other.value is None
+    leader, *others = result.execution.candidates
+    assert all(leader.weight > other.weight > 0 for other in others)
+    assert [c.value for c in others].count(None) == 2
 
 
 def test_determiner_preserves_the_destination_and_all_ambiguous_readings():
