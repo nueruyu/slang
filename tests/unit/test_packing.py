@@ -60,6 +60,9 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     assert callable(actual._readings)
     if suffix == "cup":
         assert len(full) == 32
+    assert sorted(w for _, w in engine.memory.worlds()) == pytest.approx(
+        sorted(w for _, w in state.worlds()), abs=1e-13
+    )
     assert actual.committed == reference.committed
     assert actual.answer == reference.answer
     assert actual.query == reference.query

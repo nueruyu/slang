@@ -19,10 +19,10 @@ def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     assert engine.memory.heap.instances("cup") == ()
 
 
-def test_unrelated_value_does_not_prove_a_negative_query(engine):
+def test_negative_query_can_locate_a_blue_cup_without_explicit_removal(engine):
     engine.interact("cup at kitchen")
     engine.interact("cup is blue")
-    assert engine.interact("not red cup where?").output == "unknown"
+    assert engine.interact("not red cup where?").output == "kitchen"
     assert not engine.interact("cup is not red").execution.committed
     assert engine.interact("cup what-color?").output == "blue"
 
@@ -143,7 +143,7 @@ def test_restored_assignment_cannot_be_used_as_a_set_modifier(engine):
 def test_explicit_removal_is_queryable_and_reinclusion_invalidates_it(engine):
     engine.interact("cup at garden")
     engine.interact("cup is blue")
-    assert engine.interact("not red cup where?").output == "unknown"
+    assert engine.interact("not red cup where?").output == "garden"
     engine.interact("cup is not red")
     assert engine.interact("not red cup where?").output == "garden"
     assert engine.interact("cup what-color?").output == "blue"

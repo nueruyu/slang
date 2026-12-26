@@ -3,7 +3,6 @@
 from collections import defaultdict
 from dataclasses import dataclass, replace
 
-from slang_core.common import log_sum_exp
 from slang_core.memory import (
     Attribute,
     Evidence,
@@ -33,7 +32,7 @@ class _Plan:
 def _plans(
     state: Memory, viable: list[Interpretation], confidence: float, choices, local
 ) -> list[_Plan]:
-    paths = defaultdict(list)
+    plans = []
     for r in viable:
         bindings = bind_writes(state, r.effects, choices, local)
         affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
@@ -57,17 +56,8 @@ def _plans(
                 for e in r.expectations
                 if e.target in targets
             )
-            paths[effects, initial, evidence, expectations, fresh].append(
-                (base, weight)
-            )
-    plans = []
-    for (effects, initial, evidence, expectations, fresh), scores in paths.items():
-        base = log_sum_exp(b for b, _ in scores)
-        support = Support(
-            log_sum_exp(w for _, w in scores),
-            frozenset({replace(evidence, log_prior=base)}),
-        )
-        plans.append(_Plan(support, effects, initial, expectations, fresh))
+            support = Support(weight, frozenset({replace(evidence, log_prior=base)}))
+            plans.append(_Plan(support, effects, initial, expectations, fresh))
     return plans
 
 

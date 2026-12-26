@@ -141,3 +141,48 @@ def test_indexed_reads_match_scan_after_every_turn():
             requests
         )
         assert reference.snapshots(keys) == indexed.snapshots(keys)
+
+
+def test_bound_removal_preserves_other_members():
+    state = memory()
+    heap = state.heap
+    with heap.temporary():
+        subject = heap.create(Composition({"item"}))
+        key = (subject, "color")
+        heap.commit({key: frozenset({"red", "blue"})})
+    result = apply(state, Interpretation.of(Effect("remove", *key, "red")))
+    assert not result.unresolved
+    assert heap.read(*key) == "blue"
+
+
+def test_distinct_readings_keep_individual_weights_for_identical_writes():
+    from math import exp
+
+    from slang_core.inference.slots import Formation, Occurrence
+    from slang_core.relational import Shape
+
+    state = memory()
+    heap = state.heap
+    with heap.temporary():
+        subject = heap.create(Composition({"item"}))
+        key = (subject, "color")
+        heap.commit({key: "red"})
+
+    def reading(sense, prior, color):
+        source = Occurrence(0, Concept(sense), prior=prior)
+        return Interpretation(
+            Formation(source, (), Shape("statement")),
+            (Effect("assign", *key, color),),
+            frozenset(),
+        )
+
+    apply(
+        state,
+        reading("a", 0.2, "blue"),
+        reading("b", 0.35, "blue"),
+        reading("c", 0.45, "red"),
+    )
+    result = apply(state, Interpretation.of(Effect("read", *key)))
+    assert result.answer == "red"
+    assert [c.weight for c in result.candidates] == pytest.approx([0.45, 0.35, 0.2])
+    assert sorted(exp(w) for _, w in state.worlds()) == pytest.approx([0.2, 0.35, 0.45])

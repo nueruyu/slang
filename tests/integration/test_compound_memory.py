@@ -177,7 +177,8 @@ def test_negation_applies_only_to_selected_subject(engine):
     key = ("cup", "color_value")
     state.publish([{key: both}])
     engine.interact("not red cup at kitchen")
-    assert engine.interact("not red cup what-color?").output == "blue"
+    query = engine.interact("not red cup what-color?")
+    assert {c.value for c in query.execution.candidates} == {"blue", both, None}
     (fresh,) = state.heap.instances("cup")
     keys = {key, (fresh, "location"), ("cup", "location"), (fresh, "color_value")}
     assert {

@@ -23,5 +23,13 @@
       {"text": "mouse is not white", "expect": "accept"},
       {"text": "mouse what-color?", "answer_concept": "white"}
     ]
+  },
+  {
+    "id": "negated-color-reference",
+    "turns": [
+      {"text": "red blue cup is blue", "expect": "accept"},
+      {"text": "not red cup at kitchen", "expect": "retain"},
+      {"text": "not red cup what-color?", "probe": "blue"}
+    ]
   }
 ]

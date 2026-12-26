@@ -158,6 +158,17 @@ def test_compare_each_branch_after_replacing_the_original_color():
     )
 
 
+def test_explicit_negative_matches_more_strongly_than_a_different_color():
+    from slang_core.semantic import TurnProjections, match_terms
+
+    terms = TurnProjections(memory().heap.space)
+    negative = RED.modified("color", "red", "remove")
+    assert (
+        match_terms(terms, negative, negative).contribution
+        > match_terms(terms, negative, BLUE).contribution
+    )
+
+
 def test_negative_description_is_applied_to_existing_and_new_subjects():
     from slang_core.memory import Removals
 
