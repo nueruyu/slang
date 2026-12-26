@@ -103,14 +103,14 @@ def test_non_writing_interpretation_preserves_prior_world():
     apply(state, OTHER, Interpretation.of())
     key = ("other", "link")
     assert {
-        dict(p)[key]: s.weight for p, s in state.snapshots({key}).items()
+        dict(p)[key]: s.weight for p, s in state.weighted_snapshots({key})
     } == pytest.approx({"y": 0.5, None: 0.5})
 
 
-def test_indexed_reads_match_scan_after_every_turn():
+def test_cached_memory_matches_reference_after_every_turn():
     from random import Random
 
-    from slang_core.memory import BranchList, Memory
+    from slang_core.memory import Memory
 
     random = Random(2026)
     indexed = memory()
@@ -121,7 +121,6 @@ def test_indexed_reads_match_scan_after_every_turn():
                 for k in ("item", "other", "color", "link", "red", "blue", "x", "y")
             }
         ),
-        BranchList(),
     )
     keys = {("item", "color"), ("other", "color"), ("other", "link")}
     for _ in range(12):
@@ -186,3 +185,47 @@ def test_distinct_readings_keep_individual_weights_for_identical_writes():
     assert result.answer == "red"
     assert [c.weight for c in result.candidates] == pytest.approx([0.45, 0.35, 0.2])
     assert sorted(exp(w) for _, w in state.worlds()) == pytest.approx([0.2, 0.35, 0.45])
+
+
+def test_converging_writes_preserve_each_path_and_its_weight():
+    from math import exp, log
+
+    from slang_core.memory import Evidence, Support
+
+    state = memory()
+    with state.heap.temporary():
+        item = state.heap.create(Composition({"item"}))
+        color, link = (item, "color"), (item, "link")
+        state.heap.commit({color: "red", link: "x"})
+    weights = [0.3, 0.3, 0.4]
+    evidence = [Evidence((i / 10,)) for i in range(3)]
+    state.publish_branches(
+        [
+            (frozenset({(color, c), (link, v)}), Support(log(w), frozenset({e})))
+            for (c, v), w, e in zip(
+                [("red", "x"), ("red", "y"), ("blue", "y")],
+                weights,
+                evidence,
+                strict=True,
+            )
+        ]
+    )
+    for key, value in [(link, "y"), (color, "blue")]:
+        apply(state, Interpretation.of(Effect("assign", *key, value)))
+        worlds = list(state.worlds())
+        assert [exp(w) for _, w in worlds] == pytest.approx(weights)
+        assert all(local[key] == value for local, _ in worlds)
+        assert state.resolve({key}) == value
+    assert state.heap.local(*link) == "x"
+    assert state.heap.local(*color) == "red"
+    assert [s.evidence.intersection(evidence) for _, s in state.branches] == [
+        {e} for e in evidence
+    ]
+    apply(
+        state,
+        Interpretation.of(Effect("assign", *link, "x")),
+        Interpretation.of(Effect("assign", *link, "y")),
+    )
+    assert sorted(exp(w) for _, w in state.worlds()) == pytest.approx(
+        [0.15] * 4 + [0.2] * 2
+    )

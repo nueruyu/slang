@@ -173,13 +173,13 @@ def _update(state, readings, viable, confidence):
     result = updates(state, viable, confidence)
     if result is None:
         return Execution(readings, unresolved=True)
-    branches, subjects = result
-    if not branches:
+    children, subjects = result
+    if not children:
         return Execution(readings)
-    changes = state.publish_branches(branches, subjects=subjects)
+    changes = state.advance(children, subjects=subjects)
     return Execution(
         readings,
         frozenset((k, v) for k, v in changes if not isinstance(k[1], Removals)),
-        unresolved=len({p for p, _ in branches}) > 1,
+        unresolved=len({edit for _, edit, _ in children}) > 1,
         published=True,
     )

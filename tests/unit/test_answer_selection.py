@@ -49,12 +49,12 @@ def test_unique_leader_including_unanswered_mass_preserves_histories(weights, ex
 
 @pytest.mark.parametrize("indexed", [False, True])
 def test_equal_answers_do_not_outvote_the_strongest_world(indexed):
-    from slang_core.memory import BranchList, Memory
+    from slang_core.memory import Memory
 
     heap = ConceptHeap(
         {k: Concept(k) for k in ("item", "axis", "other", "a", "b", "c")}
     )
-    state = new_memory(heap) if indexed else Memory(heap, BranchList())
+    state = new_memory(heap) if indexed else Memory(heap)
     first, second = bound(state, "item", "other")
     state.publish_branches(
         (

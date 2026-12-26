@@ -12,14 +12,10 @@ from ._heap import (
     members,
     pack,
 )
-from ._memory import Memory
-from ._optimization import BranchIndex, IndexedMemory
-from ._storage import BranchList, BranchStorage, Patch
+from ._memory import Memory, Patch
+from ._optimization import CachedMemory
 
 __all__ = [
-    "BranchIndex",
-    "BranchList",
-    "BranchStorage",
     "Calculation",
     "Expected",
     "Removals",
@@ -40,7 +36,7 @@ __all__ = [
 def new_memory(
     heap: ConceptHeap, *, reference_prior: ReferencePrior = ReferencePrior()
 ) -> Memory:
-    return IndexedMemory(heap, BranchIndex(), reference_prior=reference_prior)
+    return CachedMemory(heap, reference_prior=reference_prior)
 
 
 __all__.append("new_memory")

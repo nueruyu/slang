@@ -3,17 +3,13 @@
 from dataclasses import replace
 from math import fsum
 
-from slang_core.memory import (
-    Memory,
-    Support,
-    members,
-)
+from slang_core.memory import Memory, members
 from slang_core.semantic import TurnProjections
 
 from ._apply import apply_plan
 from ._operations import Interpretation
-from ._plans import prepare
-from ._references import remembered_fit
+from ._plans import plans
+from ._references import SubjectChoices, remembered_fit
 
 
 def _memory_score(heap, expectations, local):
@@ -38,47 +34,30 @@ def _memory_score(heap, expectations, local):
 
 def updates(state: Memory, viable: list[Interpretation], confidence: float):
     """Compute correlated, atomic edits without publishing partial plans."""
-    plans = prepare(state, viable, confidence)
-    inputs = plans.inputs
-    snapshots = state.snapshots(
-        state.branch_inputs(inputs) | state.inherited_inputs(inputs), correlated=True
-    )
-    derived = {}
-    branches = []
+    choices = SubjectChoices(state)
+    children = []
     subjects = set()
-    edits = set()
     applicable = False
-    measured = False
-    for before, prior in snapshots.items():
+    for before, prior in state.parents():
         local = dict(before)
-        inherited = {key: state.heap.read(*key, local) for key in inputs}
-        start = len(branches)
-        for plan in plans.for_branch(before):
-            patch = apply_plan(state, plan, inherited, local, derived)
+        start = len(children)
+        for plan in plans(state, viable, confidence, choices, local):
+            patch = apply_plan(state, plan, local)
             if patch is None:
                 continue
             applicable = True
             subjects.update(e.target for e in plan.effects)
-            edits.add(frozenset(patch.items()))
-            # Only pending inputs need to be published again as a correlated group.
-            if len(snapshots) > 1:
-                patch = dict(before) | patch
             support = prior.combine(plan.support)
             gain = _memory_score(state.heap, plan.expectations, local)
             if gain is not None:
-                measured = True
                 support = replace(
                     support, log_weight=support.log_weight + confidence * gain
                 )
-            branches.append((frozenset(patch.items()), support))
-        if len(branches) == start:
-            # A branch with no admissible change keeps its previous facts.
-            branches.append((before, prior))
-            edits.add(frozenset())
+            children.append((before, frozenset(patch.items()), support))
+        if len(children) == start:
+            children.append((before, frozenset(), prior))
     if not applicable:
         return None
-    if not any(edits):
+    if len(children) == 1 and not children[0][1]:
         return [], subjects
-    if len(edits) == 1 and not measured:
-        branches = [(edits.pop(), Support())]
-    return branches, subjects
+    return children, subjects

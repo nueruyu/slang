@@ -77,17 +77,18 @@ def test_removing_the_last_member_leaves_no_value():
     assert engine.interact("cup what-color?").output == "blue"
 
 
-def test_consensus_is_committed_without_crossing_alternatives():
+def test_consensus_is_read_without_promoting_branch_local_facts():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     result = engine.interact("red cup at bank")
     state = engine.memory
     assert result.execution.unresolved
     (subject,) = state.heap.instances("cup")
-    assert state.heap.read(subject, "color_value") == "red"
+    assert state.heap.read(subject, "color_value") is None
+    assert state.resolve({(subject, "color_value")}) == "red"
     assert state.heap.read(subject, "location") is None
     assert state.heap.read("cup", "color_value") is None
     assert state.heap.read("cup", "location") is None
-    assert {dict(branch)[subject, "location"] for branch in state.branches[0]} == {
+    assert {dict(branch)[subject, "location"] for branch, _ in state.branches} == {
         "bank_building",
         "bank_riverside",
     }
@@ -151,25 +152,26 @@ def test_relation_comparison_works_in_either_order(first):
     for place in (first, second):
         result = engine.interact(f"bat belongs in {place}")
         assert result.execution.unresolved and not result.execution.committed
-        options = state.branches[-1]
+        options = state.branches
         seen = set()
-        for patch, path in options.items():
+        for patch, path in options:
             (target,) = [
                 s for (s, axis), v in patch if axis == "home_relation" and v == place
             ]
             (subject,) = state.heap.origin(target).labels
             seen.add(subject)
-            (reading,) = (
-                r for r in result.execution.readings if r.effects[0].target == subject
-            )
-            (comparison,) = (
-                c for c in reading.comparisons if c.axis == "typical_context"
-            )
-            assert comparison.left == subject and comparison.right == place
+            # A reading can bind to a remembered subject with another label.
             assert any(
                 {s for s, _ in e.gains} == {target}
                 and e.affinities
-                == tuple(c.affinity for c in dict.fromkeys(reading.comparisons))
+                == tuple(c.affinity for c in dict.fromkeys(r.comparisons))
+                and any(
+                    c.axis == "typical_context"
+                    and c.left == r.effects[0].target
+                    and c.right == place
+                    for c in r.comparisons
+                )
+                for r in result.execution.readings
                 for e in path.evidence
             )
         assert seen == {"bat_animal", "bat_equipment"}
@@ -187,9 +189,11 @@ def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dial
     engine.interact("cup at garden")
     assert Engine(knowledge).interact("cup where?").output == "unknown"
     for _ in range(3):
+        previous = len(engine.memory.parents())
         engine.interact("cup at bank")
+        assert len(engine.memory.branches) >= 2 * previous
         assert engine.interact("cup where?").output == "unknown"
-    assert len(engine.memory.branches) == 1
+    assert engine.memory.heap.local("cup", "location") == "garden"
 
 
 def test_operator_does_not_contribute_its_own_meaning(engine):

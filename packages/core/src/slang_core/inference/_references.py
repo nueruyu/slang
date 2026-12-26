@@ -91,12 +91,11 @@ def attribute_inputs(state, subjects):
     if not state.branches:
         return set()
     possible = {}
-    for group in state.branches:
-        for patch in group:
-            for key, value in patch:
-                possible.setdefault(key[0], {}).setdefault(key, set()).update(
-                    members(value)
-                )
+    for patch, _ in state.branches:
+        for key, value in patch:
+            possible.setdefault(key[0], {}).setdefault(key, set()).update(
+                members(value)
+            )
     pending = list(subjects)
     seen = set()
     inputs = set()
@@ -140,16 +139,12 @@ def remembered_fit(projections, heap, request, address, local):
 
 
 class SubjectChoices:
-    """One candidate pool and one fresh address per term for the whole turn."""
+    """Look up candidates from the common prefix and the current path only."""
 
     def __init__(self, state):
         self.heap = state.heap
         self.prior = state.reference_prior
-        subjects = self.heap.stored_subjects()
-        subjects.update(
-            s for group in state.branches for patch in group for (s, _), _ in patch
-        )
-        self.pool = tuple(sorted(subjects, key=repr))
+        self.prefix = self.heap.stored_subjects()
         self.fresh: dict[_Term, int] = {}
         self.projections = TurnProjections(self.heap.space)
         self._fit = state.reference_comparison(
@@ -158,9 +153,6 @@ class SubjectChoices:
                 self.projections, self.heap, term, address, local
             ),
         )
-
-    def dependencies(self, state):
-        return attribute_inputs(state, self.pool)
 
     def _visible(self, subject, local):
         if subject in self.heap.conditional:
@@ -189,7 +181,7 @@ class SubjectChoices:
             fit = self._fit(term, term, local)
             if fit is not None:
                 yield term, fit.contribution
-        for subject in self.pool:
+        for subject in sorted(self.prefix | {s for s, _ in local}, key=repr):
             if self._visible(subject, local):
                 fit = self._fit(term, subject, local)
                 if fit is not None:

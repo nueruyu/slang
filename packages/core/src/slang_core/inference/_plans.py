@@ -1,23 +1,14 @@
-"""Resolve each possible binding and declare the facts its effects read."""
+"""Resolve possible bindings in one parent memory."""
 
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
-from slang_core.memory import (
-    Attribute,
-    Evidence,
-    Memory,
-    Presence,
-    Removals,
-    Support,
-    members,
-)
-from slang_core.relational import ACTIONS
+from slang_core.memory import Evidence, Memory, Support
 from slang_core.scoring import log_score
-from slang_core.semantic import Composition
 
 from ._operations import Effect, Interpretation
-from ._references import SubjectChoices, attribute_inputs, bind_writes
+from ._references import SubjectChoices, bind_writes
 
 
 @dataclass(frozen=True)
@@ -29,10 +20,13 @@ class _Plan:
     fresh: frozenset[int]
 
 
-def _plans(
-    state: Memory, viable: list[Interpretation], confidence: float, choices, local
-) -> list[_Plan]:
-    plans = []
+def plans(
+    state: Memory,
+    viable: list[Interpretation],
+    confidence: float,
+    choices: SubjectChoices,
+    local,
+) -> Iterator[_Plan]:
     for r in viable:
         bindings = bind_writes(state, r.effects, choices, local)
         affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
@@ -57,92 +51,4 @@ def _plans(
                 if e.target in targets
             )
             support = Support(weight, frozenset({replace(evidence, log_prior=base)}))
-            plans.append(_Plan(support, effects, initial, expectations, fresh))
-    return plans
-
-
-def _inputs(state, plans, dependencies):
-    inputs = {
-        e.key for plan in plans for e in plan.effects if not ACTIONS[e.kind].replacement
-    }
-    initial_keys = {e.key for plan in plans for e in plan.initial}
-    inputs.update(initial_keys | dependencies)
-    # An expectation compares the value itself, including its current attributes.
-    expected_keys = {e.key for plan in plans for e in plan.expectations}
-    inputs.update(expected_keys)
-    inputs.update(
-        attribute_inputs(
-            state,
-            {
-                e.value
-                for plan in plans
-                for e in plan.expectations
-                if e.value is not None
-            },
-        )
-    )
-    for key in expected_keys:
-        keys = {key} | state.inherited_inputs({key})
-        values = {
-            value
-            for patch in state.snapshots(keys)
-            for value in members(state.heap.read(*key, dict(patch)))
-        }
-        inputs.update(attribute_inputs(state, values))
-    tracked = {
-        (e.target, Removals(e.attribute))
-        for plan in plans
-        for e in (*plan.effects, *plan.initial)
-        if ACTIONS[e.kind].member is not None
-    }
-    inputs.update(state.branch_inputs(tracked))
-    # Replacement reads existence on both ends. Include only uncertain
-    # attributes that have no unconditional declaration in static knowledge.
-    required = {
-        (ref, e.attribute)
-        for plan in plans
-        for e in plan.effects
-        if ACTIONS[e.kind].replacement
-        for ref in (e.target, e.value)
-        if ref is not None and not state.heap.declares(ref, e.attribute)
-    }
-    inputs.update(state.branch_inputs(required) | state.inherited_inputs(required))
-    return inputs
-
-
-@dataclass(frozen=True)
-class Plans:
-    inputs: set[Attribute]
-    dependencies: set[Attribute]
-    by_context: dict
-
-    def for_branch(self, patch):
-        return self.by_context[_context(patch, self.dependencies)]
-
-
-def _context(patch, dependencies):
-    return frozenset((key, value) for key, value in patch if key in dependencies)
-
-
-def prepare(state, viable, confidence):
-    choices = SubjectChoices(state)
-    filters = choices.dependencies(state)
-    for reading in viable:
-        for e in reading.effects:
-            ref = (
-                state.heap.lookup(e.value)
-                if isinstance(e.value, Composition)
-                else e.value
-            )
-            if ref in state.heap.conditional:
-                filters.add((ref, Presence()))
-    dependencies = state.branch_inputs(filters) | state.inherited_inputs(filters)
-
-    # Plan each distinct binding context only once, before evaluating writes.
-    contexts = state.snapshots(dependencies)
-    by_context = {
-        c: _plans(state, viable, confidence, choices, dict(c)) for c in contexts
-    }
-    plans = [plan for group in by_context.values() for plan in group]
-    inputs = _inputs(state, plans, dependencies)
-    return Plans(inputs, dependencies, by_context)
+            yield _Plan(support, effects, initial, expectations, fresh)

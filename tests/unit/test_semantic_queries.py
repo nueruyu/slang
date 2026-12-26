@@ -91,12 +91,12 @@ def test_partial_and_conflicting_candidates_keep_distinct_weights_in_one_world()
 
 
 def test_cached_comparisons_respect_child_changes_and_match_full_scan():
-    from slang_core.memory import BranchList, Memory
+    from slang_core.memory import Memory
 
     def scores(indexed):
         state = memory()
         if not indexed:
-            state = Memory(state.heap, BranchList())
+            state = Memory(state.heap)
         heap = state.heap
         with heap.temporary():
             child = heap.create(Composition({"cup"}))

@@ -174,9 +174,11 @@ if a world with weight 0.6 has two equally supported neutral continuations
 and another with weight 0.4 has one, their normalized weights are 0.375,
 0.375 and 0.25. Normalization preserves all pairwise odds.
 
-Storage may factor independent choices or store identical facts together.
-The weight of a shared entry is a storage total. Reads use the individual
-paths inside it. Diagnostic evidence does not contribute a second time.
+Equal facts do not combine path weights. If three paths with weights
+0.3, 0.3 and 0.4 acquire identical facts, all three weights remain.
+A unanimous write can be reported in `Execution.committed` while its
+effects stay local to each path. Diagnostic evidence does not contribute
+a second time.
 An explicit observation ID prevents duplicate writes. Omitting it treats
 each statement as a fresh observation.
 

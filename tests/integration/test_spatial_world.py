@@ -124,7 +124,9 @@ def test_determiner_preserves_the_destination_and_all_ambiguous_readings():
     bare.interact("coin at bank")
     result = explicit.interact("coin at the bank")
     assert result.execution.published and result.execution.unresolved
-    assert explicit.memory.branches == bare.memory.branches
+    from collections import Counter
+
+    assert Counter(explicit.memory.branches) == Counter(bare.memory.branches)
 
 
 def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
@@ -132,7 +134,7 @@ def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
     result = engine.interact("mouse is white")
     assert result.termination == "end" and result.output is None
     assert result.execution.unresolved and result.execution.published
-    assert len(engine.memory.branches[0]) == 2
+    assert len(engine.memory.branches) == 2
     assert engine.interact("computer-mouse what-color?").output == "unknown"
 
 
@@ -168,7 +170,7 @@ def test_nearby_senses_remain_independent() -> None:
     engine = Engine(knowledge)
     engine.interact("coin at bank")
     state = engine.memory
-    assert len(state.branches[0]) == 2
+    assert len(state.branches) == 2
     assert state.heap.read("coin", "location") is None
 
 

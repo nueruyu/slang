@@ -67,7 +67,7 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     state = new_memory(ConceptHeap(space.concepts))
     result = execute(state, readings)
     assert result.unresolved
-    (group,) = state.branches
+    group = state.branches
     # Both readings share the context axis. Harbor activates each category differently.
     base, category, leaf = -2 * log2(0.2), -log2(0.5), -log2(0.05)
     expected = {"crane_bird": 0.01, "crane_machine": 1}
@@ -80,7 +80,7 @@ def test_pending_support_stays_with_the_compared_subject(engine):
         )
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})
-        (support,) = group[patch].evidence
+        (support,) = dict(group)[patch].evidence
         assert support.affinities == pytest.approx(
             tuple(c.affinity for c in dict.fromkeys(reading.comparisons))
         )

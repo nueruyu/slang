@@ -115,7 +115,7 @@ turn execution and rendering. Setup is reported separately.
 
 Diagnostics cover reversed prepositions, missing destinations, departure
 after arrival, ambiguous senses and incompatible arguments. They record
-changes and pending groups in `reports/diagnostics.json`. Frozen targets
+changes and individual paths in `reports/diagnostics.json`. Frozen targets
 remain visible even when a capability changes.
 
 ## Performance probes

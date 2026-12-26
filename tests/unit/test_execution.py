@@ -85,9 +85,9 @@ def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expe
     )
     result = execute(state, (reading(Effect(kind, *KEY, "delta")),))
     assert result.unresolved
-    (group,) = state.branches
+    group = state.branches
     assert len(group) == 2
-    for branch, support in group.items():
+    for branch, support in group:
         values = dict(branch)
         index = 0 if values[label] == "delta" else 1
         assert (weak, strong)[index] in support.evidence
@@ -127,10 +127,36 @@ def test_empty_result_is_not_an_answer_or_arithmetic_operand(state, bound_key):
 
 
 @pytest.mark.parametrize("kind", ["remove", "subtract"])
-def test_equivalent_operations_share_the_same_derived_reference(state, bound_key, kind):
+def test_equivalent_operations_preserve_both_paths(state, bound_key, kind):
     r = reading(Effect(kind, *bound_key, "initial"))
-    assert not execute(state, (r, r)).unresolved
-    assert not state.branches
+    execute(state, (r, r))
+    assert [s.weight for _, s in state.branches] == pytest.approx([0.5, 0.5])
+    values = [dict(p)[bound_key] for p, _ in state.branches]
+    if kind == "remove":
+        assert values == [None, None]
+    else:
+        a, b = values
+        assert a != b
+        assert state.heap.meaning(a) == state.heap.meaning(b)
+
+
+def test_distinct_interpretations_with_no_change_still_fork(state, bound_key):
+    from math import exp
+
+    edit = reading(Effect("include", *bound_key, "initial"))
+
+    def variant(name, prior):
+        return replace(
+            edit,
+            formation=Formation(
+                Occurrence(0, Concept(name), prior=prior), (), Shape("statement")
+            ),
+        )
+
+    result = execute(state, (variant("a", 0.3), variant("b", 0.7)))
+    assert result.published and not result.committed
+    assert [exp(w) for _, w in state.worlds()] == pytest.approx([0.3, 0.7])
+    assert state.resolve({bound_key}) == "initial"
 
 
 def test_distinct_questions_do_not_share_a_partial_answer(state):
@@ -147,13 +173,13 @@ def test_include_combines_each_alternative_with_its_own_input(state, bound_key):
     state.publish([{bound_key: "initial"}, {bound_key: "delta"}])
     execute(state, (reading(Effect("include", *bound_key, "initial")),))
     assert state.resolve({bound_key}) is None
-    assert {dict(branch)[bound_key] for branch in state.branches[0]} == {
+    assert {dict(branch)[bound_key] for branch, _ in state.branches} == {
         "initial",
         frozenset({"initial", "delta"}),
     }
     execute(state, (reading(Effect("include", *bound_key, "delta")),))
     assert state.resolve({bound_key}) == {"initial", "delta"}
-    assert not state.branches
+    assert len(state.branches) == 2
 
 
 def test_a_query_requires_all_labels_on_one_subject(state):
@@ -253,14 +279,14 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
     )
     result = execute(state, (edits,))
     assert result.unresolved
-    (options,) = state.branches
+    options = state.branches
     _, fresh = state.heap.instances("item")
     assert len(options) == 3
     assert {
         frozenset(
             (target, axis) for (target, axis), _ in branch if isinstance(axis, str)
         )
-        for branch in options
+        for branch, _ in options
     } == {
         frozenset({(target, "property"), (target, "exclude")})
         for target in ("item", subject, fresh)
@@ -357,11 +383,7 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
         best.setdefault(candidate.value, candidate.weight)
     assert best["item"] / best[None] == pytest.approx(exp(1))
     assert all(
-        t != "delta"
-        for group in state.branches
-        for s in group.values()
-        for e in s.evidence
-        for t, _ in e.gains
+        t != "delta" for _, s in state.branches for e in s.evidence for t, _ in e.gains
     )
 
 

@@ -46,19 +46,21 @@ def test_pending_reference_is_live_until_superseded(state):
         state.publish([{A: value}, {}])
     assert state.heap.meaning(value).coordinates == {}
     state.publish([{A: "x"}])
-    assert not state.branches
+    assert len(state.branches) == 2
+    assert state.resolve({A}) == "x"
     with pytest.raises(KeyError):
         state.heap.meaning(value)
 
 
-def test_ambiguous_replacement_reports_removal(state):
+def test_ambiguous_replacement_preserves_the_prefix(state):
     state.publish([{A: "x", B: "x"}])
-    assert state.publish([{A: "y"}, {A: "x"}]) == frozenset({(A, None)})
+    assert state.publish([{A: "y"}, {A: "x"}]) == frozenset()
+    assert state.heap.read(*A) == "x"
     assert state.heap.read(*B) == "x"
     assert state.resolve({A}) is None
 
 
-def test_partial_overwrite_merges_support_without_losing_the_empty_branch(state):
+def test_partial_overwrite_preserves_individual_evidence_and_empty_branch(state):
     from slang_core.memory import Evidence
 
     weak = Evidence((0.1,))
@@ -67,11 +69,14 @@ def test_partial_overwrite_merges_support_without_losing_the_empty_branch(state)
         [{A: "x", B: "x"}, {A: "y", B: "x"}, {}], evidence=[weak, strong, weak]
     )
     state.publish([{A: "x"}])
-    (group,) = state.branches
-    assert group[frozenset({(B, "x")})].evidence == {weak, strong}
-    assert group[frozenset()].evidence == {weak}
-    assert group[frozenset({(B, "x")})].weight == pytest.approx(2 / 3)
-    assert group[frozenset()].weight == pytest.approx(1 / 3)
+    assert len(state.branches) == 3
+    for (patch, support), evidence, value in zip(
+        state.branches, (weak, strong, weak), ("x", "x", None), strict=True
+    ):
+        assert dict(patch).get(B) == value
+        assert dict(patch)[A] == "x"
+        assert support.evidence == {evidence}
+        assert support.weight == pytest.approx(1 / 3)
     assert state.resolve({B}) is None
 
 
@@ -84,15 +89,14 @@ def test_a_clear_masks_a_known_value_only_in_its_own_branch(state):
     assert state.resolve({A, B}) is None
 
 
-def test_snapshots_follow_transitive_correlations_and_skip_independent_groups(state):
+def test_projecting_one_attribute_keeps_each_independent_path(state):
     c, d = ("x", "key"), ("y", "key")
     state.publish([{A: "x", B: "y"}, {}])
     state.publish([{B: "x", c: "y"}, {}])
     state.publish([{d: "x"}, {d: "y"}])
-    assert len(state.snapshots({A})) == 2
-    histories = state.snapshots({A}, correlated=True)
-    assert len(histories) == 4
-    assert all(set(dict(p)) == {A, B, c} for p in histories)
+    assert len(state.snapshots({A})) == 8
+    assert len(set(state.snapshots({A}))) == 2
+    assert len(set(state.snapshots({A, B, c, d}))) == 8
 
 
 @pytest.mark.parametrize("pending", [True, False])
@@ -157,16 +161,16 @@ def test_partial_reads_match_projected_histories_after_each_update(state):
         assert state.resolve_filtered(requests) == expected
 
 
-def test_invalid_pending_update_leaves_index_and_roots_unchanged(state):
+def test_invalid_pending_update_leaves_branches_and_roots_unchanged(state):
     state.publish([{A: "x"}, {B: "y"}])
     original = state.branches
     with pytest.raises(KeyError):
         state.publish([{A: "missing"}, {A: "x"}])
     assert state.branches is original
-    assert len(state.snapshots({A}, correlated=True)) == 2
+    assert len(state.snapshots({A})) == 2
 
 
-def test_shared_pending_reference_survives_until_last_group_is_removed(state):
+def test_dynamic_value_survives_until_its_last_reference_is_removed(state):
     with state.heap.temporary():
         ref = state.heap.allocate(SemanticVector({}))
         state.publish([{A: ref}, {}])
@@ -214,7 +218,7 @@ def test_every_member_of_a_pending_set_stays_live_until_replaced(state):
         state.heap.meaning(y)
 
 
-def test_marginalization_preserves_weight_across_projection_and_overwrite(state):
+def test_equal_projections_keep_individual_weights_after_overwrite(state):
     from math import log
 
     from slang_core.memory import Support
@@ -227,13 +231,14 @@ def test_marginalization_preserves_weight_across_projection_and_overwrite(state)
         ]
     )
     for _ in range(2):
-        weights = {dict(p)[A]: s.weight for p, s in state.snapshots({A}).items()}
-        assert weights == pytest.approx({"x": 0.7, "y": 0.3})
+        weights = [(dict(p)[A], s.weight) for p, s in state.weighted_snapshots({A})]
+        assert [v for v, _ in weights] == ["x", "y", "x"]
+        assert [w for _, w in weights] == pytest.approx([0.5, 0.3, 0.2])
         state.publish([{B: "y"}])
 
 
 def test_equal_projections_preserve_distinct_evidence_paths(state):
-    from slang_core.possibility import Evidence, paths
+    from slang_core.possibility import Evidence
 
     first = Evidence((0.1,), confidence=1)
     second = Evidence((0.2,), confidence=1)
@@ -246,11 +251,15 @@ def test_equal_projections_preserve_distinct_evidence_paths(state):
     state.publish(
         [{A: "x", B: "x"}, {A: "x", B: "x"}, {}], evidence=[first, second, first]
     )
-    for branch in paths(state.branches[-1]):
-        assert len(branch.support.evidence) == 1
+    assert len(state.branches) == 6
+    assert [s.evidence for _, s in state.branches] == [
+        {parent, child}
+        for parent in (first, second)
+        for child in (first, second, first)
+    ]
 
 
-def test_shared_storage_matches_full_copy_for_correlated_updates(state):
+def test_memory_matches_full_copy_for_correlated_updates(state):
     from random import Random
 
     random = Random(430)
@@ -267,9 +276,7 @@ def test_shared_storage_matches_full_copy_for_correlated_updates(state):
         ]
         copies = [parent.copy() | change for parent in copies for change in options]
         state.publish(options)
-        expected = {}
-        for copy in copies:
-            values = frozenset((k, copy.get(k)) for k in keys)
-            expected[values] = expected.get(values, 0) + 1 / len(copies)
-        actual = {p: w.weight for p, w in state.snapshots(keys).items()}
-        assert actual == pytest.approx(expected)
+        assert [local for local, _ in state.worlds()] == copies
+        assert [s.weight for _, s in state.branches] == pytest.approx(
+            [1 / len(copies)] * len(copies)
+        )

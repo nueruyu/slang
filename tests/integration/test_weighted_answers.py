@@ -63,7 +63,7 @@ def test_measured_evidence_and_unanswered_mass_are_preserved(world, confidence):
     result = engine.interact("mouse belongs in office", confidence=confidence)
     assert result.execution.unresolved
     expected = context_share(world, confidence=confidence)
-    assert engine.memory.branches[0][
+    assert dict(engine.memory.branches)[
         frozenset({(("mouse_device", "home_relation"), "office")})
     ].weight == pytest.approx(expected)
     check_worlds(engine, "computer-mouse home?", "home_relation")
@@ -88,7 +88,7 @@ def test_prior_is_counted_once_for_a_shared_subject(world):
         r.formation.log_prior for r in result.execution.readings
     ) == pytest.approx([log(0.2), log(0.8)])
     expected = context_share(world, prior=0.2)
-    assert engine.memory.branches[0][
+    assert dict(engine.memory.branches)[
         frozenset({(("mouse_device", "home_relation"), "office")})
     ].weight == pytest.approx(expected)
     check_worlds(engine, "computer-mouse home?", "home_relation")
@@ -120,7 +120,7 @@ def test_a_simultaneous_set_is_one_answer(world):
     state = engine.memory
     key = ("cup", "color_value")
     reuse = sum(
-        s.weight for p, s in state.snapshots({key}).items() if dict(p)[key] == both
+        s.weight for p, s in state.weighted_snapshots({key}) if dict(p)[key] == both
     )
     assert 0 < reuse < 1
     assert answers["red"] == answers["blue"]
@@ -159,7 +159,7 @@ def test_invalid_confidence_cannot_change_memory(world, confidence):
     assert not engine.memory.branches
 
 
-def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
+def test_equal_answers_from_distinct_paths_keep_individual_weights(world):
     from slang_core.memory import Support
 
     engine = Engine(world)
@@ -207,9 +207,9 @@ def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
 def test_independent_contexts_in_separate_dialogues(world, place, favored):
     engine = Engine(world)
     engine.interact(f"mouse belongs in {place}")
-    (group,) = engine.memory.branches
+    group = engine.memory.branches
     axis = "context_office" if place == "office" else "context_woodland"
-    assert group[
+    assert dict(group)[
         frozenset({((favored, "home_relation"), place)})
     ].weight == pytest.approx(context_share(world, axis))
 

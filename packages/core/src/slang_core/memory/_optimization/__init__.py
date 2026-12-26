@@ -1,4 +1,9 @@
-from ._branches import BranchIndex
-from ._resolution import IndexedMemory
+from .._memory import Memory
+from ._references import ReferenceFits
 
-__all__ = ["BranchIndex", "IndexedMemory"]
+__all__ = ["CachedMemory"]
+
+
+class CachedMemory(Memory):
+    def reference_comparison(self, dependencies, compare):
+        return ReferenceFits(dependencies, compare)

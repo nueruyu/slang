@@ -91,7 +91,7 @@ def test_color_nouns_do_not_resolve_a_symmetric_copula_by_word_order(engine):
     result = engine.interact("red is blue")
     assert result.execution.unresolved
     assert not result.execution.committed
-    assert len(engine.memory.branches[0]) == 2
+    assert len(engine.memory.branches) == 2
 
 
 @pytest.mark.parametrize("depth", [2, 4])

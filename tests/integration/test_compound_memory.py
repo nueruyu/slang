@@ -68,8 +68,8 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     assert result.execution.unresolved and result.execution.published
     assert heap.read(red, "location") == "kitchen"
     assert heap.read(blue, "location") == "garden"
-    (alternatives,) = state.branches
-    assert set(alternatives) == {
+    alternatives = state.branches
+    assert {p for p, _ in alternatives} == {
         frozenset({((target, "location"), "school")}) for target in ("cup", red, blue)
     }
     assert engine.interact("cup what-color?").output == "blue"
@@ -312,10 +312,10 @@ def test_reference_never_materializes_a_sibling_worlds_subject(engine):
     instances = memory.heap.instances("cup")
     assert len(instances) == 2
     keys = {(s, "location") for s in (*instances, "cup")}
-    worlds = memory.snapshots(keys)
+    worlds = tuple(memory.weighted_snapshots(keys))
     # Each sibling has its own candidate and the fresh alternative.
     assert len(worlds) == 4
-    for patch, weight in worlds.items():
+    for patch, weight in worlds:
         local = dict(patch)
         assert sum(local[i, "location"] is not None for i in instances) == 1
         (subject,) = [s for s in instances if local[s, "location"] is not None]

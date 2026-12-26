@@ -108,18 +108,14 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     engine.interact("cup at bank")
     state = engine.memory
 
-    def locations():
-        key = ("cup", "location")
-        return {
-            dict(p)[key]: support.weight
-            for p, support in state.snapshots({key}).items()
-        }
-
-    before = locations()
+    key = ("cup", "location")
+    before = {dict(p)[key]: s.weight for p, s in state.branches}
     assert len(before) == 2
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
-    assert locations() == pytest.approx(before)
+    for location, prior in before.items():
+        paths = sorted(s.weight for p, s in state.branches if dict(p)[key] == location)
+        assert paths == pytest.approx([prior * 0.05, prior * 0.95])
 
 
 def test_incomplete_predicates_do_not_execute(engine):
@@ -248,9 +244,9 @@ def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
     )
     engine.infer(f"cup move from {origin} to school", confidence=confidence)
     (new,) = engine.memory.heap.instances("cup")
-    worlds = engine.memory.snapshots({location, color, (new, "location")})
+    worlds = engine.memory.weighted_snapshots({location, color, (new, "location")})
     weights = {}
-    for patch, support in worlds.items():
+    for patch, support in worlds:
         local = dict(patch)
         if local[location] == "school":
             weights[local[color]] = support.weight

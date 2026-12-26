@@ -104,8 +104,8 @@ the grammatical binding. See the [position example](dataset.md#position-example)
 ## Alternatives and memory
 
 An observation groups competing readings of one input. Effects within
-one reading apply together. Every reading starts from the same preceding
-memory and sees only compatible facts. Consider two possible assignments
+one reading apply together. Each reading extends one parent at a time
+and can see only that parent’s facts. Consider two possible assignments
 of a cup and a key to rooms.
 
 ```mermaid
@@ -116,17 +116,19 @@ flowchart TD
     B --> MB["Cup in garden, key in kitchen"]
     MA --> NA["After moving key to office — cup in kitchen"]
     MB --> NB["After moving key to office — cup in garden"]
+    NA --> CA["A / Cup and key in office"]
+    NB --> CB["B / Cup and key in office"]
 ```
 
 Initially no reading puts both objects in the kitchen. Choosing a room
-independently for each object would invent that result. After an explicit
-move in both branches, the key's location is shared. The cup's location
-still differs. A question about its color can be answered throughout.
+independently for each object would invent that result. Moving the key to the
+office writes its location separately in each branch. Moving the cup
+there too gives both branches the same facts. A and B still have separate
+memories and weights. Each can branch again on the next observation.
 
-The diagram shows logical alternatives. Memory shares common facts and
-keeps correlated differences together. It stores the current consequences
-of observations without recording a replayable timeline. Replacing memory
-starts a fresh session. Identical constructions can occupy distinct
+Only the prefix preceding a fork can be shared. Memory stores the current
+consequences of observations without recording a replayable timeline.
+Replacing memory starts a fresh session. Identical constructions can occupy distinct
 addresses. A write can refer to a previous subject or establish another
 one with the same description. The [reference prior](scoring.md#choosing-a-subject-for-a-read-or-write)
 weights these alternatives using the current attributes in each history.
