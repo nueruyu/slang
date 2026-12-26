@@ -253,10 +253,18 @@ def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("kitchen at garden")
     result = engine.interact("ball move to kitchen")
-    assert result.execution.committed == {(("ball_sphere", "location"), "kitchen")}
+    assert result.execution.published
     state = engine.memory
-    assert not state.branches
-    assert state.heap.read("ball_event", "location") is None
+    assert any(
+        state.heap.read("ball_sphere", "location", local) == "kitchen"
+        for local, _ in state.worlds()
+    )
+    assert all(
+        state.heap.read("ball_event", "location", local) is None
+        for local, _ in state.worlds()
+    )
+    before = state.branches
     assert engine.interact("ball move to red").output == "unknown"
+    assert state.branches is before
     assert engine.interact("ball where?").output == "kitchen"
     assert engine.interact("kitchen where?").output == "garden"

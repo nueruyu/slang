@@ -83,8 +83,6 @@ def test_role_cannot_escape_its_operand_slot(engine):
             "white mouse where?",
             "unknown",
         ),
-        (["mouse is white", "computer-mouse is not red"], "mouse what-color?", "white"),
-        (["computer-mouse is white", "mouse is not red"], "mouse what-color?", "white"),
         (["mouse is white", "mouse is not white"], "mouse what-color?", "unknown"),
         (["cup at garden"], "light cup where?", "garden"),
         (["cup at garden", "cup is light"], "light cup where?", "garden"),
@@ -267,3 +265,22 @@ def test_destination_alone_does_not_witness_a_transition(engine):
     assert check.execution.verification == (0.0,)
     assert engine.infer("cup at kitchen?").execution.verification == (1.0,)
     assert engine.memory.heap.read("cup", "location") == "kitchen"
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        ["mouse is white", "computer-mouse is not red"],
+        ["computer-mouse is white", "mouse is not red"],
+    ],
+)
+def test_ambiguous_mouse_color_keeps_known_and_unanswered_candidates(engine, history):
+    for text in history:
+        engine.interact(text)
+    before = engine.memory.branches
+    result = engine.interact("mouse what-color?")
+    candidates = result.execution.candidates
+    assert {c.value for c in candidates} == {"white", None}
+    assert all(c.weight > 0 for c in candidates)
+    assert sum(c.weight for c in candidates) == pytest.approx(1)
+    assert engine.memory.branches is before

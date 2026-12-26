@@ -60,6 +60,16 @@ and execution errors still fail the job.
   as skipped. The current renderer returns lexical values. This metric does
   not judge paraphrases.
 
+Arithmetic, attribute availability and accumulated evidence use bound subjects
+in unit tests. They do not assert that a description resolves to that subject.
+Meaning comparisons use calibrated inheritance links and explicit attributes.
+
+The two mouse-color dialogues with a negated color retain both known and
+unanswered candidates. Their ranks are recorded in the reference challenge
+probes. The ball/destination dialogue checks destination preservation and
+answers while retaining lower-ranked interpretations. These cases do not
+require ambiguous memory to collapse to one path.
+
 ## Comparing revisions
 
 Use the [research method](research-method.md) to define the expected change.

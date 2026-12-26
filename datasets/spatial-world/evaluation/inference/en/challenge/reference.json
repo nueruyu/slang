@@ -31,5 +31,30 @@
       {"text": "not red cup at kitchen", "expect": "retain"},
       {"text": "not red cup what-color?", "probe": "blue"}
     ]
+  },
+  {
+    "id": "mouse-color-after-qualified-negation",
+    "turns": [
+      {"text": "mouse is white", "expect": "retain"},
+      {"text": "computer-mouse is not red", "expect": "retain"},
+      {"text": "mouse what-color?", "probe": "white"}
+    ]
+  },
+  {
+    "id": "qualified-mouse-color-before-ambiguous-negation",
+    "turns": [
+      {"text": "computer-mouse is white", "expect": "accept"},
+      {"text": "mouse is not red", "expect": "retain"},
+      {"text": "mouse what-color?", "probe": "white"}
+    ]
+  },
+  {
+    "id": "ball-reference-with-a-remembered-destination",
+    "turns": [
+      {"text": "kitchen at garden", "expect": "accept"},
+      {"text": "ball move to kitchen", "expect": "retain"},
+      {"text": "ball where?", "probe": "kitchen"},
+      {"text": "kitchen where?", "probe": "garden"}
+    ]
   }
 ]

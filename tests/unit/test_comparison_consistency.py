@@ -136,3 +136,22 @@ def test_uncalibrated_child_still_affects_agreement():
     assert match_terms(p, linked("x"), linked("x")).score == 1
     assert match_terms(p, linked("x"), "rel").score < 1
     assert match_terms(p, linked("x"), linked("y")).score < 1
+
+
+def test_inherited_attribute_scores_above_a_missing_attribute():
+    concepts = [
+        Concept("root"),
+        Concept("item", {"root"}, scales={"root": 0.25}),
+        Concept("feature", attributes={"axis": {"value"}}),
+        Concept("axis"),
+        Concept("value", {"axis"}, scales={"axis": 0.25}),
+    ]
+    state = new_memory(ConceptHeap({c.id: c for c in concepts}))
+    terms = TurnProjections(state.heap.space)
+    partial = Composition({"item"})
+    complete = Composition({"item", "feature"})
+    exact = match_terms(terms, complete, complete)
+    incomplete = match_terms(terms, complete, partial)
+    assert exact.score == pytest.approx(1)
+    assert exact.contribution == pytest.approx(1)
+    assert 0 < incomplete.contribution < exact.contribution

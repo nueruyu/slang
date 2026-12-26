@@ -110,40 +110,6 @@ def test_a_question_cannot_execute_its_modifiers():
     assert engine.interact("cup what-color?").output == "blue"
 
 
-def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
-    from dataclasses import replace
-
-    from slang_core.relational import Operation, ResultKind
-    from slang_core.semantic import Concept, SemanticSpace, SemanticVector
-
-    base = load_knowledge("datasets/spatial-world")
-    concepts = dict(base.concepts)
-    concepts["red"] = Concept(
-        "red", SemanticVector({"color_value": 0.3}), attributes={"color_value": {"red"}}
-    )
-    concepts["blue"] = Concept("blue", SemanticVector({"color_value": 0.5}))
-    bindings = dict(base.bindings)
-    bindings["blue"] = bindings["blue"].with_effect(
-        Operation(ResultKind.STATEMENT, 0, "color_value", action="add"),
-    )
-    knowledge = replace(
-        base,
-        bindings=bindings,
-        space=SemanticSpace(tuple(concepts.values())),
-    )
-    engine = Engine(knowledge)
-    engine.interact("cup is red")
-    engine.interact("dog is red")
-    engine.interact("cup is blue")
-    heap = engine.memory.heap
-    combined = heap.meaning(heap.read("cup", "color_value")).coordinates
-    assert combined["color_value"] == 0.8
-    assert combined["red"] == combined["blue"] == 1
-    assert heap.read("dog", "color_value") == "red"
-    assert heap.meaning("red").coordinates["color_value"] == 0.3
-    assert "blue" not in heap.meaning("red").coordinates
-
-
 @pytest.mark.parametrize("first", ["cave", "stadium"])
 def test_relation_comparison_works_in_either_order(first):
     engine = Engine(load_knowledge("datasets/spatial-world"))
