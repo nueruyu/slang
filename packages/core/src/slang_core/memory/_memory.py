@@ -1,32 +1,51 @@
-"""Publish common writes and retain correlated alternatives by turn."""
+"""An immutable common prefix and independent post-fork memories."""
 
 from collections.abc import Iterable, Mapping
-from itertools import product
-from math import fsum
+from dataclasses import replace
+from typing import TypeAlias
 
-from slang_core.possibility import Evidence, ReferencePrior, Support, paths
-from slang_core.possibility import group as _group
+from slang_core.common import log_sum_exp
+from slang_core.possibility import Evidence, ReferencePrior, Support
 
-from ._heap import Address, Attribute, ConceptHeap, Presence, Values, pack
-from ._storage import Alternatives, BranchStorage, Conditions, Patch
+from ._heap import (
+    Address,
+    Attribute,
+    ConceptHeap,
+    Expected,
+    Presence,
+    Removals,
+    Values,
+    members,
+    pack,
+)
+
+Conditions = frozenset[tuple[Attribute, Expected]]
+Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
+
+
+def _references(patch: Patch):
+    for (subject, axis), value in patch:
+        yield subject
+        if not isinstance(axis, Presence):
+            yield axis.axis if isinstance(axis, Removals) else axis
+        yield from members(value)
 
 
 class Memory:
     def __init__(
-        self,
-        heap: ConceptHeap,
-        storage: BranchStorage,
-        *,
-        reference_prior: ReferencePrior = ReferencePrior(),
+        self, heap: ConceptHeap, *, reference_prior: ReferencePrior = ReferencePrior()
     ):
         self.reference_prior = reference_prior
         self.heap = heap
-        self._branches = storage
+        self._branches: tuple[tuple[Patch, Support], ...] = ()
         self.observation_ids: set[str] = set()
 
     @property
-    def branches(self) -> tuple[Alternatives, ...]:
-        return self._branches.groups
+    def branches(self) -> tuple[tuple[Patch, Support], ...]:
+        return self._branches
+
+    def parents(self):
+        return self.branches or ((frozenset(), Support()),)
 
     def publish(
         self,
@@ -48,109 +67,76 @@ class Memory:
         )
         return self.publish_branches(zip(patches, support, strict=True))
 
-    def publish_branches(
+    def publish_branches(self, branches: Iterable[tuple[Patch, Support]]) -> Patch:
+        """Apply independent alternatives to every current parent."""
+        options = tuple(branches)
+        return self.advance(
+            (before, edit, prior.combine(support))
+            for before, prior in self.parents()
+            for edit, support in options
+        )
+
+    def advance(
         self,
-        branches: Iterable[tuple[Patch, Support]],
+        children: Iterable[tuple[Patch, Patch, Support]],
         *,
         subjects: set[Address] | None = None,
     ) -> Patch:
-        options = _group(branches)
-        if not options:
+        """Publish parent, edit and resulting support atomically, once per child."""
+        rows = tuple(children)
+        if not rows:
             raise ValueError("Missing interpretations")
-        common = frozenset.intersection(*options)
-        overwritten = set.intersection(*(set(dict(option)) for option in options))
-        changes = dict(common)
-        for key in overwritten - changes.keys():
-            if self.heap.local(*key) is not None:
-                changes[key] = None
+        if not self.branches and len(rows) == 1:
+            _, edit, _ = rows[0]
+            changes = {k: v for k, v in edit if not isinstance(k[1], Presence)}
+            self.heap.commit(changes, subjects=subjects)
+            return frozenset(changes.items())
 
-        new = (
-            (_group((p - common, s) for p, s in options.items()) if common else options)
-            if len(options) > 1
-            else None
-        )
-        promoted = {s for s, k in changes if isinstance(k, Presence)}
-        for subject in promoted:
-            del changes[subject, Presence()]
-        self._branches.commit(self.heap, changes, overwritten, new, subjects)
-        self.heap.conditional.difference_update(promoted)
-        if new:
-            self.heap.conditional.update(
-                s
-                for p in new
-                for (s, k), v in p
-                if isinstance(k, Presence) and v is not None
+        scale = log_sum_exp(s.log_weight for _, _, s in rows)
+        branches = tuple(
+            (
+                frozenset((dict(parent) | dict(edit)).items()),
+                replace(s, log_weight=s.log_weight - scale),
             )
-        return frozenset(changes.items())
+            for parent, edit, s in rows
+        )
+        roots = {ref for patch, _ in branches for ref in _references(patch)}
+        self.heap.commit({}, roots)
+        self.heap.conditional.update(
+            subject
+            for patch, _ in branches
+            for (subject, axis), value in patch
+            if isinstance(axis, Presence) and value is not None
+        )
+        self._branches = branches
+        # Report unanimous writes without putting them into the shared prefix.
+        agreed = frozenset.intersection(*(edit for _, edit, _ in rows))
+        return frozenset((k, v) for k, v in agreed if not isinstance(k[1], Presence))
+
+    def reference_comparison(self, dependencies, compare):
+        return compare
 
     def worlds(self):
-        """Read each complete alternative once, including independent groups."""
-        for choice in product(*(paths(group) for group in self.branches)):
-            local = {key: value for branch in choice for key, value in branch.value}
-            yield local, fsum(branch.support.log_weight for branch in choice)
+        for patch, support in self.parents():
+            yield dict(patch), support.log_weight
 
-    def snapshots(
-        self, keys: set[Attribute], *, correlated: bool = False
-    ) -> Alternatives:
-        """Project histories onto the requested attributes, merging equal states.
+    def snapshots(self, keys: set[Attribute]) -> tuple[Patch, ...]:
+        """One projection per path, even when the requested values coincide."""
+        return tuple(patch for patch, _ in self.weighted_snapshots(keys))
 
-        Read-modify-write operations also need co-occurring attributes: writing
-        back only the computed value would detach it from the original branch.
-        """
-        if not keys:
-            return {frozenset(): Support()}
-        if correlated:
-            keys = self._branches.connected(keys)
-        initial = frozenset((k, self.heap.local(*k)) for k in keys)
-        states: Alternatives = {initial: Support()}
-        for group in self._branches.relevant(keys):
-            projected = _group(
-                (frozenset((k, v) for k, v in branch if k in keys), support)
-                for branch, support in group.items()
+    def weighted_snapshots(self, keys: set[Attribute]):
+        for patch, support in self.parents():
+            local = dict(patch)
+            yield (
+                frozenset(
+                    (k, local[k] if k in local else self.heap.local(*k)) for k in keys
+                ),
+                support,
             )
-            if not any(projected):
-                continue
-            states = _group(
-                (
-                    frozenset((dict(before) | dict(update)).items()),
-                    prior.combine(support),
-                )
-                for before, prior in states.items()
-                for update, support in projected.items()
-            )
-        return states
-
-    def branch_inputs(self, keys: set[Attribute]) -> set[Attribute]:
-        return {
-            key
-            for group in self._branches.relevant(keys)
-            for patch in group
-            for key, _ in patch
-            if key in keys
-        }
-
-    def inherited_inputs(self, keys: set[Attribute]) -> set[Attribute]:
-        """Only pending ancestors need a branch-specific lookup."""
-        if not self._branches:
-            return set()
-        ancestors = set()
-        todo = list(keys)
-        while todo:
-            subject, axis = todo.pop()
-            for label in self.heap.labels(subject):
-                key = (label, axis)
-                if key not in ancestors:
-                    ancestors.add(key)
-                    todo.append(key)
-        return self.branch_inputs(ancestors)
 
     def resolve_filtered(self, requests: list[tuple[Attribute, Conditions]]) -> Values:
-        keys = {k for k, _ in requests}
-        keys.update(k for _, conditions in requests for k, _ in conditions)
-        parents = self.inherited_inputs(keys)
         answers = set()
-        for patch in self.snapshots(keys | parents):
-            local = dict(patch)
+        for local, _ in self.worlds():
             matches = set()
             for key, conditions in requests:
                 if self.heap.matches_all(conditions, local):

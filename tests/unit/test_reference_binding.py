@@ -28,7 +28,7 @@ def write(term, value):
 
 
 @pytest.mark.parametrize("count", [1, 3, 10])
-@pytest.mark.parametrize("known, expected", [(RED, 0.05), (BLUE, 0.5)])
+@pytest.mark.parametrize("known, expected", [(RED, 0.05), (BLUE, 0.725)])
 def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
     count, known, expected
 ):
@@ -44,11 +44,11 @@ def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
     assert result.published and result.unresolved
     *old, new = heap.instances("item")
     assert old == subjects
-    (group,) = state.branches
+    group = state.branches
     assert len(group) == count + 1
-    assert fsum(s.weight for s in group.values()) == pytest.approx(1)
+    assert fsum(s.weight for _, s in group) == pytest.approx(1)
     total = expected + count * (1 - expected)
-    for patch, support in group.items():
+    for patch, support in group:
         changes = dict(patch)
         if changes.get((new, Presence())) == new:
             assert changes[new, "link"] == "b"
@@ -67,12 +67,12 @@ def test_absent_candidate_does_not_take_weight_from_another_branch():
     (first,) = state.heap.instances("item")
     execute(state, (write(RED, "b"),))
     _, second = state.heap.instances("item")
-    snapshots = state.snapshots({(s, Presence()) for s in (first, second)})
+    snapshots = state.weighted_snapshots({(s, Presence()) for s in (first, second)})
     assert {
         tuple(
             dict(p)[s, Presence()] is not None for s in (first, second)
         ): support.weight
-        for p, support in snapshots.items()
+        for p, support in snapshots
     } == pytest.approx(
         {(True, False): 19 / 39, (True, True): 1 / 39, (False, True): 19 / 39}
     )
@@ -87,9 +87,9 @@ def test_same_subject_is_chosen_once_for_multiple_effects():
     )
     execute(state, (statement,))
     _, new = state.heap.instances("item")
-    (group,) = state.branches
+    group = state.branches
     assert len(group) == 2
-    for patch, support in group.items():
+    for patch, support in group:
         updated = {s for (s, _), _ in patch}
         assert updated in ({old}, {new})
         assert support.weight == pytest.approx(0.05 if new in updated else 0.95)
@@ -108,7 +108,9 @@ def test_temporary_duplicate_does_not_replace_or_remove_published_address():
     assert heap.lookup(RED) == first
 
 
-@pytest.mark.parametrize("color, reuse", [("red", 0.95), (None, 0.725), ("blue", 0.5)])
+@pytest.mark.parametrize(
+    "color, reuse", [("red", 0.95), (None, 0.725), ("blue", 0.275)]
+)
 def test_compare_before_applying_modifier_and_keep_new_subject_independent(
     color, reuse
 ):
@@ -116,8 +118,8 @@ def test_compare_before_applying_modifier_and_keep_new_subject_independent(
     state.publish([{("item", "link"): "a", ("item", "color"): color}])
     execute(state, (write(RED, "b"),))
     (new,) = state.heap.instances("item")
-    (group,) = state.branches
-    for patch, support in group.items():
+    group = state.branches
+    for patch, support in group:
         local = dict(patch)
         if local.get((new, Presence())) == new:
             assert support.weight == pytest.approx(1 - reuse)
@@ -137,17 +139,33 @@ def test_compare_each_branch_after_replacing_the_original_color():
     state.publish([{(old, "color"): "blue"}, {(old, "color"): "red"}])
     execute(state, (write(RED, "b"),))
     _, new = state.heap.instances("item")
-    worlds = state.snapshots({(old, "color"), (new, Presence())})
+    worlds = state.weighted_snapshots({(old, "color"), (new, Presence())})
+    # Three shared bits minus two competing bits, over four requested bits.
+    blue_reuse = 0.05 + 0.9 * (3 - 2) / 4
+    wrong_color_odds = blue_reuse / (1 - blue_reuse)
+    fresh_odds = 1 / 19
+    total = 2 + wrong_color_odds + fresh_odds
     assert {
         (dict(p)[old, "color"], dict(p)[new, Presence()] is not None): s.weight
-        for p, s in worlds.items()
+        for p, s in worlds
     } == pytest.approx(
         {
-            ("blue", True): 19 / 58,
-            ("red", True): 1 / 58,
-            ("red", False): 19 / 58,
-            (frozenset({"blue", "red"}), False): 19 / 58,
+            ("blue", True): 1 / total,
+            ("red", True): fresh_odds / total,
+            ("red", False): 1 / total,
+            (frozenset({"blue", "red"}), False): wrong_color_odds / total,
         }
+    )
+
+
+def test_explicit_negative_matches_more_strongly_than_a_different_color():
+    from slang_core.semantic import TurnProjections, match_terms
+
+    terms = TurnProjections(memory().heap.space)
+    negative = RED.modified("color", "red", "remove")
+    assert (
+        match_terms(terms, negative, negative).contribution
+        > match_terms(terms, negative, BLUE).contribution
     )
 
 
@@ -159,7 +177,7 @@ def test_negative_description_is_applied_to_existing_and_new_subjects():
     negative = RED.modified("color", "red", "remove")
     execute(state, (write(negative, "b"),))
     (new,) = state.heap.instances("item")
-    for patch in state.branches[0]:
+    for patch, _ in state.branches:
         local = dict(patch)
         target = new if local.get((new, Presence())) == new else "item"
         assert state.heap.read(target, Removals("color"), local) == "red"
@@ -176,7 +194,7 @@ def test_removal_alone_is_visible_and_reinclusion_cancels_its_sign():
     execute(state, (write(RED, "a"),))
     (new,) = state.heap.instances("item")
     weights = {}
-    for patch, support in state.branches[0].items():
+    for patch, support in state.branches:
         local = dict(patch)
         target = new if local.get((new, Presence())) == new else "item"
         weights[target] = support.weight
@@ -193,9 +211,7 @@ def test_cleared_color_is_neither_inherited_nor_negative():
     (old,) = state.heap.instances("item")
     state.publish([{(old, "color"): frozenset()}])
     execute(state, (write(RED, "b"),))
-    weights = {
-        dict(p).get((old, "link")): s.weight for p, s in state.branches[0].items()
-    }
+    weights = {dict(p).get((old, "link")): s.weight for p, s in state.branches}
     assert weights["b"] == pytest.approx(0.725)
 
 
@@ -213,9 +229,9 @@ def test_fresh_subject_inherits_static_definition_but_no_sibling_edits():
     state.publish([{("item", "color"): "blue"}])
     execute(state, (write(RED, "a"),))
     (new,) = state.heap.instances("item")
-    (worlds,) = state.branches
+    worlds = state.branches
     assert len(worlds) == 2
-    for patch in worlds:
+    for patch, _ in worlds:
         local = dict(patch)
         if local.get((new, Presence())) == new:
             assert state.heap.read(new, "color", local) == {"red", "white"}

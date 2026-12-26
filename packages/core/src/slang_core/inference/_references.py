@@ -1,6 +1,6 @@
 """Resolve construction values only at the dialogue boundary."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from itertools import product
 from math import fsum
@@ -19,10 +19,12 @@ from slang_core.relational import ACTIONS
 from slang_core.semantic import Composition, TurnProjections, match_terms
 
 from ._effects import _compatible_effects
-from ._operations import Effect, Interpretation
+from ._operations import Effect
 
 
-def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, ...]:
+def _verification_subjects(
+    heap: ConceptHeap, term: Address | Composition
+) -> tuple[Address, ...]:
     if isinstance(term, int):
         return (term,)
     if isinstance(term, Composition):
@@ -32,7 +34,7 @@ def _subjects(heap: ConceptHeap, term: Address | Composition) -> tuple[Address, 
     return (term, *heap.instances(term))
 
 
-def _condition(subject, axis, action, value):
+def condition_for(subject, axis, action, value):
     edit = ACTIONS[action]
     if edit.member is None:
         return (subject, axis), Calculation(action, value)
@@ -43,15 +45,19 @@ _Term = Address | Composition
 
 
 def _references(heap: ConceptHeap, term: _Term):
-    for subject in _subjects(heap, term):
+    for subject in _verification_subjects(heap, term):
         required = term.changes if isinstance(term, Composition) else ()
-        filters = {_condition(subject, p.attribute, p.kind, p.value) for p in required}
+        filters = {
+            condition_for(subject, p.attribute, p.kind, p.value) for p in required
+        }
         if subject in heap.conditional:
             filters.add(((subject, Presence()), subject))
         yield subject, frozenset(filters)
 
 
-def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]):
+def verification_requests(
+    heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
+):
     """Test modifiers against current facts in each visible history."""
     for subject, required in _references(heap, read.target):
         filters = set(required)
@@ -66,7 +72,9 @@ def requests_for(heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
                 value = heap.lookup(value)
             if target is None or value is None:
                 break
-            filters.add(_condition(target, condition.attribute, condition.kind, value))
+            filters.add(
+                condition_for(target, condition.attribute, condition.kind, value)
+            )
         else:
             yield (subject, read.attribute), frozenset(filters)
 
@@ -83,12 +91,11 @@ def attribute_inputs(state, subjects):
     if not state.branches:
         return set()
     possible = {}
-    for group in state.branches:
-        for patch in group:
-            for key, value in patch:
-                possible.setdefault(key[0], {}).setdefault(key, set()).update(
-                    members(value)
-                )
+    for patch, _ in state.branches:
+        for key, value in patch:
+            possible.setdefault(key[0], {}).setdefault(key, set()).update(
+                members(value)
+            )
     pending = list(subjects)
     seen = set()
     inputs = set()
@@ -97,8 +104,11 @@ def attribute_inputs(state, subjects):
         if subject in seen:
             continue
         seen.add(subject)
-        if isinstance(subject, str):
-            pending.extend(state.heap.labels(subject))
+        if isinstance(subject, Composition):
+            pending.extend(subject.labels)
+            pending.extend(p.value for p in subject.changes if p.value is not None)
+            continue
+        pending.extend(state.heap.labels(subject))
         pending.extend(state.heap.references(subject))
         for key, values in possible.get(subject, {}).items():
             inputs.add(key)
@@ -112,9 +122,7 @@ def remembered_fit(projections, heap, request, address, local):
     def resolve(ref):
         if isinstance(ref, int):
             labels = heap.labels(ref)
-            if not labels:
-                return None, {}
-            term = Composition(labels)
+            term = Composition(labels) if labels else heap.meaning(ref)
         else:
             term = ref
         return term, heap.observed_attributes(ref, local)
@@ -131,19 +139,20 @@ def remembered_fit(projections, heap, request, address, local):
 
 
 class SubjectChoices:
-    """One candidate pool and one fresh address per term for the whole turn."""
+    """Look up candidates from the common prefix and the current path only."""
 
-    def __init__(self, state, readings: Sequence[Interpretation]):
+    def __init__(self, state):
         self.heap = state.heap
         self.prior = state.reference_prior
-        terms = dict.fromkeys(e.target for r in readings for e in r.effects)
-        self.pool = {term: _subjects(self.heap, term) for term in terms}
+        self.prefix = self.heap.stored_subjects()
         self.fresh: dict[_Term, int] = {}
         self.projections = TurnProjections(self.heap.space)
-
-    def dependencies(self, state):
-        pool = {s for subjects in self.pool.values() for s in subjects}
-        return attribute_inputs(state, pool)
+        self._fit = state.reference_comparison(
+            lambda term, address: attribute_inputs(state, {address, term}),
+            lambda term, address, local: remembered_fit(
+                self.projections, self.heap, term, address, local
+            ),
+        )
 
     def _visible(self, subject, local):
         if subject in self.heap.conditional:
@@ -158,18 +167,35 @@ class SubjectChoices:
             self.fresh[term] = self.heap.create(description)
         return self.fresh[term]
 
+    def contributions(self, term, local, *, read_axis=None):
+        # Named declarations are readable even without a prior write.
+        # They do not create a remembered individual for later statements.
+        if (
+            read_axis is not None
+            and isinstance(term, str)
+            and (
+                self.heap.read(term, read_axis, local) is not None
+                and not self._visible(term, local)
+            )
+        ):
+            fit = self._fit(term, term, local)
+            if fit is not None:
+                yield term, fit.contribution
+        for subject in sorted(self.prefix | {s for s, _ in local}, key=repr):
+            if self._visible(subject, local):
+                fit = self._fit(term, subject, local)
+                if fit is not None:
+                    yield subject, fit.contribution
+
+    def available(self, address, local):
+        return address not in self.heap.conditional or self._visible(address, local)
+
     def bindings(self, term, local):
         if isinstance(term, int):
-            if term in self.heap.conditional and not self._visible(term, local):
-                return ()
-            return (_Binding(term),)
-        existing = tuple(s for s in self.pool[term] if self._visible(s, local))
-        fits = (
-            remembered_fit(self.projections, self.heap, term, s, local)
-            for s in existing
-        )
-        contributions = tuple(fit.contribution if fit else 0.0 for fit in fits)
-        first, *weights = self.prior.log_weights(contributions)
+            return (_Binding(term),) if self.available(term, local) else ()
+        options = dict(self.contributions(term, local))
+        existing = tuple(options)
+        first, *weights = self.prior.log_weights(tuple(options.values()))
         new = self._new(term, existing)
         return (
             _Binding(new, first, fresh=isinstance(new, int)),
@@ -177,11 +203,27 @@ class SubjectChoices:
         )
 
 
+def _accepts_replacement(heap, effect, local):
+    """Rebinding must not repair an invalid operation on the input description."""
+    target = effect.target
+    if isinstance(target, Composition):
+        return any(p.attribute == effect.attribute for p in target.changes) or any(
+            heap.has_attribute(label, effect.attribute, local)
+            for label in target.labels
+        )
+    return heap.has_attribute(target, effect.attribute, local)
+
+
 def bind_writes(state, effects, choices, local):
     """Inherit the parent weight for every compatible binding."""
     heap = state.heap
     if any(
         e.value in heap.conditional and local.get((e.value, Presence())) is None
+        for e in effects
+    ):
+        return
+    if any(
+        ACTIONS[e.kind].replacement and not _accepts_replacement(heap, e, local)
         for e in effects
     ):
         return

@@ -155,13 +155,24 @@ class ConceptHeap:
     ) -> bool:
         return next(self._bindings(subject, attribute, overrides), None) is not None
 
+    def stored_subjects(self) -> set[Address]:
+        """Addresses with published facts, excluding calculated vectors."""
+        return {s for s in self._edges if isinstance(s, str) or s in self._origins}
+
     def references(self, subject: Address) -> Iterator[Address]:
         """Follow stored and declared links when finding snapshot dependencies."""
         for values in self._edges.get(subject, {}).values():
             yield from values
         if isinstance(subject, str):
-            for values in self._static[subject].attributes.values():
+            definition = self._static[subject]
+            for values in definition.attributes.values():
                 yield from values
+            for _, value in definition.exclusions:
+                yield value
+        elif subject not in self._origins and subject in self._dynamic:
+            for coordinate in self._dynamic[subject].coordinates:
+                if isinstance(coordinate, tuple):
+                    yield coordinate[1]
 
     def observed_attributes(self, subject: Address, local: Mapping[Attribute, Values]):
         """Current overrides of the construction, including cleared fields."""
