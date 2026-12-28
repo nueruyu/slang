@@ -80,6 +80,17 @@ def _inputs(state, plans, dependencies):
     # An expectation compares the value itself, including its current attributes.
     expected_keys = {e.key for plan in plans for e in plan.expectations}
     inputs.update(expected_keys)
+    inputs.update(
+        attribute_inputs(
+            state,
+            {
+                e.value
+                for plan in plans
+                for e in plan.expectations
+                if isinstance(e.value, int)
+            },
+        )
+    )
     for key in expected_keys:
         keys = {key} | state.inherited_inputs({key})
         values = {

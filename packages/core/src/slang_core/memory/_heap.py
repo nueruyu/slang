@@ -155,6 +155,14 @@ class ConceptHeap:
     ) -> bool:
         return next(self._bindings(subject, attribute, overrides), None) is not None
 
+    def references(self, subject: Address) -> Iterator[Address]:
+        """Follow stored and declared links when finding snapshot dependencies."""
+        for values in self._edges.get(subject, {}).values():
+            yield from values
+        if isinstance(subject, str):
+            for values in self._static[subject].attributes.values():
+                yield from values
+
     def observed_attributes(self, subject: Address, local: Mapping[Attribute, Values]):
         """Current overrides of the construction, including cleared fields."""
         sources = {subject}
@@ -169,12 +177,7 @@ class ConceptHeap:
                 continue
             positive = members(self.read(subject, axis, local))
             negative = members(self.read(subject, Removals(axis), local))
-            # Only vocabulary values have calibrated refinement paths.
-            result[axis] = {
-                value: value in positive
-                for value in positive | negative
-                if value in self._static
-            }
+            result[axis] = {value: value in positive for value in positive | negative}
         return result
 
     def read(
