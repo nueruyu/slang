@@ -82,8 +82,8 @@ def test_lexical_concept_can_also_be_a_coordinate(tmp_path: Path) -> None:
     _write(
         tmp_path / "concepts/subtype.json",
         {
-            "toy": {"vector": {"ball": 0.75}},
-            "toy_box": {"vector": {"toy": 1}},
+            "toy": {"labels": {"ball": 0.75}},
+            "toy_box": {"labels": {"toy": 1}},
         },
     )
     _write(tmp_path / "lexicon/subtype.json", {"toy": [{"concept": "toy", "prior": 1}]})
@@ -105,7 +105,7 @@ def test_lexical_concept_can_also_be_a_coordinate(tmp_path: Path) -> None:
 
 def test_shape_must_be_assigned_through_a_binding(tmp_path):
     _split_minimal_world(tmp_path)
-    _write(tmp_path / "concepts/invalid.json", {"toy": {"vector": {}, "shape": "noun"}})
+    _write(tmp_path / "concepts/invalid.json", {"toy": {"labels": {}, "shape": "noun"}})
     with pytest.raises(ValueError, match="Unsupported fields"):
         load_knowledge(tmp_path)
 
@@ -147,6 +147,7 @@ def test_inherit_attribute_sets_through_multiple_labels(tmp_path):
 @pytest.mark.parametrize(
     "entry",
     [
+        {"vector": {"ball": 0.75}},
         {"labels": [], "vector": {}},
         {"labels": ["missing"]},
         {"labels": [], "attributes": {"ball": ["missing"]}},

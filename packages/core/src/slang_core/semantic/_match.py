@@ -1,105 +1,132 @@
-"""Directional matching of concepts and explicitly selected semantic axes."""
+"""Directional overlap of calibrated information and observed attributes."""
 
-from collections import Counter
-from graphlib import TopologicalSorter
+from collections import defaultdict
+from dataclasses import dataclass, field
 from math import fsum
-from typing import NamedTuple
 
 from ._composition import Composition
+from ._concept import Concept
 from ._fit import SemanticFit
-from ._space import TurnProjections
+from ._scale import additional_bits, direct_bindings, direct_refinements, value_range
+from ._space import SemanticSpace, TurnProjections
 
 
-def _labels(term):
-    return frozenset({term}) if isinstance(term, str) else term.labels
+@dataclass
+class _Profile:
+    bits: dict[tuple[str | None, str | int, str], float] = field(default_factory=dict)
+    coordinates: dict[tuple[str | None, str | int], float] = field(default_factory=dict)
+    bindings: set[tuple[str, str]] = field(default_factory=set)
+    scopes: set[str | None] = field(default_factory=set)
+
+    def has_unscaled_values(
+        self, space: SemanticSpace, fields: dict[str, set[str]]
+    ) -> bool:
+        if not self.bindings:
+            return False
+        calibrated = {(scope, child) for scope, child, _ in self.bits}
+        return any(
+            key in fields
+            and (key, value) not in calibrated
+            and value_range(space, value, key) is None
+            for key, value in self.bindings
+        )
+
+    def constraints(self, space: SemanticSpace):
+        """Only independent requests carry mass. All ancestors can supply evidence."""
+        if not self.bindings:
+            return self.coordinates
+        # A compound name adds no structural condition beyond its parents
+        # and values unless it contributes an independent refinement.
+        independent = {child for scope, child, _ in self.bits if scope is None}
+        subject = set()
+        for scope, key in self.coordinates:
+            if scope is not None:
+                continue
+            node = space.concepts.get(key)
+            if node and node.labels and node.attributes and key not in independent:
+                continue
+            subject.add(key)
+        keys = self.bindings | {
+            (None, key) for key in direct_refinements(space, subject)
+        }
+        return {key: self.coordinates[key] for key in keys}
+
+    def add(
+        self, space: SemanticSpace, concept: Concept, scope: str | None, *, value=False
+    ):
+        identities = concept.identities(space.concepts)
+        if scope is not None and scope not in identities and not value:
+            return
+        # An attribute binding can point outside the axis hierarchy.
+        reference = scope if scope in identities else None
+        strengths = {
+            k: v
+            for k, v in identities.items()
+            if reference is None
+            or k == reference
+            or k == concept.id
+            or space.has_axis(k, reference)
+        }
+        self.scopes.add(scope)
+        for key, strength in strengths.items():
+            # Structural comparison uses the selected branch or the bound
+            # value. A temporary handle adds no constraint of its own.
+            if key == concept.id and concept.labels:
+                if reference is not None and not value and key != reference:
+                    continue
+                if key not in space.concepts:
+                    continue
+            coordinate = scope, key
+            self.coordinates[coordinate] = max(
+                self.coordinates.get(coordinate, 0), strength
+            )
+        self._record(space, concept, scope, strengths)
+        if reference is not None and not value:
+            # Inherit the selected axis's own information without reopening
+            # unrelated paths from the subject into its ancestors.
+            axis = space.concepts[reference]
+            inherited = {
+                k: v * strengths[reference]
+                for k, v in axis.identities(space.concepts).items()
+            }
+            self._record(space, axis, scope, inherited)
+
+    def _record(self, space, concept, scope, strengths):
+        for key, strength in strengths.items():
+            node = concept if key == concept.id else space.concepts[key]
+            links = node.labels.intersection(strengths)
+            for parent in direct_refinements(space, links):
+                activation = strength * node.parent_links.coordinates[parent]
+                bits = additional_bits(space, node, parent) * activation
+                if not bits:
+                    continue
+                feature = scope, key, parent
+                self.bits[feature] = max(self.bits.get(feature, 0.0), bits)
 
 
-def _most_specific(space, keys):
-    """Drop a shortcut when another key already implies that ancestor."""
-    return {a for a in keys if not any(space.has_axis(b, a) for b in keys if a != b)}
-
-
-def _features(space, labels, axis=None, *, values=False):
-    """Retain the strongest activation of each coordinate within the scope."""
-
-    features = {}
-    for name in labels:
-        concept = space.concepts[name]
-        for key, activation in concept.scoped_identities(
-            space.concepts, axis, value=values
-        ):
-            features[key] = max(features.get(key, 0.0), activation)
-    return features
-
-
-class _RequestGraph(NamedTuple):
-    parents: dict[str, set[str]]
-    order: tuple[str, ...]
-    roots: set[str]
-    incoming: Counter[str]
-
-
-def _request_graph(space, expected) -> _RequestGraph:
-    """Remove shortcuts so that an explicitly repeated ancestor adds no path."""
-    parents = {}
-    for key in expected:
-        links = space.concepts[key].labels.intersection(expected)
-        parents[key] = _most_specific(space, links)
-    order = tuple(TopologicalSorter(parents).static_order())
-    roots = expected.keys() - set().union(*parents.values())
-    # A shared ancestor divides its evidence among all incoming request paths.
-    incoming = Counter(roots)
-    for key in reversed(order):
-        for parent in parents[key]:
-            incoming[parent] += incoming[key]
-    return _RequestGraph(parents, order, roots, incoming)
-
-
-def _path_score(space, expected, actual, graph, root):
-    """Average the maxima of the fixed request paths without enumerating paths."""
-    # A histogram retains multiplicity even when distinct paths have equal scores.
-    maxima = {}
-    for key in graph.order:
-        overlap = min(expected[root], expected[key], actual.get(key, 0))
-        score = overlap / graph.incoming[key]
-        counts = Counter()
-        for parent in graph.parents[key]:
-            # An uncalibrated link supplies no quantitative ancestor evidence.
-            # Preserve its path count and all evidence below the gap.
-            scale = space.relative_scale(key, parent)
-            for inherited, count in maxima[parent].items():
-                inherited_score = 0.0 if scale is None else scale * inherited
-                counts[max(score, inherited_score)] += count
-        maxima[key] = counts or {score: 1}
-        if key == root:
-            break
-    return fsum(v * n for v, n in maxima[root].items()) / sum(maxima[root].values())
-
-
-def _match(space, expected, actual):
-    if not expected:
-        return None
-    graph = _request_graph(space, expected)
-    roots = graph.roots
-    strength = fsum(expected[k] for k in roots)
-    if not actual:
-        return SemanticFit(None, 0.0), strength
-    overlap = fsum(_path_score(space, expected, actual, graph, root) for root in roots)
-    return SemanticFit(min(1.0, overlap / strength), 1.0), strength
-
-
-def _attribute_match(projections, left, right, axis):
+def _information(projections, term, axis):
     space = projections.space
-    a = _most_specific(space, projections.attribute(left, axis).coordinates)
-    if not a:
-        return None
-    b = _most_specific(space, projections.attribute(right, axis).coordinates)
-    expected = _features(space, a, axis, values=True)
-    actual = _features(space, b, axis, values=True)
-    # A dimension shared by two distinct values is not itself a value.
-    if axis not in a and axis not in b:
-        actual.pop(axis, None)
-    return _match(space, expected, actual)
+    subject = projections.concept(term)
+    result = _Profile()
+    result.bindings = direct_bindings(
+        space,
+        (
+            (key, value)
+            for key, value in projections.properties(term)
+            if axis is None or key == axis
+        ),
+    )
+    if axis is None or not result.bindings:
+        result.add(space, subject, axis)
+    for key, value in result.bindings:
+        result.add(space, space.concepts[value], key, value=True)
+    # Prefer the qualified occurrence so the same refinement can match a
+    # property on another subject without contributing twice on this one.
+    if axis is None:
+        for scope, child, parent in tuple(result.bits):
+            if scope is not None and (None, scope) in result.coordinates:
+                result.bits.pop((None, child, parent), None)
+    return result
 
 
 def match_terms(
@@ -108,24 +135,51 @@ def match_terms(
     right: str | Composition,
     axis: str | None = None,
 ) -> SemanticFit | None:
-    """Compare the requested concept or one selected semantic branch."""
-    space = projections.space
-    a, b = _labels(left), _labels(right)
-    if axis is not None:
-        values = _attribute_match(projections, left, right, axis)
-        if values:
-            return values[0]
-    labels = _match(space, _features(space, a, axis), _features(space, b, axis))
-    if axis is not None:
-        return labels[0] if labels else None
-    parts = [labels] if labels else []
-    axes = {key for name in a for key, _ in space.properties(name)}
-    if isinstance(left, Composition):
-        axes.update(edit.attribute for edit in left.changes)
-    for key in sorted(axes):
-        values = _attribute_match(projections, left, right, key)
-        if values:
-            parts.append(values)
-    if not parts:
+    request = _information(projections, left, axis)
+    if not request.scopes:
         return None
-    return SemanticFit.combine(parts)
+    candidate = _information(projections, right, axis)
+    fields = defaultdict(set)
+    for key, value in request.bindings:
+        fields[key].add(value)
+    space = projections.space
+    requested, actual = request.bits, candidate.bits
+
+    # An inherited ID is its own axis. Only a bound field groups different
+    # values into one requested axis. Other details affect specificity alone.
+    within = _requested_union(space, requested, actual, fields)
+    union = fsum(
+        max(requested.get(k, 0.0), actual.get(k, 0.0))
+        for k in requested.keys() | actual.keys()
+    )
+    specificity = fsum(within.values()) / union if requested else 0.0
+
+    if (
+        not requested
+        or request.has_unscaled_values(space, fields)
+        or candidate.has_unscaled_values(space, fields)
+    ):
+        # Compare one representation throughout. Never mix counts with bits.
+        expected = request.constraints(space)
+        observed = candidate.constraints(space)
+        within = _requested_union(space, expected, observed, fields)
+        requested, actual = expected, candidate.coordinates
+
+    total = fsum(within.values())
+    known = fsum(mass for key, mass in within.items() if key[0] in candidate.scopes)
+    common = fsum(min(mass, actual.get(key, 0.0)) for key, mass in requested.items())
+    return SemanticFit(common / known if known else None, known / total, specificity)
+
+
+def _requested_union(space, requested, actual, fields):
+    """Charge alternatives on a requested field, leaving finer details outside."""
+    within = requested.copy()
+    if not fields:
+        return within
+    for key, mass in actual.items():
+        scope, child = key[:2]
+        values = fields.get(scope)
+        if not values or any(space.has_axis(child, value) for value in values):
+            continue
+        within[key] = max(within.get(key, 0.0), mass)
+    return within

@@ -13,6 +13,15 @@ following definitions. Evaluation targets stay outside inference.
 | `language/en/settings.json` | Language adapter settings |
 | `evaluation/` | [Inference, generation and frozen cases](evaluation.md) |
 
+## Concept definitions
+
+Each concept requires `labels`. Use an empty list for a root. A list of
+parent IDs assigns unit activation. A mapping can specify numeric activation
+or a relative scale as shown in the [inheritance example](architecture.md#relative-resolution-along-a-path).
+To migrate an old `vector` mapping, rename the key to `labels` and preserve
+its numeric entries as activations. The loader rejects `vector` and
+absolute `specificity` fields.
+
 ## From definitions to effects
 
 ```mermaid

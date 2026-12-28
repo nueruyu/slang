@@ -95,8 +95,14 @@ ID at unit strength, including concepts materialized from a composition.
 Inheritance brings in those ID attributes and scoped values. A value's identity
 stays under its axis, so a subject carrying a color does not become a color.
 Arithmetic uses the resulting sparse coordinates. Matching selects the requested
-scopes from the same identity traversal. A pending composition has no allocated
-ID. Its construction edits remain separate from mutable branch facts.
+scopes from the same identity traversal. Turn projections materialize each pending
+composition as a concept with a turn-local ID. These IDs are private to the
+projection and never allocate memory addresses or publish branch facts.
+
+Use `match_terms` for semantic comparisons. The former scalar and batch
+error APIs (`SemanticFit.compare`, `match_rows`, `matching_errors` and
+`SemanticVector.squared_errors`) and hierarchy weights have been removed.
+Matrix projection and sparse arithmetic remain available independently.
 
 ### Relative resolution along a path
 
@@ -126,7 +132,8 @@ constraints relative to the parent. Inherited facts and the new ID add no
 factor. This first approximation assumes independence across distinct axes.
 Here red contributes 0.2 and adding large gives 0.1. A missing calibration,
 ambiguous value path, removal or unresolved joint range returns `None`.
-Directional comparison uses these scales along the request paths.
+The [semantic comparison](scoring.md) converts calibrated ranges to
+information and counts the underlying constraints once per scope.
 
 The two bundled worlds use provisional ranges. A link of 1 denotes the
 same modeled extent, 0.5 a broad subdivision, 0.2 a narrower category,

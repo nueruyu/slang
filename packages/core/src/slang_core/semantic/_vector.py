@@ -3,12 +3,17 @@ from dataclasses import dataclass
 from math import isfinite
 from types import MappingProxyType
 
-import numpy as np
+Coordinate = str | int | tuple[str, str]
+
+
+def coordinate_order(axis: Coordinate):
+    """Keep a deterministic order within and across coordinate kinds."""
+    return type(axis).__name__, axis
 
 
 @dataclass(frozen=True)
 class SemanticVector:
-    coordinates: Mapping[str | int | tuple[str, str], float]
+    coordinates: Mapping[Coordinate, float]
 
     def __post_init__(self) -> None:
         coordinates = dict(self.coordinates)
@@ -28,11 +33,3 @@ class SemanticVector:
         return SemanticVector(
             {key: value for key, value in self.coordinates.items() if value}
         )
-
-    def squared_errors(self, target: "SemanticVector") -> dict[str, float]:
-        """Compare requested coordinates; absence incurs maximal error."""
-        axes = tuple(target.coordinates)
-        actual = np.array([self.coordinates.get(axis, np.nan) for axis in axes])
-        expected = np.array([target.coordinates[axis] for axis in axes])
-        errors = np.where(np.isnan(actual), 1.0, np.square(actual - expected))
-        return dict(zip(axes, errors.tolist(), strict=True))

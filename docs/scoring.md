@@ -7,7 +7,7 @@ repair a missing required operand or authorize an incompatible update.
 
 Each concept supplies its implicit ID attribute at unit strength.
 Labels specify which concepts supply inherited attributes.
-Imported weighted vectors retain their strengths. Projection follows
+Numeric parent links retain their activation strengths. Projection follows
 positive parent links and averages contributions by link weight. A single
 link preserves its input. Fixed-depth projection retains terminal axes.
 Arithmetic addition and subtraction clamp each coordinate to [0, 1].
@@ -17,38 +17,89 @@ contexts. The left operand is the request. The right operand supplies
 evidence without changing the request. For example, an entity request
 fully matches a cup. A cup request only partly matches an entity.
 
-A whole concept includes its labels and requested attributes. An explicit
-axis selects the corresponding attribute values or inherited branch.
-Within a branch, project each direct coordinate independently and keep
-the strongest activation per axis. A weak additional match cannot dilute
-existing evidence. Remove redundant shortcuts before counting paths.
+### Information-weighted overlap
 
-Each requested feature starts at its own resolution with scale 1.
+The matcher compares the information carried by scoped attributes
+and inherited IDs. With an explicit axis, restrict both operands to that
+axis. Otherwise include every subject and value scope. An attribute value
+outside its axis hierarchy retains its own ancestry within the binding.
 
-1. Count paths from the most specific requested features to each coordinate.
-   The candidate cannot change these counts.
-2. Divide overlap by the number of incoming request paths. Overlap is the
-   smaller activation, capped at the activation of the requested feature.
-3. Multiply this share by the product of child-to-parent scales along the
-   path from the request to that coordinate. Take the maximum along each
-   path, then average over all its paths, including zero matches.
+For a declared range fraction `r`, use `-log2(r)` bits. The ranges in the
+bundled worlds are provisional. These units describe the model's relative
+ranges and do not estimate empirical word frequencies.
 
-An uncalibrated edge supplies no partial credit across the gap. The
-request still retains its full denominator and closer matches. WordNet
-imports declare hypernyms without estimating ranges from vocabulary size.
-Regenerate fragments containing the removed `specificity` field.
+- Record each direct refinement once per scope, omitting shortcuts implied
+  by another parent. Distinct parent links are assumed additive. Multiple
+  paths reaching the same link keep the strongest activation. Activation
+  multiplies along the path, independently of the range fraction.
+- If a value describes itself on an axis, count a duplicated refinement
+  under that axis. This lets a standalone value match its occurrence on a
+  different subject. Repeated ancestors within one field add no evidence.
+- Derived ranges already occur in the underlying constraints. Where an
+  explicit scale and a derivable scale both apply, retain only the positive
+  excess of declared bits over explained bits. For instance, a color
+  occupying a tenth of its axis adds 3.322 bits, even if the compound also
+  declares a tenth of its parent's range.
+- Scale each refinement by its activation. Use componentwise minima for
+  shared information and maxima for the union. IDs that carry no independent
+  information do not distinguish two otherwise equivalent descriptions.
 
-For example, suppose a request has three paths. Two converge on D and
-one reaches E. If only D and E match, their weighted overlaps contribute
-`(D / 2 + D / 2 + E) / 3`. The denominator stays three if a more specific
-match later wins on one path. Matching the request itself satisfies all
-three paths.
+For calibrated comparisons, the denominator depends on which fields the
+request specifies. An inherited ID is a separate coordinate. For a bound
+field, include the union of the requested information and competing values
+on that field. A more specific value satisfying the request adds detail
+below its resolution. That detail and unrelated fields affect specificity.
 
-Normalize by the sum of requested activations. Pool attributes and
-subject evidence using their requested activation mass. The relative scale
-has already been applied to each inherited match. For example a request
-for cup fully matches red cup, while the reverse request has half coverage
-when cup and red have equal activation and no color is known.
+| Quantity | Meaning |
+| --- | --- |
+| D | Requested information including alternatives on requested fields |
+| K | The portion of D in observed scopes |
+| C | Common information |
+| U | Union of all information on both sides |
+
+Agreement is C/K when K is positive. Coverage is K/D. Their product is
+directional affinity C/D. Specificity is D/U. The contribution before slot
+importance and confidence remains C/U. Each difference enters once.
+
+When a value on a requested field lacks calibration, use structural
+coordinates for the entire affinity calculation. Compare independent
+constraints by activation, including alternative values on the same field.
+Inherited coordinates can satisfy a request without adding redundant
+conditions. This avoids pooling a count of values with a count of scopes.
+Only measured bits set specificity. With no calibrated request bits the
+contribution is zero. A declared scale of 1 carries zero bits and is known.
+A missing request scope yields no comparison.
+
+| Request | Candidate | Affinity | Specificity | Contribution |
+| --- | --- | ---: | ---: | ---: |
+| cup | red cup | 1.000 | 0.912 | 0.912 |
+| red cup | cup | 0.912 | 1.000 | 0.912 |
+| red cup | blue cup | 0.837 | 1.000 | 0.837 |
+| red cup | light cup (weight) | 0.912 | 0.919 | 0.837 |
+| cup | kitchen | 0.398 | 0.656 | 0.261 |
+
+These are measurements on spatial-world with no slot weight. Cup carries
+34.219 bits across its inherited links. Red, blue and light each add
+3.322 bits. Blue enters D because the request specifies color. Light
+enters only U because the request leaves weight unspecified. The last
+two cup variants have the same contribution and different affinities.
+
+### Selecting an axis
+
+A selected concept retains the information it inherits. Only refinements
+along the selected branch enter the comparison. In spatial-world, selecting
+`spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
+add 5.322 and 7.644 distinct bits, respectively. Their shared 2.322 bits
+give an affinity of 0.304 and a contribution of 0.152. Selecting `cup`
+itself likewise preserves all 34.219 bits of its ancestry.
+
+For a bound property, the axis qualifies the value. Sharing the field name
+alone supplies no evidence that two values agree. Red and blue therefore
+have zero overlap when comparing only their color values.
+
+WordNet imports declare hypernyms without estimating ranges from vocabulary
+size. Regenerate fragments containing the removed concept field
+`specificity`.
 
 - Missing requested attributes lower coverage. Conflicting values lower
   agreement. Both supply zero overlap. More general attribute values
@@ -66,7 +117,7 @@ of each meaning. Imported entries can supply explicit priors.
 
 A reading starts with the sum of the log priors of its lexical senses.
 A shared token contributes once. Implicit nodes have no lexical prior.
-An observation contributes `confidence * affinity * importance` for each distinct
+An observation contributes `confidence * affinity * specificity * importance` for each distinct
 comparison in the reading. The default confidence is 1. Values in [0, 1]
 scale the observation once. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.

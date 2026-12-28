@@ -11,17 +11,15 @@ __all__ = ["concept_from_data", "attach_effect"]
 
 class _ConceptData(TypedDict):
     description: NotRequired[str]
-    vector: NotRequired[dict[str, float]]
-    labels: NotRequired[list[str] | dict[str, dict[str, float] | float]]
+    labels: list[str] | dict[str, dict[str, float] | float]
     partition: NotRequired[list[str]]
     attributes: NotRequired[dict[str, list[str]]]
 
 
 def concept_from_data(key: str, entry: _ConceptData) -> Concept:
-    if not isinstance(entry, dict) or ("labels" in entry) == ("vector" in entry):
-        raise ValueError(f"Expected labels or a legacy vector for {key}")
+    if not isinstance(entry, dict) or "labels" not in entry:
+        raise ValueError(f"Expected labels for {key}")
     if entry.keys() - {
-        "vector",
         "labels",
         "attributes",
         "description",
@@ -39,9 +37,7 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
     attributes = entry.get("attributes", {})
     if not isinstance(attributes, dict):
         raise ValueError(f"Expected attributes for {key}")
-    if "vector" in entry and not isinstance(entry["vector"], dict):
-        raise ValueError(f"Expected a vector for concept {key}")
-    labels = entry.get("labels")
+    labels = entry["labels"]
     scales = {}
     if isinstance(labels, dict):
         links = {}
@@ -57,10 +53,8 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
             else:
                 raise ValueError(f"Invalid parent link for {key}")
         parents = SemanticVector(links)
-    elif "labels" in entry:
-        parents = references(labels)
     else:
-        parents = SemanticVector(entry["vector"])
+        parents = references(labels)
     partition = entry.get("partition", [])
     members = references(partition)
     if len(members) != len(partition) or ("partition" in entry and not members):

@@ -64,7 +64,7 @@ def test_invalid_shape_references_are_rejected(tmp_path, shapes, reference, erro
     (tmp_path / "shapes.json").write_text(json.dumps(shapes))
 
     for section, data in [
-        ("concepts", {"x": {"vector": {}}}),
+        ("concepts", {"x": {"labels": []}}),
         ("lexicon", {"x": [{"concept": "x", "shape": reference}]}),
     ]:
         (tmp_path / section).mkdir()

@@ -1,10 +1,8 @@
-import numpy as np
 from slang_core.semantic import (
     Concept,
     LocalSemanticSpace,
     SemanticSpace,
     SemanticVector,
-    matching_errors,
     project_vectors,
 )
 
@@ -40,20 +38,6 @@ def test_local_matrix_preserves_missing_and_explicit_zero() -> None:
     assert local.decode(rows[1]) == b
 
 
-def test_matching_errors_preserve_unknowns() -> None:
-    local = LocalSemanticSpace(("x", "y"))
-    rows = local.encode(
-        (
-            SemanticVector({"x": 0.0, "y": 0.5}),
-            SemanticVector({"y": 0.5}),
-            SemanticVector({"x": 1.0, "y": 0.5}),
-        )
-    )
-    target = local.encode((SemanticVector({"x": 0.0}),))
-
-    np.testing.assert_allclose(matching_errors(rows, target)[:, 0], (0.0, 1.0, 1.0))
-
-
 def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
     space = SemanticSpace(
         [
@@ -74,3 +58,14 @@ def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
     )
     assert tuple(space.project(v, 1) for v in vectors) == expected
     assert project_vectors(space, vectors, 1) == expected
+
+
+def test_matrix_round_trip_accepts_materialized_ids_and_qualified_values():
+    from slang_core.semantic import Composition
+
+    concepts = {key: Concept(key) for key in ("item", "axis", "value")}
+    term = Composition({"item"}).modified("axis", "value").materialize(1)
+    vector = term.meaning(concepts)
+    local = LocalSemanticSpace.from_vectors([vector])
+    rows = local.encode([vector])
+    assert local.decode(rows[0]) == vector
