@@ -64,7 +64,7 @@ def test_role_cannot_escape_its_operand_slot(engine):
     bindings["move"] = replace(
         move,
         declared_slots=(
-            replace(move.slots[0], effect=replace(move.operations[1], operand=0)),
+            replace(move.slots[0], effect=replace(move.operations[0], operand=0)),
             replace(move.slots[1], effect=None),
         ),
     )
@@ -131,7 +131,7 @@ def test_incomplete_predicates_do_not_execute(engine):
         replace(
             red.operations[0],
             result_kind=ResultKind.STATEMENT,
-            action="assign",
+            action="input",
             attribute="color_value",
             role="destination",
         ),
@@ -156,7 +156,7 @@ def test_missing_value_must_be_declared_to_clear_a_binding(engine, text):
     bindings["move"] = replace(
         movement,
         declared_slots=(
-            replace(movement.slots[0], effect=movement.operations[1]),
+            replace(movement.slots[0], effect=movement.operations[0]),
             replace(movement.slots[1], effect=None),
         ),
     )

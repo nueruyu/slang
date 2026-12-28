@@ -42,18 +42,16 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
         local = dict(before)
         start = len(children)
         for plan in plans(state, viable, confidence, choices, local):
-            patch = apply_plan(state, plan, local)
-            if patch is None:
-                continue
-            applicable = True
-            subjects.update(e.target for e in plan.effects)
-            support = prior.combine(plan.support)
-            gain = _memory_score(state.heap, plan.expectations, local)
-            if gain is not None:
-                support = replace(
-                    support, log_weight=support.log_weight + confidence * gain
-                )
-            children.append((before, frozenset(patch.items()), support))
+            for patch in apply_plan(state, plan, local):
+                applicable = True
+                subjects.update(e.target for e in plan.effects)
+                support = prior.combine(plan.support)
+                gain = _memory_score(state.heap, plan.expectations, local)
+                if gain is not None:
+                    support = replace(
+                        support, log_weight=support.log_weight + confidence * gain
+                    )
+                children.append((before, frozenset(patch.items()), support))
         if len(children) == start:
             children.append((before, frozenset(), prior))
     if not applicable:

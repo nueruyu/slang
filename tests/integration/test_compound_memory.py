@@ -145,7 +145,7 @@ def test_modifier_order_and_selective_negation(engine):
     }
     engine.interact("red blue cup at kitchen")
     engine.interact("blue red cup is not red")
-    assert engine.interact("cup what-color?").output == "blue"
+    assert engine.interact("cup what-color?").output == "unknown"
     assert engine.interact("blue cup where?").output == "kitchen"
     result = engine.interact("blue red cup where?")
     assert {c.value for c in result.execution.candidates} == {None, "kitchen"}
@@ -155,7 +155,12 @@ def test_modifier_order_and_selective_negation(engine):
     assert {
         (dict(p)[old, "color_value"], dict(p)[new, "color_value"])
         for p in engine.memory.snapshots(keys)
-    } == {("blue", None), (frozenset({"blue", "red"}), "blue")}
+    } == {
+        ("blue", None),
+        (frozenset({"blue", "red"}), "blue"),
+        (frozenset({"blue", "red"}), None),
+        (frozenset({"blue", "red"}), frozenset({"blue", "red"})),
+    }
     assert not heap.has_facts("cup")
 
 
@@ -170,7 +175,7 @@ def test_apply_combines_properties_and_preserves_relation_operations(engine):
     engine.interact("cup moved to garden")
     assert engine.interact("cup where?").output == "garden"
     engine.interact("cup is not red")
-    assert engine.interact("cup what-color?").output == "blue"
+    assert engine.interact("cup what-color?").output == "unknown"
 
 
 def test_negation_applies_only_to_selected_subject(engine):
@@ -191,7 +196,11 @@ def test_negation_applies_only_to_selected_subject(engine):
             dict(p)[fresh, "color_value"],
         )
         for p in state.snapshots(keys)
-    } == {(both, None, "kitchen", None), ("blue", "kitchen", None, None)}
+    } == {
+        (both, None, "kitchen", None),
+        ("blue", "kitchen", None, None),
+        (both, "kitchen", None, None),
+    }
 
 
 @pytest.mark.parametrize("prior_color", [False, True])

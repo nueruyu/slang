@@ -1,6 +1,7 @@
 from math import log2
 
 import pytest
+from slang_core.common import NEGATED, UNION
 from slang_core.semantic import (
     Composition,
     Concept,
@@ -378,7 +379,7 @@ def test_siblings_share_only_their_common_prefix(shared, expected):
 
 
 def test_removal_opposes_only_the_bound_value(terms):
-    negative = Composition({"object"}).modified("axis", "a", "remove")
+    negative = Composition({"object"}).modified("axis", "a", NEGATED)
     assert match_terms(terms, A, negative).score == pytest.approx(
         (BASE - VALUE) / (BASE + VALUE)
     )
@@ -453,7 +454,7 @@ def test_signed_fields_follow_the_same_weighted_product_in_both_directions():
         term = Composition({"object"})
         for key, sign in zip(weights, signs, strict=True):
             if sign:
-                term = term.modified("axis", key, "include" if sign > 0 else "remove")
+                term = term.modified("axis", key, UNION if sign > 0 else NEGATED)
         requests[signs] = term
 
     def mass(signs):
@@ -486,7 +487,7 @@ def test_negation_reverses_the_entire_value_path_and_preserves_ownership():
     for value in (
         "negative",
         1,
-        Composition({"object"}).modified("axis", "a", "remove"),
+        Composition({"object"}).modified("axis", "a", NEGATED),
     ):
         fit = match_terms(terms, A, value, "axis", resolve=lambda _: (negative, None))
         assert fit.score == -1
@@ -517,7 +518,7 @@ def test_opposite_values_cancel_only_the_shared_component():
 
 
 def test_calculated_value_does_not_restore_subtracted_ancestry():
-    from slang_core.semantic import combine_values
+    from slang_core.semantic import evaluate
 
     space = SemanticSpace(
         [
@@ -530,10 +531,12 @@ def test_calculated_value_does_not_restore_subtracted_ancestry():
         ]
     )
     terms = TurnProjections(space)
-    delta = combine_values(
-        space.concepts["leaf"].meaning(space.concepts),
-        space.concepts["parent"].meaning(space.concepts),
-        "subtract",
+    delta = next(
+        evaluate(
+            ("add", "left", ("multiply", "right", -1)),
+            left=space.concepts["leaf"].meaning(space.concepts),
+            right=space.concepts["parent"].meaning(space.concepts),
+        )
     )
     assert ("axis", "mid") not in delta.coordinates
 

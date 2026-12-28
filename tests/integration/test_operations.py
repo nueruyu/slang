@@ -1,4 +1,5 @@
 import pytest
+from slang_core.common import NEGATED, UNION
 from slang_core.inference import Effect
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
@@ -26,7 +27,7 @@ def test_read_only_composition_preserves_both_scopes(engine):
     assert len(readings) == 2
     (viable,) = (r for r in readings if r.viable)
     subject = Composition(frozenset({"cup"})).modified("color_value", "red")
-    assert viable.effects == (Effect("assign", subject, "location", "kitchen"),)
+    assert viable.effects == (Effect("input", subject, "location", "kitchen"),)
     assert any(r.conflicts for r in readings)
     assert engine.memory.heap.read("cup", "location") is None
 
@@ -35,7 +36,7 @@ def test_read_only_composition_preserves_both_scopes(engine):
 def test_role_binding_is_independent_of_word_order(engine, phrase):
     (reading,) = engine.interpret(f"dog moves cup {phrase}")
     assert reading.viable
-    assert reading.effects == (Effect("assign", "cup", "location", "kitchen"),)
+    assert reading.effects == (Effect("input", "cup", "location", "kitchen"),)
 
 
 def test_copula_and_redirection_do_not_write_operator_tokens(engine):
@@ -46,7 +47,7 @@ def test_copula_and_redirection_do_not_write_operator_tokens(engine):
         readings = [r for r in engine.interpret(text) if r.viable]
         assert readings
         assert all(
-            r.effects == (Effect("assign", "fish", axis, "river"),) for r in readings
+            r.effects == (Effect("input", "fish", axis, "river"),) for r in readings
         )
 
 
@@ -66,7 +67,7 @@ def test_semantic_labels_do_not_reject_grammatical_readings(engine, text):
     assert any(r.viable for r in readings)
 
 
-def test_removing_the_last_member_leaves_no_value():
+def test_conflicting_signs_leave_both_answers_open():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     engine.interact("cup is red")
     engine.interact("cup is not red")
@@ -74,7 +75,11 @@ def test_removing_the_last_member_leaves_no_value():
     assert {dict(p)[key] for p in engine.memory.snapshots({key})} == {None, "red"}
     assert engine.interact("cup what-color?").output == "unknown"
     engine.interact("cup is blue")
-    assert engine.interact("cup what-color?").output == "blue"
+    result = engine.interact("cup what-color?")
+    assert result.output == "unknown"
+    assert {"blue", frozenset({"blue", "red"})} <= {
+        c.value for c in result.execution.candidates
+    }
 
 
 def test_consensus_is_read_without_promoting_branch_local_facts():
@@ -164,7 +169,7 @@ def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dial
 
 def test_operator_does_not_contribute_its_own_meaning(engine):
     (reading,) = engine.interpret("cup is red")
-    assert reading.effects == (Effect("include", "cup", "color_value", "red"),)
+    assert reading.effects == (Effect(UNION, "cup", "color_value", "red"),)
     assert engine.knowledge.concepts["is"].parent_links.coordinates == {}
 
 
@@ -189,9 +194,9 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
     lexicon.write_text(
         lexicon.read_text().replace('"apply_predicate"', '"arbitrary_name"')
     )
-    for mapping, expected in [(None, {"red", "blue"}), ({"include": "assign"}, "blue")]:
+    for mapping, expected in [(None, {"red", "blue"}), ("input", "blue")]:
         if mapping:
-            rule["transforms"] = mapping
+            rule["action"] = mapping
         operations.write_text(json.dumps(rules))
         engine = Engine(load_knowledge(directory))
         engine.interact("cup is red")
@@ -209,7 +214,7 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
         assert heap.read("cup", "color_value") is None
 
 
-def test_remapping_is_checked_at_each_nested_scope(tmp_path):
+def test_invalid_formula_fails_at_load(tmp_path):
     import json
     import shutil
 
@@ -217,22 +222,14 @@ def test_remapping_is_checked_at_each_nested_scope(tmp_path):
     shutil.copytree("datasets/spatial-world", directory)
     path = directory / "core/shapes.json"
     rules = json.loads(path.read_text())
-    rules["exclude"]["slots"]["predicate"]["effect"]["transforms"] = {
-        "include": "remove",
-        "remove": "remove",
-    }
+    rules["exclude"]["slots"]["predicate"]["effect"]["action"] = [
+        "unknown",
+        "input",
+        -1,
+    ]
     path.write_text(json.dumps(rules))
-    engine = Engine(load_knowledge(directory))
-    engine.interact("cup is red")
-    engine.interact("cup is not not red")
-    assert engine.interact("cup what-color?").output == "unknown"
-
-    del rules["exclude"]["slots"]["predicate"]["effect"]["transforms"]["remove"]
-    path.write_text(json.dumps(rules))
-    engine = Engine(load_knowledge(directory))
-    engine.interact("cup is red")
-    assert engine.interact("cup is not not red").termination == "abstained"
-    assert engine.interact("cup what-color?").output == "red"
+    with pytest.raises(ValueError, match="semantic expression"):
+        load_knowledge(directory)
 
 
 def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
@@ -273,7 +270,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     assert not engine.interact("prism cup").execution.committed
     (negative,) = engine.interpret("not prism")
     assert negative.expression == {
-        Effect("remove", None, axis, value) for axis, value in expected
+        Effect(NEGATED, None, axis, value) for axis, value in expected
     }
     engine.interact("cup is white")
     result = engine.interact("cup is prism")
@@ -297,11 +294,41 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     assert set(values()) == {(combined, empty), (white, prism)}
     engine.interact("cup is not prism")
     worlds = values()
-    assert (white, empty, empty) in worlds
-    assert all(
-        row[0] in (white, combined) and row[1] in (prism, empty) and row[2] == empty
+    # Four independent signed coordinates, including two in one field.
+    from itertools import product
+
+    variants = set()
+    for red, blue, weight, brightness in product((False, True), repeat=4):
+        colors = frozenset(
+            c for c, present in (("red", red), ("blue", blue)) if present
+        )
+        variants.add(
+            (colors, prism[1] if weight else None, prism[2] if brightness else None)
+        )
+
+    def normalized(row):
+        from slang_core.memory import members
+
+        return members(row[0]), *row[1:]
+
+    assert {normalized(row[1]) for row in worlds if row[0] == white} == variants
+    assert {
+        (normalized(row[0])[0] - {"white"}, *row[0][1:])
         for row in worlds
-    )
+        if row[1] == empty
+    } == variants
+    assert all("white" in normalized(row[0])[0] and row[2] == empty for row in worlds)
+
+
+@pytest.mark.parametrize(
+    "text", ["red not red cup", "red not red red cup", "not red red not red cup"]
+)
+def test_modifier_conflict_is_resolved_once_per_coordinate(text):
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    readings = [r.expression for r in engine.interpret(text) if r.viable]
+    assert len(readings) == 2
+    assert {next(iter(t.changes)).kind for t in readings} == {UNION, NEGATED}
+    assert not engine.memory.branches
 
 
 @pytest.mark.parametrize(

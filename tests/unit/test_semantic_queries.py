@@ -47,7 +47,7 @@ def test_query_reuses_write_odds_without_allocating_or_requiring_a_modifier(
     assert state.heap.instances("cup") == ()
     expected = {c.value: c.weight for c in result.candidates}
     assert set(expected) == {"garden", None}
-    execute(state, (Interpretation.of(Effect("assign", term, "location", "room")),))
+    execute(state, (Interpretation.of(Effect("input", term, "location", "room")),))
     actual = {
         state.heap.read("cup", "location", local): exp(weight)
         for local, weight in state.worlds()

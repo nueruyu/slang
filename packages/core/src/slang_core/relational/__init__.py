@@ -1,4 +1,4 @@
-from ._operation import ACTIONS, Operation, ResultKind, compose_action
+from ._operation import Operation, ResultKind
 from ._shape import Shape, Slot
 
-__all__ = ["Shape", "Slot", "ACTIONS", "Operation", "ResultKind", "compose_action"]
+__all__ = ["Shape", "Slot", "Operation", "ResultKind"]

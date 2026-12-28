@@ -281,16 +281,11 @@
     "change": {
       "slots": {
         "subject": {
-          "effect": {
-            "result_kind": "statement",
-            "action": "clear",
-            "attribute": "location"
-          }
         },
         "path": {
           "effect": {
             "result_kind": "statement",
-            "action": "assign",
+            "action": "input",
             "attribute": "location",
             "role": "destination",
             "compare_role": "origin",
@@ -324,7 +319,7 @@
         "subject": {
           "effect": {
             "result_kind": "statement",
-            "action": "assign",
+            "action": "input",
             "attribute": "location",
             "operand": "location"
           }

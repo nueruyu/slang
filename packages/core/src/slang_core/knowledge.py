@@ -3,8 +3,9 @@
 from dataclasses import replace
 from typing import NotRequired, TypedDict
 
+from .common import formula, variables
 from .relational import Operation, ResultKind, Shape
-from .semantic import Concept, SemanticVector
+from .semantic import Concept, SemanticVector, evaluate_field
 
 __all__ = ["concept_from_data", "attach_effect"]
 
@@ -88,6 +89,7 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
         if "effect" in rule:
             op = _operation(index, rule["effect"], indexes)
             op.validate(shape, axes)
+            _validate_field(op)
         return replace(slot, effect=op, weights=tuple(weights.items()))
 
     return replace(
@@ -96,6 +98,27 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
             compile_slot(i, slot) for i, slot in enumerate(shape.slots)
         ),
     )
+
+
+def _validate_field(op):
+    """Check all possible unit signs before a data-defined operation runs."""
+    if op.transform is not None:
+        for sign in (-1, 1):
+            unit = SemanticVector({0: sign})
+            (result,) = evaluate_field(op.transform, input=unit)
+            if not result.coordinates:
+                raise ValueError("Expected a signed predicate operand")
+    if op.action is None or not variables(op.action) & {"current", "input"}:
+        return
+    for current in (-1, 0, 1):
+        for operand in (0, 1):
+            tuple(
+                evaluate_field(
+                    op.action,
+                    current=SemanticVector({0: current}),
+                    input=SemanticVector({0: operand}),
+                )
+            )
 
 
 def _operation(index, raw, indexes):
@@ -110,7 +133,7 @@ def _operation(index, raw, indexes):
         "compare_role",
         "compare_on",
         "transform",
-        "transforms",
+        "predicate",
     }:
         raise ValueError("Unknown operation fields")
     kind = ResultKind(fields.pop("result_kind"))
@@ -119,8 +142,15 @@ def _operation(index, raw, indexes):
         if ref not in indexes:
             raise ValueError("Unknown operand slot")
         fields["operand"] = indexes[ref]
-    if "transforms" in fields:
-        fields["transforms"] = tuple(fields["transforms"].items())
+    if "action" in fields and kind is not ResultKind.QUERY:
+        fields["action"] = formula(fields["action"])
+    predicate = fields.pop("predicate", False)
+    if type(predicate) is not bool or (predicate and "transform" in fields):
+        raise ValueError("Expected a predicate or an operand transform")
+    if (predicate or "transform" in fields) and (
+        "target" in fields or kind is ResultKind.ROLE
+    ):
+        raise ValueError("A predicate provides its own target")
     if "target" in fields:
         ref = fields["target"]
         if (
@@ -133,7 +163,9 @@ def _operation(index, raw, indexes):
         fields["operand"] = index
     elif kind is ResultKind.ROLE:
         fields["operand"] = index
-    elif fields.pop("transform", False):
+    elif "transform" in fields or predicate:
+        if "transform" in fields:
+            fields["transform"] = formula(fields["transform"])
         fields["predicate"] = index
     else:
         fields["target"] = index

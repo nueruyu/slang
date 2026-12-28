@@ -167,7 +167,7 @@ def test_retired_semantic_gates_are_rejected(tmp_path, field):
     _split_minimal_world(tmp_path)
     path = tmp_path / "structures.json"
     rules = json.loads(path.read_text())
-    rules["change"]["slots"]["subject"]["effect"][field] = {"0": "object"}
+    rules["change"]["slots"]["path"]["effect"][field] = {"0": "object"}
     _write(path, rules)
     with pytest.raises(ValueError, match="Unknown operation fields"):
         load_knowledge(tmp_path)

@@ -25,8 +25,10 @@ class Concept:
         # Keep activation separate from the set of inherited IDs.
         if isinstance(labels, SemanticVector):
             coordinates = labels.sparse().coordinates
-            if any(v < 0 for v in coordinates.values()):
-                raise ValueError("Parent activations must be nonnegative")
+            if any(not 0 <= v <= 1 for v in coordinates.values()):
+                raise ValueError(
+                    "Parent activations must be nonnegative and at most one"
+                )
             object.__setattr__(
                 self,
                 "_weights",

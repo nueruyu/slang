@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 import pytest
+from slang_core.common import NEGATED, UNION
 from slang_core.inference import Effect, Interpretation, execute
 from slang_core.inference.slots import Formation, Occurrence
 from slang_core.memory import ConceptHeap, new_memory
@@ -42,7 +43,13 @@ def reading(*effects):
     return Interpretation(formation, effects, frozenset())
 
 
-@pytest.mark.parametrize(("kind", "expected"), [("add", 0.8), ("subtract", 0.4)])
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        (("add", "left", "right"), 0.8),
+        (("add", "left", ("multiply", "right", -1)), 0.4),
+    ],
+)
 def test_arithmetic_uses_the_bound_operator(state, kind, expected):
     result = execute(state, (reading(Effect(kind, *KEY, "delta")),))
     value = state.heap.read(*KEY)
@@ -52,7 +59,7 @@ def test_arithmetic_uses_the_bound_operator(state, kind, expected):
 
 
 def test_negating_a_different_value_preserves_known_value(state):
-    result = execute(state, (reading(Effect("remove", *KEY, "delta")),))
+    result = execute(state, (reading(Effect(NEGATED, *KEY, "delta")),))
     assert not result.committed
     assert state.resolve({KEY}) == "initial"
 
@@ -61,7 +68,7 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
     other = ("item", "exclude")
     state.publish([{other: "delta"}, {}])
     before = state.branches
-    modifier = Effect("assign", *other, "initial")
+    modifier = Effect("input", *other, "initial")
     query = reading(Effect("read", *KEY), modifier)
     for candidates in [(query,), (query, replace(query, effects=(modifier,)))]:
         result = execute(state, candidates)
@@ -72,7 +79,11 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
 
 
 @pytest.mark.parametrize(
-    ("kind", "expected"), [("add", (0.8, 0.4)), ("subtract", (0.4, 0.0))]
+    ("kind", "expected"),
+    [
+        (("add", "left", "right"), (0.8, 0.4)),
+        (("add", "left", ("multiply", "right", -1)), (0.4, 0.0)),
+    ],
 )
 def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expected):
     from slang_core.memory import Evidence
@@ -100,7 +111,12 @@ def test_missing_operand_leaves_only_that_world_unchanged(state):
     other = ("item", "exclude")
     result = execute(
         state,
-        (reading(Effect("assign", *other, "delta"), Effect("add", *KEY, "initial")),),
+        (
+            reading(
+                Effect("input", *other, "delta"),
+                Effect(("add", "left", "right"), *KEY, "initial"),
+            ),
+        ),
     )
     assert result.unresolved and not result.committed
     worlds = state.snapshots({KEY, other})
@@ -117,23 +133,26 @@ def test_missing_operand_leaves_only_that_world_unchanged(state):
 
 
 def test_empty_result_is_not_an_answer_or_arithmetic_operand(state, bound_key):
-    removal = reading(Effect("remove", *bound_key, "initial"))
+    removal = reading(Effect(("multiply", "current", 0), *bound_key))
     execute(state, (removal,))
     assert state.heap.read(*bound_key) is None
     assert state.resolve({bound_key}) is None
     assert not execute(state, (removal,)).committed
-    assert execute(state, (reading(Effect("add", *bound_key, "delta")),)).unresolved
+    assert execute(
+        state, (reading(Effect(("add", "left", "right"), *bound_key, "delta")),)
+    ).unresolved
     assert state.heap.read(*bound_key) is None
 
 
-@pytest.mark.parametrize("kind", ["remove", "subtract"])
+@pytest.mark.parametrize("kind", [NEGATED, ("add", "left", ("multiply", "right", -1))])
 def test_equivalent_operations_preserve_both_paths(state, bound_key, kind):
     r = reading(Effect(kind, *bound_key, "initial"))
     execute(state, (r, r))
-    assert [s.weight for _, s in state.branches] == pytest.approx([0.5, 0.5])
-    values = [dict(p)[bound_key] for p, _ in state.branches]
-    if kind == "remove":
-        assert values == [None, None]
+    count = 4 if kind == NEGATED else 2
+    assert [s.weight for _, s in state.branches] == pytest.approx([1 / count] * count)
+    values = [state.heap.read(*bound_key, dict(p)) for p, _ in state.branches]
+    if kind == NEGATED:
+        assert values.count(None) == values.count("initial") == 2
     else:
         a, b = values
         assert a != b
@@ -143,7 +162,7 @@ def test_equivalent_operations_preserve_both_paths(state, bound_key, kind):
 def test_distinct_interpretations_with_no_change_still_fork(state, bound_key):
     from math import exp
 
-    edit = reading(Effect("include", *bound_key, "initial"))
+    edit = reading(Effect(UNION, *bound_key, "initial"))
 
     def variant(name, prior):
         return replace(
@@ -169,15 +188,15 @@ def test_distinct_questions_do_not_share_a_partial_answer(state):
     )
 
 
-def test_include_combines_each_alternative_with_its_own_input(state, bound_key):
+def test_union_combines_each_alternative_with_its_own_input(state, bound_key):
     state.publish([{bound_key: "initial"}, {bound_key: "delta"}])
-    execute(state, (reading(Effect("include", *bound_key, "initial")),))
+    execute(state, (reading(Effect(UNION, *bound_key, "initial")),))
     assert state.resolve({bound_key}) is None
     assert {dict(branch)[bound_key] for branch, _ in state.branches} == {
         "initial",
         frozenset({"initial", "delta"}),
     }
-    execute(state, (reading(Effect("include", *bound_key, "delta")),))
+    execute(state, (reading(Effect(UNION, *bound_key, "delta")),))
     assert state.resolve({bound_key}) == {"initial", "delta"}
     assert len(state.branches) == 2
 
@@ -198,11 +217,11 @@ def test_reference_assignment_needs_the_same_axis_at_both_ends():
     assert heap.has_attribute("source", "link")
     assert not heap.has_attribute("unrelated", "link")
     assert not execute(
-        state, (reading(Effect("assign", "unrelated", "link")),)
+        state, (reading(Effect("input", "unrelated", "link")),)
     ).committed
-    valid = reading(Effect("assign", "source", "link", "destination"))
+    valid = reading(Effect("input", "source", "link", "destination"))
     for lhs, rhs in [("source", "unrelated"), ("unrelated", "destination")]:
-        invalid = reading(Effect("assign", lhs, "link", rhs))
+        invalid = reading(Effect("input", lhs, "link", rhs))
         assert execute(state, (invalid,)).unresolved
         assert heap.read(lhs, "link") is None
     result = execute(state, (valid, invalid))
@@ -210,7 +229,7 @@ def test_reference_assignment_needs_the_same_axis_at_both_ends():
     assert heap.read("source", "link") == "destination"
     assert heap.read("destination", "link") == "child"
     assert not execute(
-        state, (reading(Effect("assign", "source", "link", "unrelated")),)
+        state, (reading(Effect("input", "source", "link", "unrelated")),)
     ).committed
     assert heap.read("source", "link") == "destination"
 
@@ -224,17 +243,17 @@ def test_dynamic_members_supply_an_axis_without_affecting_the_label():
         subject = state.heap.create(Composition({"item"}))
         peer = state.heap.create(Composition({"peer"}))
         state.heap.commit({(subject, "axis"): "value", (peer, "axis"): "value"})
-    result = execute(state, (reading(Effect("assign", subject, "axis", peer)),))
+    result = execute(state, (reading(Effect("input", subject, "axis", peer)),))
     assert not result.unresolved
     assert state.heap.read(subject, "axis") == peer
     assert not state.heap.has_attribute("item", "axis")
     reference = Composition({"value"}).modified("axis", "item")
-    assign = reading(Effect("assign", peer, "axis", reference))
+    assign = reading(Effect("input", peer, "axis", reference))
     assert execute(state, (assign,)).committed
     assert not execute(state, (assign,)).unresolved
     address = state.heap.lookup(reference)
     assert state.heap.read(address, "axis") == "item"
-    execute(state, (reading(Effect("assign", peer, "axis", subject)),))
+    execute(state, (reading(Effect("input", peer, "axis", subject)),))
     assert state.heap.lookup(reference) is None
 
 
@@ -247,7 +266,7 @@ def test_clearing_an_inherited_value_does_not_reveal_it_again():
     ]
     state = new_memory(ConceptHeap({c.id: c for c in concepts}))
     assert state.heap.read("item", "axis") == "peer"
-    execute(state, (reading(Effect("assign", "item", "axis")),))
+    execute(state, (reading(Effect("input", "item", "axis")),))
     assert state.heap.read("item", "axis") is None
     assert state.heap.has_attribute("item", "axis")
     assert state.heap.read("parent", "axis") == "peer"
@@ -263,8 +282,8 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
             {(subject, "exclude"): "initial", (subject, "property"): "delta"}
         )
     edits = reading(
-        Effect("include", "item", "property", "item"),
-        Effect("include", "item", "exclude", "delta"),
+        Effect(UNION, "item", "property", "item"),
+        Effect(UNION, "item", "exclude", "delta"),
     )
     result = execute(state, (edits,))
     assert result.unresolved
@@ -320,7 +339,7 @@ def test_derived_updates_keep_the_weight_of_their_parent_history(state, bound_ke
             (frozenset({(bound_key, "delta")}), Support(log(0.3))),
         ]
     )
-    execute(state, (reading(Effect("include", *bound_key, "item")),))
+    execute(state, (reading(Effect(UNION, *bound_key, "item")),))
     result = execute(state, (reading(Effect("read", *bound_key)),))
     assert result.answer == {"initial", "item"}
     assert {c.value: c.weight for c in result.candidates} == pytest.approx(
@@ -346,7 +365,7 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
     for axis, value in [("property", "delta"), ("exclude", "item")]:
         alternatives = tuple(
             replace(
-                reading(Effect("include", target, axis, value)),
+                reading(Effect(UNION, target, axis, value)),
                 comparisons=(Comparison(target, value, axis, affinity),),
             )
             for target, affinity in [(first, 1.0), (second, 0.0)]
@@ -376,7 +395,7 @@ def test_rejected_assignment_cannot_reinforce_a_subject(state):
     from slang_core.scoring import Comparison
 
     rejected = replace(
-        reading(Effect("assign", "item", "exclude", "property")),
+        reading(Effect("input", "item", "exclude", "property")),
         comparisons=(Comparison("item", "property", "exclude", 1.0),),
     )
     assert execute(state, (rejected,)).unresolved
@@ -387,7 +406,7 @@ def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(
     state, bound_key
 ):
     query = reading(Effect("read", *bound_key))
-    statement = reading(Effect("include", *bound_key, "delta"))
+    statement = reading(Effect(UNION, *bound_key, "delta"))
     mixed = execute(state, (query, statement))
     assert mixed.proposed == (statement.effects,)
     assert [c.value for c in mixed.candidates] == ["initial"]
@@ -397,7 +416,13 @@ def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(
     assert result.published and state.heap.read(*bound_key) == {"initial", "delta"}
 
 
-@pytest.mark.parametrize("kind,other", [("add", "subtract"), ("subtract", "add")])
+@pytest.mark.parametrize(
+    "kind,other",
+    [
+        (("add", "left", "right"), ("add", "left", ("multiply", "right", -1))),
+        (("add", "left", ("multiply", "right", -1)), ("add", "left", "right")),
+    ],
+)
 def test_calculation_conditions_match_the_derivation_of_the_current_value(
     state, bound_key, kind, other
 ):
@@ -426,8 +451,8 @@ def test_invalid_arithmetic_cannot_cancel_valid_sibling(state):
     state.publish([{KEY: None}])
     observation = Observation(
         (
-            Interpretation.of(Effect("add", *KEY, "initial")),
-            Interpretation.of(Effect("include", *KEY, "delta")),
+            Interpretation.of(Effect(("add", "left", "right"), *KEY, "initial")),
+            Interpretation.of(Effect(UNION, *KEY, "delta")),
         ),
         id="sample",
     )
@@ -455,7 +480,7 @@ def test_assignment_checks_presence_in_each_world(state, dependent):
             {ambiguous: None, constant: "initial"},
         ]
     )
-    result = execute(state, (Interpretation.of(Effect("assign", *key, value)),))
+    result = execute(state, (Interpretation.of(Effect("input", *key, value)),))
     assert result.published
     worlds = list(state.worlds())
     assert len(worlds) == 3
@@ -482,7 +507,10 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
         target = state.heap.create(Composition({"item"}))
         other = state.heap.create(Composition({"item"}))
         state.heap.commit({(target, "axis"): "red", (other, "axis"): "red"})
-    execute(state, (Interpretation.of(Effect("add", target, "axis", "blue")),))
+    execute(
+        state,
+        (Interpretation.of(Effect(("add", "left", "right"), target, "axis", "blue")),),
+    )
     value = state.heap.read(target, "axis")
     assert value not in ("red", "blue")
     combined = state.heap.meaning(value).coordinates
@@ -491,3 +519,23 @@ def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
     assert state.heap.read(other, "axis") == "red"
     assert state.heap.meaning("red").coordinates["axis"] == 0.3
     assert "blue" not in state.heap.meaning("red").coordinates
+
+
+def test_vector_expression_forks_and_subsequent_arithmetic_releases_sign(
+    state, bound_key
+):
+    # Only the shared property has opposite signs. Unique IDs remain unchanged.
+    fork = ("union", "left", ("multiply", "right", -1))
+    execute(state, (reading(Effect(fork, *bound_key, "delta")),))
+
+    def coordinates():
+        return [
+            state.heap.meaning(state.heap.read(*bound_key, local)).coordinates
+            for local, _ in state.worlds()
+        ]
+
+    assert sorted(c["property"] for c in coordinates()) == pytest.approx([-0.2, 0.6])
+    assert all(c["initial"] == 1 and c["delta"] == -1 for c in coordinates())
+    execute(state, (reading(Effect(("add", "left", "right"), *bound_key, "initial")),))
+    assert sorted(c["property"] for c in coordinates()) == pytest.approx([0.4, 1.2])
+    assert all(c["initial"] == 2 for c in coordinates())

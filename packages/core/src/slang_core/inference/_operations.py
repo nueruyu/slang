@@ -2,10 +2,18 @@
 
 from dataclasses import dataclass, field, replace
 
+from slang_core.common import substitute, variables
 from slang_core.memory import Address
-from slang_core.relational import ACTIONS, Operation, ResultKind, compose_action
+from slang_core.relational import Operation, ResultKind
 from slang_core.scoring import Comparison
-from slang_core.semantic import Composition, Effect, SemanticSpace, TurnProjections
+from slang_core.semantic import (
+    Composition,
+    Effect,
+    SemanticSpace,
+    SemanticVector,
+    TurnProjections,
+    evaluate,
+)
 
 from ._effects import _compatible_effects
 from .slots import Formation
@@ -45,15 +53,39 @@ class Interpretation:
         return not self.conflicts
 
 
+def _compose(edge, operations):
+    """Fold operand transforms before applying the surrounding slot expression."""
+    action = edge.kind
+    operand = "input"
+    scope = action
+    for op in operations:
+        if op.action is None:
+            continue
+        if action == "read" or edge.value is None:
+            return None
+        if op.transform is None:
+            scope = op.action
+            action = substitute(scope, input=operand)
+            continue
+        # A predicate describes a signed address. Evaluate its transform
+        # on the selected component, without touching the owning field.
+        expr = substitute(op.transform, input=operand)
+        (value,) = evaluate(expr, input=SemanticVector({edge.attribute: 1}))
+        factor = value.coordinates.get(edge.attribute, 0)
+        operand = "input" if factor == 1 else ("multiply", "input", factor)
+        action = scope if operand == "input" else substitute(op.action, input=operand)
+    return action
+
+
 @dataclass(frozen=True)
 class _Predicate:
-    """Fold membership changes independently of whole-attribute replacement."""
+    """Compose nested operators on the selected operand before binding a field."""
 
     source: tuple[Effect, ...]
     operations: tuple[Operation, ...] = ()
 
     def apply(self, op: Operation) -> "_Predicate":
-        if not op.transforms and not op.attribute:
+        if op.action is None and not op.attribute:
             return self
         return _Predicate(self.source, (*self.operations, op))
 
@@ -63,7 +95,7 @@ class _Predicate:
             return self.source
         edges = []
         for edge in self.source:
-            kind = compose_action(edge.kind, self.operations)
+            kind = _compose(edge, self.operations)
             if kind is None:
                 return ()
             axis = next(
@@ -103,7 +135,7 @@ def _open_predicate(node: Formation, space: SemanticSpace) -> _Predicate:
 
 def _properties(node: Formation, space: SemanticSpace) -> frozenset[Effect]:
     edges = _open_predicate(node, space).effects
-    if any(e.kind not in ACTIONS or not ACTIONS[e.kind].edits_member for e in edges):
+    if any(not e.modifies_field for e in edges):
         return frozenset()
     return frozenset(replace(e, target=None) for e in edges)
 
@@ -113,23 +145,31 @@ def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
     projections = TurnProjections(space)
     for item in items:
         if item.complete:
-            results.append(compile_formation(item, projections))
+            results.extend(compile_formation(item, projections))
         elif value := _properties(item, space):
             results.append(Interpretation(item, (), frozenset(), expression=value))
     return tuple(results)
 
 
 def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
-    return compile_formation(item, TurnProjections(space))
+    """Require a single reading. Use interpret_all for ambiguous formations."""
+    (reading,) = compile_formation(item, TurnProjections(space))
+    return reading
 
 
 def compile_formation(
     item: Formation,
     projections: TurnProjections,
-) -> Interpretation:
+) -> tuple[Interpretation, ...]:
     if not item.complete:
         raise ValueError("Incomplete formation")
-    return _Compiler(projections).compile(item)
+    paths = [{}]
+    results = []
+    while paths:
+        compiler = _Compiler(projections, choices=paths.pop())
+        results.append(compiler.compile(item))
+        paths.extend(compiler.alternatives)
+    return tuple(results)
 
 
 def accepts_target(item: Formation) -> bool:
@@ -152,7 +192,11 @@ class _Compiler:
         self,
         projections: TurnProjections,
         connection=Comparison.connection,
+        *,
+        choices,
     ):
+        self.choices = choices
+        self.alternatives = []
         self.projections = projections
         self.space = projections.space
         self.connection = connection
@@ -285,7 +329,10 @@ class _Compiler:
         optional,
     ) -> _Predicate | None:
         value = None
-        if op.result_kind is not ResultKind.QUERY and op.action != "clear":
+        if op.result_kind is not ResultKind.QUERY and variables(op.action) & {
+            "input",
+            "right",
+        }:
             if op.role is not None:
                 scope = roles if op.operand is None else bindings[op.operand]
                 if op.compare_role and op.compare_role in scope:
@@ -304,7 +351,7 @@ class _Compiler:
                 value = node.source.concept.id
             elif operand := node.arguments[op.operand]:
                 value = self.reference(operand)
-            if value is None:
+            if value is None and not (optional and op.role and op.role not in roles):
                 if optional or op.role in self.conflicts:
                     return None
                 self.conflicts.add(node.source.concept.id)
@@ -334,7 +381,9 @@ class _Compiler:
                 self._compare(edge, op.compare_on)
 
         if not edges or any(
-            edge.value is None and edge.kind not in {"read", "assign", "clear"}
+            edge.value is None
+            and edge.kind not in {"read", "input"}
+            and variables(edge.kind) & {"input", "right"}
             for edge in edges
         ):
             self.conflicts.add(node.source.concept.id)
@@ -344,14 +393,11 @@ class _Compiler:
                     not accepts_target(node)
                     or forwarded in self.statements
                     or not isinstance(edge.value, str)
-                    or edge.kind not in ACTIONS
-                    or not ACTIONS[edge.kind].edits_member
+                    or not edge.modifies_field
                 ):
                     self.conflicts.add(edge.attribute)
                 else:
-                    self.terms[node] = self.terms[node].modified(
-                        edge.attribute, edge.value, edge.kind
-                    )
+                    self._modify(node, edge)
         else:
             previous = self.effects.get(node)
             self.effects[node] = (
@@ -360,6 +406,25 @@ class _Compiler:
                 else _Predicate((*previous.effects, *group.effects))
             )
         return
+
+    def _modify(self, node, edge):
+        # Replay the formation for each choice so comparisons, queries and
+        # subsequent predicates all see the same construction.
+        term = self.terms[node]
+        key = node.head, edge.attribute, edge.value
+        outcomes = tuple(
+            term.modifications(
+                edge.attribute, edge.value, edge.kind, concepts=self.space.concepts
+            )
+        )
+        if len(outcomes) > 1 and key not in self.choices:
+            self.alternatives.extend(
+                self.choices | {key: i} for i in range(1, len(outcomes))
+            )
+            self.choices[key] = 0
+        self.terms[node] = (
+            outcomes[0] if len(outcomes) == 1 else outcomes[self.choices[key]]
+        )
 
     def _compare(self, edge: Effect, axis: str) -> None:
         if isinstance(edge.target, (str, Composition)) and isinstance(

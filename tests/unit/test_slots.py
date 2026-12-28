@@ -83,7 +83,7 @@ def test_operation_is_validated_against_grammar_and_vocabulary():
 
     shape = Shape("modifier", declared_slots=(Slot("after", "noun"),))
     with pytest.raises(ValueError, match="slot"):
-        Operation(ResultKind.STATEMENT, 1, "property", action="assign").validate(
+        Operation(ResultKind.STATEMENT, 1, "property", action="input").validate(
             shape, {"property"}
         )
     with pytest.raises(ValueError, match="axis"):
@@ -99,7 +99,7 @@ def test_relation_effect_uses_named_slots_in_any_order():
             "subject": {
                 "effect": {
                     "result_kind": "statement",
-                    "action": "assign",
+                    "action": "input",
                     "attribute": "feature",
                     "operand": "object",
                 }
@@ -139,7 +139,7 @@ def test_each_slot_can_update_its_own_target_without_linear_order():
         "slots": {
             n: {
                 "effect": {
-                    "action": "assign",
+                    "action": "input",
                     "result_kind": "statement",
                     "attribute": "peer",
                     "operand": other,

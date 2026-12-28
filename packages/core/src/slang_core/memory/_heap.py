@@ -7,14 +7,15 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import TypeAlias
 
+from slang_core.common import Formula
 from slang_core.semantic import Composition, Concept, SemanticSpace, SemanticVector
 
 Address: TypeAlias = str | int
 
 
 @dataclass(frozen=True)
-class Removals:
-    """Branch-local record of explicit removals, never a concept or label."""
+class NegativeValues:
+    """Negative coordinates of a field in one memory branch."""
 
     axis: str
 
@@ -23,8 +24,8 @@ class Removals:
 class Calculation:
     """The operation and operand that produced a derived value."""
 
-    kind: str
-    operand: Address
+    kind: Formula
+    operand: Address | None
 
 
 Expected: TypeAlias = Address | Calculation | None
@@ -35,7 +36,7 @@ class Presence:
     """Existence of a retained address is branch-local."""
 
 
-Axis: TypeAlias = Address | Removals | Presence
+Axis: TypeAlias = Address | NegativeValues | Presence
 Attribute: TypeAlias = tuple[Address, Axis]
 
 
@@ -123,7 +124,7 @@ class ConceptHeap:
             if local is not None:
                 yield members(local)
                 continue
-            if isinstance(attribute, (Removals, Presence)):
+            if isinstance(attribute, (NegativeValues, Presence)):
                 continue
             if isinstance(source, str):
                 declared = self._static[source].attributes
@@ -133,7 +134,7 @@ class ConceptHeap:
 
     def declares(self, subject: Address, axis: Axis) -> bool:
         """A static declaration stays present under any local override."""
-        if isinstance(axis, Removals):
+        if isinstance(axis, NegativeValues):
             return False
         todo = [subject]
         seen = set()
@@ -181,13 +182,13 @@ class ConceptHeap:
             sources.update(self._static[subject].identities(self._static))
         axes = {k for s in sources for k in self._edges.get(s, ())}
         axes.update(k for (s, k), v in local.items() if s in sources and v is not None)
-        fields = {k.axis if isinstance(k, Removals) else k for k in axes}
+        fields = {k.axis if isinstance(k, NegativeValues) else k for k in axes}
         result = {}
         for axis in fields:
             if not isinstance(axis, str):
                 continue
             positive = members(self.read(subject, axis, local))
-            negative = members(self.read(subject, Removals(axis), local))
+            negative = members(self.read(subject, NegativeValues(axis), local))
             result[axis] = {value: value in positive for value in positive | negative}
         return result
 
@@ -209,7 +210,7 @@ class ConceptHeap:
     def has_facts(
         self, address: Address, local: Mapping[Attribute, Values] | None = None
     ) -> bool:
-        """Explicit removals are evidence too. Absent overrides mask stored facts."""
+        """Negative coordinates are evidence too. Absent overrides mask stored facts."""
         if not local:
             return bool(self._edges.get(address))
         return any(
@@ -226,7 +227,8 @@ class ConceptHeap:
         self._dynamic[address] = meaning.sparse()
         self._temporary.add(address)
         if calculation is not None:
-            self.meaning(calculation.operand)
+            if calculation.operand is not None:
+                self.meaning(calculation.operand)
             self._calculations[address] = calculation
         return address
 
@@ -326,7 +328,7 @@ class ConceptHeap:
             self.meaning(root)
         for (subject, key), value in changes.items():
             self.meaning(subject)
-            self.meaning(key.axis if isinstance(key, Removals) else key)
+            self.meaning(key.axis if isinstance(key, NegativeValues) else key)
             for ref in members(value):
                 self.meaning(ref)
         external = frozenset(root for root in roots if isinstance(root, int))

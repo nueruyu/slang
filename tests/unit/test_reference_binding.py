@@ -1,6 +1,7 @@
 from math import fsum
 
 import pytest
+from slang_core.common import NEGATED, UNION
 from slang_core.inference import Effect, Interpretation, execute
 from slang_core.memory import ConceptHeap, Presence, new_memory
 from slang_core.semantic import Composition, Concept
@@ -24,7 +25,7 @@ def memory():
 
 
 def write(term, value):
-    return Interpretation.of(Effect("assign", term, "link", value))
+    return Interpretation.of(Effect("input", term, "link", value))
 
 
 @pytest.mark.parametrize("count", [1, 3, 10])
@@ -83,7 +84,7 @@ def test_same_subject_is_chosen_once_for_multiple_effects():
     execute(state, (write(RED, "a"),))
     (old,) = state.heap.instances("item")
     statement = Interpretation.of(
-        Effect("assign", RED, "link", "b"), Effect("include", RED, "color", "blue")
+        Effect("input", RED, "link", "b"), Effect(UNION, RED, "color", "blue")
     )
     execute(state, (statement,))
     _, new = state.heap.instances("item")
@@ -162,7 +163,7 @@ def test_explicit_negative_matches_more_strongly_than_a_different_color():
     from slang_core.semantic import TurnProjections, match_terms
 
     terms = TurnProjections(memory().heap.space)
-    negative = RED.modified("color", "red", "remove")
+    negative = Composition({"item"}).modified("color", "red", NEGATED)
     assert (
         match_terms(terms, negative, negative).contribution
         > match_terms(terms, negative, BLUE).contribution
@@ -170,39 +171,52 @@ def test_explicit_negative_matches_more_strongly_than_a_different_color():
 
 
 def test_negative_description_is_applied_to_existing_and_new_subjects():
-    from slang_core.memory import Removals
 
     state = memory()
     state.publish([{("item", "color"): "red"}])
-    negative = RED.modified("color", "red", "remove")
+    negative = Composition({"item"}).modified("color", "red", NEGATED)
     execute(state, (write(negative, "b"),))
     (new,) = state.heap.instances("item")
-    for patch, _ in state.branches:
-        local = dict(patch)
+    assert _signs(state, new) == {
+        (new, None, "red"),
+        ("item", "red", None),
+        ("item", None, "red"),
+    }
+
+
+def _signs(state, new):
+    from slang_core.memory import NegativeValues
+
+    for_target = set()
+    for local, _ in state.worlds():
         target = new if local.get((new, Presence())) == new else "item"
-        assert state.heap.read(target, Removals("color"), local) == "red"
-        assert state.heap.read(target, "color", local) is None
+        for_target.add(
+            (
+                target,
+                state.heap.read(target, "color", local),
+                state.heap.read(target, NegativeValues("color"), local),
+            )
+        )
+    return for_target
 
 
-def test_removal_alone_is_visible_and_reinclusion_cancels_its_sign():
-    from slang_core.memory import Removals
+def test_positive_input_does_not_erase_the_negative_path():
+    from slang_core.memory import NegativeValues
 
     state = memory()
-    removed = ("item", Removals("color"))
-    execute(state, (Interpretation.of(Effect("remove", "item", "color", "red")),))
+    removed = ("item", NegativeValues("color"))
+    execute(state, (Interpretation.of(Effect(NEGATED, "item", "color", "red")),))
     assert state.heap.read(*removed) == "red"
     execute(state, (write(RED, "a"),))
     (new,) = state.heap.instances("item")
-    weights = {}
-    for patch, support in state.branches:
-        local = dict(patch)
-        target = new if local.get((new, Presence())) == new else "item"
-        weights[target] = support.weight
-        assert state.heap.read(target, "color", local) == "red"
-        assert state.heap.read(target, removed[1], local) is None
-        if target == new:
+    assert _signs(state, new) == {
+        (new, "red", None),
+        ("item", "red", None),
+        ("item", None, "red"),
+    }
+    for local, _ in state.worlds():
+        if local.get((new, Presence())) == new:
             assert state.heap.read(*removed, local) == "red"
-    assert weights == pytest.approx({"item": 0.5, new: 0.5})
 
 
 def test_cleared_color_is_neither_inherited_nor_negative():

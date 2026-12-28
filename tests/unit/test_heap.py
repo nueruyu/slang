@@ -72,7 +72,7 @@ def test_calculation_evidence_keeps_a_dynamic_operand_only_while_needed():
     vector = SemanticVector({})
     with heap.temporary():
         operand = heap.allocate(vector)
-        evidence = Calculation("add", operand)
+        evidence = Calculation(("add", "left", "right"), operand)
         result = heap.allocate(vector, calculation=evidence)
         heap.commit({("item", "axis"): result})
     assert heap.matches(result, evidence)

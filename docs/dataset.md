@@ -139,7 +139,7 @@ uses those names without specifying word order.
       "subject": {
         "effect": {
           "result_kind": "statement",
-          "action": "assign",
+          "action": "input",
           "attribute": "location",
           "operand": "location"
         },
@@ -154,17 +154,38 @@ uses those names without specifying word order.
 The owner of the operation is the default target, here `cup`.
 `attribute` names the axis to update. `operand` names the slot supplying
 its value, here `kitchen`. The resulting effect is
-`Effect("assign", "cup", "location", "kitchen")`.
+`Effect("input", "cup", "location", "kitchen")`.
 Both the subject and the assigned value must support the attribute,
 directly or through inheritance. See the [runnable example](architecture.md#using-core-without-text).
 Positive `weights` select [comparison axes](scoring.md) and their importance.
 
-For movement, the `change` structure clears the subject's location. Its
-optional path supplies a replacement via `role: destination` and explicitly
-names `target: subject`. The assignment takes effect alongside the clear
-regardless of slot order. An absent optional path contributes no assignment.
-A missing required operand invalidates that reading. `compare_role: origin`
-compares the origin with the location before the update.
+For movement, the optional path supplies `role: destination` and names
+`target: subject`. An absent optional destination supplies the empty vector
+to the same expression. A missing required operand invalidates the reading.
+`compare_role: origin` compares the origin with the previous location.
+
+## Slot expressions
+
+A write's `action` is an operand or a nested array of the form
+`[operator, a, b]`. Python callers use tuples. `read` is a query mode.
+Choose the operands according to what the slot returns.
+
+| Expression | Result |
+| --- | --- |
+| `"input"` | The supplied address, or an empty field for an absent optional destination |
+| `["union", "current", "input"]` | Combine the current signed addresses with the operand |
+| `["union", "current", ["multiply", "input", -1]]` | Combine the field with the opposite of the selected operand |
+| `["multiply", "current", 0]` | Empty the field, masking inherited values |
+| `["intersect", "left", "right"]` | A new vector containing the common signed components of two resolved meanings |
+| `["add", "left", ["multiply", "right", -1]]` | The difference of those meanings |
+
+`current` and `input` represent addresses with unit signs. Use `left` and
+`right` for numerical coordinates of the referenced concepts. Scalar
+literals broadcast across the participating coordinates. The two spaces
+cannot be mixed in one expression. A wrapper with `predicate: true` forwards
+its predicate. A wrapper with `transform: ["multiply", "input", -1]`
+transforms the selected address before its field expression runs. Nested
+transforms that compose to identity preserve the original slot binding.
 
 ## Values and modifiers
 

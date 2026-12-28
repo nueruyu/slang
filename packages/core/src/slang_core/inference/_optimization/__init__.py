@@ -7,7 +7,7 @@ __all__ = ["compile_shared"]
 
 class _SharedCompiler(_Compiler):
     def __init__(self, projections, folded, connection):
-        super().__init__(projections, connection)
+        super().__init__(projections, connection, choices={})
         self.folded = folded
 
     def visit(self, node, *, predicate=False):
@@ -25,4 +25,6 @@ class _SharedCompiler(_Compiler):
 def compile_shared(item, projections, folded, connection):
     if not item.complete:
         raise ValueError("Incomplete formation")
-    return _SharedCompiler(projections, folded, connection).compile(item)
+    compiler = _SharedCompiler(projections, folded, connection)
+    reading = compiler.compile(item)
+    return None if compiler.alternatives else reading

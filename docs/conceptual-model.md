@@ -97,9 +97,24 @@ flowchart TD
     V -->|No| X["No partial write"]
 ```
 
-The goal is to compose meaning from reusable operations. Today a slot can
-request an assignment, a member edit or arithmetic. The adapter supplies
-the grammatical binding. See the [position example](dataset.md#position-example).
+Slots select operands and [expressions](dataset.md#slot-expressions).
+Each coordinate has one signed value in each possibility. Zero separates
+the two directions. An omitted coordinate supplies zero to arithmetic.
+
+| Operation | Result on one coordinate |
+| --- | --- |
+| INTERSECT | The weaker magnitude with the common sign, or zero if signs differ |
+| UNION | The strongest value in each represented direction. Opposite signs yield two possibilities |
+| ADD | The sum, without clipping |
+| MULTIPLY | The product, including multiplication by a scalar |
+
+A connected UNION expression makes one choice per conflicting coordinate.
+For example, both groupings of `0.5, 1, -1` yield `1` and `-1`. Adding
+`2` to those results yields `3` and `1`. No sign restriction survives
+the expression. Neither operator assigns probabilities or merges paths.
+A modifier and a predicate use the same field operation. In `red cup is
+not red`, the operand changes sign, the color field stays in place, and
+the two possible signs of red remain separate.
 
 ## Alternatives and memory
 
@@ -148,11 +163,10 @@ remembered subject could make an invalid statement executable.
 
 - Omitting an update preserves the previous value in that branch.
   Clearing an attribute masks it. Assigning a new value replaces it.
-- Removing one member preserves other members. Explicit removal can mask
-  an inherited value. Adding the member again cancels its removal.
-  An unrelated positive fact alone cannot prove a negative.
-- Arithmetic needs both inputs. A missing operand prevents a partial
-  update in that reading. Other viable readings remain eligible.
+- A positive and a negative observation of the same value fork under
+  UNION. A different value on the same field can coexist with either sign.
+- A missing required operand prevents a partial update in that reading.
+  Other viable readings remain eligible.
 - An accepted statement can leave several branches open. A single-attribute
   question uses the [highest-weight world](scoring.md). Worlds that agree
   do not pool their weights. Tied leaders with different answers or a
