@@ -4,6 +4,10 @@ An experimental CPU inference engine with editable concepts, relational
 shapes and branch-local memory. The language package maps text to possible
 interpretations and renders answers.
 
+The research question is how far explicit rules and editable knowledge can
+carry context-sensitive inference on a CPU. The bundled worlds test a small
+set of behaviors. General language understanding remains an open goal.
+
 Requires Python 3.11+ and uv.
 
 ```sh
@@ -30,4 +34,5 @@ A question needs an agreed answer. Use `--trace` to inspect alternatives.
 - [Evaluation](docs/evaluation.md) distinguishes regression checks, challenge
   cases and frozen comparisons.
 - [WordNet](docs/wordnet.md) covers vocabulary import and full evaluation.
-- [Research direction](docs/research-direction.md) lists hypotheses and open questions.
+- [Research direction](docs/research-direction.md) maps hypotheses to current evidence and gaps.
+- [Research method](docs/research-method.md) explains how to test a change and report failures.

@@ -5,12 +5,9 @@ repair a missing required operand or authorize an incompatible update.
 
 ## Semantic comparisons
 
-Each concept supplies its implicit ID attribute at unit strength.
-Labels specify which concepts supply inherited attributes.
-Numeric parent links retain their activation strengths. Projection follows
-positive parent links and averages contributions by link weight. A single
-link preserves its input. Fixed-depth projection retains terminal axes.
-Arithmetic addition and subtraction clamp each coordinate to [0, 1].
+The [conceptual model](conceptual-model.md#what-a-concept-inherits)
+defines attributes and inheritance. [Projection and arithmetic](architecture.md#computing-meaning)
+serve different purposes from the comparison described here.
 
 Inference uses `match_terms` for whole concepts, slots and operation
 contexts. The left operand is the request. The right operand supplies
@@ -24,14 +21,18 @@ and inherited IDs. With an explicit axis, restrict both operands to that
 axis. Otherwise include every subject and value scope. An attribute value
 outside its axis hierarchy retains its own ancestry within the binding.
 
+The current formula assumes additive information across distinct refinements.
+Correlated properties may overstate the evidence. The numerical examples
+below test the calculation under the bundled ranges. They do not establish
+that these ranges predict human judgments.
+
 For a declared range fraction `r`, use `-log2(r)` bits. The ranges in the
 bundled worlds are provisional. These units describe the model's relative
 ranges and do not estimate empirical word frequencies.
 
 - Record each direct refinement once per scope, omitting shortcuts implied
-  by another parent. Distinct parent links are assumed additive. Multiple
-  paths reaching the same link keep the strongest activation. Activation
-  multiplies along the path, independently of the range fraction.
+  by another parent. Multiply activation along each path independently of
+  range. Keep the strongest activation when paths meet at the same link.
 - If a value describes itself on an axis, count a duplicated refinement
   under that axis. This lets a standalone value match its occurrence on a
   different subject. Repeated ancestors within one field add no evidence.
@@ -97,18 +98,18 @@ For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore
 have zero overlap when comparing only their color values.
 
-WordNet imports declare hypernyms without estimating ranges from vocabulary
-size. Regenerate fragments containing the removed concept field
-`specificity`.
+## Where comparisons apply
 
-- Missing requested attributes lower coverage. Conflicting values lower
-  agreement. Both supply zero overlap. More general attribute values
-  can match, but a shared dimension alone does not imply matching values.
-- An unweighted slot that simply forwards an operand supplies no
-  additional evidence.
-- An explicit origin comparison adds one log unit for agreement or
-  subtracts one for disagreement, scaled by confidence. Unknown origins
-  contribute zero.
+Missing requested fields lower coverage. Competing values lower agreement.
+Values can still share an intermediate refinement. A slot that simply
+forwards an operand contributes no extra evidence unless explicitly weighted.
+
+The current origin check compares an expected value with the members of
+the stored location before the update. An exact match adds one log unit,
+a mismatch subtracts one and missing evidence contributes zero. Confidence
+scales that adjustment. This separate memory check does not use `match_terms`.
+The [reference question](research-direction.md#open-design-questions)
+remains open.
 
 ## Relative weights
 

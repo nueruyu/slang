@@ -11,15 +11,13 @@ in memory. Three spaces describe different aspects of the same input.
 
 ```mermaid
 flowchart TD
-    O["Observation"] -->|contains| I["Alternative interpretations"]
-    S["Semantic space"] -->|concepts and attributes| I
-    R["Relational space"] -->|bindings and operations| I
-    P["Possibility space"] -->|compatible choices and weights| I
-    I --> E["Effects within each interpretation"]
-    M["Memory before observation"] --> X["Evaluate each reading"]
-    E --> X
-    X -->|statement| W["Updated branch-local facts"]
-    X -->|question| Q["Answer candidates"]
+    O["Observation"] --> A["Possible interpretations"]
+    S["Semantic space"] -->|Meanings| A
+    R["Relational space"] -->|Connections| A
+    A --> P["Possibility space"]
+    M["Compatible prior facts"] --> P
+    P -->|Statement| W["Branch-local updates"]
+    P -->|Question| Q["Answer candidates"]
 ```
 
 ## Meaning and connection
@@ -29,11 +27,78 @@ Both labels belong on one concept. A river bank and a financial institution
 need distinct concepts even when a language uses the same spelling.
 Otherwise evidence about a river could support a claim about a loan.
 
+### What a concept inherits
+
+Labels point to parents. Following those links supplies inherited attributes.
+Every concept also has an implicit attribute for its own ID. A label string
+has no independent weight just because it appears in a definition.
+
+```mermaid
+flowchart TD
+    C["Cup"] -->|Parent link| A["Artifact"]
+    A -->|Parent link| P["Physical object"]
+    C -->|Own ID| M["Meaning of cup"]
+    A -->|Inherited ID| M
+    P -->|Inherited attributes| M
+    M --> R["Meaning of red cup"]
+    V["Red"] -->|Value on color axis| R
+    I["Compound ID"] --> R
+```
+
+A cup can carry red on its color axis without inheriting every property
+of the standalone concept red. The scope of a value matters.
+
+### Named and formed concepts
+
+```mermaid
+flowchart TD
+    N["Named red cup"] -->|Vocabulary ID| A["Concept"]
+    F["Cup modified by red"] -->|Turn-local ID| B["Materialized concept"]
+    A --> L["Parent cup"]
+    B --> L
+    A --> V["Color includes red"]
+    B --> V
+    L --> M["Shared comparison rules"]
+    V --> M
+```
+
+Equivalent descriptions should supply the same evidence even when their
+IDs differ. The ID lets the engine refer to a concept. It does not establish
+that two mentions refer to the same individual. The design goal is to use
+general concept operations for reference across modalities.
+
+Resolution depends on the inheritance path. A request for a cup can fully
+match a red cup at the requested resolution. The extra detail affects
+specificity. Reversing the request leaves the color unanswered. The
+[scoring model](scoring.md) gives the current quantitative interpretation.
+
+### Connections, operations and effects
+
 A shape describes how an occurrence can connect to others. Each slot
 constrains a related occurrence and can carry an operation. The adapter
 defines how to find those connections. English uses word order and
 grammatical categories. The core can also receive
 [fully specified interpretations](architecture.md#using-core-without-text).
+
+An operation specifies how to act on bound inputs. An effect records the
+resulting action on a target. Keep the operation and its inputs available
+when comparing interpretations. Different operations can produce the same
+effect in a particular state.
+
+```mermaid
+flowchart TD
+    S["Subject and location"] --> B["Bind slots"]
+    O["Assignment operation"] --> B
+    B --> E["Effect on subject location"]
+    E --> V{"Applicable in this branch?"}
+    M["Branch facts"] --> V
+    V -->|Yes| U["Publish atomic update"]
+    V -->|No| X["No partial write"]
+```
+
+The goal is to compose meaning from reusable operations. Today a slot can
+request an assignment, a member edit or arithmetic. The adapter supplies
+the grammatical binding. See the [position example](dataset.md#position-example).
 
 ## Alternatives and memory
 
@@ -62,6 +127,9 @@ keeps correlated differences together. It stores the current consequences
 of observations without recording a replayable timeline. Replacing memory
 starts a fresh session. Two individuals with identical constructions may
 still be indistinguishable. General cross-observation identity remains open.
+Currently, reference search starts from direct labels and registered
+instances. A compatible candidate outside this set can be missed. This is
+a limitation of retrieval, separate from the semantic comparison rule.
 
 ## Updating and reading
 
