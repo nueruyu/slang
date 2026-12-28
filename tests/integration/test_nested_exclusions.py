@@ -144,12 +144,17 @@ def test_restored_assignment_cannot_be_used_as_a_set_modifier(engine):
 def test_explicit_removal_is_queryable_and_reinclusion_invalidates_it(engine):
     engine.interact("cup at garden")
     engine.interact("cup is blue")
-    assert engine.interact("not red cup where?").output == "garden"
+
+    def location_weight():
+        result = engine.interact("not red cup where?")
+        return max(c.weight for c in result.execution.candidates if c.value == "garden")
+
+    unrelated = location_weight()
     engine.interact("cup is not red")
-    assert engine.interact("not red cup where?").output == "garden"
+    excluded = location_weight()
     assert engine.interact("cup what-color?").output == "blue"
     engine.interact("cup is red")
-    assert engine.interact("not red cup where?").output == "unknown"
+    assert location_weight() < unrelated < excluded
 
 
 def test_removal_filter_keeps_branch_specific_targets(engine):

@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from math import log2
 from pathlib import Path
 
 import pytest
@@ -33,7 +34,11 @@ def test_typical_settings_are_attributes_independent_of_classification():
     projections = TurnProjections(space)
     # Spatial overlap and one shared setting are the only common evidence.
     fit = match_terms(projections, "cup", "kitchen")
-    assert fit.contribution == pytest.approx(0.2)
+    context = -log2(0.2**2) + 1
+    cup = -log2(0.01 * 0.5 * 0.2)
+    kitchen = -log2(0.02 * 0.2)
+    assert fit.score == pytest.approx((1 - log2(0.2)) / (cup + 1))
+    assert fit.specificity == pytest.approx((kitchen + context) / (cup + context))
     assert match_terms(projections, "cup", "kitchen", "typical_context").score == 1
     assert match_terms(projections, "cup", "kitchen", "cup").score == 0
 

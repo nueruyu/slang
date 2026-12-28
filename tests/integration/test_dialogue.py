@@ -27,14 +27,18 @@ def test_unsupported_turn_cannot_supply_an_answer_or_change_state(engine, text):
     assert engine.interact("cup what-color?").output == "white"
 
 
-def test_missing_modifier_competes_more_strongly_than_an_opposed_value(engine):
+def test_unset_color_ranks_between_matching_and_unrelated_values(engine):
+    def strongest_location(result):
+        return max(c.weight for c in result.execution.candidates if c.value == "garden")
+
     engine.interact("cup at garden")
-    assert engine.interact("red cup where?").output == "garden"
+    unset = strongest_location(engine.interact("red cup where?"))
     engine.interact("cup is blue")
-    assert engine.interact("red cup where?").output == "unknown"
+    unrelated = strongest_location(engine.interact("red cup where?"))
     before = engine.memory.branches
     result = engine.interact("blue cup where?")
     assert result.output == "garden"
+    assert unrelated < unset < strongest_location(result)
     assert {c.value for c in result.execution.candidates} == {"garden", None}
     assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
     assert engine.memory.branches is before

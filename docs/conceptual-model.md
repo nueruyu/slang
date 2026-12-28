@@ -68,8 +68,8 @@ that two mentions refer to the same individual. The design goal is to use
 general concept operations for reference across modalities.
 
 Resolution depends on the inheritance path. A request for a cup can fully
-match a red cup because the request leaves color open. A finer value on
-a requested axis still affects specificity. Reversing the request leaves
+match a red cup because the request leaves color open. Finer detail cannot raise
+specificity above the requested resolution. Reversing the request leaves
 the color unanswered. The
 [scoring model](scoring.md) gives the current quantitative interpretation.
 

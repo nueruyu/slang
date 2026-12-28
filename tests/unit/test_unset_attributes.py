@@ -32,7 +32,7 @@ REQUEST = Composition({"object"}).modified("field", "value")
 def test_unset_omits_only_the_unanswered_field_from_affinity(terms, request_term):
     missing = match_terms(terms, request_term, "object")
     assert missing.score == 0.75
-    assert missing.specificity == 1
+    assert missing.specificity == 0.75
     for target in ("open", "child", Composition({"child"})):
         fit = match_terms(terms, request_term, target)
         assert fit.score == 1
@@ -54,7 +54,8 @@ def test_empty_override_masks_a_value_but_a_removal_opposes_it(terms):
 
 def test_unset_only_request_has_no_positive_or_negative_evidence(terms):
     fit = match_terms(terms, REQUEST, "open", "field")
-    assert fit.score == fit.specificity == fit.contribution == 0
+    assert fit.score == 1
+    assert fit.specificity == fit.contribution == 0
     assert match_terms(terms, REQUEST, "object", "field").score == 0
 
 
@@ -85,3 +86,28 @@ def test_memory_keeps_inherited_declaration_across_branch_updates(terms):
                 == 1
             )
             assert remembered_fit(terms, heap, REQUEST, subject, {}) == baseline
+
+
+def test_unset_reaches_field_ownership_and_counts_each_inherited_step_once():
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("root"),
+                Concept("attribute", {"root"}, scales={"root": 0.5}),
+                *(
+                    Concept(k, {"attribute"}, scales={"attribute": 0.5})
+                    for k in ("a", "b")
+                ),
+                *(Concept(k + "1", {k}, scales={k: 0.5}) for k in ("a", "b")),
+                Concept("open", attributes={"a": set(), "b": set()}),
+                Concept("defined", attributes={"a": {"a1"}, "b": {"b1"}}),
+                Concept("absent"),
+            ]
+        )
+    )
+    fit = match_terms(terms, "defined", "open")
+    assert fit.score == 1
+    assert fit.specificity == fit.contribution == 3 / 5
+    assert match_terms(terms, "defined", "open", "a").specificity == 2 / 3
+    missing = match_terms(terms, "defined", "absent")
+    assert missing.score == missing.specificity == 0

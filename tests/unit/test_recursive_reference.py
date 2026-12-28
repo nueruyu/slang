@@ -59,6 +59,6 @@ def test_named_and_remembered_endpoints_have_the_same_evidence_per_world():
 
         assert fit({}) == match_terms(p, "pair", "pair").contribution == 1
         assert fit({(b, "color"): "blue"}) < 1
-        assert fit({(d, "endpoint"): a}) == pytest.approx(5 / 9)
+        assert fit({(d, "endpoint"): a}) == pytest.approx((5 / 9) ** 2)
         assert fit({(a, "endpoint"): d}) == 1
         assert fit({}) == 1

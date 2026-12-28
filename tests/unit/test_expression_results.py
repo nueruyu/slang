@@ -92,7 +92,7 @@ def test_property_edits_affect_only_relevant_comparisons(engine):
     projections = TurnProjections(engine.knowledge.space)
     blue = Composition({"cup"}).modified("color_value", "blue")
     (negative,) = engine.interpret("not red cup")
-    for target, expected in ((RED, 1), (blue, -1), (negative.expression, -1)):
+    for target, expected in ((RED, 1), (blue, 0), (negative.expression, -1)):
         fit = Comparison.compare(projections, "red_property", target, "color_value")
         assert fit.affinity == expected
     for term in ("cup", RED, blue, negative.expression):

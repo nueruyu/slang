@@ -21,7 +21,7 @@ class SemanticVector:
             if (
                 (not axis and type(axis) is not int)
                 or not isfinite(value)
-                or not 0.0 <= value <= 1.0
+                or not -1.0 <= value <= 1.0
             ):
                 raise ValueError(f"Invalid semantic coordinate: {axis}={value}")
         object.__setattr__(self, "coordinates", MappingProxyType(coordinates))
@@ -33,3 +33,12 @@ class SemanticVector:
         return SemanticVector(
             {key: value for key, value in self.coordinates.items() if value}
         )
+
+
+def pooled(components):
+    """Repeated paths count once per direction. Opposite components cancel."""
+    bounds = {}
+    for key, value in components:
+        low, high = bounds.get(key, (0.0, 0.0))
+        bounds[key] = min(low, value), max(high, value)
+    return {key: low + high for key, (low, high) in bounds.items() if low + high}

@@ -47,7 +47,8 @@ For semantic comparisons, inspect the following where applicable.
 - Verify that alternatives survive and that facts stay on compatible branches.
 
 For example, request a red cup and compare a plain cup, a blue cup and
-a lightweight cup. Only blue competes on the requested color field.
+a lightweight cup. Blue supplies no red component. Compare it also with an explicit
+exclusion of red, which reverses that component.
 The plain and lightweight cups should have equal affinity, while the
 extra weight detail should leave specificity unchanged. Test both quantities
 independently. See the [worked example](scoring.md#information-weighted-overlap).

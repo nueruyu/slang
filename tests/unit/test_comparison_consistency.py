@@ -65,10 +65,10 @@ def test_bound_value_uses_same_axis_for_all_storage_forms(heap):
         assert match_terms(projections, request, formed) == expected
 
 
-def test_nested_resolution_only_affects_specificity(heap):
+def test_finer_endpoint_satisfies_the_requested_resolution(heap):
     fit = match_terms(TurnProjections(heap.space), linked("thing"), linked("fine"))
     assert fit.score == 1
-    assert fit.specificity == pytest.approx(5 / 7)
+    assert fit.specificity == 1
 
 
 def test_unrequested_attribute_independent_of_caller(heap):
@@ -92,13 +92,13 @@ def test_negative_coordinate_does_not_reverse_another_value(heap):
     assert match_terms(p, red, not_blue).score == match_terms(p, red, thing).score
 
 
-def test_satisfied_field_keeps_additional_information_in_its_denominator(heap):
+def test_unrequested_value_cannot_dilute_a_satisfied_field(heap):
     p = TurnProjections(heap.space)
     red = Composition({"thing"}).modified("color", "red")
     both = red.modified("color", "blue")
     fit = match_terms(p, red, both)
     assert fit.score == 1
-    assert fit.specificity == pytest.approx((4 + 2) / (4 + 2 + 2))
+    assert fit.specificity == 1
 
 
 def test_calculated_coordinates_survive_resolution(heap):
