@@ -127,3 +127,12 @@ factor. This first approximation assumes independence across distinct axes.
 Here red contributes 0.2 and adding large gives 0.1. A missing calibration,
 ambiguous value path, removal or unresolved joint range returns `None`.
 Derivation alone does not change ranking.
+
+The two bundled worlds use provisional ranges. A link of 1 denotes the
+same modeled extent, 0.5 a broad subdivision, 0.2 a narrower category,
+0.1 a family of values, 0.05 a specialized kind and 0.01 a very small
+part of a broad domain. These are modeling assumptions, independent of
+the frequency of words, vocabulary size and evaluation results. For
+example, cup covers 0.05 of artifact and 0.01 of movable. Its redundant
+link to physical_object records the product 0.05 × 0.2 along artifact.
+Overlapping domains need not sum to one.

@@ -10,152 +10,152 @@
     },
     "entity": {
       "description": "Entity-related meaning",
-      "labels": [
-        "world"
-      ]
+      "labels": {
+        "world": {"scale": 0.5}
+      }
     },
     "spatial": {
       "description": "Spatial meaning",
-      "labels": [
-        "world"
-      ]
+      "labels": {
+        "world": {"scale": 0.2}
+      }
     },
     "change": {
       "description": "Change-related meaning",
-      "labels": [
-        "world"
-      ]
+      "labels": {
+        "world": {"scale": 0.2}
+      }
     },
     "relation": {
       "description": "Relational meaning",
-      "labels": [
-        "world",
-        "communication"
-      ]
+      "labels": {
+        "world": {"scale": 0.2},
+        "communication": {"scale": 0.2}
+      }
     },
     "speech_act": {
       "description": "Communicative act",
-      "labels": [
-        "communication"
-      ]
+      "labels": {
+        "communication": {"scale": 0.5}
+      }
     },
     "physical_object": {
       "description": "Physical object",
-      "labels": [
-        "entity"
-      ],
+      "labels": {
+        "entity": {"scale": 0.5}
+      },
       "attributes": {
         "location": []
       }
     },
     "location": {
       "description": "Location",
-      "labels": [
-        "entity",
-        "spatial"
-      ],
+      "labels": {
+        "entity": {"scale": 0.2},
+        "spatial": {"scale": 0.2}
+      },
       "attributes": {
         "location": []
       }
     },
     "spatial_change": {
       "description": "Change of location",
-      "labels": [
-        "spatial",
-        "change"
-      ]
+      "labels": {
+        "spatial": {"scale": 0.2},
+        "change": {"scale": 0.2}
+      }
     },
     "origin": {
       "description": "Origin of change",
-      "labels": [
-        "spatial",
-        "relation"
-      ]
+      "labels": {
+        "spatial": {"scale": 0.01},
+        "relation": {"scale": 0.05}
+      }
     },
     "current_spatial": {
       "description": "Current spatial circumstance",
-      "labels": [
-        "spatial"
-      ]
+      "labels": {
+        "spatial": {"scale": 0.5}
+      }
     },
     "destination": {
       "description": "Destination of change",
-      "labels": [
-        "spatial",
-        "relation",
-        "current_spatial"
-      ]
+      "labels": {
+        "spatial": {"scale": 0.025},
+        "relation": {"scale": 0.05},
+        "current_spatial": {"scale": 0.05}
+      }
     },
     "current_location": {
       "description": "Current location relation",
-      "labels": [
-        "spatial",
-        "relation",
-        "current_spatial"
-      ]
+      "labels": {
+        "spatial": {"scale": 0.025},
+        "relation": {"scale": 0.05},
+        "current_spatial": {"scale": 0.05}
+      }
     },
     "location_query": {
       "description": "Request for a location",
-      "labels": [
-        "spatial",
-        "speech_act",
-        "current_spatial"
-      ]
+      "labels": {
+        "spatial": {"scale": 0.025},
+        "speech_act": {"scale": 0.05},
+        "current_spatial": {"scale": 0.05}
+      }
     },
     "unknown_response": {
       "description": "Response indicating lack of knowledge",
-      "labels": [
-        "speech_act",
-        "uncertainty"
-      ]
+      "labels": {
+        "speech_act": {"scale": 0.01},
+        "uncertainty": {"scale": 0.05}
+      }
     },
     "place_a": {
       "description": "Location a",
-      "labels": [
-        "location"
-      ]
+      "labels": {
+        "location": {"scale": 0.2}
+      }
     },
     "place_b": {
       "description": "Location b",
-      "labels": [
-        "location"
-      ]
+      "labels": {
+        "location": {"scale": 0.2}
+      }
     },
     "uncertainty": {
       "description": "Expression of uncertainty or lack of support",
-      "labels": [
-        "speech_act"
-      ]
+      "labels": {
+        "speech_act": {"scale": 0.2}
+      }
     },
     "sphere_shape": {
       "description": "Spherical object",
-      "labels": [
-        "physical_object"
-      ]
+      "labels": {
+        "physical_object": {"scale": 0.01}
+      }
     },
     "container_shape": {
       "description": "Container-shaped object",
-      "labels": [
-        "physical_object"
-      ]
+      "labels": {
+        "physical_object": {"scale": 0.01}
+      }
     },
     "ball": {
-      "labels": [
-        "physical_object",
-        "sphere_shape"
-      ]
+      "labels": {
+        "physical_object": {"scale": 0.002},
+        "sphere_shape": {"scale": 0.2}
+      }
     },
     "a": {
-      "labels": [
-        "location",
-        "place_a"
-      ]
+      "labels": {
+        "location": {"scale": 0.2},
+        "place_a": {"scale": 1}
+      }
     },
     "b": {
-      "labels": [
-        "location",
-        "place_b"
-      ]
+      "labels": {
+        "location": {"scale": 0.2},
+        "place_b": {"scale": 1}
+      }
     },
     "move": {
       "labels": []
@@ -173,15 +173,15 @@
       "labels": []
     },
     "unknown": {
-      "labels": [
-        "unknown_response"
-      ]
+      "labels": {
+        "unknown_response": {"scale": 1}
+      }
     },
     "box": {
-      "labels": [
-        "physical_object",
-        "container_shape"
-      ]
+      "labels": {
+        "physical_object": {"scale": 0.002},
+        "container_shape": {"scale": 0.2}
+      }
     },
     "route": {
       "labels": []

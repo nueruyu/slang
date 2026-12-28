@@ -1,46 +1,46 @@
 {
   "from": {
-    "labels": [
-      "origin"
-    ]
+    "labels": {
+      "origin": {"scale": 1}
+    }
   },
   "to": {
-    "labels": [
-      "destination"
-    ]
+    "labels": {
+      "destination": {"scale": 1}
+    }
   },
   "at": {
-    "labels": [
-      "current_location"
-    ]
+    "labels": {
+      "current_location": {"scale": 1}
+    }
   },
   "where": {
-    "labels": [
-      "location_query"
-    ]
+    "labels": {
+      "location_query": {"scale": 1}
+    }
   },
   "unknown": {
-    "labels": [
-      "unknown_response"
-    ]
+    "labels": {
+      "unknown_response": {"scale": 1}
+    }
   },
   "is": {
     "labels": []
   },
   "in": {
-    "labels": [
-      "current_location"
-    ]
+    "labels": {
+      "current_location": {"scale": 0.2}
+    }
   },
   "home_where": {
-    "labels": [
-      "home_query"
-    ]
+    "labels": {
+      "home_query": {"scale": 1}
+    }
   },
   "color_where": {
-    "labels": [
-      "color_query"
-    ]
+    "labels": {
+      "color_query": {"scale": 1}
+    }
   },
   "the": {
     "labels": []

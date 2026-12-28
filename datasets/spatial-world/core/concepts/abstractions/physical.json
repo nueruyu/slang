@@ -1,9 +1,9 @@
 {
   "physical_object": {
     "description": "Physical object",
-    "labels": [
-      "entity"
-    ],
+    "labels": {
+      "entity": {"scale": 0.5}
+    },
     "attributes": {
       "location": [],
       "home_relation": []
@@ -11,60 +11,60 @@
   },
   "movable": {
     "description": "Entity capable of changing location",
-    "labels": [
-      "entity",
-      "spatial"
-    ],
+    "labels": {
+      "entity": {"scale": 0.5},
+      "spatial": {"scale": 0.5}
+    },
     "attributes": {
       "location": []
     }
   },
   "living": {
     "description": "Living entity",
-    "labels": [
-      "physical_object"
-    ]
+    "labels": {
+      "physical_object": {"scale": 0.2}
+    }
   },
   "animal": {
     "description": "Nonhuman animal",
-    "labels": [
-      "living"
-    ]
+    "labels": {
+      "living": {"scale": 0.5}
+    }
   },
   "person": {
     "description": "Human person",
-    "labels": [
-      "living"
-    ]
+    "labels": {
+      "living": {"scale": 0.2}
+    }
   },
   "artifact": {
     "description": "Manufactured object",
-    "labels": [
-      "physical_object"
-    ]
+    "labels": {
+      "physical_object": {"scale": 0.2}
+    }
   },
   "plant_life": {
     "description": "Living plant",
-    "labels": [
-      "living"
-    ]
+    "labels": {
+      "living": {"scale": 0.2}
+    }
   },
   "food": {
     "description": "Edible physical entity",
-    "labels": [
-      "physical_object"
-    ]
+    "labels": {
+      "physical_object": {"scale": 0.2}
+    }
   },
   "event": {
     "description": "Occurrence or event",
-    "labels": [
-      "world"
-    ]
+    "labels": {
+      "world": {"scale": 0.2}
+    }
   },
   "institution": {
     "description": "Social institution",
-    "labels": [
-      "world"
-    ]
+    "labels": {
+      "world": {"scale": 0.2}
+    }
   }
 }

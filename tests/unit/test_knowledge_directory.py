@@ -169,3 +169,11 @@ def test_retired_semantic_gates_are_rejected(tmp_path, field):
     _write(path, rules)
     with pytest.raises(ValueError, match="Unknown operation fields"):
         load_knowledge(tmp_path)
+
+
+@pytest.mark.parametrize("dataset", ["datasets/spatial-world", "examples/minimal-world/knowledge.json"])
+def test_bundled_vocabulary_has_calibrated_inheritance_edges(dataset):
+    space = load_knowledge(dataset).space
+    for key, concept in space.concepts.items():
+        for parent in concept.labels:
+            assert space.relative_scale(key, parent) is not None, (key, parent)
