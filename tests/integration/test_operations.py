@@ -70,8 +70,8 @@ def test_removing_the_last_member_leaves_no_value():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     engine.interact("cup is red")
     engine.interact("cup is not red")
-    heap = engine.memory.heap
-    assert heap.read("cup", "color_value") is None
+    key = ("cup", "color_value")
+    assert {dict(p)[key] for p in engine.memory.snapshots({key})} == {None, "red"}
     assert engine.interact("cup what-color?").output == "unknown"
     engine.interact("cup is blue")
     assert engine.interact("cup what-color?").output == "blue"
@@ -93,7 +93,12 @@ def test_consensus_is_committed_without_crossing_alternatives():
     }
     assert engine.interact("cup where?").output == "unknown"
     engine.interact("red cup at garden")
-    assert not state.branches
+    _, fresh = state.heap.instances("cup")
+    keys = {(subject, "location"), (fresh, "location")}
+    assert {
+        (dict(p)[subject, "location"], dict(p)[fresh, "location"])
+        for p in state.snapshots(keys)
+    } == {("garden", None), ("bank_building", "garden"), ("bank_riverside", "garden")}
     assert engine.interact("cup where?").output == "garden"
 
 
@@ -147,10 +152,13 @@ def test_relation_comparison_works_in_either_order(first):
         result = engine.interact(f"bat belongs in {place}")
         assert result.execution.unresolved and not result.execution.committed
         options = state.branches[-1]
-        assert len(options) == 2
-        for subject in ("bat_animal", "bat_equipment"):
-            patch = frozenset({((subject, "home_relation"), place)})
-            (support,) = options[patch].evidence
+        seen = set()
+        for patch, path in options.items():
+            (target,) = [
+                s for (s, axis), v in patch if axis == "home_relation" and v == place
+            ]
+            (subject,) = state.heap.origin(target).labels
+            seen.add(subject)
             (reading,) = (
                 r for r in result.execution.readings if r.effects[0].target == subject
             )
@@ -158,10 +166,15 @@ def test_relation_comparison_works_in_either_order(first):
                 c for c in reading.comparisons if c.axis == "typical_context"
             )
             assert comparison.left == subject and comparison.right == place
-            assert support.affinities == tuple(
-                c.affinity for c in dict.fromkeys(reading.comparisons)
+            assert any(
+                {s for s, _ in e.gains} == {target}
+                and e.affinities
+                == tuple(c.affinity for c in dict.fromkeys(reading.comparisons))
+                for e in path.evidence
             )
-    assert engine.interact("baseball-bat home?").output == "unknown"
+        assert seen == {"bat_animal", "bat_equipment"}
+    result = engine.interact("baseball-bat home?")
+    assert {c.value for c in result.execution.candidates} == {first, second, None}
     assert state.heap.read("bat_animal", "home_relation") is None
     engine.interact("baseball-bat belongs in stadium")
     assert engine.interact("baseball-bat home?").output == "stadium"
@@ -214,7 +227,15 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
         engine.interact("cup is red")
         engine.interact("cup is blue")
         heap = engine.memory.heap
-        assert heap.read("cup", "attribute") == expected
+        (new,) = heap.instances("cup")
+        keys = {("cup", "attribute"), (new, "attribute")}
+        assert {
+            (dict(p)["cup", "attribute"], dict(p)[new, "attribute"])
+            for p in engine.memory.snapshots(keys)
+        } == {
+            (frozenset(expected) if isinstance(expected, set) else expected, None),
+            ("red", "blue"),
+        }
         assert heap.read("cup", "color_value") is None
 
 
@@ -289,14 +310,28 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     (statement,) = result.execution.readings
     assert len(statement.effects) == len(expected)
     heap = engine.memory.heap
-    assert heap.read("cup", "color_value") == {"white", "red", "blue"}
-    assert heap.read("cup", "weight") == "light_weight"
-    assert heap.read("cup", "brightness") == "light_brightness"
+
+    def values():
+        targets = ("cup", *heap.instances("cup"))
+        axes = ("color_value", "weight", "brightness")
+        keys = {(s, a) for s in targets for a in axes}
+        return [
+            tuple(tuple(heap.read(s, a, dict(p)) for a in axes) for s in targets)
+            for p in engine.memory.snapshots(keys)
+        ]
+
+    empty = (None, None, None)
+    white = ("white", None, None)
+    prism = (frozenset({"red", "blue"}), "light_weight", "light_brightness")
+    combined = (frozenset({"red", "blue", "white"}), *prism[1:])
+    assert set(values()) == {(combined, empty), (white, prism)}
     engine.interact("cup is not prism")
-    assert heap.read("cup", "color_value") == "white"
-    assert heap.read("cup", "weight") is None
-    assert heap.read("cup", "brightness") is None
-    assert set(engine.knowledge.space.properties("prism")) == expected
+    worlds = values()
+    assert (white, empty, empty) in worlds
+    assert all(
+        row[0] in (white, combined) and row[1] in (prism, empty) and row[2] == empty
+        for row in worlds
+    )
 
 
 @pytest.mark.parametrize(

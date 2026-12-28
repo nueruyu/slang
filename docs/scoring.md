@@ -21,7 +21,7 @@ and inherited IDs. With an explicit axis, restrict both operands to that
 axis. Otherwise include every subject and value scope. An attribute value
 outside its axis hierarchy retains its own ancestry within the binding.
 
-The current formula assumes additive information across distinct refinements.
+The current formula adds information across distinct attributes.
 Correlated properties may overstate the evidence. The numerical examples
 below test the calculation under the bundled ranges. They do not establish
 that these ranges predict human judgments.
@@ -30,9 +30,18 @@ For a declared range fraction `r`, use `-log2(r)` bits. The ranges in the
 bundled worlds are provisional. These units describe the model's relative
 ranges and do not estimate empirical word frequencies.
 
-- Record each direct refinement once per scope, omitting shortcuts implied
-  by another parent. Multiply activation along each path independently of
-  range. Keep the strongest activation when paths meet at the same link.
+- For each allowed route multiply relative scales along the route.
+  With unit activations, the smallest product gives the most information.
+  Compute this without enumerating routes. Starting at the roots with zero,
+  use the maximum of `activation * (additional bits + parent bits)` over
+  direct parents. Omit shortcuts implied by another parent.
+- Keep each ancestor available for matching. The total for one subject
+  is its strongest path. Shared information is the maximum of the minima
+  at common coordinates. A request for an ancestor on a shorter path
+  can still match fully. An explicit axis restricts paths before pooling.
+- Bound values stop at the field. When several distinct values are
+  explicitly specified on one field, each supplies its strongest path.
+  Charge common increments once, keeping the strongest activation.
 - If a value describes itself on an axis, count a duplicated refinement
   under that axis. This lets a standalone value match its occurrence on a
   different subject. Repeated ancestors within one field add no evidence.
@@ -41,25 +50,20 @@ ranges and do not estimate empirical word frequencies.
   excess of declared bits over explained bits. For instance, a color
   occupying a tenth of its axis adds 3.322 bits, even if the compound also
   declares a tenth of its parent's range.
-- Scale each refinement by its activation. Use componentwise minima for
-  shared information and maxima for the union. IDs that carry no independent
-  information do not distinguish two otherwise equivalent descriptions.
 
 ### Signed affinity
 
 For each requested field, let `A` be its requested mass, `B` its observed
-mass and `C` the sum of shared minima. Compute the competing mass
+mass and `C` the shared information. Compute the competing mass
 `X = min(A - C, max(0, B - C))` within that field. It contributes `C - X`.
 A missing value has no competing mass. An explicit exclusion opposes the
 corresponding value while preserving the subject and other attributes.
-Each inherited ID is an independent coordinate, so distinct subject IDs
-cannot cancel shared ancestry.
+Different subject IDs cannot cancel shared ancestry.
 
-Let `T` be total requested mass and `K` the requested mass in observed
-scopes. With `S = sum(C - X)`, agreement is `S/K` when K is positive and
-unknown otherwise. Coverage is `K/T`. Their product gives directional
-affinity `S/T` in [-1, 1]. For two equal four-bit values, sharing three,
-two or one bits yields affinity 0.5, 0 or -0.5 respectively.
+Let `T` be the total requested mass. Directional affinity is
+`sum(C - X) / T` in [-1, 1]. Missing fields stay in the denominator
+and add nothing to the numerator. For two equal four-bit values, sharing
+three, two or one bits yields affinity 0.5, 0 or -0.5 respectively.
 
 Specificity remains `D/U`. D counts the requested bits and the union with
 competing values on requested fields. U also includes finer refinements
@@ -77,17 +81,23 @@ A missing request scope yields no comparison.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
-| cup | red cup | 1.000 | 0.912 | 0.912 |
-| red cup | cup | 0.912 | 1.000 | 0.912 |
-| red cup | blue cup | 0.823 | 1.000 | 0.823 |
-| red cup | not red cup | 0.823 | 1.000 | 0.823 |
-| red cup | light cup (weight) | 0.912 | 0.919 | 0.837 |
-| cup | kitchen | 0.398 | 0.656 | 0.261 |
+| cup | red cup | 1.000 | 0.787 | 0.787 |
+| red cup | cup | 0.787 | 1.000 | 0.787 |
+| red cup | blue cup | 0.574 | 1.000 | 0.574 |
+| red cup | not red cup | 0.574 | 1.000 | 0.574 |
+| red cup | light cup (weight) | 0.787 | 0.825 | 0.649 |
+| cup | kitchen | 0.648 | 0.740 | 0.480 |
 
-These are measurements on spatial-world with no slot weight. Cup carries
-34.219 bits across its inherited links. Red, blue and light each add
-3.322 bits. Blue offsets the requested red by 3.322 bits. Light
-enters only U because the request leaves weight unspecified.
+These are spatial-world measurements without slot weights. The strongest
+cup route goes through context_household, typical_context and relation.
+It yields `-log2(0.05 * 0.1 * 0.2 * 0.2) = 12.288` bits. Both final
+parents of relation have scale 0.2. They contribute only once. Red, blue
+and light each add 3.322 bits. Blue offsets the requested red by 3.322 bits.
+Light enters only U because the request leaves weight unspecified.
+
+The same rule increases cup–kitchen overlap. Both share 7.966 bits
+through context_household. This broad association alone is weak evidence
+of a shared referent, even though it accounts for most of the selected path.
 
 ### Selecting an axis
 
@@ -96,7 +106,7 @@ along the selected branch enter the comparison. In spatial-world, selecting
 `spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
 add 5.322 and 7.644 distinct bits, respectively. Their shared 2.322 bits
 give an affinity of 0.304 and a contribution of 0.152. Selecting `cup`
-itself likewise preserves all 34.219 bits of its ancestry.
+itself gives the same 12.288 bits as the unrestricted cup comparison.
 
 For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore
@@ -104,16 +114,12 @@ share zero bits and yield affinity -1 on color alone.
 
 ## Where comparisons apply
 
-Missing requested fields lower coverage. Competing values lower agreement.
-Values can still share an intermediate refinement. A slot that simply
-forwards an operand contributes no extra evidence unless explicitly weighted.
-
-The current origin check compares an expected value with the members of
-the stored location before the update. An exact match adds one log unit,
-a mismatch subtracts one and missing evidence contributes zero. Confidence
-scales that adjustment. This separate memory check does not use `match_terms`.
-The [reference question](research-direction.md#open-design-questions)
-remains open.
+Connections, reference choices and expectations use `match_terms`.
+For an expectation, compare the requested value with each stored member
+before writing. Use the strongest contribution for that expectation.
+Missing values supply no evidence. Distinct expectations add their
+contributions once, scaled by input confidence. A slot that simply forwards
+an operand contributes no extra evidence unless explicitly weighted.
 
 ## Relative weights
 
@@ -127,28 +133,52 @@ comparison in the reading. The default confidence is 1. Values in [0, 1]
 scale the observation once. Zero affinity adds zero to the log weight.
 These relative weights are uncalibrated.
 
-Each unqualified subject binding starts with an equal share of the reading's mass.
-Pending alternatives carry their own binding, lexical prior, comparison
-contributions and observation provenance. Neutral bindings can be shared.
-A joint path contains each turn's own log weight. There is no
-cumulative score on a concept address.
+### Choosing a subject for a write
 
-When answering, observations already present in the projected path
-are excluded from further scoring. Other active observations can support
-the same reference. For one subject, let b be a
-binding's log prior and g its comparison score. The contribution is
-`logsumexp(b + g) - logsumexp(b)` over alternative readings, so the
-prior is not learned again. This conditional view is distinct from the
-joint path in which the two references can differ. It does not assign
-prior odds to a new individual versus a previously mentioned one.
-Superseded groups cease to contribute.
+Freeze the retrievable subjects before the turn. Within each history,
+compare the incoming description with the subject as it stands before
+the write. Use the directional contribution above with inherited attributes
+and the current values in that history. A cleared attribute masks earlier
+values. Only explicit exclusions count as negative evidence. Values without
+vocabulary definitions remain in memory but are not recursively expanded
+into comparison axes. A vocabulary entry alone is
+not evidence of an earlier observation. An explicit heap address already
+selects its subject.
 
-Independent groups combine by adding log weights. When mutually
-exclusive paths have the same result, log-sum-exp adds their mass.
-Chart compaction, projection and overwriting use this same rule.
-Pending branches store normalized log weights and separate evidence.
-After a statement is accepted, repeating its explicit ID skips the update.
-Omitting the ID treats each statement as a fresh observation.
+For contributions `s_i` and uncertainty `e` (default 0.05), compute
+
+- `existing = e + (1 - 2e) * max(0, max_i s_i)`
+- `fresh = 1 - existing`
+- `peak = max(existing, fresh)`
+- `fresh multiplier = fresh / peak`
+- `existing multiplier_i = existing / peak * exp(s_i - max_j s_j)`
+
+With no existing candidate, the fresh multiplier is one. For an exact
+match the fresh-to-best odds are 1:19 regardless of candidate count.
+Additional worlds change normalized shares but never those odds.
+Negative contributions distinguish existing candidates without increasing
+the fresh preference beyond its value at zero. Configure uncertainty with
+`ReferencePrior(uncertainty=...)` when creating memory.
+
+Select once for all effects on the same term. Apply the description's
+modifiers to the selected subject before the predicate, whether the
+subject is fresh or reused. A fresh subject inherits static definitions
+and starts without edits from other subjects. Discard incompatible writes before applying evidence. Reading a question never
+introduces a new subject.
+
+### World weights
+
+Each child inherits the parent's weight multiplied by the new evidence.
+Do not divide the parent weight among compatible bindings. For example,
+if a world with weight 0.6 has two equally supported neutral continuations
+and another with weight 0.4 has one, their normalized weights are 0.375,
+0.375 and 0.25. Normalization preserves all pairwise odds.
+
+Storage may factor independent choices or store identical facts together.
+The weight of a shared entry is a storage total. Reads use the individual
+paths inside it. Diagnostic evidence does not contribute a second time.
+An explicit observation ID prevents duplicate writes. Omitting it treats
+each statement as a fresh observation.
 
 ```python
 from slang_language import Engine, load_knowledge
@@ -160,10 +190,15 @@ for candidate in result.execution.candidates:
     print(candidate.value, candidate.weight)
 ```
 
-An answer candidate represents the whole set of simultaneous values.
-A path with no supported answer contributes its mass to `None`.
-Within a path, query readings share its mass in proportion to their
-weights, splitting among matching subjects. The same answer in separate
-paths accumulates their mass. The rendered response
-still requires agreement. No confidence cutoff is implied.
-The CLI exposes candidate and pending weights with `--trace`.
+An answer candidate represents one world's simultaneous values. A world
+with no supported answer returns `None`. Within a world each distinct value
+uses its strongest applicable query reading relative to the best one.
+Normalize these candidates together per requested axis. A second referent
+cannot by itself lower the first referent's rank against another world.
+
+For a single read, select the leading value. Tied leaders that disagree,
+a leading unknown or a multi-attribute request produce no single answer.
+Two separate worlds supporting the same value retain separate candidate
+weights. Verification reports the weight of the strongest world satisfying
+all predicates. Neither operation changes memory. The CLI exposes candidates
+and pending weights with `--trace`.

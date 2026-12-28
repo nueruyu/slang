@@ -88,11 +88,15 @@ def test_location_is_constrained_by_the_observed_relation(
     assert engine.interact("ball where?").output == answer
 
 
-def test_ambiguous_subject_can_answer_only_what_the_alternatives_share():
+def test_ambiguous_subject_can_answer_when_one_outcome_leads():
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("mouse belongs in office")
     assert engine.interact("mouse home?").output == "office"
-    assert engine.interact("computer-mouse home?").output == "unknown"
+    result = engine.interact("computer-mouse home?")
+    assert result.output == "office"
+    leader, other = result.execution.candidates
+    assert leader.weight > other.weight > 0
+    assert other.value is None
 
 
 def test_determiner_preserves_the_destination_and_all_ambiguous_readings():

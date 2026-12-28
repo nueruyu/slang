@@ -1,0 +1,27 @@
+[
+  {
+    "id": "transfer-color-reference",
+    "turns": [
+      {"text": "dog moves red cup to garden", "expect": "accept"},
+      {"text": "blue cup moved to kitchen", "expect": "retain"},
+      {"text": "red cup where?", "answer_concept": "garden"},
+      {"text": "blue cup where?", "answer_concept": "kitchen"}
+    ]
+  },
+  {
+    "id": "mouse-qualified-reference",
+    "turns": [
+      {"text": "white mouse at garden", "expect": "retain"},
+      {"text": "white computer-mouse at kitchen", "expect": "accept"},
+      {"text": "white mouse where?", "answer_concept": "kitchen"}
+    ]
+  },
+  {
+    "id": "mouse-negated-reference",
+    "turns": [
+      {"text": "mouse is white", "expect": "retain"},
+      {"text": "mouse is not white", "expect": "accept"},
+      {"text": "mouse what-color?", "answer_concept": "white"}
+    ]
+  }
+]

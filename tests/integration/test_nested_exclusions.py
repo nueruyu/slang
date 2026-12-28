@@ -28,23 +28,25 @@ def test_unrelated_value_does_not_prove_a_negative_query(engine):
 
 
 def test_removing_last_member_is_local_to_each_matching_target(engine):
+    from slang_core.memory import Removals
+
     engine.interact("cup is red")
     engine.interact("red cup at kitchen")
     result = engine.interact("red cup is not red")
     state = engine.memory
-    heap = state.heap
-    (subject,) = heap.instances("cup")
     assert result.execution.unresolved
-    assert heap.labels(subject) == {"cup"}
-    assert heap.read(subject, "location") == "kitchen"
-    keys = {("cup", "color_value"), (subject, "color_value")}
-    assert {
-        (
-            heap.read("cup", "color_value", dict(p)),
-            heap.read(subject, "color_value", dict(p)),
-        )
-        for p in state.snapshots(keys)
-    } == {("red", None), (None, "red")}
+    targets = ("cup", *state.heap.instances("cup"))
+    removed = Removals("color_value")
+    keys = {(s, a) for s in targets for a in ("color_value", removed)}
+    selected = set()
+    for patch in state.snapshots(keys):
+        local = dict(patch)
+        (target,) = [s for s in targets if local[s, removed] == "red"]
+        selected.add(target)
+        assert state.heap.read(target, "color_value", local) is None
+        if target != "cup":
+            assert local["cup", "color_value"] == "red"
+    assert selected == set(targets)
 
 
 @pytest.mark.parametrize("depth", [1, 2, 3, 4])
@@ -102,7 +104,13 @@ def test_repeated_involution_restores_replacement_and_its_checks(engine, depth):
     assert engine.interact("dog where?").output == "garden"
     assert engine.interact("blue where?").output == "unknown"
     result = engine.interact("dog " + prefix + "kitchen")
-    assert result.execution.committed == {(("dog", "location"), "kitchen")}
+    (other,) = engine.memory.heap.instances("dog")
+    keys = {("dog", "location"), (other, "location")}
+    assert result.execution.published
+    assert {
+        (dict(p)["dog", "location"], dict(p)[other, "location"])
+        for p in engine.memory.snapshots(keys)
+    } == {("kitchen", None), ("garden", "kitchen")}
     assert engine.interact("dog where?").output == "kitchen"
 
 
@@ -112,7 +120,17 @@ def test_removed_local_member_cannot_supply_an_axis_from_its_construction(engine
     (subject,) = heap.instances("cup")
     assert heap.has_attribute(subject, "color_value")
     engine.interact("red cup is not red")
-    assert not heap.has_attribute(subject, "color_value")
+    from slang_core.memory import Removals
+
+    worlds = engine.memory.snapshots(
+        {(subject, "color_value"), (subject, Removals("color_value"))}
+    )
+    assert len(worlds) == 2
+    for patch in worlds:
+        local = dict(patch)
+        removed = local[subject, Removals("color_value")] == "red"
+        assert heap.has_attribute(subject, "color_value", local) == (not removed)
+        assert heap.read(subject, "color_value", local) == (None if removed else "red")
     assert heap.read(subject, "location") == "garden"
 
 
@@ -147,7 +165,19 @@ def test_replacement_resets_removal_history_for_that_attribute(engine):
     heap = engine.memory.heap
     engine.interact("cup at kitchen")
     engine.interact("cup is not at garden")
-    assert heap.read("cup", Removals("location")) == "garden"
+    removed = Removals("location")
+
+    def pairs():
+        subjects = ("cup", *heap.instances("cup"))
+        keys = {(s, k) for s in subjects for k in ("location", removed)}
+        return [
+            {s: (dict(p)[s, "location"], dict(p)[s, removed]) for s in subjects}
+            for p in engine.memory.snapshots(keys)
+        ]
+
+    assert all(sum(r == "garden" for _, r in world.values()) == 1 for world in pairs())
     engine.interact("cup at garden")
-    assert heap.read("cup", Removals("location")) is None
+    for world in pairs():
+        (removal,) = [r for v, r in world.values() if v == "garden"]
+        assert removal is None
     assert engine.interact("cup where?").output == "garden"

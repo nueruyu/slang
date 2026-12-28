@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from math import fsum
 
-from slang_core.common import log_sum_exp
 from slang_core.semantic import Composition, TurnProjections, match_terms
 
 
@@ -50,21 +49,3 @@ def log_score(
     return log_prior + confidence * fsum(
         c.contribution for c in dict.fromkeys(comparisons)
     )
-
-
-def context_gain(paths: list[tuple[float, float]]) -> float:
-    """Log evidence conditional on one subject, marginalizing alternative readings.
-
-    Each path supplies its log prior and this turn's log evidence. Dividing
-    out the prior mass prevents repeating a lexical bias on future turns.
-    """
-    if not any(gain for _, gain in paths):
-        return 0.0
-    return log_sum_exp(prior + gain for prior, gain in paths) - log_sum_exp(
-        prior for prior, _ in paths
-    )
-
-
-def agreement(matches: list[bool]) -> float | None:
-    """Symmetric log evidence. Unknown references contribute no evidence."""
-    return sum(1.0 if match else -1.0 for match in matches) if matches else None

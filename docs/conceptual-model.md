@@ -125,8 +125,13 @@ still differs. A question about its color can be answered throughout.
 The diagram shows logical alternatives. Memory shares common facts and
 keeps correlated differences together. It stores the current consequences
 of observations without recording a replayable timeline. Replacing memory
-starts a fresh session. Two individuals with identical constructions may
-still be indistinguishable. General cross-observation identity remains open.
+starts a fresh session. Identical constructions can occupy distinct
+addresses. A write can refer to a previous subject or establish another
+one with the same description. The [reference prior](scoring.md#choosing-a-subject-for-a-write)
+weights these alternatives using the current attributes in each history.
+For example, after `cup at kitchen`, the statement `red cup at garden`
+can update that cup or introduce another. Both readings put a red cup in
+the garden. Only the second leaves the original cup in the kitchen.
 Currently, reference search starts from direct labels and registered
 instances. A compatible candidate outside this set can be missed. This is
 a limitation of retrieval, separate from the semantic comparison rule.
@@ -140,7 +145,9 @@ a limitation of retrieval, separate from the semantic comparison rule.
   An unrelated positive fact alone cannot prove a negative.
 - Arithmetic needs both inputs. A missing operand prevents a partial
   update in that reading. Other viable readings remain eligible.
-- An accepted statement can leave several branches open. A question
-  requires agreement across supported readings. A leading
-  [candidate weight](scoring.md) alone cannot settle it. The language
-  adapter also needs a lexical form to render the agreed value.
+- An accepted statement can leave several branches open. A single-attribute
+  question uses the [highest-weight world](scoring.md). Worlds that agree
+  do not pool their weights. Tied leaders with different answers or a
+  leading unknown leave the question unanswered. Selection preserves
+  all alternatives. The language adapter needs a lexical form to render
+  the selected value.

@@ -26,8 +26,8 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
     axis = "typical_context"
     broad = Comparison.compare(projections, "mouse_animal", "office", axis)
     narrow = Comparison.compare(projections, "mouse_device", "office", axis)
-    # typical_context -> relation and relation -> world, communication
-    base = -3 * log2(0.2)
+    # typical_context -> relation -> either world or communication
+    base = -2 * log2(0.2)
     category, leaf = -log2(0.1), -log2(0.05)
     request = base + category + leaf
     assert broad.affinity == pytest.approx(base / request)
@@ -54,7 +54,7 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scale
     assert match_terms(
         TurnProjections(space), "b", "a", "family"
     ).score == pytest.approx(1 / 3)
-    assert match_terms(TurnProjections(space), "a", "b", "noise").coverage == 0
+    assert match_terms(TurnProjections(space), "a", "b", "noise").score == 0
     for key, concept in space.concepts.items():
         assert space.concept_levels(key) == space.abstraction_levels(
             concept.parent_links
@@ -74,9 +74,7 @@ def test_requested_branch_features_follow_their_own_scale():
         ]
     )
     assert match_terms(TurnProjections(space), "a", "b", "root").score == 1
-    assert match_terms(
-        TurnProjections(space), "b", "a", "root"
-    ).contribution == pytest.approx(2 / (2 - log2(0.75)))
+    assert match_terms(TurnProjections(space), "b", "a", "root").contribution == 1
 
 
 def test_branch_includes_root_and_indirect_descendants():
@@ -111,17 +109,6 @@ def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observa
         b = log_score(b, (Comparison("b", "y", "context", 1.0),), 1.0)
     assert a == b
     assert log_sum_exp([10000.0, 10000.0]) == pytest.approx(10000 + log(2))
-
-
-def test_context_gain_marginalizes_exclusive_paths_for_one_address():
-    from math import exp, log
-
-    from slang_core.scoring import context_gain
-
-    paths = [(log(0.1), 1.0), (log(0.3), 0.0)]
-    expected = log((0.1 * exp(1) + 0.3) / 0.4)
-    assert context_gain(paths) == pytest.approx(expected)
-    assert context_gain(paths * 2) == pytest.approx(expected)
 
 
 def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance():

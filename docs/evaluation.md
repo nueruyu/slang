@@ -3,8 +3,8 @@
 Ruff and pytest are required checks. Unit tests verify individual rules.
 Integration tests cover the guarantees of the combined system, including
 ambiguous inputs. For example, a published statement is accepted silently
-even when multiple branches remain. A question without an agreed answer
-still renders the unknown response. Numeric assertions use explicit
+even when multiple branches remain. A tie between distinct values or a leading
+unknown yields the unknown response. Numeric assertions use explicit
 evidence fixtures. A real-world intuition about the best interpretation
 belongs in the evaluation dataset.
 
@@ -44,8 +44,8 @@ and execution errors still fail the job.
   a recognized question. A specified `answer_concept` tests the agreed
   value before rendering. Retired color syntax is excluded.
 - `reports/inference.json` separates these outcomes from rank. Query scores
-  aggregate mass by answer value, including unanswered mass as a competitor.
-  For a subject target, marginalize the current fact across branches for each
+  use the strongest candidate for each value, including unknown.
+  Subject targets use the strongest world supporting the fact for each
   vocabulary subject. Multiple simultaneous facts can have support.
   Rank is one plus the number of strictly stronger candidates. Missing targets
   have no rank. Tied leaders do not count as unique first. Margin is target

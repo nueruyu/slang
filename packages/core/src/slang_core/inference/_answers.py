@@ -1,14 +1,10 @@
-"""Marginalize answer sets across the histories relevant to a query."""
+"""Keep competing answers separate across worlds."""
 
-from collections import defaultdict
 from dataclasses import dataclass
-from math import exp, log
+from math import exp
 
 from slang_core.common import log_sum_exp
 from slang_core.memory import Address, Attribute, Expected, Memory, Values, members
-from slang_core.possibility import paths as possibilities
-
-from ._context import projected_context, reference_evidence
 
 _Request = tuple[Attribute, frozenset[tuple[Attribute, Expected]]]
 
@@ -27,41 +23,24 @@ class AnswerCandidate:
 def answer_candidates(
     state: Memory, weighted_requests: list[tuple[list[_Request], float]]
 ) -> tuple[AnswerCandidate, ...]:
-    keys = set()
-    for requests, _ in weighted_requests:
-        for key, filters in requests:
-            keys.add(key)
-            keys.update(k for k, _ in filters)
-    subjects = {k[0] for k in keys}
-    observations = reference_evidence(state, subjects)
-    paths = defaultdict(list)
-    for branch in possibilities(state.snapshots(keys | state.inherited_inputs(keys))):
-        patch, support = branch.value, branch.support
-        adjustment, context = projected_context(observations, support, subjects)
-        history = support.log_weight + adjustment
-        local = dict(patch)
-        matches = defaultdict(list)
+    candidates = []
+    for local, weight in state.worlds():
+        matches = {}
         for requests, log_prior in weighted_requests:
-            values = []
             for key, filters in requests:
                 if state.heap.matches_all(filters, local):
                     value = state.heap.read(*key, local)
                     if value is not None:
-                        values.append((value, context[key[0]]))
-            for value, gain in values:
-                matches[value].append(log_prior - log(len(values)) + gain)
+                        matches[value] = max(log_prior, matches.get(value, log_prior))
         if not matches:
-            paths[None].append(history)
+            candidates.append(AnswerCandidate(None, weight))
             continue
-        totals = {v: log_sum_exp(weights) for v, weights in matches.items()}
-        scale = log_sum_exp(totals.values())
-        for value, score in totals.items():
-            paths[value].append(history + score - scale)
-    normalizer = log_sum_exp(v for weights in paths.values() for v in weights)
-    candidates = [
-        AnswerCandidate(value, log_sum_exp(weights) - normalizer)
-        for value, weights in paths.items()
-    ]
+        # A world does not lose rank merely because it has more referents.
+        peak = max(matches.values())
+        for value, score in matches.items():
+            candidates.append(AnswerCandidate(value, weight + score - peak))
+    scale = log_sum_exp(c.log_weight for c in candidates)
+    candidates = [AnswerCandidate(c.value, c.log_weight - scale) for c in candidates]
     return tuple(
         sorted(
             candidates,

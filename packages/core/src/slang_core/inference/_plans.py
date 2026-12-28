@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from dataclasses import dataclass, replace
-from math import log
 
 from slang_core.common import log_sum_exp
 from slang_core.memory import (
@@ -12,13 +11,14 @@ from slang_core.memory import (
     Presence,
     Removals,
     Support,
+    members,
 )
 from slang_core.relational import ACTIONS
 from slang_core.scoring import log_score
 from slang_core.semantic import Composition
 
 from ._operations import Effect, Interpretation
-from ._references import bind_writes, subject_choices
+from ._references import SubjectChoices, attribute_inputs, bind_writes
 
 
 @dataclass(frozen=True)
@@ -27,27 +27,19 @@ class _Plan:
     effects: tuple[Effect, ...]
     initial: tuple[Effect, ...]
     expectations: tuple[Effect, ...]
+    fresh: frozenset[int]
 
 
 def _plans(
     state: Memory, viable: list[Interpretation], confidence: float, choices, local
 ) -> list[_Plan]:
     paths = defaultdict(list)
-    # Bindings without comparisons describe the target only. Repeating a
-    # neutral binding creates no new likelihood factor to track or replay.
-    observation = state.turn + 1 if any(r.comparisons for r in viable) else 0
     for r in viable:
-        bindings = list(bind_writes(state.heap, r.effects, choices, local))
-        if not bindings:
-            continue
-        base = r.log_prior - log(len(bindings))
-        weight = log_score(base, r.comparisons, confidence)
+        bindings = bind_writes(state, r.effects, choices, local)
         affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
-        for effects, initial in bindings:
-            targets = {
-                e.target: bound.target
-                for e, bound in zip(r.effects, effects, strict=True)
-            }
+        for effects, targets, initial, fresh, log_mass in bindings:
+            base = r.log_prior + log_mass
+            weight = log_score(base, r.comparisons, confidence)
             gains = defaultdict(list)
             for comparison in r.comparisons:
                 if comparison.left in targets:
@@ -55,7 +47,6 @@ def _plans(
             evidence = Evidence(
                 affinities,
                 confidence,
-                observation,
                 frozenset(
                     (t, log_score(0.0, tuple(gains[t]), confidence))
                     for t in targets.values()
@@ -66,15 +57,17 @@ def _plans(
                 for e in r.expectations
                 if e.target in targets
             )
-            paths[effects, initial, evidence, expectations].append((base, weight))
+            paths[effects, initial, evidence, expectations, fresh].append(
+                (base, weight)
+            )
     plans = []
-    for (effects, initial, evidence, expectations), scores in paths.items():
+    for (effects, initial, evidence, expectations, fresh), scores in paths.items():
         base = log_sum_exp(b for b, _ in scores)
         support = Support(
             log_sum_exp(w for _, w in scores),
             frozenset({replace(evidence, log_prior=base)}),
         )
-        plans.append(_Plan(support, effects, initial, expectations))
+        plans.append(_Plan(support, effects, initial, expectations, fresh))
     return plans
 
 
@@ -84,7 +77,17 @@ def _inputs(state, plans, dependencies):
     }
     initial_keys = {e.key for plan in plans for e in plan.initial}
     inputs.update(initial_keys | dependencies)
-    inputs.update(e.key for plan in plans for e in plan.expectations)
+    # An expectation compares the value itself, including its current attributes.
+    expected_keys = {e.key for plan in plans for e in plan.expectations}
+    inputs.update(expected_keys)
+    for key in expected_keys:
+        keys = {key} | state.inherited_inputs({key})
+        values = {
+            value
+            for patch in state.snapshots(keys)
+            for value in members(state.heap.read(*key, dict(patch)))
+        }
+        inputs.update(attribute_inputs(state, values))
     tracked = {
         (e.target, Removals(e.attribute))
         for plan in plans
@@ -121,13 +124,8 @@ def _context(patch, dependencies):
 
 
 def prepare(state, viable, confidence):
-    choices = subject_choices(state.heap, viable)
-    filters = {
-        key
-        for refs in choices.values()
-        for _, conditions in refs
-        for key, _ in conditions
-    }
+    choices = SubjectChoices(state, viable)
+    filters = choices.dependencies(state)
     for reading in viable:
         for e in reading.effects:
             ref = (

@@ -1,5 +1,3 @@
-from itertools import permutations
-
 import pytest
 from slang_core.inference import Effect, Interpretation, Observation, observe
 from slang_core.memory import ConceptHeap, Presence, new_memory
@@ -30,9 +28,20 @@ def test_correlated_updates_match_separate_sessions():
     apply(shared, change)
 
     def outcomes(state):
-        (subject,) = state.heap.instances("item")
-        keys = [(subject, "color"), (subject, "link"), ("other", "link")]
-        return {tuple(dict(p)[k] for k in keys) for p in state.snapshots(set(keys))}
+        subjects = state.heap.instances("item")
+        keys = {(s, axis) for s in subjects for axis in ("color", "link")}
+        keys.add(("other", "link"))
+        worlds = set()
+        for patch in state.snapshots(keys):
+            local = dict(patch)
+            # Allocation order is local to a session.
+            items = tuple(
+                (local[s, "color"], local[s, "link"])
+                for s in subjects
+                if local[s, "color"]
+            )
+            worlds.add((items, local["other", "link"]))
+        return worlds
 
     independent = set()
     for reading in (CREATE, OTHER):
@@ -41,7 +50,12 @@ def test_correlated_updates_match_separate_sessions():
         apply(separate, change)
         independent.update(outcomes(separate))
     assert outcomes(shared) == independent
-    assert all(colors == {"red", "blue"} for colors, _, _ in independent)
+    both = frozenset({"red", "blue"})
+    assert independent == {
+        (((both, "x"),), None),
+        ((("red", "x"), (both, None)), None),
+        (((both, None),), "y"),
+    }
 
 
 @pytest.mark.parametrize("action", ["assign", "include", "remove"])
@@ -59,15 +73,19 @@ def test_conditional_addresses_cannot_be_used_outside_their_branch(action):
 
 
 def test_resolved_conflicts_are_atomic_in_either_order():
-    state = memory()
-    apply(state, CREATE)
-    (ref,) = state.heap.instances("item")
-    for edits in permutations(
-        (Effect("assign", RED, "link", "x"), Effect("assign", ref, "link", "y"))
-    ):
-        result = apply(state, Interpretation.of(*edits))
-        assert result.unresolved and not result.published
-        assert state.heap.read(ref, "link") == "x"
+    for reverse in (False, True):
+        state = memory()
+        apply(state, CREATE)
+        (ref,) = state.heap.instances("item")
+        edits = (Effect("assign", RED, "link", "x"), Effect("assign", ref, "link", "y"))
+        result = apply(
+            state, Interpretation.of(*(reversed(edits) if reverse else edits))
+        )
+        # Reuse would conflict. Only the atomic write to distinct addresses survives.
+        assert result.published and not result.unresolved
+        _, new = state.heap.instances("item")
+        assert state.heap.read(ref, "link") == "y"
+        assert state.heap.read(new, "link") == "x"
 
 
 def test_non_writing_interpretation_preserves_prior_world():

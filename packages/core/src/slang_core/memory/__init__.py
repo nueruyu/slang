@@ -1,4 +1,4 @@
-from slang_core.possibility import Evidence, Support
+from slang_core.possibility import Evidence, ReferencePrior, Support
 
 from ._heap import (
     Address,
@@ -37,8 +37,10 @@ __all__ = [
 ]
 
 
-def new_memory(heap: ConceptHeap) -> Memory:
-    return IndexedMemory(heap, BranchIndex())
+def new_memory(
+    heap: ConceptHeap, *, reference_prior: ReferencePrior = ReferencePrior()
+) -> Memory:
+    return IndexedMemory(heap, BranchIndex(), reference_prior=reference_prior)
 
 
 __all__.append("new_memory")

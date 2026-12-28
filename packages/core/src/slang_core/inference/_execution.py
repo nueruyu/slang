@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import cached_property
-from math import isfinite, log
+from math import exp, isclose, isfinite, log
 
 from slang_core.common import log_sum_exp
 from slang_core.memory import (
@@ -102,31 +102,28 @@ def observe(state: Memory, observation: Observation) -> Execution:
 
 
 def _verify(state: Memory, reading: Interpretation) -> float:
-    """Mass of histories witnessing every requested predicate, without writing."""
+    """Strongest history witnessing every requested predicate, without writing."""
     # A verification measures support for the entire proposition in the
     # current memory. No past event is inferred from a matching result.
     effects = reading.effects + tuple(
         replace(e, kind="include") for e in reading.expectations
     )
     groups = []
-    keys = set()
     for target in dict.fromkeys(e.target for e in effects):
         conditions = tuple(e for e in effects if e.target == target)
         options = [
             filters
             for _, filters in requests_for(state.heap, conditions[0], conditions)
         ]
-        keys.update(key for filters in options for key, _ in filters)
         groups.append(options)
-    total = 0.0
-    for patch, support in state.snapshots(keys | state.inherited_inputs(keys)).items():
-        local = dict(patch)
+    strongest = 0.0
+    for local, log_weight in state.worlds():
         if all(
             any(state.heap.matches_all(filters, local) for filters in options)
             for options in groups
         ):
-            total += support.weight
-    return total
+            strongest = max(strongest, exp(log_weight))
+    return strongest
 
 
 def _query(
@@ -154,24 +151,18 @@ def _query(
     candidates = []
     answer = None
     for axis, weighted in by_axis.items():
-        requests = [request for options, _ in weighted for request in options]
-        keys = {key for key, _ in requests}
-        agreed = (
-            state.resolve_filtered(requests)
-            if any(filters for _, filters in requests)
-            else state.resolve(keys)
-        )
-        if not multiple and len(by_axis) == 1:
-            answer = agreed
-        options = (
-            (AnswerCandidate(agreed, 0.0),)
-            if agreed is not None
-            else answer_candidates(state, weighted)
-        )
+        options = answer_candidates(state, weighted)
         candidates.extend(
             replace(c, attribute=axis, log_weight=c.log_weight + masses[axis] - scale)
             for c in options
         )
+    if not multiple and len(by_axis) == 1:
+        first = candidates[0]
+        if all(
+            c.value == first.value or not isclose(first.weight, c.weight)
+            for c in candidates[1:]
+        ):
+            answer = first.value
     return Execution(
         all_readings, query=True, answer=answer, candidates=tuple(candidates)
     )
@@ -185,7 +176,6 @@ def _update(state, readings, viable, confidence):
     if not branches:
         return Execution(readings)
     changes = state.publish_branches(branches, subjects=subjects)
-    state.turn += 1
     return Execution(
         readings,
         frozenset((k, v) for k, v in changes if not isinstance(k[1], Removals)),

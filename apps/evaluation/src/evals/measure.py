@@ -4,7 +4,7 @@ import argparse
 import json
 import tracemalloc
 from collections import Counter, defaultdict
-from math import fsum, isclose
+from math import exp, fsum, isclose
 from pathlib import Path
 from time import perf_counter
 
@@ -34,7 +34,7 @@ def _answer(result, target):
     if execution and execution.query:
         for candidate in execution.candidates:
             # A set of simultaneous values is one candidate, not several chances.
-            weights[candidate.value] += candidate.weight
+            weights[candidate.value] = max(weights[candidate.value], candidate.weight)
     resolved = bool(execution and execution.query and execution.answer == target)
     return {"kind": "answer", "matched": resolved, **ranking(weights, target)}
 
@@ -45,12 +45,10 @@ def _subjects(engine, turn):
     axis, value = turn["attribute"], turn["value"]
     keys = {(s, axis) for s in engine.knowledge.concepts}
     weights = defaultdict(float)
-    # Each marginal needs only its own key, even when the snapshot of
-    # all subjects would be an exponential product of independent choices.
-    for key in keys:
-        for patch, support in engine.memory.snapshots({key}).items():
-            if value in members(dict(patch)[key]):
-                weights[key[0]] += support.weight
+    for local, log_weight in engine.memory.worlds():
+        for key in keys:
+            if value in members(engine.memory.heap.read(*key, local)):
+                weights[key[0]] = max(weights[key[0]], exp(log_weight))
     return ranking(weights, turn["subject"])
 
 

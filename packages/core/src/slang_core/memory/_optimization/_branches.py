@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 
 from .._heap import Address, Attribute, ConceptHeap
-from .._storage import Alternatives, _keys, _observed, _refs, _remaining
+from .._storage import Alternatives, _keys, _refs, _remaining
 
 
 class BranchIndex:
@@ -11,7 +11,6 @@ class BranchIndex:
         self._groups: dict[int, Alternatives] = {}
         self._next = 0
         self._index: dict[Attribute, set[int]] = defaultdict(set)
-        self._observations: dict[Address, set[int]] = defaultdict(set)
         self._roots: Counter[int] = Counter()
         self._view: tuple[Alternatives, ...] | None = ()
 
@@ -29,16 +28,6 @@ class BranchIndex:
 
     def relevant(self, keys: set[Attribute]) -> list[Alternatives]:
         return [self._groups[i] for i in sorted(self._ids(keys))]
-
-    def observations(self, subjects: set[Address]):
-        ids = {i for subject in subjects for i in self._observations.get(subject, ())}
-        return {
-            e
-            for i in ids
-            for s in self._groups[i].values()
-            for e in s.evidence
-            if e.turn
-        }
 
     def connected(self, keys: set[Attribute]) -> set[Attribute]:
         result = set(keys)
@@ -83,12 +72,6 @@ class BranchIndex:
         heap.commit(changes, roots, subjects=subjects)
         self._roots = roots
         for i, group in edits.items():
-            for subject in _observed(self._groups.get(i, {})):
-                self._observations[subject].remove(i)
-                if not self._observations[subject]:
-                    del self._observations[subject]
-            for subject in _observed(group):
-                self._observations[subject].add(i)
             for key in _keys(self._groups.get(i, {})):
                 ids = self._index[key]
                 ids.remove(i)

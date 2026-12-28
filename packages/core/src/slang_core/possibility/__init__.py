@@ -9,7 +9,9 @@ from typing import Generic, TypeVar
 
 from slang_core.common import log_sum_exp
 
-__all__ = ["Evidence", "Support", "Possibility", "group", "paths"]
+from ._reference import ReferencePrior
+
+__all__ = ["ReferencePrior", "Evidence", "Support", "Possibility", "group", "paths"]
 
 T = TypeVar("T")
 
@@ -18,7 +20,6 @@ T = TypeVar("T")
 class Evidence:
     affinities: tuple[float, ...]
     confidence: float = 1.0
-    turn: int = 0
     gains: frozenset[tuple[str | int, float]] = frozenset()
     log_prior: float = 0.0
 
@@ -58,19 +59,16 @@ class Possibility(Generic[T]):
 
 
 def _merge(options: Iterable[Support]) -> Support:
-    weights = defaultdict(list)
-    for option in options:
-        for path in option.paths():
-            weights[path.evidence].append(path.log_weight)
-    totals = {e: log_sum_exp(w) for e, w in weights.items()}
-    if len(totals) == 1:
-        evidence, total = next(iter(totals.items()))
-        return Support(total, evidence)
-    total = log_sum_exp(totals.values())
+    # Equal patches can have different parents even with identical diagnostics.
+    # The combined weight is for storage only. Keep each constituent for reads.
+    branches = [path for option in options for path in option.paths()]
+    if len(branches) == 1:
+        return branches[0]
+    total = log_sum_exp(b.log_weight for b in branches)
     return Support(
         total,
-        frozenset().union(*totals),
-        tuple(Support(w - total, e) for e, w in totals.items()),
+        frozenset().union(*(b.evidence for b in branches)),
+        tuple(replace(b, log_weight=b.log_weight - total) for b in branches),
     )
 
 

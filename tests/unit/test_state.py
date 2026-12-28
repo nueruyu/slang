@@ -235,8 +235,8 @@ def test_marginalization_preserves_weight_across_projection_and_overwrite(state)
 def test_equal_projections_preserve_distinct_evidence_paths(state):
     from slang_core.possibility import Evidence, paths
 
-    first = Evidence((0.1,), turn=1)
-    second = Evidence((0.2,), turn=1)
+    first = Evidence((0.1,), confidence=1)
+    second = Evidence((0.2,), confidence=1)
     state.publish([{A: "x", B: "y"}, {A: "y", B: "x"}], evidence=[first, second])
     state.publish([{A: "x"}])
     assert {tuple(sorted(dict(p).items())) for p in state.snapshots({A, B})} == {

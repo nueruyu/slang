@@ -32,7 +32,19 @@ def test_modifier_requires_positive_evidence(engine):
     assert engine.interact("red cup where?").output == "unknown"
     engine.interact("cup is blue")
     assert engine.interact("red cup where?").output == "unknown"
-    assert engine.interact("blue cup where?").output == "garden"
+    before = engine.memory.branches
+    result = engine.interact("blue cup where?")
+    assert result.output == "garden"
+    # The existing cup carries extra location information.
+    from slang_core.semantic import Composition, TurnProjections, match_terms
+
+    located = Composition({"cup"}).modified("location", "garden")
+    fit = match_terms(TurnProjections(engine.knowledge.space), "cup", located)
+    reuse = 0.05 + 0.9 * fit.contribution
+    assert {c.value: c.weight for c in result.execution.candidates} == pytest.approx(
+        {"garden": reuse, None: 1 - reuse}
+    )
+    assert engine.memory.branches is before
 
 
 def test_confirmation_of_one_sense_preserves_consensus(engine):
@@ -102,11 +114,19 @@ def test_conditions_and_updates_share_the_same_history(
 def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     engine.interact("cup at bank")
     state = engine.memory
-    before = state.branches
-    assert len(before[0]) == 2
+
+    def locations():
+        key = ("cup", "location")
+        return {
+            dict(p)[key]: support.weight
+            for p, support in state.snapshots({key}).items()
+        }
+
+    before = locations()
+    assert len(before) == 2
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
-    assert state.branches == before
+    assert locations() == pytest.approx(before)
 
 
 def test_incomplete_predicates_do_not_execute(engine):
@@ -181,11 +201,11 @@ def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(e
 def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(engine):
     engine.interact("cup at kitchen")
     state = engine.memory
-    before = state.turn
+    before = state.branches
     assert engine.interact("cup at kitchen?").execution.verification == (1.0,)
     assert engine.interact("cup at garden?").execution.verification == (0.0,)
     assert engine.interact("cup where?").output == "kitchen"
-    assert state.turn == before
+    assert state.branches is before
 
 
 def test_mood_mapping_is_selected_by_the_bound_operation(engine):
@@ -211,24 +231,40 @@ def test_verification_keeps_uncertain_bindings_without_committing(engine):
 
 
 @pytest.mark.parametrize(
-    ("origin", "confidence", "odds"),
-    [("kitchen", 1, 2), ("garden", 1, -2), ("office", 1, 0), ("kitchen", 0, 0)],
+    ("origin", "confidence"),
+    [("kitchen", 1), ("garden", 1), ("office", 1), ("kitchen", 0)],
 )
 def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
-    engine, origin, confidence, odds
+    engine, origin, confidence
 ):
     from math import exp
 
+    from slang_core.semantic import TurnProjections, match_terms
+
+    projections = TurnProjections(engine.knowledge.space)
+    odds = confidence * (
+        match_terms(projections, origin, "kitchen").contribution
+        - match_terms(projections, origin, "garden").contribution
+    )
     location = ("cup", "location")
     color = ("cup", "color_value")
     engine.memory.publish(
         [{location: "kitchen", color: "red"}, {location: "garden", color: "blue"}]
     )
     engine.infer(f"cup move from {origin} to school", confidence=confidence)
-    assert engine.memory.resolve({location}) == "school"
-    weights = {
-        dict(p)[color]: s.weight for p, s in engine.memory.snapshots({color}).items()
-    }
+    (new,) = engine.memory.heap.instances("cup")
+    worlds = engine.memory.snapshots({location, color, (new, "location")})
+    weights = {}
+    for patch, support in worlds.items():
+        local = dict(patch)
+        if local[location] == "school":
+            weights[local[color]] = support.weight
+        else:
+            assert local[new, "location"] == "school"
+            assert local[location] == {"red": "kitchen", "blue": "garden"}[local[color]]
+    # Source evidence applies to the worlds that moved the remembered cup.
+    total = sum(weights.values())
+    weights = {k: v / total for k, v in weights.items()}
     assert weights == pytest.approx(
         {"red": exp(odds) / (1 + exp(odds)), "blue": 1 / (1 + exp(odds))}
     )
@@ -239,4 +275,4 @@ def test_destination_alone_does_not_witness_a_transition(engine):
     check = engine.infer("cup move from garden to kitchen?")
     assert check.execution.verification == (0.0,)
     assert engine.infer("cup at kitchen?").execution.verification == (1.0,)
-    assert engine.memory.turn == 1
+    assert engine.memory.heap.read("cup", "location") == "kitchen"

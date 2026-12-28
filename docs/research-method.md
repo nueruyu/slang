@@ -38,7 +38,7 @@ rule. Preserve the baseline outside the production path.
 
 For semantic comparisons, inspect the following where applicable.
 
-- Reverse the operands. Check agreement, coverage, affinity, specificity
+- Reverse the operands. Check affinity, specificity
   and final contribution separately.
 - Compare a named concept with an equivalent composition. Repeat a parent
   or subdivide a link while preserving its total scale and activation.

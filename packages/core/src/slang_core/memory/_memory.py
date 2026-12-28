@@ -1,8 +1,10 @@
 """Publish common writes and retain correlated alternatives by turn."""
 
 from collections.abc import Iterable, Mapping
+from itertools import product
+from math import fsum
 
-from slang_core.possibility import Evidence, Support
+from slang_core.possibility import Evidence, ReferencePrior, Support, paths
 from slang_core.possibility import group as _group
 
 from ._heap import Address, Attribute, ConceptHeap, Presence, Values, pack
@@ -10,10 +12,16 @@ from ._storage import Alternatives, BranchStorage, Conditions, Patch
 
 
 class Memory:
-    def __init__(self, heap: ConceptHeap, storage: BranchStorage):
+    def __init__(
+        self,
+        heap: ConceptHeap,
+        storage: BranchStorage,
+        *,
+        reference_prior: ReferencePrior = ReferencePrior(),
+    ):
+        self.reference_prior = reference_prior
         self.heap = heap
         self._branches = storage
-        self.turn = 0
         self.observation_ids: set[str] = set()
 
     @property
@@ -28,7 +36,7 @@ class Memory:
     ) -> Patch:
         patches = [
             frozenset(
-                (key, pack(value) if isinstance(value, frozenset) else value)
+                (key, pack(value) if isinstance(value, frozenset) and value else value)
                 for key, value in p.items()
             )
             for p in updates
@@ -75,6 +83,12 @@ class Memory:
             )
         return frozenset(changes.items())
 
+    def worlds(self):
+        """Read each complete alternative once, including independent groups."""
+        for choice in product(*(paths(group) for group in self.branches)):
+            local = {key: value for branch in choice for key, value in branch.value}
+            yield local, fsum(branch.support.log_weight for branch in choice)
+
     def snapshots(
         self, keys: set[Attribute], *, correlated: bool = False
     ) -> Alternatives:
@@ -105,9 +119,6 @@ class Memory:
                 for update, support in projected.items()
             )
         return states
-
-    def observations(self, subjects: set[Address]) -> set[Evidence]:
-        return self._branches.observations(subjects)
 
     def branch_inputs(self, keys: set[Attribute]) -> set[Attribute]:
         return {

@@ -50,8 +50,8 @@ of general sentence generation.
 
 ## Open design questions
 
-- **Meaning.** How well do provisional relative scales and the assumption
-  of independent refinements predict useful rankings? Compare overlapping
+- **Meaning.** How well do provisional relative scales and maximum path
+  information predict useful rankings? Compare overlapping
   paths, missing values and unequal resolution in both directions.
 - **Reference.** Can the same semantic rules retrieve possible referents
   without losing compatible alternatives? Direct label lookup and exact
