@@ -17,7 +17,7 @@ def state():
         vocabulary[name] = Concept(name, SemanticVector({"property": value}))
     for name in ("item", "initial", "delta"):
         vocabulary[name] = Concept(
-            name, vocabulary[name].vector, attributes={"exclude": frozenset()}
+            name, vocabulary[name].parent_links, attributes={"exclude": frozenset()}
         )
     state = new_memory(ConceptHeap(vocabulary))
     state.publish([{KEY: "initial"}])

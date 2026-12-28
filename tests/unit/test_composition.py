@@ -37,7 +37,10 @@ def test_exact_construction_survives_state_changes_and_expires_with_last_referen
         assert first == heap.compose(a)
         second = heap.compose(b)
         assert first != second
-        assert heap.meaning(first) == heap.meaning(second) == SemanticVector({"x": 1})
+        for address, value in ((first, "a"), (second, "b")):
+            assert heap.meaning(address).coordinates == {
+                address: 1, "x": 1, "object": 1, ("axis", value): 1, ("axis", "axis"): 0.4
+            }
         heap.commit({(first, "axis"): "b"})
     assert heap.origin(first) == a
     assert heap.lookup(b) is None

@@ -23,7 +23,7 @@ def test_inactive_axes_have_no_effect_and_repeated_occurrences_remain_distinct()
     shape = Shape(
         "binary", declared_slots=(Slot("before", "default"), Slot("after", "default"))
     )
-    assert operator.vector.coordinates == {axis.id: 0.5}
+    assert operator.parent_links.coordinates == {axis.id: 0.5}
     binding = Formation(
         Occurrence(1, operator, shape),
         tuple(Formation(Occurrence(i, noun), (), Shape("default")) for i in (0, 2)),

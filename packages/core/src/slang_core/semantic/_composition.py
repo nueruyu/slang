@@ -49,7 +49,16 @@ class Composition:
         )
         return Composition(self.labels, remaining | {change})
 
-    def vector(self, concepts: Mapping[str, Concept]) -> SemanticVector:
+    def materialize(self, id: str | int) -> Concept:
+        attributes = {}
+        for axis, value in self.properties:
+            attributes.setdefault(axis, set()).add(value)
+        exclusions = frozenset(
+            (edit.attribute, edit.value) for edit in self.changes if edit.kind == "remove"
+        )
+        return Concept(id, self.labels, attributes=attributes, exclusions=exclusions)
+
+    def parent_links(self, concepts: Mapping[str, Concept]) -> SemanticVector:
         for label in self.labels:
             if label not in concepts:
                 raise KeyError(label)

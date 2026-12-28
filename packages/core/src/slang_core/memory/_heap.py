@@ -58,6 +58,7 @@ def pack(values: Iterable[Address]) -> Values:
 class ConceptHeap:
     def __init__(self, vocabulary: Mapping[str, Concept]):
         self._static = vocabulary
+        self._meanings: dict[str, SemanticVector] = {}
         self._dynamic: dict[int, SemanticVector] = {}
         self._edges: dict[Address, dict[Axis, frozenset[Address]]] = {}
         self._static_refs: Counter[int] = Counter()
@@ -76,7 +77,9 @@ class ConceptHeap:
 
     def meaning(self, address: Address) -> SemanticVector:
         if isinstance(address, str):
-            return self._static[address].vector
+            if address not in self._meanings:
+                self._meanings[address] = self._static[address].meaning(self._static)
+            return self._meanings[address]
         return self._dynamic[address]
 
     def labels(self, subject: Address) -> frozenset[str]:
@@ -196,7 +199,8 @@ class ConceptHeap:
         known = self.lookup(expression)
         if known is not None:
             return known
-        address = self.allocate(expression.vector(self._static))
+        concept = expression.materialize(self._next)
+        address = self.allocate(concept.meaning(self._static))
         self._origins[address] = expression
         self._interned[expression] = address
         for label in expression.labels:

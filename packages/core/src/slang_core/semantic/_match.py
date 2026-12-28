@@ -22,25 +22,13 @@ def _most_specific(space, keys):
 def _features(space, labels, axis=None, *, values=False):
     """Retain the strongest activation of each coordinate within the scope."""
 
-    def selected(key):
-        return axis is None or key == axis or space.has_axis(key, axis)
-
     features = {}
     for name in labels:
-        if axis is None or name == axis or values:
-            features[name] = 1.0
-        for key, activation in space.concepts[name].vector.coordinates.items():
-            if not selected(key):
-                continue
+        concept = space.concepts[name]
+        for key, activation in concept.scoped_identities(
+            space.concepts, axis, value=values
+        ):
             features[key] = max(features.get(key, 0.0), activation)
-            # Project each direct coordinate independently. A weak sibling
-            # cannot dilute evidence already supplied by a stronger path.
-            for level in space.concept_levels(key):
-                for ancestor in level.coordinates:
-                    if selected(ancestor):
-                        features[ancestor] = max(
-                            features.get(ancestor, 0.0), activation
-                        )
     return features
 
 

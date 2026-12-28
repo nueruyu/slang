@@ -40,7 +40,7 @@ def test_attribute_values_do_not_become_labels_of_the_subject(engine):
     for phrase in ("red cup", "not red cup"):
         (reading,) = engine.interpret(phrase)
         assert reading.expression.labels == {"cup"}
-        assert reading.expression.vector(engine.knowledge.concepts).coordinates == {
+        assert reading.expression.parent_links(engine.knowledge.concepts).coordinates == {
             "cup": 1
         }
 
@@ -52,10 +52,10 @@ def test_projected_levels_are_shared_without_conflating_equal_vector_names(
 
     space = engine.knowledge.space
     blue = Composition(frozenset({"cup"})).modified("color_value", "blue")
-    expected = space.abstraction_levels(RED.vector(space.concepts))
+    expected = space.abstraction_levels(RED.parent_links(space.concepts))
     assert expected[0].coordinates == {"cup": 1}
     assert "cup" not in expected[1].coordinates
-    assert expected[1] == space.concepts["cup"].vector
+    assert expected[1] == space.concepts["cup"].parent_links
     calls = []
     project = space._project_once
 

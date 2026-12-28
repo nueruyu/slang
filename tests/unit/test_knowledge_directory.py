@@ -93,11 +93,11 @@ def test_lexical_concept_can_also_be_a_coordinate(tmp_path: Path) -> None:
     assert "toy_box" not in knowledge.lexicon.concept_ids
     toy = knowledge.concepts["toy"]
     assert knowledge.space.abstract(
-        knowledge.concepts["toy_box"].vector
+        knowledge.concepts["toy_box"].parent_links
     ) == SemanticVector({"ball": 1.0})
-    assert knowledge.space.abstract(toy.vector).coordinates == {
+    assert knowledge.space.abstract(toy.parent_links).coordinates == {
         key: 0.75
-        for key, value in knowledge.concepts["ball"].vector.coordinates.items()
+        for key, value in knowledge.concepts["ball"].parent_links.coordinates.items()
         if value > 0
     }
 
@@ -135,7 +135,7 @@ def test_inherit_attribute_sets_through_multiple_labels(tmp_path):
     expected = {"first", "second", "third"}
     assert heap.read("both", "feature") == expected
     assert world.concepts["one"].attributes["feature"] == {"second"}
-    assert world.concepts["both"].vector.coordinates == {"one": 1, "two": 1}
+    assert world.concepts["both"].parent_links.coordinates == {"one": 1, "two": 1}
     with heap.temporary():
         subject = heap.compose(Composition(frozenset({"two", "one"})))
         assert heap.instances("one") == heap.instances("two") == (subject,)

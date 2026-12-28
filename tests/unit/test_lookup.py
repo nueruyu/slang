@@ -28,7 +28,7 @@ def test_axis_presence_stops_early_but_scoring_resumes_at_the_next_depth(monkeyp
     mid = Concept("mid", SemanticVector({"root": 1}))
     leaf = Concept("leaf", SemanticVector({"mid": 0.7, "root": 0.2}))
     space = SemanticSpace([root, mid, leaf])
-    expected = space.abstraction_levels(leaf.vector)
+    expected = space.abstraction_levels(leaf.parent_links)
     calls = []
     project = space._project_once
 
