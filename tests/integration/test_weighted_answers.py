@@ -22,8 +22,11 @@ def world():
             (left, {"physical_object", "movable", axis}),
             (right, {"location", axis}),
         ):
-            scales = {p: concepts[key].scales[p] for p in labels}
-            concepts[key] = replace(concepts[key], labels=labels, scales=scales)
+            scales = {p: concepts[key].scales[p] for p in labels - {axis}}
+            scales[axis] = 0.05
+            concepts[key] = replace(
+                concepts[key], labels=labels, scales=scales, attributes={}
+            )
     return replace(knowledge, space=SemanticSpace(tuple(concepts.values())))
 
 

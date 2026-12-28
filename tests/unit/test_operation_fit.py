@@ -26,14 +26,11 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
     axis = "typical_context"
     broad = Comparison.compare(projections, "mouse_animal", "office", axis)
     narrow = Comparison.compare(projections, "mouse_device", "office", axis)
-    # typical_context -> relation -> either world or communication
-    base = -2 * log2(0.2)
-    category, leaf = -log2(0.1), -log2(0.05)
-    request = base + category + leaf
-    assert broad.affinity == pytest.approx(base / request)
-    assert narrow.affinity == pytest.approx((base + category) / request)
-    assert broad.contribution == pytest.approx(base / (base + 2 * (category + leaf)))
-    assert narrow.contribution == pytest.approx((base + category) / (request + leaf))
+    assert broad.affinity == broad.contribution == -1
+    assert narrow.affinity == narrow.contribution == 1
+    for subject in ("crane_machine", "crane_bird"):
+        fit = Comparison.compare(projections, subject, "harbor", axis)
+        assert fit.affinity == 1
     assert Comparison.compare(projections, "red", "office", axis) is None
 
 

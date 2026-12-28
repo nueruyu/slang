@@ -27,6 +27,15 @@ The `attributes` mapping gives simultaneous values by axis. For example,
 `{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}` describes
 one two-colored cup. All IDs must exist. A spelling comes from the lexicon.
 
+Use `labels` for inheritance. Put associations such as typical settings in
+`attributes`. In spatial-world, cup and kitchen both have
+`"typical_context": ["context_household"]`. Harbor has both aquatic and
+industrial settings. A slot can select `typical_context` to compare just
+these values. The eight overlapping settings use a provisional scale of
+0.5 each (one bit per association). They do not form a partition.
+Different settings on this field can count as opposing evidence under
+the [signed comparison](scoring.md#signed-affinity).
+
 ### Relative scales
 
 ```json
