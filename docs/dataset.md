@@ -17,8 +17,8 @@ following definitions. Evaluation targets stay outside inference.
 ## Concept definitions
 
 Each concept requires `labels`. Use an empty list for a root. A list of
-parent IDs assigns unit activation. A mapping can specify numeric activation
-or a relative scale.
+parent IDs assigns unit activation. A mapping specifies numeric activation only.
+The parent declares the scale used by its direct children.
 
 To migrate an old `vector` mapping, rename the key to `labels` and preserve
 its numeric entries as activations. The loader rejects `vector` and
@@ -42,40 +42,57 @@ these values. The eight overlapping settings use a provisional scale of
 Disjoint settings supply zero overlap under
 the [signed comparison](scoring.md#signed-affinity).
 
+### Classification and attributes
+
+Ask whether a concept is a kind of its parent. A person can have an
+occupation. The occupation itself does not inherit age, mobility or the
+other properties of a person. In spatial-world, `teacher` is a value of
+`occupation`. The English noun refers to `teacher_person`, which inherits
+`person` and binds `occupation` to `teacher`. The same distinction applies
+to age, shape, mobility and indoor or outdoor settings.
+
 ### Relative scales
 
 ```json
 {
-  "color": {"labels": []},
-  "red": {"labels": {"color": {"scale": 0.2}}},
+  "person": {"labels": [], "scale": 0.001, "attributes": {"occupation": []}},
+  "alice": {"labels": ["person"], "attributes": {"occupation": ["teacher"]}},
+  "occupation": {"labels": [], "scale": 0.01},
+  "teacher": {"labels": ["occupation"]},
+  "color": {"labels": [], "scale": 0.2},
+  "red": {"labels": ["color"]},
   "size": {"labels": [], "partition": ["small", "large"]},
   "small": {"labels": ["size"]},
   "large": {"labels": ["size"]},
   "cup": {"labels": []},
-  "red_cup": {"labels": {"cup": {}}, "attributes": {"color": ["red"]}}
+  "red_cup": {"labels": ["cup"], "attributes": {"color": ["red"]}}
 }
 ```
 
-An explicit scale is in (0, 1]. A partition declares equally sized exclusive
-alternatives. Each listed member needs a direct link without its own scale.
-Numeric label entries remain activations. Vocabulary size supplies no prior.
+A parent supplies one `scale` in (0, 1] for all direct children,
+including materialized compositions. Each path multiplies its parents'
+fractions. Neither vocabulary growth nor the number of remembered
+subjects changes an existing fraction. A parent can instead list an
+explicit uniform `partition` of direct children. Only listed members
+receive the reciprocal of its size. The two declarations are exclusive.
 
-Without an explicit scale, derive the fraction for a named or materialized
-child from constraints added to the parent. Inherited facts and the new ID add no
-factor. This first approximation assumes independence across distinct axes.
-In this example red contributes 0.2 and adding large gives 0.1. A missing calibration,
-ambiguous value path, removal or unresolved joint range returns `None`.
-The [semantic comparison](scoring.md) converts calibrated ranges to
-information and counts the underlying constraints once per scope.
+Without a declared fraction, derive the range from constraints added
+to the parent. Inherited facts and the new ID add no factor. In this
+example a red cup gets 0.2 relative to cup and adding large gives 0.1.
+Unknown calibration, removal or an unresolved joint range can leave the
+derived scale unknown. The [comparison](scoring.md) charges only the
+residual information where constraints already explain part of a range.
 
-The two bundled worlds use provisional ranges. A link of 1 denotes the
-same modeled extent, 0.5 a broad subdivision, 0.2 a narrower category,
-0.1 a family of values, 0.05 a specialized kind and 0.01 a very small
-part of a broad domain. These are modeling assumptions, independent of
-the frequency of words, vocabulary size and evaluation results. For
-example, cup covers 0.05 of artifact and 0.01 of movable. Its redundant
-link to physical_object records the product 0.05 × 0.2 along artifact.
-Overlapping domains need not sum to one.
+To migrate, replace nested link objects with parent IDs. Move the shared
+fraction to the parent. If old siblings disagree, review classification
+and select a common fraction explicitly. The loader rejects link objects.
+Numeric link values remain activations.
+
+The bundled values are hypotheses. For example, spatial-world uses 0.5 for
+broad physical categories and 0.001 for the diverse children of person
+and artifact. These values are provisional and do not estimate frequencies.
+The same artifact scale increases the relative importance of cup when
+comparing cups of different colors.
 
 ## From definitions to effects
 

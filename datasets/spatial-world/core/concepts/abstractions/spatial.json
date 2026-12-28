@@ -1,99 +1,69 @@
 {
   "spatial": {
     "description": "Spatial meaning",
-    "labels": {
-      "world": {"scale": 0.2}
-    }
+    "labels": ["world"],
+    "scale": 0.5
   },
   "location": {
     "description": "Location",
-    "labels": {
-      "entity": {"scale": 0.2},
-      "spatial": {"scale": 0.2},
-      "value": {"scale": 0.2}
-    },
+    "labels": ["entity", "spatial", "value"],
     "attributes": {
       "location": [],
       "home_relation": []
-    }
+    },
+    "scale": 0.05
   },
   "spatial_change": {
     "description": "Change of location",
-    "labels": {
-      "spatial": {"scale": 0.1},
-      "change": {"scale": 0.2},
-      "current_spatial": {"scale": 0.2}
-    }
+    "labels": ["change", "current_spatial"],
+    "scale": 1
   },
   "origin": {
     "description": "Origin of change",
-    "labels": {
-      "spatial": {"scale": 0.01},
-      "relation": {"scale": 0.05}
-    }
+    "labels": ["spatial", "relation"],
+    "scale": 1
   },
   "destination": {
     "description": "Destination of change",
-    "labels": {
-      "spatial": {"scale": 0.025},
-      "relation": {"scale": 0.05},
-      "current_spatial": {"scale": 0.05}
-    }
+    "labels": ["relation", "current_spatial"],
+    "scale": 1
   },
   "current_location": {
     "description": "Current location relation",
-    "labels": {
-      "spatial": {"scale": 0.025},
-      "relation": {"scale": 0.05},
-      "current_spatial": {"scale": 0.05}
-    }
+    "labels": ["relation", "current_spatial"],
+    "scale": 1
   },
   "location_query": {
     "description": "Request for a location",
-    "labels": {
-      "spatial": {"scale": 0.025},
-      "speech_act": {"scale": 0.05},
-      "current_spatial": {"scale": 0.05}
-    }
+    "labels": ["speech_act", "current_spatial"],
+    "scale": 1
   },
   "indoor": {
-    "description": "indoor location",
-    "labels": {
-      "location": {"scale": 0.5}
-    }
+    "description": "Indoor setting",
+    "labels": ["setting"]
   },
   "outdoor": {
-    "description": "outdoor location",
-    "labels": {
-      "location": {"scale": 0.5}
-    }
+    "description": "Outdoor setting",
+    "labels": ["setting"]
   },
   "home_relation": {
     "description": "Typical location rather than current location",
-    "labels": {
-      "spatial": {"scale": 0.025},
-      "relation": {"scale": 0.05},
-      "typical_spatial": {"scale": 0.05}
-    }
+    "labels": ["relation", "typical_spatial"],
+    "scale": 1
   },
   "home_query": {
     "description": "Request for typical location",
-    "labels": {
-      "spatial": {"scale": 0.025},
-      "speech_act": {"scale": 0.05},
-      "typical_spatial": {"scale": 0.05}
-    }
+    "labels": ["speech_act", "typical_spatial"],
+    "scale": 1
   },
   "current_spatial": {
     "description": "Current spatial circumstance",
-    "labels": {
-      "spatial": {"scale": 0.5}
-    }
+    "labels": ["spatial"],
+    "scale": 0.05
   },
   "typical_spatial": {
     "description": "Typical spatial circumstance",
-    "labels": {
-      "spatial": {"scale": 0.5}
-    }
+    "labels": ["spatial"],
+    "scale": 0.05
   }
 }

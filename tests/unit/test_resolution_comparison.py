@@ -19,14 +19,13 @@ def graph(*, shortcut=False):
     return TurnProjections(
         SemanticSpace(
             [
-                Concept("base"),
-                Concept("a", {"base"}, scales={"base": 0.5}),
-                Concept("b", {"base"}, scales={"base": 0.2}),
-                Concept("c"),
+                Concept("base", scale=0.5),
+                Concept("a", {"base"}, scale=0.2),
+                Concept("b", {"base"}, scale=0.4),
+                Concept("c", scale=0.6),
                 Concept(
                     "q",
                     {"a", "b", "c"} | ({"base"} if shortcut else set()),
-                    scales={"a": 0.2, "b": 0.4, "c": 0.6},
                 ),
                 Concept("x", {"base", "c"}),
                 Concept("y", {"base", "c", "b"}),
@@ -40,9 +39,10 @@ def test_extra_match_cannot_dilute_an_existing_match():
     before = match_terms(terms, "q", "x")
     after = match_terms(terms, "q", "y")
     assert after.score > before.score
-    total = max(-log2(0.5 * 0.2), -log2(0.2 * 0.4), -log2(0.6))
+    total = max(-log2(0.5 * 0.2), -log2(0.5 * 0.4), -log2(0.6))
     assert before.score == before.contribution == 0
-    assert after.score == after.specificity == pytest.approx(-log2(0.2) / total)
+    assert after.score == pytest.approx(1 / total)
+    assert after.specificity == pytest.approx(-log2(0.5 * 0.4) / total)
 
 
 def test_adding_requested_features_is_monotone():
@@ -81,11 +81,11 @@ def test_weak_new_coordinate_does_not_dilute_a_shared_ancestor():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("domain"),
-                Concept("base", {"domain"}, scales={"domain": 0.7}),
-                Concept("a", {"base"}, scales={"base": 0.5}),
-                Concept("b", {"base"}, scales={"base": 0.2}),
-                Concept("request", {"a"}, scales={"a": 0.2}),
+                Concept("domain", scale=0.7),
+                Concept("base", {"domain"}, scale=0.5),
+                Concept("a", {"base"}, scale=0.2),
+                Concept("b", {"base"}),
+                Concept("request", {"a"}),
                 Concept("before", {"b"}),
                 Concept("after", SemanticVector({"b": 1, "a": 0.01})),
             ]
@@ -96,7 +96,7 @@ def test_weak_new_coordinate_does_not_dilute_a_shared_ancestor():
     base = -log2(0.7)
     requested = base + 1 - log2(0.2)
     assert before.score == pytest.approx(base / requested)
-    assert before.specificity == pytest.approx((base - log2(0.2)) / requested)
+    assert before.specificity == pytest.approx((base + 1) / requested)
     # The weak a route cannot borrow the full ancestor strength from b.
     assert 0.01 * (base + 1) < base
     assert after == before
@@ -107,9 +107,9 @@ def test_unscaled_edge_keeps_agreement_without_inventing_resolution():
         SemanticSpace(
             [
                 Concept("root"),
-                Concept("branch", {"root"}),
+                Concept("branch", {"root"}, scale=0.4),
                 Concept("other"),
-                Concept("item", {"branch", "other"}, scales={"branch": 0.4}),
+                Concept("item", {"branch", "other"}),
             ]
         )
     )
@@ -125,8 +125,8 @@ def test_derived_constraint_scales_reach_the_comparison():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("domain"),
-                Concept("parent", {"domain"}, scales={"domain": 0.5}),
+                Concept("domain", scale=0.5),
+                Concept("parent", {"domain"}),
                 Concept("property", partition={"a", "b"}),
                 Concept("a", {"property"}),
                 Concept("b", {"property"}),
@@ -146,10 +146,10 @@ def test_equivalent_subdivision_preserves_the_path_product():
         terms = TurnProjections(
             SemanticSpace(
                 [
-                    Concept("domain"),
-                    Concept("root", {"domain"}, scales={"domain": 0.5}),
-                    Concept("middle", {"root"}, scales={"root": 0.5}),
-                    Concept("request", set(links), scales=links),
+                    Concept("domain", scale=0.5),
+                    Concept("root", {"domain"}, scale=links.get("root", 0.5)),
+                    Concept("middle", {"root"}, scale=0.2),
+                    Concept("request", set(links)),
                 ]
             )
         )
@@ -162,21 +162,19 @@ def test_formed_and_named_terms_share_paths_and_keep_their_ids_local():
     red = Composition({"cup"}).modified("color", "red")
     space = SemanticSpace(
         [
-            Concept("entity"),
-            Concept("physical", {"entity"}, scales={"entity": 0.5}),
-            Concept("mobile", {"entity"}, scales={"entity": 0.25}),
-            Concept(
-                "cup", {"physical", "mobile"}, scales={"physical": 0.2, "mobile": 0.1}
-            ),
-            Concept("color"),
-            Concept("red", {"color"}, scales={"color": 0.1}),
+            Concept("entity", scale=0.5),
+            Concept("physical", {"entity"}, scale=0.2),
+            Concept("mobile", {"entity"}, scale=0.1),
+            Concept("cup", {"physical", "mobile"}),
+            Concept("color", scale=0.1),
+            Concept("red", {"color"}),
             red.materialize("named"),
         ]
     )
     terms = TurnProjections(space)
     for left in (red, "named"):
         fit = match_terms(terms, left, "cup")
-        cup = max(-log2(0.5 * 0.2), -log2(0.25 * 0.1))
+        cup = max(-log2(0.5 * 0.2), -log2(0.5 * 0.1))
         assert fit.score == pytest.approx(cup / (cup - log2(0.1)))
         assert fit.specificity == fit.score
         forward = match_terms(terms, "cup", left)
@@ -192,13 +190,13 @@ def test_scoped_and_whole_resolution_start_at_the_requested_reference():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("domain"),
-                Concept("axis", {"domain"}, scales={"domain": 0.5}),
-                Concept("value", {"axis"}, scales={"axis": 0.2}),
+                Concept("domain", scale=0.0625),
+                Concept("axis_root", scale=0.5),
+                Concept("axis", {"axis_root"}, scale=0.2),
+                Concept("value", {"axis"}),
                 Concept(
                     "subject",
                     {"domain"},
-                    scales={"domain": 0.0625},
                     attributes={"axis": {"value"}},
                 ),
             ]
@@ -221,9 +219,10 @@ def test_activation_weights_each_refinement_before_pooling():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("domain"),
-                Concept("a", {"domain"}, scales={"domain": 0.2}),
-                Concept("b", {"domain"}, scales={"domain": 0.8}),
+                Concept("domain", scale=0.2),
+                Concept("a", {"domain"}),
+                Concept("second_domain", scale=0.8),
+                Concept("b", {"second_domain"}),
                 Concept("peer", SemanticVector({"a": 0.25, "b": 1})),
             ]
         )
@@ -237,13 +236,13 @@ def test_longest_information_path_keeps_shorter_ancestors_searchable():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("short", {"root"}, scales={"root": 0.5}),
-                Concept("long", {"root"}, scales={"root": 0.125}),
-                Concept("item", {"short", "long"}, scales={"short": 0.25, "long": 0.5}),
-                Concept("color"),
-                Concept("red", {"color"}, scales={"color": 0.5}),
-                Concept("blue", {"color"}, scales={"color": 0.5}),
+                Concept("root", scale=0.5),
+                Concept("short", {"root"}, scale=0.25),
+                Concept("long", {"root"}, scale=0.125),
+                Concept("item", {"short", "long"}),
+                Concept("color", scale=0.5),
+                Concept("red", {"color"}),
+                Concept("blue", {"color"}),
             ]
         )
     )
@@ -261,14 +260,14 @@ def test_equal_paths_do_not_count_twice_or_hide_either_parent():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("a", {"root"}, scales={"root": 0.25}),
-                Concept("b", {"root"}, scales={"root": 0.5}),
-                Concept("child", {"a", "b"}, scales={"a": 0.5, "b": 0.25}),
+                Concept("root", scale=0.25),
+                Concept("a", {"root"}, scale=0.5),
+                Concept("b", {"root"}, scale=0.5),
+                Concept("child", {"a", "b"}),
             ]
         )
     )
-    for parent, shared in [("a", 2), ("b", 1)]:
+    for parent, shared in [("a", 2), ("b", 2)]:
         assert match_terms(terms, "child", parent).score == pytest.approx(shared / 3)
         assert match_terms(terms, parent, "child").score == 1
         assert match_terms(terms, parent, "child", "root").score == 1

@@ -39,10 +39,8 @@ class SemanticSpace:
                 raise ValueError(f"Unknown concept references: {sorted(missing)}")
             for member in concept.partition:
                 child = by_id[member]
-                if concept.id not in child.labels or concept.id in child.scales:
-                    raise ValueError(
-                        "Partition members require an unscaled direct link"
-                    )
+                if concept.id not in child.labels:
+                    raise ValueError("Partition members require a direct link")
         self._validate_abstraction_graph()
         self._levels: dict[str, _Levels] = {}
         self._properties: dict[str, tuple[tuple[str, str], ...]] = {}

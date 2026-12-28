@@ -16,7 +16,7 @@ class Concept:
     description: str = ""
     attributes: Mapping[str, frozenset[str]] = field(default_factory=dict, hash=False)
     exclusions: frozenset[tuple[str, str]] = frozenset()
-    scales: Mapping[str, float] = field(default_factory=dict, hash=False)
+    scale: float | None = None
     partition: frozenset[str] = frozenset()
     _weights: tuple[tuple[str, float], ...] = field(init=False, default=(), repr=False)
 
@@ -44,11 +44,11 @@ class Concept:
             "attributes",
             MappingProxyType({k: frozenset(v) for k, v in self.attributes.items()}),
         )
-        if self.scales.keys() - self.labels or any(
-            type(v) not in (int, float) or not 0 < v <= 1 for v in self.scales.values()
-        ):
-            raise ValueError("Expected direct parent scales in (0, 1]")
-        object.__setattr__(self, "scales", MappingProxyType(dict(self.scales)))
+        if self.scale is not None:
+            if type(self.scale) not in (int, float) or not 0 < self.scale <= 1:
+                raise ValueError("Expected a child scale in (0, 1]")
+            if self.partition:
+                raise ValueError("Partition and scale cannot both set child ranges")
         object.__setattr__(self, "partition", frozenset(self.partition))
 
     @cached_property

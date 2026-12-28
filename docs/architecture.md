@@ -109,6 +109,6 @@ memory address and publishes no facts. See [named and formed concepts](conceptua
 ### Relative resolution along a path
 
 `space.relative_scale(child, parent, ancestor)` multiplies fractions along
-the specified links. A concept can have different resolutions through
+the specified links. Each parent supplies its own child scale. A concept can have different resolutions through
 different parents. See [scale declarations](dataset.md#relative-scales)
 and [how scales affect comparison](scoring.md#information-weighted-overlap).

@@ -88,17 +88,18 @@ A request without measured information has zero specificity. Extra
 candidate fields and detail beyond the requested resolution have no
 effect. Never subtract a second penalty for a different value.
 
-For spatial-world, a red cup requests 9.966 subject bits, one setting
-bit and 3.644 red bits. The paths to the setting and color fields add
-4.644 and 6.966 bits respectively to the requested resolution.
+For spatial-world a red cup requests 12.288 subject bits, one bit
+each for mobility and household context, and 3.644 red bits. Field
+ownership adds 6.644 bits for context and 6.966 bits for mobility and
+color together, counting the shared attribute prefix once.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
 | cup | red cup | 1 | 1 | 1 |
-| red cup | cup with color unset | 1 | 0.861 | 0.861 |
-| red cup | blue cup | 0.751 | 1 | 0.751 |
-| red cup | explicitly not red cup | 0.501 | 1 | 0.501 |
-| orange color modifier | orange fruit | 1 | 0.657 | 0.657 |
+| red cup | cup with color unset | 1 | 0.884 | 0.884 |
+| red cup | blue cup | 0.797 | 1 | 0.797 |
+| red cup | explicitly not red cup | 0.594 | 1 | 0.594 |
+| orange color modifier | orange fruit | 1 | 0.560 | 0.560 |
 | orange color modifier | orange color | 0 | 0 | 0 |
 
 ### Selecting an axis
@@ -106,9 +107,9 @@ bit and 3.644 red bits. The paths to the setting and color fields add
 A selected concept retains the information it inherits. Only refinements
 along the selected branch enter the comparison. In spatial-world, selecting
 `spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
-add 5.322 and 7.644 distinct bits, respectively. Their shared 2.322 bits
+add 5.322 and 9.966 distinct bits, respectively. Their shared 2.322 bits
 give an affinity of 0.304 and a contribution of 0.304. Selecting `cup`
-itself keeps 9.966 bits and omits the separate household setting.
+itself keeps 12.288 bits and omits the separate mobility and context values.
 
 For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore

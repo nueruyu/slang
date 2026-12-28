@@ -8,20 +8,15 @@ from slang_core.semantic import Composition, Concept
 
 def memory():
     concepts = [
-        Concept("root"),
-        Concept(
-            "container",
-            {"root"},
-            attributes={"location": set()},
-            scales={"root": 0.125},
-        ),
-        Concept("cup", {"container"}, scales={"container": 0.5}),
-        Concept("color"),
-        Concept("red", {"color"}, scales={"color": 0.25}),
-        Concept("blue", {"color"}, scales={"color": 0.25}),
-        Concept("location", attributes={"location": set()}),
-        Concept("garden", {"location"}, scales={"location": 0.5}),
-        Concept("room", {"location"}, scales={"location": 0.5}),
+        Concept("root", scale=0.125),
+        Concept("container", {"root"}, attributes={"location": set()}, scale=0.5),
+        Concept("cup", {"container"}),
+        Concept("color", scale=0.25),
+        Concept("red", {"color"}),
+        Concept("blue", {"color"}),
+        Concept("location", attributes={"location": set()}, scale=0.5),
+        Concept("garden", {"location"}),
+        Concept("room", {"location"}),
         Concept("owner"),
     ]
     return new_memory(ConceptHeap({c.id: c for c in concepts}))

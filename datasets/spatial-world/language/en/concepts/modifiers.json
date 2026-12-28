@@ -10,7 +10,7 @@
   "gold_color_property": {"labels": [], "attributes": {"color_value": ["gold_color"]}},
   "light_weight_property": {"labels": [], "attributes": {"weight": ["light_weight"]}},
   "light_brightness_property": {"labels": [], "attributes": {"brightness": ["light_brightness"]}},
-  "hard_solid_property": {"labels": [], "attributes": {"material": ["hard_solid"]}},
-  "hard_difficult_property": {"labels": [], "attributes": {"attribute": ["hard_difficult"]}},
-  "key_importance_property": {"labels": [], "attributes": {"attribute": ["key_importance"]}}
+  "hard_solid_property": {"labels": [], "attributes": {"hardness": ["hard_solid"]}},
+  "hard_difficult_property": {"labels": [], "attributes": {"difficulty": ["hard_difficult"]}},
+  "key_importance_property": {"labels": [], "attributes": {"importance": ["key_importance"]}}
 }

@@ -1,65 +1,78 @@
 {
   "attribute": {
     "description": "Entity property",
-    "labels": {
-      "world": {"scale": 0.2}
-    }
+    "labels": ["world"],
+    "scale": 0.2
   },
   "color_value": {
     "description": "color_value property",
-    "labels": {
-      "attribute": {"scale": 0.04},
-      "value": {"scale": 0.2},
-      "chromatic": {"scale": 0.2}
-    }
+    "labels": ["attribute", "value"],
+    "scale": 0.08
   },
   "weight": {
     "description": "weight property",
-    "labels": {
-      "attribute": {"scale": 0.2},
-      "value": {"scale": 0.2}
-    }
+    "labels": ["attribute", "value"],
+    "scale": 0.1
   },
   "brightness": {
     "description": "brightness property",
-    "labels": {
-      "attribute": {"scale": 0.2},
-      "value": {"scale": 0.2}
-    }
+    "labels": ["attribute", "value"],
+    "scale": 0.1
   },
   "material": {
     "description": "material property",
-    "labels": {
-      "attribute": {"scale": 0.2},
-      "value": {"scale": 0.2}
-    }
+    "labels": ["attribute", "value"],
+    "scale": 0.1
   },
   "color_relation": {
     "description": "Color predication",
-    "labels": {
-      "attribute": {"scale": 0.01},
-      "relation": {"scale": 0.05},
-      "chromatic": {"scale": 0.05}
+    "labels": ["relation"],
+    "attributes": {
+      "topic": ["color_value"]
     }
   },
   "color_query": {
     "description": "Request for color",
-    "labels": {
-      "attribute": {"scale": 0.01},
-      "speech_act": {"scale": 0.05},
-      "chromatic": {"scale": 0.05}
+    "labels": ["speech_act"],
+    "scale": 1,
+    "attributes": {
+      "topic": ["color_value"]
     }
   },
   "value": {
     "description": "A concrete value of a semantic dimension, rather than a request or relation about that dimension",
-    "labels": {
-      "world": {"scale": 0.2}
-    }
+    "labels": ["world"],
+    "scale": 0.2
   },
-  "chromatic": {
-    "description": "Chromatic attribute",
-    "labels": {
-      "attribute": {"scale": 0.2}
-    }
+  "age": {
+    "labels": ["attribute", "value"],
+    "scale": 0.2
+  },
+  "occupation": {
+    "labels": ["attribute", "value"],
+    "scale": 0.01
+  },
+  "mobility": {
+    "labels": ["attribute", "value"],
+    "scale": 0.5
+  },
+  "hardness": {
+    "labels": ["attribute", "value"],
+    "scale": 0.1
+  },
+  "difficulty": {
+    "labels": ["attribute", "value"],
+    "scale": 0.1
+  },
+  "importance": {
+    "labels": ["attribute", "value"],
+    "scale": 0.1
+  },
+  "setting": {
+    "labels": ["attribute", "value"],
+    "scale": 0.5
+  },
+  "topic": {
+    "labels": ["relation"]
   }
 }

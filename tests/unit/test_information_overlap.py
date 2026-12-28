@@ -17,24 +17,12 @@ def terms():
     return TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales={"root": 0.005}),
-                Concept("axis"),
-                Concept("a", {"axis"}, scales={"axis": 0.1}),
-                Concept("b", {"axis"}, scales={"axis": 0.1}),
+                Concept("root", scale=0.005),
+                Concept("object", {"root"}, scale=0.1),
+                Concept("axis", scale=0.1),
+                Concept("a", {"axis"}),
+                Concept("b", {"axis"}),
                 Concept("named", {"object"}, attributes={"axis": {"a"}}),
-                Concept(
-                    "declared",
-                    {"object"},
-                    attributes={"axis": {"a"}},
-                    scales={"object": 0.1},
-                ),
-                Concept(
-                    "narrow",
-                    {"object"},
-                    attributes={"axis": {"a"}},
-                    scales={"object": 0.05},
-                ),
             ]
         )
     )
@@ -46,7 +34,7 @@ BASE = -log2(0.005)
 VALUE = -log2(0.1)
 
 
-@pytest.mark.parametrize("term", [A, "named", "declared"])
+@pytest.mark.parametrize("term", [A, "named"])
 def test_missing_and_conflicting_values(terms, term):
     forward = match_terms(terms, "object", term)
     reverse = match_terms(terms, term, "object")
@@ -62,7 +50,17 @@ def test_missing_and_conflicting_values(terms, term):
 
 
 def test_residual(terms):
-    assert match_terms(terms, "narrow", A).contribution == pytest.approx(
+    from dataclasses import replace
+
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                replace(c, scale=0.05) if c.id == "object" else c
+                for c in terms.space.concepts.values()
+            ]
+        )
+    )
+    assert match_terms(terms, "named", A).contribution == pytest.approx(
         ((BASE + VALUE) / (BASE + VALUE + 1)) ** 2
     )
 
@@ -81,9 +79,9 @@ def test_redundant_inheritance_and_unrelated_growth():
     for labels in [{"mid"}, {"mid", "root"}]:
         space = SemanticSpace(
             [
-                Concept("root"),
-                Concept("mid", {"root"}, scales={"root": 0.25}),
-                Concept("child", labels, scales={"mid": 0.5}),
+                Concept("root", scale=0.25),
+                Concept("mid", {"root"}, scale=0.5),
+                Concept("child", labels),
                 Concept("extra"),
             ]
         )
@@ -106,8 +104,8 @@ def test_selected_axis_retains_its_own_information_without_other_branches():
 def test_inherited_strength_follows_each_link_and_keeps_the_strongest_path():
     space = SemanticSpace(
         [
-            Concept("root"),
-            Concept("weak", SemanticVector({"root": 0.1}), scales={"root": 0.5}),
+            Concept("root", scale=0.5),
+            Concept("weak", SemanticVector({"root": 0.1})),
             Concept("other", SemanticVector({"root": 0.5})),
             Concept("child", SemanticVector({"weak": 0.8, "other": 0.25})),
             Concept("leaf", {"weak"}),
@@ -118,7 +116,9 @@ def test_inherited_strength_follows_each_link_and_keeps_the_strongest_path():
     assert concepts["child"].meaning(concepts).coordinates["root"] == 0.125
     terms = TurnProjections(space)
     assert match_terms(terms, "leaf", "weak").contribution == 1
-    assert match_terms(terms, "child", "weak").score == 1
+    assert match_terms(terms, "child", "weak").score == pytest.approx(
+        0.8 * 0.1 / (0.25 * 0.5)
+    )
     assert match_terms(terms, "weak", "child").score == pytest.approx(0.8)
 
 
@@ -126,8 +126,8 @@ def test_unscaled_value_is_observed_even_beside_calibrated_information():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales={"root": 0.5}),
+                Concept("root", scale=0.5),
+                Concept("object", {"root"}),
                 Concept("axis"),
                 Concept("a", {"axis"}),
                 Concept("b", {"axis"}),
@@ -149,14 +149,12 @@ def test_unscaled_value_is_observed_even_beside_calibrated_information():
 def test_redundant_value_path_does_not_charge_a_named_constraint_twice():
     space = SemanticSpace(
         [
-            Concept("root"),
-            Concept("object", {"root"}, scales={"root": 0.5}),
-            Concept("axis"),
-            Concept("mid", {"axis"}, scales={"axis": 0.5}),
-            Concept("a", {"mid", "axis"}, scales={"mid": 0.5, "axis": 0.25}),
-            Concept(
-                "named", {"object"}, attributes={"axis": {"a"}}, scales={"object": 0.25}
-            ),
+            Concept("root", scale=0.5),
+            Concept("object", {"root"}, scale=0.25),
+            Concept("axis", scale=0.5),
+            Concept("mid", {"axis"}, scale=0.5),
+            Concept("a", {"mid", "axis"}),
+            Concept("named", {"object"}, attributes={"axis": {"a"}}),
         ]
     )
     redundant = A.modified("axis", "mid")
@@ -171,12 +169,10 @@ def test_self_binding_matches_a_bound_value_once_and_only_on_its_axis():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales={"root": 0.5}),
-                Concept("axis"),
-                Concept(
-                    "a", {"axis"}, attributes={"axis": {"a"}}, scales={"axis": 0.25}
-                ),
+                Concept("root", scale=0.5),
+                Concept("object", {"root"}),
+                Concept("axis", scale=0.25),
+                Concept("a", {"axis"}, attributes={"axis": {"a"}}),
                 Concept("other"),
             ]
         )
@@ -205,9 +201,9 @@ def test_unscaled_value_cannot_gain_weight_by_subdividing_a_calibrated_path():
         terms = TurnProjections(
             SemanticSpace(
                 [
-                    Concept("root"),
-                    Concept("middle", {"root"}, scales={"root": 0.5}),
-                    Concept("object", set(scales), scales=scales),
+                    Concept("root", scale=scales.get("root", 0.5)),
+                    Concept("middle", {"root"}, scale=0.5),
+                    Concept("object", set(scales)),
                     Concept("axis"),
                     Concept("a", {"axis"}),
                     Concept("b", {"axis"}),
@@ -223,10 +219,10 @@ def test_independent_paths_remain_ambiguous_for_scale_derivation():
     space = SemanticSpace(
         [
             Concept("object"),
-            Concept("axis"),
-            Concept("left", {"axis"}, scales={"axis": 0.5}),
-            Concept("right", {"axis"}, scales={"axis": 0.25}),
-            Concept("a", {"left", "right"}, scales={"left": 0.25, "right": 0.5}),
+            Concept("axis", scale=0.5),
+            Concept("left", {"axis"}, scale=0.25),
+            Concept("right", {"axis"}, scale=0.5),
+            Concept("a", {"left", "right"}),
         ]
     )
     assert space.relative_scale(A.materialize(1), "object") is None
@@ -236,13 +232,13 @@ def test_orthogonal_value_supplies_resolution_but_no_agreement():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales={"root": 0.125}),
-                Concept("axis"),
-                Concept("a", {"axis"}, scales={"axis": 0.5}),
-                Concept("b", {"axis"}, scales={"axis": 0.25}),
-                Concept("other"),
-                Concept("detail", {"other"}, scales={"other": 0.25}),
+                Concept("root", scale=0.125),
+                Concept("object", {"root"}),
+                Concept("axis", scale=0.5),
+                Concept("a", {"axis"}),
+                Concept("b", {"axis"}),
+                Concept("other", scale=0.25),
+                Concept("detail", {"other"}),
             ]
         )
     )
@@ -260,7 +256,7 @@ def test_orthogonal_value_supplies_resolution_but_no_agreement():
         assert fit.score == pytest.approx(affinity)
         assert fit.specificity == pytest.approx(specificity)
         assert fit.contribution == pytest.approx(affinity * specificity)
-    assert match_terms(terms, B, A).score == 3 / 5
+    assert match_terms(terms, B, A).score == 3 / 4
     assert match_terms(terms, B, A, "axis").score == 0
     assert match_terms(terms, A, B, "axis").specificity == 1
 
@@ -275,9 +271,9 @@ def test_actual_world_distinguishes_a_different_color_from_missing_color():
     unrelated = match_terms(terms, red, light)
     assert conflict.score < missing.score == unrelated.score
     assert conflict.specificity == missing.score == 1
-    cup_bits = -log2(0.01 * 0.5 * 0.2) + 1
-    # Both fields share the attribute hierarchy only within their own paths.
-    owner_bits = -log2(0.2**3) - log2(0.2**2)
+    cup_bits = -log2(0.2 * 0.5 * 0.5 * 0.001)
+    # Mobility and color share the prefix to attribute.
+    owner_bits = -log2(0.2 * 0.2 * 0.2) - log2(0.2 * 0.05)
     known = cup_bits + owner_bits
     assert missing.specificity == pytest.approx(known / (known - log2(0.08)))
     assert unrelated == missing
@@ -290,11 +286,11 @@ def test_more_specific_value_satisfies_requested_value_without_repeating_ancesto
         terms = TurnProjections(
             SemanticSpace(
                 [
-                    Concept("root"),
-                    Concept("object", {"root"}, scales={"root": 0.5}),
-                    Concept("axis"),
-                    Concept("a", {"axis"}, scales={"axis": 0.5}),
-                    Concept("fine", labels, scales={"a": 0.25}),
+                    Concept("root", scale=0.5),
+                    Concept("object", {"root"}),
+                    Concept("axis", scale=0.5),
+                    Concept("a", {"axis"}, scale=0.25),
+                    Concept("fine", labels),
                 ]
             )
         )
@@ -310,8 +306,8 @@ def test_unscaled_orthogonal_and_missing_values_supply_no_agreement():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales={"root": 0.5}),
+                Concept("root", scale=0.5),
+                Concept("object", {"root"}),
                 Concept("axis"),
                 Concept("a", {"axis"}),
                 Concept("b", {"axis"}),
@@ -332,8 +328,8 @@ def test_unscaled_property_uses_same_constraints_for_named_and_formed_terms(scal
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales=scales),
+                Concept("root", scale=scales.get("root")),
+                Concept("object", {"root"}),
                 Concept("axis"),
                 Concept("a", {"axis"}),
                 Concept("b", {"axis"}),
@@ -353,12 +349,12 @@ def test_known_unit_scale_does_not_trigger_structural_fallback():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales={"root": 0.125}),
-                Concept("axis"),
-                Concept("a", {"axis"}, scales={"axis": 0.5}),
-                Concept("other"),
-                Concept("alias", {"other"}, scales={"other": 1}),
+                Concept("root", scale=0.125),
+                Concept("object", {"root"}),
+                Concept("axis", scale=0.5),
+                Concept("a", {"axis"}),
+                Concept("other", scale=1),
+                Concept("alias", {"other"}),
             ]
         )
     )
@@ -372,12 +368,9 @@ def test_siblings_share_only_their_common_prefix(shared, expected):
         SemanticSpace(
             [
                 Concept("object"),
-                Concept("axis"),
-                Concept("mid", {"axis"}, scales={"axis": 2**-shared}),
-                *(
-                    Concept(value, {"mid"}, scales={"mid": 2 ** (shared - 4)})
-                    for value in ("a", "b")
-                ),
+                Concept("axis", scale=2 ** (-shared)),
+                Concept("mid", {"axis"}, scale=2 ** (shared - 4)),
+                *(Concept(value, {"mid"}) for value in ("a", "b")),
             ]
         )
     )
@@ -400,10 +393,10 @@ def test_extra_value_on_satisfied_field_cannot_offset_another_missing_field():
         SemanticSpace(
             [
                 Concept("object"),
-                *(Concept(axis) for axis in ("axis", "other")),
-                Concept("a", {"axis"}, scales={"axis": 0.5}),
-                Concept("b", {"axis"}, scales={"axis": 0.5}),
-                Concept("detail", {"other"}, scales={"other": 0.5}),
+                *(Concept(axis, scale=0.5) for axis in ("axis", "other")),
+                Concept("a", {"axis"}),
+                Concept("b", {"axis"}),
+                Concept("detail", {"other"}),
             ]
         )
     )
@@ -444,11 +437,12 @@ def test_signed_fields_follow_the_same_weighted_product_in_both_directions():
     space = SemanticSpace(
         [
             Concept("object"),
-            Concept("axis"),
+            Concept("axis", scale=1),
             *(
-                Concept(k, {"axis"}, scales={"axis": 2**-bits})
+                Concept(k + "_family", {"axis"}, scale=2**-bits)
                 for k, bits in weights.items()
             ),
+            *(Concept(k, {k + "_family"}) for k in weights),
         ]
     )
     projections = TurnProjections(space)
@@ -475,10 +469,10 @@ def test_signed_fields_follow_the_same_weighted_product_in_both_directions():
 def test_negation_reverses_the_entire_value_path_and_preserves_ownership():
     space = SemanticSpace(
         [
-            Concept("root"),
-            Concept("axis", {"root"}, scales={"root": 0.5}),
-            Concept("mid", {"axis"}, scales={"axis": 0.5}),
-            Concept("a", {"mid"}, scales={"mid": 0.5}),
+            Concept("root", scale=0.5),
+            Concept("axis", {"root"}, scale=0.5),
+            Concept("mid", {"axis"}, scale=0.5),
+            Concept("a", {"mid"}),
             Concept("object"),
             Concept("negative", {"object"}, exclusions={("axis", "a")}),
         ]
@@ -503,9 +497,9 @@ def test_opposite_values_cancel_only_the_shared_component():
     space = SemanticSpace(
         [
             Concept("object"),
-            Concept("axis"),
-            Concept("mid", {"axis"}, scales={"axis": 0.5}),
-            *(Concept(k, {"mid"}, scales={"mid": 0.5}) for k in ("a", "b")),
+            Concept("axis", scale=0.5),
+            Concept("mid", {"axis"}, scale=0.5),
+            *(Concept(k, {"mid"}) for k in ("a", "b")),
             Concept(
                 "mixed",
                 {"object"},
@@ -528,9 +522,9 @@ def test_calculated_value_does_not_restore_subtracted_ancestry():
     space = SemanticSpace(
         [
             Concept("object"),
-            Concept("axis"),
-            Concept("mid", {"axis"}, scales={"axis": 0.5}),
-            Concept("a", {"mid"}, scales={"mid": 0.5}),
+            Concept("axis", scale=0.5),
+            Concept("mid", {"axis"}, scale=0.5),
+            Concept("a", {"mid"}),
             Concept("parent", attributes={"axis": {"mid"}}),
             Concept("leaf", attributes={"axis": {"a"}}),
         ]

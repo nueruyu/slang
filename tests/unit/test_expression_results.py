@@ -67,7 +67,7 @@ def test_projected_levels_are_shared_without_conflating_equal_vector_names(
     turn = TurnProjections(space)
     assert RED != blue
     for term in (RED, blue):
-        for axis in ("color_value", "chromatic", "physical_object", "absent"):
+        for axis in ("color_value", "mobility", "physical_object", "absent"):
             assert turn.observations(term, axis) == tuple(
                 (depth, v.coordinates[axis])
                 for depth, v in enumerate(expected)

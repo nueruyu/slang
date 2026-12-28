@@ -10,17 +10,17 @@ from slang_core.semantic import Composition, Concept, TurnProjections, match_ter
 @pytest.fixture
 def heap():
     vocabulary = [
-        Concept("root"),
-        Concept("thing", {"root"}, scales={"root": 1 / 16}),
-        Concept("color"),
-        Concept("red", {"color"}, scales={"color": 1 / 4}),
-        Concept("blue", {"color"}, scales={"color": 1 / 4}),
+        Concept("root", scale=1 / 16),
+        Concept("thing", {"root"}, scale=1 / 4),
+        Concept("color", scale=1 / 4),
+        Concept("red", {"color"}),
+        Concept("blue", {"color"}),
         Concept("link"),
-        Concept("rel", {"root"}, scales={"root": 1 / 2}),
+        Concept("rel", {"root"}),
         Concept("left", {"thing"}),
         Concept("right", {"thing"}, attributes={"color": {"red"}}),
         Concept("mid", {"rel"}, attributes={"link": {"right"}}),
-        Concept("fine", {"thing"}, scales={"thing": 1 / 4}),
+        Concept("fine", {"thing"}),
     ]
     return ConceptHeap({c.id: c for c in vocabulary})
 
@@ -125,8 +125,8 @@ def test_uncalibrated_child_still_affects_agreement():
     p = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("rel", {"root"}, scales={"root": 0.25}),
+                Concept("root", scale=0.25),
+                Concept("rel", {"root"}),
                 Concept("link"),
                 Concept("x"),
                 Concept("y"),
@@ -140,11 +140,11 @@ def test_uncalibrated_child_still_affects_agreement():
 
 def test_inherited_attribute_scores_above_a_missing_attribute():
     concepts = [
-        Concept("root"),
-        Concept("item", {"root"}, scales={"root": 0.25}),
+        Concept("root", scale=0.25),
+        Concept("item", {"root"}),
         Concept("feature", attributes={"axis": {"value"}}),
-        Concept("axis"),
-        Concept("value", {"axis"}, scales={"axis": 0.25}),
+        Concept("axis", scale=0.25),
+        Concept("value", {"axis"}),
     ]
     state = new_memory(ConceptHeap({c.id: c for c in concepts}))
     terms = TurnProjections(state.heap.space)
