@@ -97,3 +97,33 @@ stays under its axis, so a subject carrying a color does not become a color.
 Arithmetic uses the resulting sparse coordinates. Matching selects the requested
 scopes from the same identity traversal. A pending composition has no allocated
 ID. Its construction edits remain separate from mutable branch facts.
+
+### Relative resolution along a path
+
+`space.relative_scale(child, parent, ancestor)` multiplies the fractions
+on the specified direct links. The same child can have different resolutions
+through different parents. A scale belongs to an edge, independently of the
+activation carried by that edge.
+
+```json
+{
+  "color": {"labels": []},
+  "red": {"labels": {"color": {"scale": 0.2}}},
+  "size": {"labels": [], "partition": ["small", "large"]},
+  "small": {"labels": ["size"]},
+  "large": {"labels": ["size"]},
+  "cup": {"labels": []},
+  "red_cup": {"labels": {"cup": {}}, "attributes": {"color": ["red"]}}
+}
+```
+
+An explicit scale is in (0, 1]. A partition declares equally sized exclusive
+alternatives. Each listed member needs a direct link without its own scale.
+Numeric label entries remain activations. Vocabulary size supplies no prior.
+
+For a named or materialized child, derive the fraction from additional
+constraints relative to the parent. Inherited facts and the new ID add no
+factor. This first approximation assumes independence across distinct axes.
+Here red contributes 0.2 and adding large gives 0.1. A missing calibration,
+ambiguous value path, removal or unresolved joint range returns `None`.
+Derivation alone does not change ranking.
