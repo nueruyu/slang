@@ -89,13 +89,14 @@ def test_unspecified_color_and_different_color_are_distinct(projections):
     assert unknown.agreement == 1
     assert unknown.coverage == pytest.approx(CUP / (CUP + COLOR))
     assert conflict.coverage == 1
-    assert conflict.agreement == pytest.approx(CUP / (CUP + 2 * COLOR))
+    assert conflict.agreement == pytest.approx((CUP - COLOR) / (CUP + COLOR))
     (different,) = Comparison.connection(projections, red, blue)
     assert different.affinity < missing.affinity
     assert different.specificity == 1
-    assert different.contribution == pytest.approx(CUP / (CUP + 2 * COLOR))
+    assert different.contribution == pytest.approx((CUP - COLOR) / (CUP + COLOR))
     (color,) = Comparison.connection(projections, red, blue, (("color", 1),))
-    assert color.affinity == 0
+    assert color.affinity == -1
+    assert log_score(0, (color,), 0.5) == -0.5
 
 
 def test_direction_uses_only_requested_features(projections):
@@ -215,7 +216,9 @@ def test_requested_attribute_can_match_at_an_intermediate_value(projections):
     )
     a, b = (Composition({"cup"}).modified("color", v) for v in ("scarlet", "crimson"))
     (match,) = Comparison.connection(TurnProjections(space), a, b, (("color", 1),))
-    assert match.contribution == pytest.approx(COLOR / (COLOR - 2 * log2(0.3)))
+    assert match.contribution == pytest.approx(
+        (COLOR + log2(0.3)) / (COLOR - log2(0.3))
+    )
 
 
 def test_adding_intermediate_ancestors_cannot_repeat_shared_evidence():
@@ -298,5 +301,5 @@ def test_redundant_dimension_cannot_turn_a_value_conflict_into_a_match(projectio
     blue = Composition({"cup"}).modified("color", "blue")
     repeated = blue.modified("color", "color")
     for a, b in ((red, repeated), (repeated, red)):
-        assert match_terms(projections, a, b, "color").score == 0
+        assert match_terms(projections, a, b, "color").score == -1
         assert match_terms(projections, a, b) == match_terms(projections, red, blue)

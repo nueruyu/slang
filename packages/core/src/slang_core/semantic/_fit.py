@@ -16,8 +16,8 @@ class SemanticFit:
             self.coverage == 0
         ):
             raise ValueError("Agreement requires nonzero coverage in (0, 1]")
-        if self.agreement is not None and not 0 <= self.agreement <= 1:
-            raise ValueError("Semantic agreement must be in [0, 1]")
+        if self.agreement is not None and not -1 <= self.agreement <= 1:
+            raise ValueError("Semantic agreement must be in [-1, 1]")
 
     @property
     def score(self) -> float:

@@ -57,9 +57,9 @@ def test_missing_and_conflicting_values(terms, term):
     assert reverse.agreement == 1
     assert reverse.coverage == pytest.approx(BASE / (BASE + VALUE))
     assert conflict.coverage == 1
-    assert conflict.contribution == pytest.approx(BASE / (BASE + 2 * VALUE))
+    assert conflict.contribution == pytest.approx((BASE - VALUE) / (BASE + VALUE))
     assert match_terms(terms, term, A).contribution == 1
-    assert match_terms(terms, term, B, "axis").contribution == 0
+    assert match_terms(terms, term, B, "axis").contribution == -1
     assert match_terms(terms, term, B, "root").contribution == 1
 
 
@@ -146,9 +146,9 @@ def test_unscaled_value_is_observed_even_beside_calibrated_information():
     assert missing.agreement == 1
     assert 0 < missing.coverage < 1
     assert conflict.coverage == 1
-    assert 0 < conflict.agreement < 1
+    assert conflict.agreement == 0
     assert conflict.contribution < exact.contribution
-    assert match_terms(terms, A, B, "axis").score == 0
+    assert match_terms(terms, A, B, "axis").score == -1
     assert match_terms(terms, A, A, "axis").contribution == 0
     assert match_terms(terms, "object", A).score == 1
 
@@ -203,7 +203,7 @@ def test_standalone_color_matches_the_same_inherited_color_in_a_compound():
     red = Composition({"cup"}).modified("color_value", "red")
     blue = Composition({"cup"}).modified("color_value", "blue")
     assert match_terms(terms, "red", red).contribution > 0
-    assert match_terms(terms, "red", blue).contribution == 0
+    assert match_terms(terms, "red", blue).contribution < 0
     assert match_terms(terms, "red", red, "color_value").score == 1
 
 
@@ -257,9 +257,9 @@ def test_requested_conflict_and_unrequested_detail_are_charged_once():
     extra = Composition({"object"}).modified("other", "detail")
     cases = [
         ("object", 3 / 4, 1),
-        (B, 3 / 6, 1),
+        (B, 2 / 4, 1),
         (extra, 3 / 4, 4 / 6),
-        (B.modified("other", "detail"), 3 / 6, 6 / 8),
+        (B.modified("other", "detail"), 2 / 4, 6 / 8),
         (A.modified("other", "detail"), 1, 4 / 6),
     ]
     for candidate, affinity, specificity in cases:
@@ -267,9 +267,8 @@ def test_requested_conflict_and_unrequested_detail_are_charged_once():
         assert fit.score == pytest.approx(affinity)
         assert fit.specificity == pytest.approx(specificity)
         assert fit.contribution == pytest.approx(affinity * specificity)
-        assert match_terms(terms, candidate, A).contribution == pytest.approx(
-            fit.contribution
-        )
+    assert match_terms(terms, B, A).score == pytest.approx(2 / 5)
+    assert match_terms(terms, B, A, "axis").score == -0.5
     assert match_terms(terms, A, B, "axis").specificity == 1
 
 
@@ -284,7 +283,7 @@ def test_actual_world_distinguishes_a_different_color_from_missing_color():
     assert conflict.score < missing.score == unrelated.score
     assert conflict.specificity == missing.specificity == 1
     assert unrelated.specificity < 1
-    assert conflict.contribution == pytest.approx(unrelated.contribution)
+    assert conflict.contribution < unrelated.contribution
     assert match_terms(terms, "cup", red).score == 1
 
 
@@ -369,3 +368,62 @@ def test_known_unit_scale_does_not_trigger_structural_fallback():
     )
     request = A.modified("other", "alias")
     assert match_terms(terms, request, "object") == match_terms(terms, A, "object")
+
+
+@pytest.mark.parametrize("shared, expected", [(3, 0.5), (2, 0), (1, -0.5)])
+def test_competing_values_score_continuously_with_shared_information(shared, expected):
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("object"),
+                Concept("axis"),
+                Concept("mid", {"axis"}, scales={"axis": 2**-shared}),
+                *(
+                    Concept(value, {"mid"}, scales={"mid": 2 ** (shared - 4)})
+                    for value in ("a", "b")
+                ),
+            ]
+        )
+    )
+    assert match_terms(terms, A, B, "axis").score == expected
+
+
+def test_removal_opposes_only_the_bound_value(terms):
+    negative = Composition({"object"}).modified("axis", "a", "remove")
+    assert match_terms(terms, A, negative) == match_terms(terms, A, B)
+    assert match_terms(terms, negative, A, "axis").score == -1
+    assert match_terms(terms, negative, negative, "axis").score == 1
+    assert match_terms(terms, A, negative, "root").score == 1
+    assert match_terms(terms, negative, "object") == match_terms(terms, A, "object")
+
+
+def test_extra_value_on_satisfied_field_cannot_offset_another_missing_field():
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                Concept("object"),
+                *(Concept(axis) for axis in ("axis", "other")),
+                Concept("a", {"axis"}, scales={"axis": 0.5}),
+                Concept("b", {"axis"}, scales={"axis": 0.5}),
+                Concept("detail", {"other"}, scales={"other": 0.5}),
+            ]
+        )
+    )
+    request = A.modified("other", "detail")
+    extra = A.modified("axis", "b")
+    assert match_terms(terms, request, extra).score == 0.5
+
+
+def test_inherited_exclusion_can_be_reversed_by_explicit_inclusion(terms):
+    terms = TurnProjections(
+        SemanticSpace(
+            [
+                *terms.space.concepts.values(),
+                Concept("negative", {"named"}, exclusions={("axis", "a")}),
+                Concept("inherited", {"negative"}),
+            ]
+        )
+    )
+    restored = Composition({"inherited"}).modified("axis", "a")
+    assert match_terms(terms, A, "inherited", "axis").score == -1
+    assert match_terms(terms, A, restored, "axis").score == 1

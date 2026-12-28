@@ -45,22 +45,26 @@ ranges and do not estimate empirical word frequencies.
   shared information and maxima for the union. IDs that carry no independent
   information do not distinguish two otherwise equivalent descriptions.
 
-For calibrated comparisons, the denominator depends on which fields the
-request specifies. An inherited ID is a separate coordinate. For a bound
-field, include the union of the requested information and competing values
-on that field. A more specific value satisfying the request adds detail
-below its resolution. That detail and unrelated fields affect specificity.
+### Signed affinity
 
-| Quantity | Meaning |
-| --- | --- |
-| D | Requested information including alternatives on requested fields |
-| K | The portion of D in observed scopes |
-| C | Common information |
-| U | Union of all information on both sides |
+For each requested field, let `A` be its requested mass, `B` its observed
+mass and `C` the sum of shared minima. Compute the competing mass
+`X = min(A - C, max(0, B - C))` within that field. It contributes `C - X`.
+A missing value has no competing mass. An explicit exclusion opposes the
+corresponding value while preserving the subject and other attributes.
+Each inherited ID is an independent coordinate, so distinct subject IDs
+cannot cancel shared ancestry.
 
-Agreement is C/K when K is positive. Coverage is K/D. Their product is
-directional affinity C/D. Specificity is D/U. The contribution before slot
-importance and confidence remains C/U. Each difference enters once.
+Let `T` be total requested mass and `K` the requested mass in observed
+scopes. With `S = sum(C - X)`, agreement is `S/K` when K is positive and
+unknown otherwise. Coverage is `K/T`. Their product gives directional
+affinity `S/T` in [-1, 1]. For two equal four-bit values, sharing three,
+two or one bits yields affinity 0.5, 0 or -0.5 respectively.
+
+Specificity remains `D/U`. D counts the requested bits and the union with
+competing values on requested fields. U also includes finer refinements
+below a satisfied value and unrelated fields. The contribution is affinity
+times specificity. A negative contribution lowers the log weight.
 
 When a value on a requested field lacks calibration, use structural
 coordinates for the entire affinity calculation. Compare independent
@@ -75,15 +79,15 @@ A missing request scope yields no comparison.
 | --- | --- | ---: | ---: | ---: |
 | cup | red cup | 1.000 | 0.912 | 0.912 |
 | red cup | cup | 0.912 | 1.000 | 0.912 |
-| red cup | blue cup | 0.837 | 1.000 | 0.837 |
+| red cup | blue cup | 0.823 | 1.000 | 0.823 |
+| red cup | not red cup | 0.823 | 1.000 | 0.823 |
 | red cup | light cup (weight) | 0.912 | 0.919 | 0.837 |
 | cup | kitchen | 0.398 | 0.656 | 0.261 |
 
 These are measurements on spatial-world with no slot weight. Cup carries
 34.219 bits across its inherited links. Red, blue and light each add
-3.322 bits. Blue enters D because the request specifies color. Light
-enters only U because the request leaves weight unspecified. The last
-two cup variants have the same contribution and different affinities.
+3.322 bits. Blue offsets the requested red by 3.322 bits. Light
+enters only U because the request leaves weight unspecified.
 
 ### Selecting an axis
 
@@ -96,7 +100,7 @@ itself likewise preserves all 34.219 bits of its ancestry.
 
 For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore
-have zero overlap when comparing only their color values.
+share zero bits and yield affinity -1 on color alone.
 
 ## Where comparisons apply
 
