@@ -120,7 +120,7 @@
       "shape": "noun"
     },
     {
-      "concept": "key_importance",
+      "concept": "key_importance_property",
       "shape": "adjective",
       "structure": "modify"
     }
@@ -191,7 +191,7 @@
       "shape": "noun"
     },
     {
-      "concept": "orange_color",
+      "concept": "orange_color_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -206,7 +206,7 @@
       "shape": "noun"
     },
     {
-      "concept": "rose_color",
+      "concept": "rose_color_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -217,7 +217,7 @@
   ],
   "gold": [
     {
-      "concept": "gold_color",
+      "concept": "gold_color_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -275,24 +275,24 @@
       "shape": "noun"
     },
     {
-      "concept": "light_weight",
+      "concept": "light_weight_property",
       "shape": "adjective",
       "structure": "modify"
     },
     {
-      "concept": "light_brightness",
+      "concept": "light_brightness_property",
       "shape": "adjective",
       "structure": "modify"
     }
   ],
   "hard": [
     {
-      "concept": "hard_solid",
+      "concept": "hard_solid_property",
       "shape": "adjective",
       "structure": "modify"
     },
     {
-      "concept": "hard_difficult",
+      "concept": "hard_difficult_property",
       "shape": "adjective",
       "structure": "modify"
     }
@@ -716,7 +716,7 @@
   ],
   "red": [
     {
-      "concept": "red",
+      "concept": "red_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -727,7 +727,7 @@
   ],
   "blue": [
     {
-      "concept": "blue",
+      "concept": "blue_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -738,7 +738,7 @@
   ],
   "green": [
     {
-      "concept": "green",
+      "concept": "green_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -749,7 +749,7 @@
   ],
   "yellow": [
     {
-      "concept": "yellow",
+      "concept": "yellow_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -760,7 +760,7 @@
   ],
   "black": [
     {
-      "concept": "black",
+      "concept": "black_property",
       "shape": "adjective",
       "structure": "modify"
     },
@@ -771,7 +771,7 @@
   ],
   "white": [
     {
-      "concept": "white",
+      "concept": "white_property",
       "shape": "adjective",
       "structure": "modify"
     },

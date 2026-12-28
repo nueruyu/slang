@@ -22,8 +22,8 @@ def _complete(world, text):
 
 def test_contiguous_scope_keeps_two_distinct_readings(world):
     assert _complete(world, "red cup at kitchen") == {
-        ("at", ("red", ("cup",)), ("kitchen",)),
-        ("red", ("at", ("cup",), ("kitchen",))),
+        ("at", ("red_property", ("cup",)), ("kitchen",)),
+        ("red_property", ("at", ("cup",), ("kitchen",))),
     }
     assert not _complete(world, "red cup at")
 
@@ -45,7 +45,7 @@ def test_unspoken_route_preserves_roles_in_either_order(world, phrase):
     if phrase.startswith("to"):
         route = ("route", route[2], route[1])
     assert _complete(world, f"the red cup moved {phrase}") == {
-        ("move", ("the", ("red", ("cup",))), route)
+        ("move", ("the", ("red_property", ("cup",))), route)
     }
     assert _complete(world, f"dog moves cup {phrase}") == {
         ("move", ("dog",), ("cup",), route)
@@ -89,9 +89,9 @@ def test_incremental_extension_preserves_alternatives_and_snapshots(world):
 def test_lexical_senses_share_shapes_independently_of_meaning(world):
     senses = {s.concept_id for s in world.lexicon.lookup("key")}
     assert {world.bindings[k].slot_count for k in senses} == {0, 1}
-    adjective = world.bindings["red"]
-    assert adjective is world.bindings["blue"]
-    assert adjective is world.bindings["key_importance"]
+    adjective = world.bindings["red_property"]
+    assert adjective is world.bindings["blue_property"]
+    assert adjective is world.bindings["key_importance_property"]
     assert adjective.parent.id == "modifier"
     assert adjective.slots[0].effect is adjective.operations[0]
     assert adjective.slot_count == 1
@@ -191,13 +191,29 @@ def test_repeated_equal_roles_are_still_duplicate_bindings(world):
     assert readings and all("destination" in r.conflicts for r in readings)
 
 
-def test_grammar_variants_divide_only_their_own_concept_mass(world):
-    from collections import Counter
-
-    mass = Counter()
-    for sense in world.lexicon.lookup("orange"):
-        mass[sense.concept_id] += sense.prior
-    assert mass == {"orange_fruit": 0.5, "orange_color": 0.5}
+def test_grammar_variants_do_not_dilute_each_other(world):
+    for word in ("cup", "red", "orange"):
+        assert {s.prior for s in world.lexicon.lookup(word)} == {1}
     forms = Engine(world).compose("red")
-    assert {form.shape.id for form in forms} == {"adjective", "noun"}
-    assert all(form.source.concept is world.concepts["red"] for form in forms)
+    assert {form.shape.id: form.source.concept.id for form in forms} == {
+        "adjective": "red_property",
+        "noun": "red",
+    }
+
+
+def test_orange_interpretations_apply_the_color_without_assuming_its_owner(world):
+    engine = Engine(world)
+    heap = engine.memory.heap
+    assert heap.has_attribute("orange_fruit", "color_value")
+    assert heap.read("orange_fruit", "color_value") is None
+    assert not heap.has_attribute("orange_color", "color_value")
+    readings = engine.interpret("orange is orange")
+    targets = set()
+    for reading in readings:
+        if not reading.viable:
+            continue
+        (effect,) = reading.effects
+        assert (effect.attribute, effect.value) == ("color_value", "orange_color")
+        targets.add(effect.target)
+        assert reading.log_prior == 0
+    assert targets == {"orange_fruit", "orange_color"}

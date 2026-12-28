@@ -181,3 +181,13 @@ def test_bundled_vocabulary_has_calibrated_inheritance_edges(dataset):
     for key, concept in space.concepts.items():
         for parent in concept.labels:
             assert space.relative_scale(key, parent) is not None, (key, parent)
+
+
+def test_language_concepts_cannot_override_shared_definitions(tmp_path):
+    _write(tmp_path / "core/concepts/a.json", {"item": {"labels": []}})
+    surface = tmp_path / "language/en"
+    _write(surface / "concepts/b.json", {"item": {"labels": []}})
+    _write(surface / "settings.json", {"unknown_response": "item"})
+    _write(surface / "lexicon.json", {"item": [{"concept": "item"}]})
+    with pytest.raises(ValueError, match="Duplicate IDs"):
+        load_knowledge(tmp_path)

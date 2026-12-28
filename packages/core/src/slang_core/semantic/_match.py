@@ -22,6 +22,7 @@ class _Profile:
     coordinates: dict[tuple[str | None, str | int], float] = field(default_factory=dict)
     bindings: set[tuple[str, str]] = field(default_factory=set)
     excluded: set[tuple[str, str]] = field(default_factory=set)
+    unset: set[str] = field(default_factory=set)
     scopes: set[str | None] = field(default_factory=set)
 
     children: dict[str, list[tuple["_Profile", bool]]] = field(default_factory=dict)
@@ -57,7 +58,7 @@ class _Profile:
             if (
                 node
                 and node.labels
-                and node.attributes
+                and any(node.attributes.values())
                 and (None, key) not in self.refinements
             ):
                 continue
@@ -179,19 +180,22 @@ def _information(
         properties = set(projections.properties(term))
     # A later inclusion restores the value. Keep exclusions local to their
     # binding, without negating the subject or its other attributes.
-    excluded = {
-        pair
-        for key in subject.identities(space.concepts)
-        for pair in (subject if key == subject.id else space.concepts[key]).exclusions
-    } - properties
+    excluded = set()
+    for key in subject.identities(space.concepts):
+        node = subject if key == subject.id else space.concepts[key]
+        result.unset.update(node.attributes)
+        excluded.update(node.exclusions)
+    excluded -= properties
     if overrides:
         # A cleared attribute masks its inherited values without asserting
         # their negation. Only explicit removals carry negative evidence.
         properties = {pair for pair in properties if pair[0] not in overrides}
         excluded = {pair for pair in excluded if pair[0] not in overrides}
+        result.unset.update(overrides)
         for scope, values in overrides.items():
             for value, present in values.items():
                 (properties if present else excluded).add((scope, value))
+    result.unset.difference_update(k for k, _ in properties | excluded)
     # A bound scalar stops at its field. An independent referent retains
     # its own scope, so two endpoints never pool their colors or labels.
     for key, value in sorted(properties | excluded, key=repr):
@@ -292,6 +296,9 @@ class _Overlap:
 def _compare(space, request, candidate):
     result = _flat_fit(space, request, candidate)
     for key, left in sorted(request.children.items()):
+        if key in candidate.unset:
+            result.union += fsum(_mass(child) for child, _ in left)
+            continue
         right = candidate.children.get(key, ())
         comparisons = [[_compare(space, a, b) for b, _ in right] for a, _ in left]
         scores = [
@@ -345,7 +352,11 @@ def _flat_fit(space, request, candidate):
         },
         multiple,
     )
+    # An open field leaves the request unresolved. Keep its bits in the
+    # union, but compare only the fields that can answer the request.
+    unresolved = candidate.unset.intersection(fields)
     total = fsum(wanted.values())
+    resolved = fsum(v for k, v in wanted.items() if k not in unresolved)
     # Keep deeper refinements on those paths, ignoring other fields.
     extra = fsum(
         v - common.get(k, 0.0) for k, v in supplied.items() if k in request.scopes
@@ -372,8 +383,8 @@ def _flat_fit(space, request, candidate):
         }
     return _Overlap(
         _signed_score(request, candidate, requested, actual, overlap, multiple, fields),
-        fsum(wanted.values()),
-        total + within,
+        fsum(v for k, v in wanted.items() if k not in unresolved),
+        resolved + within,
         total + extra,
     )
 

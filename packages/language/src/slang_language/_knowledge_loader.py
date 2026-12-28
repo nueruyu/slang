@@ -1,5 +1,4 @@
 import json
-from collections import Counter
 from dataclasses import replace
 from graphlib import TopologicalSorter
 from pathlib import Path
@@ -37,9 +36,11 @@ def _read_object(path: Path) -> dict[str, object]:
     return data
 
 
-def _read_object_sections(directory: Path) -> dict[str, object]:
+def _read_object_sections(directory: Path, *extra: Path) -> dict[str, object]:
     result: dict[str, object] = {}
-    paths = sorted(directory.rglob("*.json"))
+    paths = sorted(
+        path for root in (directory, *extra) for path in root.rglob("*.json")
+    )
     if not paths:
         raise ValueError(f"No knowledge fragments in {directory}")
     for path in paths:
@@ -57,11 +58,12 @@ def _read_vocabulary(directory: Path) -> dict[str, object]:
         directory = directory / "language/en"
     shapes = directory / "shapes.json"
     structures = core / ("shapes.json" if core != directory else "structures.json")
+    local = (directory / "concepts",) if directory != core else ()
     lexicon = directory / "lexicon.json"
     return {
         "structures": _read_object(structures) if structures.exists() else {},
         "shapes": _read_object(shapes) if shapes.exists() else {},
-        "concepts": _read_object_sections(core / "concepts"),
+        "concepts": _read_object_sections(core / "concepts", *local),
         "lexicon": _read_object(lexicon)
         if lexicon.exists()
         else _read_object_sections(directory / "lexicon"),
@@ -156,7 +158,6 @@ def _vocabulary(data):
     entries = {}
     compiled = {}
     for word, senses in data["lexicon"].items():
-        counts = Counter(e["concept"] for e in senses)
         variants = []
         for entry in senses:
             key = entry["concept"]
@@ -175,7 +176,7 @@ def _vocabulary(data):
                 compiled[name, rule] = shape
             shape = compiled[name, rule]
             default = defaults.setdefault(key, shape)
-            prior = entry.get("prior", 1 / (len(counts) * counts[key]))
+            prior = entry.get("prior", 1.0)
             variants.append(
                 LexicalSense(key, prior, shape if shape != default else None)
             )

@@ -7,11 +7,6 @@
   "key_importance": {
     "labels": {
       "attribute": {"scale": 0.05}
-    },
-    "attributes": {
-      "attribute": [
-        "key_importance"
-      ]
     }
   },
   "glass_material": {

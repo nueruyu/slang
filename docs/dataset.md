@@ -8,6 +8,7 @@ following definitions. Evaluation targets stay outside inference.
 | --- | --- |
 | `core/concepts/` | Concept IDs, labels and attributes |
 | `core/shapes.json` | Named structures with local slots, operations and comparison weights |
+| `language/en/concepts/` | Optional concepts used by English, in the same format and ID space as core |
 | `language/en/shapes.json` | English connection constraints and result shapes |
 | `language/en/lexicon.json` and `language/en/lexicon/` | Surface forms and alternative readings |
 | `language/en/settings.json` | Language adapter settings |
@@ -26,6 +27,11 @@ absolute `specificity` fields.
 The `attributes` mapping gives simultaneous values by axis. For example,
 `{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}` describes
 one two-colored cup. All IDs must exist. A spelling comes from the lexicon.
+
+An empty list such as `"color_value": []` declares an attribute whose value
+is unknown. Inherited values still apply. Omit the key throughout the
+ancestry to leave the attribute undeclared. An explicit exclusion is
+evidence against a particular value.
 
 Use `labels` for inheritance. Put associations such as typical settings in
 `attributes`. In spatial-world, cup and kitchen both have
@@ -143,17 +149,19 @@ regardless of slot order. An absent optional path contributes no assignment.
 A missing required operand invalidates that reading. `compare_role: origin`
 compares the origin with the location before the update.
 
-## One meaning, several grammatical uses
+## Values and modifiers
 
 ```json
 {
   "red": [
-    {"concept": "red", "shape": "adjective", "structure": "modify"},
+    {"concept": "red_property", "shape": "adjective", "structure": "modify"},
     {"concept": "red", "shape": "noun"}
   ]
 }
 ```
 
-The adjective binds a target for modification. The noun can stand alone.
-Both refer to the same concept. Use distinct concept IDs for independently
-selectable meanings. The example worlds need no explicit lexical priors.
+The noun names the value `red`, which inherits `color_value`. The adjective
+uses `red_property`, defined in `language/en/concepts/modifiers.json` as
+`{"labels": [], "attributes": {"color_value": ["red"]}}`. The same operation
+applies those attributes in `red cup` and `cup is red`. The two definitions
+have distinct IDs. Language definitions cannot override core concepts.

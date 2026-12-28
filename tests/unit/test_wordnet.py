@@ -48,7 +48,7 @@ one word:
         "leaf": {"similar": ["left"]}
     }
     assert lexicon.lookup("001") == lexicon.lookup("on")
-    assert [s.prior for s in lexicon.lookup("on")] == [0.5, 0.5]
+    assert [s.prior for s in lexicon.lookup("on")] == [1, 1]
     assert space.concepts["leaf"].description == "specific"
     assert space.relative_scale("leaf", "left") is None
     assert space.relative_scale("left", "root") is None

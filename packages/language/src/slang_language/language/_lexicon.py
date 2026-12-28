@@ -27,7 +27,9 @@ class Lexicon:
                 senses
             ):
                 raise ValueError(f"Duplicate senses for {word}")
-            if not isclose(sum(sense.prior for sense in senses), 1.0):
+            if any(s.prior != 1 for s in senses) and not isclose(
+                sum(sense.prior for sense in senses), 1.0
+            ):
                 raise ValueError(f"Lexical priors for {word} must sum to one")
         self.entries = MappingProxyType(entries)
         preferred: dict[str, tuple[float, str]] = {}

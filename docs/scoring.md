@@ -56,8 +56,11 @@ ranges and do not estimate empirical word frequencies.
 For each requested field, let `A` be its requested mass, `B` its observed
 mass and `C` the shared information. When both positive descriptions
 have unmatched information on this field, subtract both residuals
-`(A - C) + (B - C)` from `C`. A missing field adds nothing to the
-numerator and stays in the denominator. Different subject IDs cannot
+`(A - C) + (B - C)` from `C`. An undeclared field contributes zero
+and stays in the denominator. A declared field with neither values nor
+exclusions drops out of the affinity denominator. This also applies to
+a field holding a nested description. If no requested mass remains,
+affinity and contribution are zero. There is no evidence for the value. Different subject IDs cannot
 cancel shared ancestry. Opposite signs on the same value invert its
 shared evidence. Excluding a different value supplies no positive rival.
 
@@ -66,8 +69,10 @@ result to [-1, 1]. For two four-bit values sharing three bits, the
 affinity is `(3 - 1 - 1) / 4 = 0.25`.
 
 Specificity measures the resolution reached on the requested scopes.
-Its numerator includes the requested information and competing detail
-already charged in affinity. Its denominator includes all extra detail
+Its numerator includes the requested information except for fields left
+open by the candidate. It also includes competing detail
+already charged in affinity. Its denominator retains the full request
+and includes all extra detail
 on those scopes, including a finer descendant or an additional value on
 a satisfied field. An unrelated field affects neither quantity.
 Multiply affinity by specificity once, after accumulating child evidence.
@@ -81,11 +86,11 @@ A missing request scope yields no comparison.
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
 | cup | red cup | 1.000 | 1.000 | 1.000 |
-| red cup | cup | 0.751 | 1.000 | 0.751 |
+| red cup | cup | 1.000 | 0.751 | 0.751 |
 | red cup | blue cup | 0.252 | 1.000 | 0.252 |
 | red cup | red and blue cup | 1.000 | 0.800 | 0.800 |
 | red cup | not red cup | 0.501 | 1.000 | 0.501 |
-| red cup | light cup (weight) | 0.751 | 1.000 | 0.751 |
+| red cup | light cup (weight) | 1.000 | 0.751 | 0.751 |
 | cup | kitchen | 0.303 | 0.660 | 0.200 |
 
 These spatial-world measurements omit slot weights. The strongest cup path
@@ -93,7 +98,12 @@ through movable and spatial yields `-log2(0.01 * 0.5 * 0.2) = 9.966` bits.
 The household setting adds one bit, giving 10.966 bits in total.
 The nine color values use a provisional relative scale of 0.08.
 Red and blue each contribute `-log2(0.08) = 3.644` competing bits.
-A request for a red cup leaves weight unspecified.
+A request for a red cup leaves weight unspecified. A plain cup inherits
+an empty color field. Its affinity is 1 and its specificity is
+`10.966 / (10.966 + 3.644)`. With an undeclared field the same ratio
+would apply to affinity and specificity would be 1. The product can
+therefore be identical. A request containing only the color property
+gets zero contribution in both cases.
 
 Cup and kitchen share 2.322 bits through spatial and one through the
 household attribute. Kitchen supplies 8.966 bits including that attribute.
@@ -124,8 +134,9 @@ an operand contributes no extra evidence unless explicitly weighted.
 
 ## Relative weights
 
-By default a spelling divides mass among meanings and then among variants
-of each meaning. Imported entries can supply explicit priors.
+Each lexical entry defaults to weight 1 (zero log weight). Adding a
+grammatical use leaves existing weights unchanged. Explicit priors remain
+supported as a distribution over the entries of a spelling.
 
 A reading starts with the sum of the log priors of its lexical senses.
 A shared token contributes once. Implicit nodes have no lexical prior.

@@ -122,8 +122,8 @@ def test_incomplete_predicates_do_not_execute(engine):
     from slang_core.relational import ResultKind
 
     bindings = dict(engine.knowledge.bindings)
-    red = bindings["red"]
-    bindings["red"] = red.with_effect(
+    red = bindings["red_property"]
+    bindings["red_property"] = red.with_effect(
         replace(
             red.operations[0],
             result_kind=ResultKind.STATEMENT,

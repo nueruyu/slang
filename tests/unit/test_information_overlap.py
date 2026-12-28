@@ -194,13 +194,13 @@ def test_self_binding_matches_a_bound_value_once_and_only_on_its_axis():
     assert match_terms(terms, "a", A).contribution == pytest.approx(2 / 3)
 
 
-def test_standalone_color_matches_the_same_inherited_color_in_a_compound():
+def test_color_property_matches_the_same_color_in_a_compound():
     terms = TurnProjections(load_knowledge("datasets/spatial-world").space)
     red = Composition({"cup"}).modified("color_value", "red")
     blue = Composition({"cup"}).modified("color_value", "blue")
-    assert match_terms(terms, "red", red).contribution > 0
-    assert match_terms(terms, "red", blue).contribution < 0
-    assert match_terms(terms, "red", red, "color_value").score == 1
+    assert match_terms(terms, "red_property", red).contribution > 0
+    assert match_terms(terms, "red_property", blue).contribution < 0
+    assert match_terms(terms, "red_property", red, "color_value").score == 1
 
 
 def test_unscaled_value_cannot_gain_weight_by_subdividing_a_calibrated_path():
@@ -277,7 +277,9 @@ def test_actual_world_distinguishes_a_different_color_from_missing_color():
     conflict = match_terms(terms, red, blue)
     unrelated = match_terms(terms, red, light)
     assert conflict.score < missing.score == unrelated.score
-    assert conflict.specificity == missing.specificity == 1
+    assert conflict.specificity == missing.score == 1
+    cup_bits = -log2(0.01 * 0.5 * 0.2) + 1
+    assert missing.specificity == pytest.approx(cup_bits / (cup_bits - log2(0.08)))
     assert unrelated == missing
     assert conflict.contribution < unrelated.contribution
     assert match_terms(terms, "cup", red).score == 1

@@ -5,6 +5,7 @@
       "entity": {"scale": 0.5}
     },
     "attributes": {
+      "color_value": [],
       "location": [],
       "home_relation": []
     }
