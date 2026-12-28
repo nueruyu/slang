@@ -31,6 +31,10 @@ def test_extension_preserves_the_original_model() -> None:
         vector = extended.concepts[word].parent_links
         original = base.concepts[exemplar].parent_links
         assert vector != original
+        assert all(
+            extended.space.relative_scale(word, key) is not None
+            for key in vector.coordinates
+        )
         assert extended.space.project(vector, 1) == base.space.project(original, 1)
 
 

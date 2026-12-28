@@ -43,24 +43,32 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
 
     objects = (*_OBJECTS[2:], *(f"object-{i:03}" for i in range(unused_per_kind)))
     places = (*_PLACES[2:], *(f"place-{i:03}" for i in range(unused_per_kind)))
-    for words, exemplar, parent in (
-        (objects, "ball", "physical_object"),
-        (places, "a", "location"),
+    for words, exemplar, detail, parent in (
+        (objects, "ball", "sphere_shape", "physical_object"),
+        (places, "a", "place_a", "location"),
     ):
         # Preserve the exemplar's common properties, not its distinguishing axis.
         common = {
             axis: value
             for axis, value in base.concepts[exemplar].parent_links.coordinates.items()
-            if axis not in ("sphere_shape", "place_a")
+            if axis != detail
         }
         for word in words:
             axis = f"detail_{word}"
             if word in concepts or word in entries or axis in concepts:
                 raise ValueError(f"Vocabulary extension collision: {word}")
             concepts[axis] = Concept(
-                axis, SemanticVector({parent: 1}), f"Specific meaning of {word}"
+                axis,
+                {parent},
+                f"Specific meaning of {word}",
+                scales=base.concepts[detail].scales,
             )
-            concepts[word] = Concept(word, SemanticVector({**common, axis: 1}))
+            scales = dict(base.concepts[exemplar].scales)
+            if detail in scales:
+                scales[axis] = scales.pop(detail)
+            concepts[word] = Concept(
+                word, SemanticVector({**common, axis: 1}), scales=scales
+            )
             bindings[word] = base.bindings[exemplar]
             entries[word] = (LexicalSense(word, 1.0),)
 

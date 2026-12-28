@@ -35,7 +35,7 @@ Longer-term hypotheses concern learning new concepts, associations, axes and sea
 
 ## Experiments and open questions
 
-- **Meaning (H1, H2).** Measure agreement, coverage and specificity
+- **Meaning (H1, H2).** Measure agreement, coverage and relative resolution
   separately, including missing evidence and unequal hierarchy depths in
   both directions. Test overlapping paths against an equivalent longer
   path. A shared observation must count once and incompatible senses

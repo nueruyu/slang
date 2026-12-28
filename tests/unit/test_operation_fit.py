@@ -21,8 +21,7 @@ def test_context_distinguishes_disjoint_features_from_missing_evidence():
 
     projections = TurnProjections(load_knowledge("datasets/spatial-world").space)
     axis = "typical_context"
-    weights = projections.space.weights
-    partial = (weights[axis] / weights["context_woodland"]) ** 2
+    partial = projections.space.relative_scale("context_woodland", axis)
     assert (
         Comparison.compare(projections, "mouse_animal", "office", axis).affinity
         == partial
@@ -46,23 +45,28 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights():
     assert match_terms(TurnProjections(space), "a", "b", "family").score == 1
     assert match_terms(TurnProjections(space), "a", "b", "noise").coverage == 0
     for key, concept in space.concepts.items():
-        assert space.concept_levels(key) == space.abstraction_levels(concept.parent_links)
+        assert space.concept_levels(key) == space.abstraction_levels(
+            concept.parent_links
+        )
 
 
-def test_specificity_changes_the_relative_weight_of_branch_features():
+def test_requested_branch_features_follow_their_own_scale():
     from slang_core.semantic import TurnProjections, match_terms
 
     space = SemanticSpace(
         [
             Concept("root", SemanticVector({})),
-            Concept("shared", SemanticVector({"root": 1}), specificity=0.25),
-            Concept("extra", SemanticVector({"root": 1}), specificity=0.75),
+            Concept("shared", SemanticVector({"root": 1}), scales={"root": 0.25}),
+            Concept("extra", SemanticVector({"root": 1}), scales={"root": 0.75}),
             Concept("a", SemanticVector({"shared": 1})),
             Concept("b", SemanticVector({"shared": 1, "extra": 1})),
         ]
     )
     assert match_terms(TurnProjections(space), "a", "b", "root").score == 1
-    assert match_terms(TurnProjections(space), "b", "a", "root").score < 1
+    assert (
+        match_terms(TurnProjections(space), "b", "a", "root").score
+        == (1 + 0.75 / 2) / 2
+    )
 
 
 def test_branch_includes_root_and_indirect_descendants():
@@ -120,7 +124,7 @@ def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance
 
     concepts = [
         Concept("feature"),
-        Concept("first", {"feature"}),
+        Concept("first", {"feature"}, scales={"feature": 0.2}),
         Concept("second", {"feature"}),
     ]
     space = SemanticSpace(concepts)
@@ -136,5 +140,5 @@ def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance
         return log_score(0, reading.comparisons, 1)
 
     assert score(()) > 0
-    assert score((("feature", 0.25),)) == 0.25 * space.weights["feature"]
-    assert score((("feature", 0.75),)) == 0.75 * space.weights["feature"]
+    assert score((("feature", 0.25),)) == 0.25
+    assert score((("feature", 0.75),)) == 0.75

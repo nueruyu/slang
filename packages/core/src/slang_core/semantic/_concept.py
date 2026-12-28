@@ -14,7 +14,6 @@ class Concept:
     id: str | int
     labels: frozenset[str] = frozenset()
     description: str = ""
-    specificity: float | None = None
     attributes: Mapping[str, frozenset[str]] = field(default_factory=dict, hash=False)
     exclusions: frozenset[tuple[str, str]] = frozenset()
     scales: Mapping[str, float] = field(default_factory=dict, hash=False)
@@ -49,8 +48,6 @@ class Concept:
             raise ValueError("Expected direct parent scales in (0, 1]")
         object.__setattr__(self, "scales", MappingProxyType(dict(self.scales)))
         object.__setattr__(self, "partition", frozenset(self.partition))
-        if self.specificity is not None and not 0 <= self.specificity <= 1:
-            raise ValueError("Specificity must be in [0, 1]")
 
     @cached_property
     def parent_links(self) -> SemanticVector:

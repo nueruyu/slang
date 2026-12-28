@@ -57,19 +57,19 @@ def _request_graph(space, expected) -> _RequestGraph:
 
 def _path_score(space, expected, actual, graph, root):
     """Average the maxima of the fixed request paths without enumerating paths."""
-    reference = space.weights[root]
-    if not reference:
-        return 0.0
     # A histogram retains multiplicity even when distinct paths have equal scores.
     maxima = {}
     for key in graph.order:
-        relative = min(1.0, space.weights[key] / reference)
         overlap = min(expected[root], expected[key], actual.get(key, 0))
-        score = reference * relative**2 * overlap / graph.incoming[key]
+        score = overlap / graph.incoming[key]
         counts = Counter()
         for parent in graph.parents[key]:
+            # An uncalibrated link supplies no quantitative ancestor evidence.
+            # Preserve its path count and all evidence below the gap.
+            scale = space.relative_scale(key, parent)
             for inherited, count in maxima[parent].items():
-                counts[max(score, inherited)] += count
+                inherited_score = 0.0 if scale is None else scale * inherited
+                counts[max(score, inherited_score)] += count
         maxima[key] = counts or {score: 1}
         if key == root:
             break
@@ -81,16 +81,11 @@ def _match(space, expected, actual):
         return None
     graph = _request_graph(space, expected)
     roots = graph.roots
-    total = fsum(space.weights[k] * expected[k] for k in roots)
     strength = fsum(expected[k] for k in roots)
-    specificity = total / strength
     if not actual:
-        return SemanticFit(None, 0.0, specificity), strength
-    if not total:
-        overlap = fsum(min(expected[k], actual.get(k, 0)) for k in roots)
-        return SemanticFit(overlap / strength, 1.0, 0.0), strength
+        return SemanticFit(None, 0.0), strength
     overlap = fsum(_path_score(space, expected, actual, graph, root) for root in roots)
-    return SemanticFit(min(1.0, overlap / total), 1.0, specificity), strength
+    return SemanticFit(min(1.0, overlap / strength), 1.0), strength
 
 
 def _attribute_match(projections, left, right, axis):
@@ -133,13 +128,4 @@ def match_terms(
             parts.append(values)
     if not parts:
         return None
-    # Weight horizontal agreement by requested specificity once. Keep
-    # missing values in the denominator and out of observed agreement.
-    capacity = fsum(fit.specificity * strength for fit, strength in parts)
-    if not capacity:
-        return SemanticFit.combine(parts)
-    pooled = SemanticFit.combine(
-        (fit, fit.specificity * strength) for fit, strength in parts if fit.specificity
-    )
-    strength = fsum(strength for _, strength in parts)
-    return SemanticFit(pooled.agreement, pooled.coverage, min(1.0, capacity / strength))
+    return SemanticFit.combine(parts)

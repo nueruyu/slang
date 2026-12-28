@@ -5,10 +5,10 @@ import shutil
 import subprocess
 from collections import defaultdict
 from collections.abc import Set
+from graphlib import TopologicalSorter
 from pathlib import Path
 
 import yaml
-from slang_core.semantic import hierarchy_specificity
 
 __all__ = ["build_wordnet"]
 
@@ -125,7 +125,10 @@ def _build_fragments(directory: Path, output: Path) -> dict[str, int]:
             for target in targets:
                 if target not in parents:
                     raise ValueError(f"Unknown related concept {target} for {key}")
-    weights = hierarchy_specificity(parents)
+    for key, axes in parents.items():
+        if missing := axes - parents.keys():
+            raise ValueError(f"Unknown parent for {key}: {sorted(missing)}")
+    TopologicalSorter(parents).prepare()
 
     words, phrases = _lexical_entries(directory, parents.keys())
 
@@ -134,8 +137,7 @@ def _build_fragments(directory: Path, output: Path) -> dict[str, int]:
         {
             key: {
                 "description": descriptions[key],
-                "specificity": weights[key],
-                "vector": dict.fromkeys(axes, 1.0),
+                "labels": sorted(axes),
             }
             for key, axes in parents.items()
         },
