@@ -85,16 +85,13 @@ def main() -> None:
                     for c in result.execution.candidates
                 ]
                 trace["branches"] = [
-                    [
-                        {
-                            "patch": list(patch),
-                            "weight": support.weight,
-                            "log_weight": support.log_weight,
-                            "evidence": support.evidence,
-                        }
-                        for patch, support in group.items()
-                    ]
-                    for group in engine.memory.branches
+                    {
+                        "patch": list(patch),
+                        "weight": support.weight,
+                        "log_weight": support.log_weight,
+                        "evidence": support.evidence,
+                    }
+                    for patch, support in engine.memory.branches
                 ]
             print(
                 json.dumps(trace, default=_trace_value, ensure_ascii=False, indent=2),

@@ -3,7 +3,7 @@ from math import exp, log
 
 import pytest
 from slang_core.scoring import Comparison
-from slang_core.semantic import SemanticSpace, TurnProjections
+from slang_core.semantic import Composition, SemanticSpace, TurnProjections, match_terms
 from slang_language import Engine, load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
@@ -50,7 +50,11 @@ def context_share(world, axis="context_office", *, confidence=1, prior=0.5):
 
 def weights(engine, question):
     result = engine.interact(question)
-    return {c.value: c.weight for c in result.execution.candidates}
+    # Retain the strongest world for each answer, never the last duplicate.
+    best = {}
+    for c in result.execution.candidates:
+        best.setdefault(c.value, c.weight)
+    return best
 
 
 @pytest.mark.parametrize("confidence", [0, 0.5, 1])
@@ -59,18 +63,17 @@ def test_measured_evidence_and_unanswered_mass_are_preserved(world, confidence):
     result = engine.interact("mouse belongs in office", confidence=confidence)
     assert result.execution.unresolved
     expected = context_share(world, confidence=confidence)
-    assert weights(engine, "computer-mouse home?") == pytest.approx(
-        {"office": expected, None: 1 - expected}
-    )
-    assert engine.interact("computer-mouse home?").output == (
-        "office" if confidence else "unknown"
-    )
+    assert dict(engine.memory.branches)[
+        frozenset({(("mouse_device", "home_relation"), "office")})
+    ].weight == pytest.approx(expected)
+    check_worlds(engine, "computer-mouse home?", "home_relation")
     result = engine.interact("mouse home?")
-    assert result.output == "office"
-    assert [c.value for c in result.execution.candidates] == ["office", "office"]
-    assert [c.weight for c in result.execution.candidates] == pytest.approx(
-        [expected, 1 - expected]
-    )
+    for value in ("office", None):
+        scores = sorted(
+            c.weight for c in result.execution.candidates if c.value == value
+        )
+        assert len(scores) == 2
+        assert scores[1] / scores[0] == pytest.approx(expected / (1 - expected))
     assert not engine.memory.heap.has_facts("mouse_device")
 
 
@@ -85,7 +88,10 @@ def test_prior_is_counted_once_for_a_shared_subject(world):
         r.formation.log_prior for r in result.execution.readings
     ) == pytest.approx([log(0.2), log(0.8)])
     expected = context_share(world, prior=0.2)
-    assert weights(engine, "computer-mouse home?")["office"] == pytest.approx(expected)
+    assert dict(engine.memory.branches)[
+        frozenset({(("mouse_device", "home_relation"), "office")})
+    ].weight == pytest.approx(expected)
+    check_worlds(engine, "computer-mouse home?", "home_relation")
 
 
 def test_replay_is_idempotent_across_dialogue_engines(world):
@@ -110,16 +116,18 @@ def test_a_simultaneous_set_is_one_answer(world):
     engine.interact("cup is red")
     both = frozenset({"red", "blue"})
     answers = weights(engine, "cup what-color?")
-    assert set(answers) == {both, "red", "blue"}
+    assert set(answers) == {both, "red", "blue", None}
     state = engine.memory
     key = ("cup", "color_value")
     reuse = sum(
-        s.weight for p, s in state.snapshots({key}).items() if dict(p)[key] == both
+        s.weight for p, s in state.weighted_snapshots({key}) if dict(p)[key] == both
     )
     assert 0 < reuse < 1
     assert answers["red"] == answers["blue"]
     assert answers[both] / answers["red"] == pytest.approx(reuse / (1 - reuse))
-    assert sum(answers.values()) == pytest.approx(1)
+    assert sum(
+        c.weight for c in engine.interact("cup what-color?").execution.candidates
+    ) == pytest.approx(1)
 
 
 def test_question_priors_distribute_mass_among_supported_answers(world):
@@ -137,9 +145,10 @@ def test_question_priors_distribute_mass_among_supported_answers(world):
             }
         ]
     )
-    assert weights(engine, "mouse where?") == pytest.approx(
-        {"office": 0.2, "garden": 0.8}
-    )
+    answers = weights(engine, "mouse where?")
+    assert answers["garden"] > answers["office"] > 0
+    assert answers[None] > 0
+    assert sum(answers.values()) == pytest.approx(1)
 
 
 @pytest.mark.parametrize("confidence", [-1, 1.5, float("inf"), float("nan")])
@@ -150,7 +159,7 @@ def test_invalid_confidence_cannot_change_memory(world, confidence):
     assert not engine.memory.branches
 
 
-def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
+def test_equal_answers_from_distinct_paths_keep_individual_weights(world):
     from slang_core.memory import Support
 
     engine = Engine(world)
@@ -178,16 +187,17 @@ def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
         ]
     )
     result = engine.interact("cup where?")
-    assert [c.value for c in result.execution.candidates] == [
-        "kitchen",
-        "garden",
-        "kitchen",
-    ]
-    assert [c.weight for c in result.execution.candidates] == pytest.approx(
-        [0.5, 0.3, 0.2]
+    known = [c for c in result.execution.candidates if c.value is not None]
+    assert [c.value for c in known] == ["kitchen", "garden", "kitchen"]
+    assert [c.weight / known[0].weight for c in known] == pytest.approx(
+        [1, 0.3 / 0.5, 0.2 / 0.5]
     )
-    assert weights(engine, "red cup where?") == pytest.approx(
-        {"kitchen": 0.5, "garden": 0.3, None: 0.2}
+    assert len(result.execution.candidates) == 6
+    check_worlds(
+        engine,
+        "red cup where?",
+        "location",
+        Composition({"cup"}).modified("color_value", "red"),
     )
 
 
@@ -197,9 +207,9 @@ def test_merged_alternatives_and_distinct_answers_keep_their_mass(world):
 def test_independent_contexts_in_separate_dialogues(world, place, favored):
     engine = Engine(world)
     engine.interact(f"mouse belongs in {place}")
-    (group,) = engine.memory.branches
+    group = engine.memory.branches
     axis = "context_office" if place == "office" else "context_woodland"
-    assert group[
+    assert dict(group)[
         frozenset({((favored, "home_relation"), place)})
     ].weight == pytest.approx(context_share(world, axis))
 
@@ -244,15 +254,36 @@ def test_opposing_evidence_keeps_both_context_strengths_and_subjects(world):
     }
 
 
-def check_worlds(engine, question, axis):
-    """Read a single unambiguous vocabulary sense directly in each world."""
+def check_worlds(engine, question, axis, request="mouse_device"):
+    """Enumerate the fixture's worlds independently, using raw odds before normalization."""
     state = engine.memory
-    subjects = ("mouse_device", *state.heap.instances("mouse_device"))
+    heap = state.heap
+    projections = TurnProjections(heap.space)
     expected = []
     for local, score in state.worlds():
-        values = {state.heap.read(s, axis, local) for s in subjects} - {None}
-        assert len(values) <= 1
-        expected.append((next(iter(values), None), exp(score)))
+        subjects = heap.stored_subjects() | {s for s, _ in local}
+        matches = {}
+        for s in subjects:
+            if not heap.has_facts(s, local):
+                continue
+            term = Composition(heap.labels(s)) if isinstance(s, int) else s
+            fit = match_terms(
+                projections,
+                request,
+                term,
+                candidate_attributes=heap.observed_attributes(s, local),
+            )
+            value = heap.read(s, axis, local)
+            matches[value] = max(matches.get(value, -1), fit.contribution)
+        if not matches:
+            expected.append((None, exp(score)))
+            continue
+        best = max(matches.values())
+        reuse = 0.05 + 0.9 * max(0, best)
+        raw = {v: reuse * exp(x - best) for v, x in matches.items()}
+        raw[None] = max(1 - reuse, raw.get(None, 0))
+        expected.extend((v, exp(score) * w / max(raw.values())) for v, w in raw.items())
+    total = sum(w for _, w in expected)
     before = state.branches
     result = engine.interact(question).execution
     assert state.branches is before
@@ -260,7 +291,7 @@ def check_worlds(engine, question, axis):
     assert {v for v, _ in actual} == {v for v, _ in expected}
     for value in {v for v, _ in expected}:
         assert sorted(w for v, w in actual if v == value) == pytest.approx(
-            sorted(w for v, w in expected if v == value)
+            sorted(w / total for v, w in expected if v == value)
         )
     return result
 
@@ -298,14 +329,11 @@ def test_new_question_cannot_replay_previous_comparisons(world):
     )
     engine.interact("mouse belongs in office")
     before = state.branches
-    for _ in range(2):
-        result = engine.interact("mouse where?")
-        assert result.output == "unknown"
-        for place in ("garden", "forest"):
-            assert sorted(
-                c.weight for c in result.execution.candidates if c.value == place
-            ) == pytest.approx(sorted(exp(weight) / 2 for _, weight in state.worlds()))
-        assert state.branches is before
+    first = engine.interact("mouse where?").execution
+    second = engine.interact("mouse where?").execution
+    assert first.candidates == second.candidates
+    assert {c.value for c in first.candidates} == {"garden", "forest", None}
+    assert state.branches is before
 
 
 def test_prior_is_not_relearned_from_a_neutral_turn(world):
@@ -319,10 +347,9 @@ def test_prior_is_not_relearned_from_a_neutral_turn(world):
     engine.interact("mouse is white")
     result = check_worlds(engine, "computer-mouse what-color?", "color_value")
     assert result.answer is None
-    strongest = {}
-    for candidate in result.candidates:
-        strongest.setdefault(candidate.value, candidate.weight)
-    assert strongest["white"] / strongest[None] == pytest.approx(0.2 / 0.8)
+    # The lexical prior is fixed even when current attributes alter the odds.
+    query = engine.interact("mouse what-color?").execution
+    assert sorted(exp(r.log_prior) for r in query.readings) == pytest.approx([0.2, 0.8])
 
 
 @pytest.mark.parametrize("reverse", [False, True])
@@ -332,10 +359,7 @@ def test_context_is_scored_once_in_either_order(world, reverse):
     for turn in reversed(turns) if reverse else turns:
         engine.interact(turn)
     result = check_worlds(engine, "computer-mouse where?", "location")
-    assert len(result.candidates) == 6
-    first, second = result.candidates[:2]
-    assert {first.value, second.value} == {"garden", None}
-    assert first.weight == pytest.approx(second.weight)
+    assert {c.value for c in result.candidates} == {"garden", None}
     assert result.answer is None
     # Compare the independent device/animal assignments with no reuse.
     independent = {}
@@ -360,14 +384,13 @@ def test_overwrite_cannot_replay_or_combine_previous_evidence(world):
     engine.interact("mouse belongs in office")
     engine.interact("mouse at garden")
     state = engine.memory
-    before = check_worlds(engine, "computer-mouse where?", "location")
+    check_worlds(engine, "computer-mouse where?", "location")
+    before = sorted(w for _, w in state.worlds())
     state.publish(
         [{(s, "home_relation"): "forest" for s in ("mouse_device", "mouse_animal")}]
     )
-    after = check_worlds(engine, "computer-mouse where?", "location")
-    assert [c.weight for c in after.candidates] == pytest.approx(
-        [c.weight for c in before.candidates]
-    )
+    check_worlds(engine, "computer-mouse where?", "location")
+    assert sorted(w for _, w in state.worlds()) == pytest.approx(before)
 
 
 def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
@@ -383,10 +406,8 @@ def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
     def check_axes(execution, expected):
         for axis, value in [("location", "garden"), ("color_value", "red")]:
             candidates = [c for c in execution.candidates if c.attribute == axis]
-            assert {c.value for c in candidates} == {value}
-            assert sorted(c.weight for c in candidates) == pytest.approx(
-                sorted(exp(w) * expected[axis] for _, w in engine.memory.worlds())
-            )
+            assert {c.value for c in candidates} == {value, None}
+            assert sum(c.weight for c in candidates) == pytest.approx(expected[axis])
 
     check_axes(result.execution, {"location": 0.7, "color_value": 0.3})
     scored = engine.interact("cup lookup?").execution

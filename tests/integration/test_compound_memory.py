@@ -1,5 +1,5 @@
 import pytest
-from slang_core.semantic import Composition, TurnProjections, match_terms
+from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
 
 
@@ -63,13 +63,13 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     assert engine.interact("red cup where?").output == "unknown"
     result = engine.interact("blue cup where?")
     assert result.output == "unknown"
-    assert {c.value for c in result.execution.candidates} == {"garden", "kitchen"}
+    assert {c.value for c in result.execution.candidates} == {"garden", "kitchen", None}
     result = engine.interact("cup at school")
     assert result.execution.unresolved and result.execution.published
     assert heap.read(red, "location") == "kitchen"
     assert heap.read(blue, "location") == "garden"
-    (alternatives,) = state.branches
-    assert set(alternatives) == {
+    alternatives = state.branches
+    assert {p for p, _ in alternatives} == {
         frozenset({((target, "location"), "school")}) for target in ("cup", red, blue)
     }
     assert engine.interact("cup what-color?").output == "blue"
@@ -100,7 +100,7 @@ def test_modifiers_are_preserved_through_transfer_and_implicit_roles(engine):
         assert heap.matches(heap.read(blue, "color_value", local), "blue")
     assert outcomes == {"garden": "kitchen", "kitchen": None}
     red = engine.interact("red cup where?").execution
-    assert {c.value for c in red.candidates} == set(outcomes)
+    assert {c.value for c in red.candidates} == set(outcomes) | {None}
     assert engine.interact("blue cup where?").output == "kitchen"
 
 
@@ -109,7 +109,8 @@ def test_read_keeps_all_supported_locations_after_a_bare_write(engine):
     engine.interact("red cup at garden")
     result = engine.interact("red cup where?")
     assert result.output == "garden"
-    assert [c.value for c in result.execution.candidates] == ["garden", "garden"]
+    assert [c.value for c in result.execution.candidates].count("garden") == 2
+    assert {c.value for c in result.execution.candidates} == {"garden", "kitchen", None}
     assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
     result = engine.interact("cup at school")
     assert (
@@ -121,8 +122,8 @@ def test_read_keeps_all_supported_locations_after_a_bare_write(engine):
     def locations(query):
         return {c.value for c in engine.interact(query).execution.candidates}
 
-    assert locations("red cup where?") == {"school", "garden"}
-    assert locations("cup where?") == {"school", "garden", "kitchen"}
+    assert locations("red cup where?") == {"school", "garden", "kitchen", None}
+    assert locations("cup where?") == {"school", "garden", "kitchen", None}
     engine.interact("red cup at garden")
     assert engine.interact("red cup where?").output == "garden"
     assert "kitchen" in locations("cup where?")
@@ -176,7 +177,8 @@ def test_negation_applies_only_to_selected_subject(engine):
     key = ("cup", "color_value")
     state.publish([{key: both}])
     engine.interact("not red cup at kitchen")
-    assert engine.interact("not red cup what-color?").output == "blue"
+    query = engine.interact("not red cup what-color?")
+    assert {c.value for c in query.execution.candidates} == {"blue", both, None}
     (fresh,) = state.heap.instances("cup")
     keys = {key, (fresh, "location"), ("cup", "location"), (fresh, "color_value")}
     assert {
@@ -256,7 +258,7 @@ def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(en
         )
     assert {
         c.value for c in engine.interact("red cup where?").execution.candidates
-    } == {"garden", "kitchen"}
+    } == {"garden", "kitchen", None}
     engine.interact("red cup at office")
     _, fresh = heap.instances("cup")
     keys = {(s, "location") for s in ("cup", subject, fresh)}
@@ -310,16 +312,15 @@ def test_reference_never_materializes_a_sibling_worlds_subject(engine):
     instances = memory.heap.instances("cup")
     assert len(instances) == 2
     keys = {(s, "location") for s in (*instances, "cup")}
-    worlds = memory.snapshots(keys)
+    worlds = tuple(memory.weighted_snapshots(keys))
     # Each sibling has its own candidate and the fresh alternative.
     assert len(worlds) == 4
-    for patch, weight in worlds.items():
+    for patch, weight in worlds:
         local = dict(patch)
         assert sum(local[i, "location"] is not None for i in instances) == 1
         (subject,) = [s for s in instances if local[s, "location"] is not None]
-        known = memory.heap.origin(subject).modified("location", "garden")
-        fit = match_terms(TurnProjections(engine.knowledge.space), "cup", known)
-        reuse = 0.05 + 0.9 * fit.contribution
+        # Neither the light reading nor the location refines the cup ID.
+        reuse = 0.95
         assert weight.weight == pytest.approx(
             0.5 * (reuse if local[subject, "location"] == "school" else 1 - reuse)
         )

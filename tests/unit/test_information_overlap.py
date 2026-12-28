@@ -52,10 +52,10 @@ def test_missing_and_conflicting_values(terms, term):
     reverse = match_terms(terms, term, "object")
     conflict = match_terms(terms, term, B)
     assert forward.score == 1
-    assert forward.contribution == pytest.approx(BASE / (BASE + VALUE))
-    assert reverse.contribution == pytest.approx(forward.contribution)
+    assert forward.contribution == 1
+    assert reverse.contribution == pytest.approx(BASE / (BASE + VALUE))
     assert reverse.score == pytest.approx(BASE / (BASE + VALUE))
-    assert conflict.contribution == pytest.approx((BASE - VALUE) / (BASE + VALUE))
+    assert conflict.contribution == pytest.approx((BASE - 2 * VALUE) / (BASE + VALUE))
     assert match_terms(terms, term, A).contribution == 1
     assert match_terms(terms, term, B, "axis").contribution == -1
     assert match_terms(terms, term, B, "root").contribution == 1
@@ -142,7 +142,7 @@ def test_unscaled_value_is_observed_even_beside_calibrated_information():
     conflict = match_terms(terms, A, B)
     assert exact.score == exact.contribution == 1
     assert 0 < missing.score < 1
-    assert conflict.score == 0
+    assert conflict.score == -0.5
     assert conflict.contribution < exact.contribution
     assert match_terms(terms, A, B, "axis").score == -1
     assert match_terms(terms, A, A, "axis").contribution == 0
@@ -253,18 +253,18 @@ def test_requested_conflict_and_unrequested_detail_are_charged_once():
     extra = Composition({"object"}).modified("other", "detail")
     cases = [
         ("object", 3 / 4, 1),
-        (B, 2 / 4, 1),
-        (extra, 3 / 4, 4 / 6),
-        (B.modified("other", "detail"), 2 / 4, 6 / 8),
-        (A.modified("other", "detail"), 1, 4 / 6),
+        (B, 0, 1),
+        (extra, 3 / 4, 1),
+        (B.modified("other", "detail"), 0, 1),
+        (A.modified("other", "detail"), 1, 1),
     ]
     for candidate, affinity, specificity in cases:
         fit = match_terms(terms, A, candidate)
         assert fit.score == pytest.approx(affinity)
         assert fit.specificity == pytest.approx(specificity)
         assert fit.contribution == pytest.approx(affinity * specificity)
-    assert match_terms(terms, B, A).score == pytest.approx(2 / 5)
-    assert match_terms(terms, B, A, "axis").score == -0.5
+    assert match_terms(terms, B, A).score == 0
+    assert match_terms(terms, B, A, "axis").score == -1
     assert match_terms(terms, A, B, "axis").specificity == 1
 
 
@@ -278,7 +278,7 @@ def test_actual_world_distinguishes_a_different_color_from_missing_color():
     unrelated = match_terms(terms, red, light)
     assert conflict.score < missing.score == unrelated.score
     assert conflict.specificity == missing.specificity == 1
-    assert unrelated.specificity < 1
+    assert unrelated == missing
     assert conflict.contribution < unrelated.contribution
     assert match_terms(terms, "cup", red).score == 1
 
@@ -364,7 +364,7 @@ def test_known_unit_scale_does_not_trigger_structural_fallback():
     assert match_terms(terms, request, "object") == match_terms(terms, A, "object")
 
 
-@pytest.mark.parametrize("shared, expected", [(3, 0.5), (2, 0), (1, -0.5)])
+@pytest.mark.parametrize("shared, expected", [(3, 0.25), (2, -0.5), (1, -1)])
 def test_competing_values_score_continuously_with_shared_information(shared, expected):
     terms = TurnProjections(
         SemanticSpace(
@@ -384,7 +384,9 @@ def test_competing_values_score_continuously_with_shared_information(shared, exp
 
 def test_removal_opposes_only_the_bound_value(terms):
     negative = Composition({"object"}).modified("axis", "a", "remove")
-    assert match_terms(terms, A, negative) == match_terms(terms, A, B)
+    assert match_terms(terms, A, negative).score == pytest.approx(
+        (BASE - VALUE) / (BASE + VALUE)
+    )
     assert match_terms(terms, negative, A, "axis").score == -1
     assert match_terms(terms, negative, negative, "axis").score == 1
     assert match_terms(terms, A, negative, "root").score == 1

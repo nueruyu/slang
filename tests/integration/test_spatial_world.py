@@ -109,9 +109,9 @@ def test_ambiguous_subject_can_answer_when_one_outcome_leads():
     assert engine.interact("mouse home?").output == "office"
     result = engine.interact("computer-mouse home?")
     assert result.output == "office"
-    leader, other = result.execution.candidates
-    assert leader.weight > other.weight > 0
-    assert other.value is None
+    leader, *others = result.execution.candidates
+    assert all(leader.weight > other.weight > 0 for other in others)
+    assert [c.value for c in others].count(None) == 2
 
 
 def test_determiner_preserves_the_destination_and_all_ambiguous_readings():
@@ -124,7 +124,9 @@ def test_determiner_preserves_the_destination_and_all_ambiguous_readings():
     bare.interact("coin at bank")
     result = explicit.interact("coin at the bank")
     assert result.execution.published and result.execution.unresolved
-    assert explicit.memory.branches == bare.memory.branches
+    from collections import Counter
+
+    assert Counter(explicit.memory.branches) == Counter(bare.memory.branches)
 
 
 def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
@@ -132,7 +134,7 @@ def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
     result = engine.interact("mouse is white")
     assert result.termination == "end" and result.output is None
     assert result.execution.unresolved and result.execution.published
-    assert len(engine.memory.branches[0]) == 2
+    assert len(engine.memory.branches) == 2
     assert engine.interact("computer-mouse what-color?").output == "unknown"
 
 
@@ -168,7 +170,7 @@ def test_nearby_senses_remain_independent() -> None:
     engine = Engine(knowledge)
     engine.interact("coin at bank")
     state = engine.memory
-    assert len(state.branches[0]) == 2
+    assert len(state.branches) == 2
     assert state.heap.read("coin", "location") is None
 
 
@@ -251,10 +253,18 @@ def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.interact("kitchen at garden")
     result = engine.interact("ball move to kitchen")
-    assert result.execution.committed == {(("ball_sphere", "location"), "kitchen")}
+    assert result.execution.published
     state = engine.memory
-    assert not state.branches
-    assert state.heap.read("ball_event", "location") is None
+    assert any(
+        state.heap.read("ball_sphere", "location", local) == "kitchen"
+        for local, _ in state.worlds()
+    )
+    assert all(
+        state.heap.read("ball_event", "location", local) is None
+        for local, _ in state.worlds()
+    )
+    before = state.branches
     assert engine.interact("ball move to red").output == "unknown"
+    assert state.branches is before
     assert engine.interact("ball where?").output == "kitchen"
     assert engine.interact("kitchen where?").output == "garden"

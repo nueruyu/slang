@@ -4,9 +4,14 @@ from dataclasses import dataclass
 from math import exp
 
 from slang_core.common import log_sum_exp
-from slang_core.memory import Address, Attribute, Expected, Memory, Values, members
+from slang_core.memory import Address, Memory, Values, members
+from slang_core.relational import ACTIONS
+from slang_core.semantic import Composition
 
-_Request = tuple[Attribute, frozenset[tuple[Attribute, Expected]]]
+from ._operations import Effect
+from ._references import SubjectChoices, condition_for
+
+_Request = tuple[Effect, tuple[Effect, ...]]
 
 
 @dataclass(frozen=True)
@@ -20,18 +25,75 @@ class AnswerCandidate:
         return exp(self.log_weight)
 
 
+def _description(read, conditions):
+    """Fold descriptive conditions into the request. Keep operation provenance exact."""
+    term = read.target
+    checks = []
+    for condition in conditions:
+        action = ACTIONS[condition.kind]
+        if (
+            condition.target != read.target
+            or isinstance(term, int)
+            or condition.value is None
+            or action.member is None
+        ):
+            checks.append(condition)
+            continue
+        if isinstance(term, str):
+            term = Composition({term})
+        term = term.modified(condition.attribute, condition.value, action.member)
+    return term, checks
+
+
+def _supported(heap, target, subject, checks, local):
+    for check in checks:
+        ref = subject if check.target == target else check.target
+        if isinstance(ref, Composition):
+            ref = heap.lookup(ref)
+        if ref is None or not heap.matches_all(
+            [condition_for(ref, check.attribute, check.kind, check.value)], local
+        ):
+            return False
+    return True
+
+
+def _world(choices, weighted_requests, local):
+    """One competition per world and axis, including one no-match alternative."""
+    proposals = []
+    heap = choices.heap
+    for (read, conditions), prior in weighted_requests:
+        term, checks = _description(read, conditions)
+        if isinstance(term, int):
+            if choices.available(term, local) and _supported(
+                heap, term, term, checks, local
+            ):
+                yield heap.read(term, read.attribute, local), prior
+            else:
+                yield None, prior
+            continue
+        for subject, score in choices.contributions(
+            term, local, read_axis=read.attribute
+        ):
+            if _supported(heap, read.target, subject, checks, local):
+                proposals.append(
+                    (heap.read(subject, read.attribute, local), prior, score)
+                )
+    if proposals:
+        missing, *weights = choices.prior.log_weights(tuple(s for _, _, s in proposals))
+        yield None, max(p for _, p, _ in proposals) + missing
+        for (value, prior, _), score in zip(proposals, weights, strict=True):
+            yield value, prior + score
+
+
 def answer_candidates(
-    state: Memory, weighted_requests: list[tuple[list[_Request], float]]
+    state: Memory, weighted_requests: list[tuple[_Request, float]]
 ) -> tuple[AnswerCandidate, ...]:
     candidates = []
+    choices = SubjectChoices(state)
     for local, weight in state.worlds():
         matches = {}
-        for requests, log_prior in weighted_requests:
-            for key, filters in requests:
-                if state.heap.matches_all(filters, local):
-                    value = state.heap.read(*key, local)
-                    if value is not None:
-                        matches[value] = max(log_prior, matches.get(value, log_prior))
+        for value, score in _world(choices, weighted_requests, local):
+            matches[value] = max(matches.get(value, score), score)
         if not matches:
             candidates.append(AnswerCandidate(None, weight))
             continue

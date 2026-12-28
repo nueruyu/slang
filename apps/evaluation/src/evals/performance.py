@@ -71,17 +71,26 @@ def benchmark():
 
         (result, pending), metrics = _measure(run_statement)
         assert (
-            result.execution.unresolved and len(pending) == 1 and len(pending[0]) == 3
+            result.execution.unresolved
+            and len(pending) == 2**count
+            and len({p for p, _ in pending}) == 3
         )
-        report[f"shared_target_{count}"] = {**metrics, "alternatives": len(pending[0])}
+        report[f"shared_target_{count}"] = {**metrics, "alternatives": len(pending)}
 
     engine = Engine(knowledge)
-    for _ in range(1000):
-        engine.interact("mouse is white")
+    # Measure reads over 1,000 paths, independently of repeated branching.
+    engine.memory.publish(
+        [
+            {(subject, "color_value"): "white"}
+            for subject in ("mouse_device", "mouse_animal")
+        ]
+        * 500
+    )
+    assert len(engine.memory.branches) == 1000
     for question in ("cup where?", "white mouse where?"):
         result, metrics = _measure(lambda: engine.interact(question))
         assert result.output == "unknown"
-        report[question] = metrics
+        report[f"1000_paths_{question}"] = metrics
 
     entries = {f"term{i}": (LexicalSense(str(i), 1),) for i in range(50000)}
     lexicon = Lexicon(entries)

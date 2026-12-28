@@ -1,8 +1,9 @@
+from collections import defaultdict
 from dataclasses import replace
 
 import pytest
 from slang_core.inference import execute
-from slang_core.memory import BranchList, ConceptHeap, Memory
+from slang_core.memory import ConceptHeap, Memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import is_question
 
@@ -17,21 +18,17 @@ def _pending(state):
             return address
         return state.heap.origin(address)
 
-    return tuple(
-        {
-            frozenset(
-                ((identity(s), identity(k)), identity(v)) for (s, k), v in patch
-            ): replace(
-                support,
-                evidence=frozenset(
-                    replace(e, gains=frozenset((identity(a), g) for a, g in e.gains))
-                    for e in support.evidence
-                ),
-            )
-            for patch, support in group.items()
-        }
-        for group in state.branches
-    )
+    rows = defaultdict(list)
+    for patch, support in state.branches:
+        facts = frozenset(
+            ((identity(s), identity(k)), identity(v)) for (s, k), v in patch
+        )
+        evidence = frozenset(
+            replace(e, gains=frozenset((identity(a), g) for a, g in e.gains))
+            for e in support.evidence
+        )
+        rows[facts, evidence].append(support.log_weight)
+    return {key: sorted(weights) for key, weights in rows.items()}
 
 
 @pytest.mark.parametrize(
@@ -54,31 +51,23 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     engine = Engine(k)
     text = "light " * 5 + suffix
     full = engine.interpret(text)
-    state = Memory(ConceptHeap(k.concepts), BranchList())
+    state = Memory(ConceptHeap(k.concepts))
     reference = execute(state, k.apply_mood(full, is_question(text)))
     actual = engine.infer(text).execution
     assert callable(actual._readings)
     if suffix == "cup":
         assert len(full) == 32
+    assert sorted(w for _, w in engine.memory.worlds()) == pytest.approx(
+        sorted(w for _, w in state.worlds()), abs=1e-13
+    )
     assert actual.committed == reference.committed
     assert actual.answer == reference.answer
     assert actual.query == reference.query
     assert actual.unresolved == reference.unresolved
-    for packed, exhaustive in zip(
-        _pending(engine.memory), _pending(state), strict=True
-    ):
-        assert packed.keys() == exhaustive.keys()
-        for patch, support in packed.items():
-
-            def priors(branch):
-                return {replace(e, log_prior=0): e.log_prior for e in branch.evidence}
-
-            assert priors(support) == pytest.approx(
-                priors(exhaustive[patch]), abs=1e-13
-            )
-            assert support.log_weight == pytest.approx(
-                exhaustive[patch].log_weight, abs=1e-13
-            )
+    packed, exhaustive = _pending(engine.memory), _pending(state)
+    assert packed.keys() == exhaustive.keys()
+    for key, weights in packed.items():
+        assert weights == pytest.approx(exhaustive[key], abs=1e-13)
     assert set(actual.readings) == set(full)
     assert actual.readings is actual.readings
 

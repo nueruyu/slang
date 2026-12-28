@@ -27,23 +27,16 @@ def test_unsupported_turn_cannot_supply_an_answer_or_change_state(engine, text):
     assert engine.interact("cup what-color?").output == "white"
 
 
-def test_modifier_requires_positive_evidence(engine):
+def test_missing_modifier_competes_more_strongly_than_an_opposed_value(engine):
     engine.interact("cup at garden")
-    assert engine.interact("red cup where?").output == "unknown"
+    assert engine.interact("red cup where?").output == "garden"
     engine.interact("cup is blue")
     assert engine.interact("red cup where?").output == "unknown"
     before = engine.memory.branches
     result = engine.interact("blue cup where?")
     assert result.output == "garden"
-    # The existing cup carries extra location information.
-    from slang_core.semantic import Composition, TurnProjections, match_terms
-
-    located = Composition({"cup"}).modified("location", "garden")
-    fit = match_terms(TurnProjections(engine.knowledge.space), "cup", located)
-    reuse = 0.05 + 0.9 * fit.contribution
-    assert {c.value: c.weight for c in result.execution.candidates} == pytest.approx(
-        {"garden": reuse, None: 1 - reuse}
-    )
+    assert {c.value for c in result.execution.candidates} == {"garden", None}
+    assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
     assert engine.memory.branches is before
 
 
@@ -90,10 +83,8 @@ def test_role_cannot_escape_its_operand_slot(engine):
             "white mouse where?",
             "unknown",
         ),
-        (["mouse is white", "computer-mouse is not red"], "mouse what-color?", "white"),
-        (["computer-mouse is white", "mouse is not red"], "mouse what-color?", "white"),
         (["mouse is white", "mouse is not white"], "mouse what-color?", "unknown"),
-        (["cup at garden"], "light cup where?", "unknown"),
+        (["cup at garden"], "light cup where?", "garden"),
         (["cup at garden", "cup is light"], "light cup where?", "garden"),
         (["red cup is not blue"], "cup what-color?", "red"),
         (["red cup is not red"], "cup what-color?", "unknown"),
@@ -115,18 +106,14 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     engine.interact("cup at bank")
     state = engine.memory
 
-    def locations():
-        key = ("cup", "location")
-        return {
-            dict(p)[key]: support.weight
-            for p, support in state.snapshots({key}).items()
-        }
-
-    before = locations()
+    key = ("cup", "location")
+    before = {dict(p)[key]: s.weight for p, s in state.branches}
     assert len(before) == 2
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
-    assert locations() == pytest.approx(before)
+    for location, prior in before.items():
+        paths = sorted(s.weight for p, s in state.branches if dict(p)[key] == location)
+        assert paths == pytest.approx([prior * 0.05, prior * 0.95])
 
 
 def test_incomplete_predicates_do_not_execute(engine):
@@ -195,6 +182,8 @@ def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(e
     assert {(c.attribute, c.value) for c in result.execution.candidates} == {
         ("location", "garden"),
         ("color_value", "blue"),
+        ("location", None),
+        ("color_value", None),
     }
 
 
@@ -253,9 +242,9 @@ def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
     )
     engine.infer(f"cup move from {origin} to school", confidence=confidence)
     (new,) = engine.memory.heap.instances("cup")
-    worlds = engine.memory.snapshots({location, color, (new, "location")})
+    worlds = engine.memory.weighted_snapshots({location, color, (new, "location")})
     weights = {}
-    for patch, support in worlds.items():
+    for patch, support in worlds:
         local = dict(patch)
         if local[location] == "school":
             weights[local[color]] = support.weight
@@ -276,3 +265,22 @@ def test_destination_alone_does_not_witness_a_transition(engine):
     assert check.execution.verification == (0.0,)
     assert engine.infer("cup at kitchen?").execution.verification == (1.0,)
     assert engine.memory.heap.read("cup", "location") == "kitchen"
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        ["mouse is white", "computer-mouse is not red"],
+        ["computer-mouse is white", "mouse is not red"],
+    ],
+)
+def test_ambiguous_mouse_color_keeps_known_and_unanswered_candidates(engine, history):
+    for text in history:
+        engine.interact(text)
+    before = engine.memory.branches
+    result = engine.interact("mouse what-color?")
+    candidates = result.execution.candidates
+    assert {c.value for c in candidates} == {"white", None}
+    assert all(c.weight > 0 for c in candidates)
+    assert sum(c.weight for c in candidates) == pytest.approx(1)
+    assert engine.memory.branches is before

@@ -67,7 +67,7 @@ for the meaning of alternatives.
 | Contract | Reference | Optimized |
 | --- | --- | --- |
 | Directional inference | `Comparison.connection` | Packed charts cache the same function with ordered operands |
-| `BranchStorage` | `Memory(heap, BranchList())` scans branches | `new_memory(heap)` uses `BranchIndex` and an indexed resolver |
+| Reference comparison | `Memory(heap)` evaluates each request | `new_memory(heap)` caches comparisons by reachable inputs within a turn |
 | `CandidateSearch` in language | Scan the chart | Look up compatible shapes in an index |
 
 Keep indexing, batching, caching and chart packing in private
@@ -77,11 +77,16 @@ and unanswered mass, even when the rendered output stays the same.
 
 ## Storage and lifetime
 
-A memory can represent independent choices as separate groups. Dependent
-edits follow correlations through earlier groups. Identical projected facts
-can share storage while retaining individual path weights. `Memory.worlds()`
-iterates their product for ranked answers and verification. Exhaustive
-reads can therefore take exponential time even with compact storage.
+Before the first fork, the heap holds the common facts. After the fork,
+each entry in `Memory.branches` contains one path's overrides and support.
+Every child copies its parent's overrides and applies its own edits. Equal
+entries retain their multiplicity. The CLI trace lists one entry per path.
+`Memory.snapshots(keys)` preserves that order and multiplicity, and
+`weighted_snapshots(keys)` pairs each projection with its support.
+
+`Memory.worlds()` enumerates the paths for answers and verification.
+The number of stored paths can grow exponentially with repeated ambiguity.
+No automatic pruning is applied.
 
 Temporary addresses expire at scope exit. Publication traces dynamic
 references from static roots, published compound subjects and pending

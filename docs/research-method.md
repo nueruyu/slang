@@ -49,7 +49,7 @@ For semantic comparisons, inspect the following where applicable.
 For example, request a red cup and compare a plain cup, a blue cup and
 a lightweight cup. Only blue competes on the requested color field.
 The plain and lightweight cups should have equal affinity, while the
-extra weight detail should lower specificity. Test both quantities
+extra weight detail should leave specificity unchanged. Test both quantities
 independently. See the [worked example](scoring.md#information-weighted-overlap).
 
 ## Diagnose a failure

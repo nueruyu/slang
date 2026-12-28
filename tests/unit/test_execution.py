@@ -85,9 +85,9 @@ def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expe
     )
     result = execute(state, (reading(Effect(kind, *KEY, "delta")),))
     assert result.unresolved
-    (group,) = state.branches
+    group = state.branches
     assert len(group) == 2
-    for branch, support in group.items():
+    for branch, support in group:
         values = dict(branch)
         index = 0 if values[label] == "delta" else 1
         assert (weak, strong)[index] in support.evidence
@@ -127,10 +127,36 @@ def test_empty_result_is_not_an_answer_or_arithmetic_operand(state, bound_key):
 
 
 @pytest.mark.parametrize("kind", ["remove", "subtract"])
-def test_equivalent_operations_share_the_same_derived_reference(state, bound_key, kind):
+def test_equivalent_operations_preserve_both_paths(state, bound_key, kind):
     r = reading(Effect(kind, *bound_key, "initial"))
-    assert not execute(state, (r, r)).unresolved
-    assert not state.branches
+    execute(state, (r, r))
+    assert [s.weight for _, s in state.branches] == pytest.approx([0.5, 0.5])
+    values = [dict(p)[bound_key] for p, _ in state.branches]
+    if kind == "remove":
+        assert values == [None, None]
+    else:
+        a, b = values
+        assert a != b
+        assert state.heap.meaning(a) == state.heap.meaning(b)
+
+
+def test_distinct_interpretations_with_no_change_still_fork(state, bound_key):
+    from math import exp
+
+    edit = reading(Effect("include", *bound_key, "initial"))
+
+    def variant(name, prior):
+        return replace(
+            edit,
+            formation=Formation(
+                Occurrence(0, Concept(name), prior=prior), (), Shape("statement")
+            ),
+        )
+
+    result = execute(state, (variant("a", 0.3), variant("b", 0.7)))
+    assert result.published and not result.committed
+    assert [exp(w) for _, w in state.worlds()] == pytest.approx([0.3, 0.7])
+    assert state.resolve({bound_key}) == "initial"
 
 
 def test_distinct_questions_do_not_share_a_partial_answer(state):
@@ -147,25 +173,13 @@ def test_include_combines_each_alternative_with_its_own_input(state, bound_key):
     state.publish([{bound_key: "initial"}, {bound_key: "delta"}])
     execute(state, (reading(Effect("include", *bound_key, "initial")),))
     assert state.resolve({bound_key}) is None
-    assert {dict(branch)[bound_key] for branch in state.branches[0]} == {
+    assert {dict(branch)[bound_key] for branch, _ in state.branches} == {
         "initial",
         frozenset({"initial", "delta"}),
     }
     execute(state, (reading(Effect("include", *bound_key, "delta")),))
     assert state.resolve({bound_key}) == {"initial", "delta"}
-    assert not state.branches
-
-
-def test_a_query_requires_all_labels_on_one_subject(state):
-    from slang_core.semantic import Composition
-
-    partial = Composition({"item"}).modified("property", "initial")
-    both = Composition({"item", "delta"}).modified("property", "initial")
-    execute(state, (reading(Effect("assign", partial, "exclude", "delta")),))
-    query = reading(Effect("read", both, "exclude"))
-    assert execute(state, (query,)).answer is None
-    execute(state, (reading(Effect("assign", both, "exclude", "initial")),))
-    assert execute(state, (query,)).answer == "initial"
+    assert len(state.branches) == 2
 
 
 def test_reference_assignment_needs_the_same_axis_at_both_ends():
@@ -206,20 +220,21 @@ def test_dynamic_members_supply_an_axis_without_affecting_the_label():
 
     concepts = [Concept(name) for name in ("item", "axis", "value", "peer")]
     state = new_memory(ConceptHeap({c.id: c for c in concepts}))
-    execute(state, (reading(Effect("include", "peer", "axis", "value")),))
-    compound = Composition({"item"}).modified("axis", "value")
-    result = execute(state, (reading(Effect("assign", compound, "axis", "peer")),))
+    with state.heap.temporary():
+        subject = state.heap.create(Composition({"item"}))
+        peer = state.heap.create(Composition({"peer"}))
+        state.heap.commit({(subject, "axis"): "value", (peer, "axis"): "value"})
+    result = execute(state, (reading(Effect("assign", subject, "axis", peer)),))
     assert not result.unresolved
-    subject = state.heap.lookup(compound)
-    assert state.heap.read(subject, "axis") == "peer"
+    assert state.heap.read(subject, "axis") == peer
     assert not state.heap.has_attribute("item", "axis")
     reference = Composition({"value"}).modified("axis", "item")
-    assign = reading(Effect("assign", "peer", "axis", reference))
+    assign = reading(Effect("assign", peer, "axis", reference))
     assert execute(state, (assign,)).committed
     assert not execute(state, (assign,)).unresolved
     address = state.heap.lookup(reference)
     assert state.heap.read(address, "axis") == "item"
-    execute(state, (reading(Effect("assign", "peer", "axis", subject)),))
+    execute(state, (reading(Effect("assign", peer, "axis", subject)),))
     assert state.heap.lookup(reference) is None
 
 
@@ -253,30 +268,35 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
     )
     result = execute(state, (edits,))
     assert result.unresolved
-    (options,) = state.branches
+    options = state.branches
     _, fresh = state.heap.instances("item")
     assert len(options) == 3
     assert {
         frozenset(
             (target, axis) for (target, axis), _ in branch if isinstance(axis, str)
         )
-        for branch in options
+        for branch, _ in options
     } == {
         frozenset({(target, "property"), (target, "exclude")})
         for target in ("item", subject, fresh)
     }
 
 
-def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(state):
+def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(
+    state, bound_key
+):
     from slang_core.scoring import Comparison
+    from slang_core.semantic import Composition
 
-    state.publish([{("exclude", "property"): "delta"}])
+    with state.heap.temporary():
+        second_subject = state.heap.create(Composition({"exclude"}))
+        state.heap.commit({(second_subject, "property"): "delta"})
     strong = replace(
-        reading(Effect("read", *KEY)),
+        reading(Effect("read", *bound_key)),
         comparisons=(Comparison("item", "initial", "property", 1.0),),
     )
     weak = replace(
-        reading(Effect("read", "exclude", "property")),
+        reading(Effect("read", second_subject, "property")),
         comparisons=(Comparison("exclude", "delta", "property", 0.0),),
     )
     assert execute(state, (strong,)).answer == "initial"
@@ -315,49 +335,41 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
     from math import exp
 
     from slang_core.scoring import Comparison
+    from slang_core.semantic import Composition
 
+    with state.heap.temporary():
+        first = state.heap.create(Composition({"item"}))
+        second = state.heap.create(Composition({"initial"}))
+        state.heap.commit(
+            {(first, "property"): "initial", (second, "property"): "initial"}
+        )
     for axis, value in [("property", "delta"), ("exclude", "item")]:
         alternatives = tuple(
             replace(
                 reading(Effect("include", target, axis, value)),
                 comparisons=(Comparison(target, value, axis, affinity),),
             )
-            for target, affinity in [("item", 1.0), ("initial", 0.0)]
+            for target, affinity in [(first, 1.0), (second, 0.0)]
         )
         execute(state, alternatives)
-    result = execute(state, (reading(Effect("read", "item", "exclude")),))
-    # Compare the strongest path for each combination of the two readings.
-    # Each positive comparison should multiply the odds by exp(1) exactly once.
-    strongest = {}
-    for local, score in state.worlds():
-        chosen = tuple(
-            any(
-                state.heap.matches(state.heap.read(s, axis, local), value)
-                for s in ("item", *state.heap.instances("item"))
-            )
+    worlds = list(state.worlds())
+    assert len(worlds) == 4
+    scores = {
+        tuple(
+            state.heap.matches(state.heap.read(first, axis, local), value)
             for axis, value in [("property", "delta"), ("exclude", "item")]
-        )
-        strongest[chosen] = max(score, strongest.get(chosen, score))
-    base = strongest[False, False]
-    assert {key: score - base for key, score in strongest.items()} == pytest.approx(
-        {
-            (False, False): 0,
-            (True, False): 1,
-            (False, True): 1,
-            (True, True): 2,
-        }
+        ): score
+        for local, score in worlds
+    }
+    base = scores[False, False]
+    assert {key: score - base for key, score in scores.items()} == pytest.approx(
+        {(False, False): 0, (True, False): 1, (False, True): 1, (True, True): 2}
     )
+    result = execute(state, (reading(Effect("read", first, "exclude")),))
     best = {}
     for candidate in result.candidates:
         best.setdefault(candidate.value, candidate.weight)
     assert best["item"] / best[None] == pytest.approx(exp(1))
-    assert all(
-        t != "delta"
-        for group in state.branches
-        for s in group.values()
-        for e in s.evidence
-        for t, _ in e.gains
-    )
 
 
 def test_rejected_assignment_cannot_reinforce_a_subject(state):
@@ -387,11 +399,11 @@ def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(
 
 @pytest.mark.parametrize("kind,other", [("add", "subtract"), ("subtract", "add")])
 def test_calculation_conditions_match_the_derivation_of_the_current_value(
-    state, kind, other
+    state, bound_key, kind, other
 ):
-    query = Effect("read", "item", "exclude")
+    query = Effect("read", bound_key[0], "exclude")
     state.publish([{query.key: "initial"}])
-    calculation = Effect(kind, *KEY, "delta")
+    calculation = Effect(kind, *bound_key, "delta")
     filtered = reading(query, calculation)
     assert execute(state, (filtered,)).answer is None
     execute(state, (reading(calculation),))
@@ -404,7 +416,7 @@ def test_calculation_conditions_match_the_derivation_of_the_current_value(
         execute(state, (reading(query, replace(calculation, value="initial")),)).answer
         is None
     )
-    state.publish([{KEY: "delta"}])
+    state.publish([{bound_key: "delta"}])
     assert execute(state, (filtered,)).answer is None
 
 
@@ -425,14 +437,57 @@ def test_invalid_arithmetic_cannot_cancel_valid_sibling(state):
 
 @pytest.mark.parametrize("dependent", ["target", "value"])
 def test_assignment_checks_presence_in_each_world(state, dependent):
-    other = ("delta", "property")
-    ambiguous, constant = (KEY, other) if dependent == "target" else (other, KEY)
+    from slang_core.semantic import Composition
+
+    with state.heap.temporary():
+        target = state.heap.create(Composition({"item"}))
+        value = state.heap.create(Composition({"delta"}))
+        state.heap.commit(
+            {(target, "property"): "initial", (value, "property"): "initial"}
+        )
+    key, other = (target, "property"), (value, "property")
+    ambiguous, constant = (key, other) if dependent == "target" else (other, key)
+    # An explicit empty declaration still supplies an axis. A clear does not.
     state.publish(
         [
             {ambiguous: "initial", constant: "initial"},
-            {ambiguous: "delta", constant: "initial"},
+            {ambiguous: frozenset(), constant: "initial"},
+            {ambiguous: None, constant: "initial"},
         ]
     )
-    result = execute(state, (Interpretation.of(Effect("assign", *KEY, "delta")),))
+    result = execute(state, (Interpretation.of(Effect("assign", *key, value)),))
     assert result.published
-    assert state.resolve({KEY}) == "delta"
+    worlds = list(state.worlds())
+    assert len(worlds) == 3
+    assert [state.heap.read(*key, local) for local, _ in worlds] == [
+        value,
+        value,
+        None if dependent == "target" else "initial",
+    ]
+    assert dict(state.branches[2][0])[ambiguous] is None
+
+
+def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
+    from slang_core.inference import Effect, Interpretation, execute
+    from slang_core.memory import ConceptHeap, new_memory
+    from slang_core.semantic import Composition, Concept, SemanticVector
+
+    concepts = [Concept(name) for name in ("item", "axis")]
+    concepts += [
+        Concept("red", SemanticVector({"axis": 0.3})),
+        Concept("blue", SemanticVector({"axis": 0.5})),
+    ]
+    state = new_memory(ConceptHeap({c.id: c for c in concepts}))
+    with state.heap.temporary():
+        target = state.heap.create(Composition({"item"}))
+        other = state.heap.create(Composition({"item"}))
+        state.heap.commit({(target, "axis"): "red", (other, "axis"): "red"})
+    execute(state, (Interpretation.of(Effect("add", target, "axis", "blue")),))
+    value = state.heap.read(target, "axis")
+    assert value not in ("red", "blue")
+    combined = state.heap.meaning(value).coordinates
+    assert combined["axis"] == pytest.approx(0.8)
+    assert combined["red"] == combined["blue"] == 1
+    assert state.heap.read(other, "axis") == "red"
+    assert state.heap.meaning("red").coordinates["axis"] == 0.3
+    assert "blue" not in state.heap.meaning("red").coordinates

@@ -52,7 +52,8 @@ def test_context_deltas_compare_fresh_sessions_without_grading_the_probe():
         {"id": "empty", "turns": [{"text": "ball where?", "probe": "a"}]},
     ]
     inference, _ = measure(load_knowledge(MODEL), cases, {})
-    assert inference["records"][1]["weight_delta"] == 1
+    probe = inference["records"][1]
+    assert 0 < probe["weight_delta"] == probe["weight"] < 1
     assert "matched" not in inference["records"][1]
     assert inference["summary"]["ranking"]["targets"] == 0
 

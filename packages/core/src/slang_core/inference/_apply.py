@@ -16,7 +16,12 @@ from slang_core.semantic import combine_values
 from ._operations import Effect
 
 
-def apply_plan(state, plan, inherited, local, derived):
+def apply_plan(state, plan, local):
+    derived = {}
+    inherited = {
+        e.key: state.heap.read(*e.key, local) for e in (*plan.initial, *plan.effects)
+    }
+    inherited.update({k: v for k, v in local.items() if isinstance(k[1], Removals)})
     # The heap reads static declarations for fresh subjects and the
     # branch's own facts for existing ones. Apply modifiers before predicates.
     setup = _evaluate(state, inherited, plan.initial, derived, initialize=True)

@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
+from itertools import product
 
-from slang_core.common import log_sum_exp
 from slang_core.inference import (
     Execution,
     Interpretation,
@@ -25,14 +25,33 @@ from ._index import ShapeIndex
 
 @dataclass(frozen=True, eq=False)
 class _PackedFormation(_TextFormation):
-    packed_log_prior: float | None = field(default=None, compare=False, repr=False)
+    variants: tuple["_PackedFormation", ...] = field(
+        default=(), compare=False, repr=False
+    )
 
-    def _prior_terms(self, seen):
-        if self.packed_log_prior is None:
-            yield from super()._prior_terms(seen)
-        elif self.source.key is None or self.source.key not in seen:
-            seen.add(self.source.key)
-            yield self.packed_log_prior
+    def _groups(self):
+        if self.variants:
+            yield self
+        else:
+            for child in self.arguments:
+                if child is not None:
+                    yield from child._groups()
+
+    def _select(self, choices):
+        if self.variants:
+            return choices[self]
+        args = tuple(c._select(choices) if c else None for c in self.arguments)
+        return replace(self, arguments=args)
+
+    def expand(self):
+        # A target can occur in both the predicate and the outer operation.
+        # Pick its interpretation once for every occurrence in this tree.
+        groups = tuple(dict.fromkeys(self._groups()))
+        if not groups:
+            yield self
+            return
+        for variants in product(*(g.variants for g in groups)):
+            yield from self._select(dict(zip(groups, variants, strict=True))).expand()
 
     @cached_property
     def complete(self):
@@ -128,7 +147,7 @@ class _PackedChart(SlotChart):
                 if key in seen:
                     self.collapsed = True
                     first = seen[key]
-                    merged.setdefault(first, [first.log_prior]).append(item.log_prior)
+                    merged.setdefault(first, [first]).append(item)
                     continue
                 seen[key] = item
                 if (
@@ -138,9 +157,9 @@ class _PackedChart(SlotChart):
                     self._folded[item] = reading
             self._safe.add(item)
             kept.add(item)
-        for representative, priors in merged.items():
+        for representative, variants in merged.items():
             kept.remove(representative)
-            kept.add(replace(representative, packed_log_prior=log_sum_exp(priors)))
+            kept.add(replace(representative, variants=tuple(variants)))
         return kept
 
 
@@ -171,9 +190,16 @@ def execute_turn(
     observation_id: str | None = None,
 ) -> Execution:
     chart = _chart(knowledge, words)
+    readings = _readings(knowledge, words, chart)
+    if isinstance(chart, _PackedChart) and chart.collapsed:
+        readings = tuple(
+            replace(reading, formation=variant)
+            for reading in readings
+            for variant in reading.formation.expand()
+        )
     result = execute(
         state,
-        knowledge.apply_mood(_readings(knowledge, words, chart), question),
+        knowledge.apply_mood(readings, question),
         confidence=confidence,
         observation_id=observation_id,
     )
