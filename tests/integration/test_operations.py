@@ -1,6 +1,6 @@
 import pytest
 from slang_core.common import NEGATED, UNION
-from slang_core.inference import Effect
+from slang_core.inference import BoundOperation
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
 
@@ -27,7 +27,9 @@ def test_read_only_composition_preserves_both_scopes(engine):
     assert len(readings) == 2
     (viable,) = (r for r in readings if r.viable)
     subject = Composition(frozenset({"cup"})).modified("color_value", "red")
-    assert viable.effects == (Effect("input", subject, "location", "kitchen"),)
+    assert viable.operations == (
+        BoundOperation("input", subject, "location", "kitchen"),
+    )
     assert any(r.conflicts for r in readings)
     assert engine.memory.heap.read("cup", "location") is None
 
@@ -36,7 +38,9 @@ def test_read_only_composition_preserves_both_scopes(engine):
 def test_role_binding_is_independent_of_word_order(engine, phrase):
     (reading,) = engine.interpret(f"dog moves cup {phrase}")
     assert reading.viable
-    assert reading.effects == (Effect("input", "cup", "location", "kitchen"),)
+    assert reading.operations == (
+        BoundOperation("input", "cup", "location", "kitchen"),
+    )
 
 
 def test_copula_and_redirection_do_not_write_operator_tokens(engine):
@@ -47,7 +51,8 @@ def test_copula_and_redirection_do_not_write_operator_tokens(engine):
         readings = [r for r in engine.interpret(text) if r.viable]
         assert readings
         assert all(
-            r.effects == (Effect("input", "fish", axis, "river"),) for r in readings
+            r.operations == (BoundOperation("input", "fish", axis, "river"),)
+            for r in readings
         )
 
 
@@ -140,7 +145,7 @@ def test_relation_comparison_works_in_either_order(first):
                 == tuple(c.affinity for c in dict.fromkeys(r.comparisons))
                 and any(
                     c.axis == "typical_context"
-                    and c.left == r.effects[0].target
+                    and c.left == r.operations[0].target
                     and c.right == place
                     for c in r.comparisons
                 )
@@ -171,7 +176,7 @@ def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dial
 
 def test_operator_does_not_contribute_its_own_meaning(engine):
     (reading,) = engine.interpret("cup is red")
-    assert reading.effects == (Effect(UNION, "cup", "color_value", "red"),)
+    assert reading.operations == (BoundOperation(UNION, "cup", "color_value", "red"),)
     assert engine.knowledge.concepts["is"].parent_links.coordinates == {}
 
 
@@ -238,8 +243,6 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     import json
     import shutil
 
-    from slang_core.semantic import Effect
-
     world = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", world)
     concepts = {
@@ -272,12 +275,12 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     assert not engine.interact("prism cup").execution.committed
     (negative,) = engine.interpret("not prism")
     assert negative.expression == {
-        Effect(NEGATED, None, axis, value) for axis, value in expected
+        BoundOperation(NEGATED, None, axis, value) for axis, value in expected
     }
     engine.interact("cup is white")
     result = engine.interact("cup is prism")
     (statement,) = result.execution.readings
-    assert len(statement.effects) == len(expected)
+    assert len(statement.operations) == len(expected)
     heap = engine.memory.heap
 
     def values():
@@ -329,7 +332,7 @@ def test_modifier_conflict_is_resolved_once_per_coordinate(text):
     engine = Engine(load_knowledge("datasets/spatial-world"))
     readings = [r.expression for r in engine.interpret(text) if r.viable]
     assert len(readings) == 2
-    assert {next(iter(t.changes)).kind for t in readings} == {UNION, NEGATED}
+    assert {t.attributes["color_value"]["red"] for t in readings} == {1, -1}
     assert not engine.memory.branches
 
 

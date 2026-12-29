@@ -212,7 +212,7 @@ def test_orange_interpretations_apply_the_color_without_assuming_its_owner(world
     for reading in readings:
         if not reading.viable:
             continue
-        (effect,) = reading.effects
+        (effect,) = reading.operations
         assert (effect.attribute, effect.value) == ("color_value", "orange_color")
         targets.add(effect.target)
         assert reading.log_prior == 0

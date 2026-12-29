@@ -18,7 +18,7 @@ def configured(tmp_path, transform):
 def test_nested_transform_forks_and_scales_every_operand(tmp_path):
     engine = configured(tmp_path, ["union", "input", ["multiply", "input", -0.5]])
     readings = engine.interpret("not red cup")
-    assert sorted(r.expression.coordinates["color_value"]["red"] for r in readings) == [
+    assert sorted(r.expression.attributes["color_value"]["red"] for r in readings) == [
         -0.5,
         1,
     ]
@@ -35,13 +35,13 @@ def test_nested_transform_keeps_each_result_after_other_operations(tmp_path):
         tmp_path, ["add", ["union", "input", ["multiply", "input", -1]], 2]
     )
     readings = engine.interpret("not red cup")
-    assert sorted(r.expression.coordinates["color_value"]["red"] for r in readings) == [
+    assert sorted(r.expression.attributes["color_value"]["red"] for r in readings) == [
         1,
         3,
     ]
     readings = engine.interpret("not not red cup")
     assert len(readings) == 4
-    assert sorted(r.expression.coordinates["color_value"]["red"] for r in readings) == [
+    assert sorted(r.expression.attributes["color_value"]["red"] for r in readings) == [
         -1,
         1,
         3,
@@ -53,7 +53,7 @@ def test_zero_operand_result_is_a_valid_construction(tmp_path):
     engine = configured(tmp_path, ["multiply", "input", 0])
     readings = engine.interpret("not red cup")
     assert len(readings) == 1
-    assert readings[0].expression.coordinates == {"color_value": {}}
+    assert readings[0].expression.attributes == {"color_value": {}}
 
 
 def test_numeric_data_survives_nested_transforms_and_memory(tmp_path):
@@ -69,7 +69,7 @@ def test_numeric_data_survives_nested_transforms_and_memory(tmp_path):
         ("not not red cup", 0.5),
     ):
         (reading,) = engine.interpret(text)
-        assert reading.expression.coordinates["color_value"]["red"] == expected
+        assert reading.expression.attributes["color_value"]["red"] == expected
     engine.interact("cup is not red")
     assert engine.memory.heap.field("cup", "color_value").coordinates == {"red": -0.5}
 

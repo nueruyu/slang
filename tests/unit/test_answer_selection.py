@@ -1,7 +1,7 @@
 from math import log
 
 import pytest
-from slang_core.inference import Effect, Interpretation, execute
+from slang_core.inference import BoundOperation, Interpretation, execute
 from slang_core.memory import ConceptHeap, Support, new_memory
 from slang_core.semantic import Composition, Concept
 
@@ -35,7 +35,7 @@ def test_unique_leader_including_unanswered_mass_preserves_histories(weights, ex
         if weight
     )
     before = state.branches
-    result = execute(state, (Interpretation.of(Effect("read", *key)),))
+    result = execute(state, (Interpretation.of(BoundOperation("read", *key)),))
     assert result.answer == expected
     assert state.branches is before
     assert {c.value: c.weight for c in result.candidates} == pytest.approx(
@@ -68,7 +68,9 @@ def test_equal_answers_do_not_outvote_the_strongest_world(indexed):
         ]
     )
     for subject, expected in [(first, "b"), (second, "c")]:
-        result = execute(state, (Interpretation.of(Effect("read", subject, "axis")),))
+        result = execute(
+            state, (Interpretation.of(BoundOperation("read", subject, "axis")),)
+        )
         assert result.answer == expected
         assert [c.weight for c in result.candidates] == pytest.approx(
             [0.45, 0.30, 0.25]
@@ -96,7 +98,7 @@ def test_factored_and_explicit_worlds_produce_the_same_candidates():
         for b, y in right
     )
     for state in (explicit, factored):
-        question = Interpretation.of(Effect("read", *item))
+        question = Interpretation.of(BoundOperation("read", *item))
         result = execute(state, (question,))
         assert result.answer == "a"
         assert [c.value for c in result.candidates] == ["a", "b", "a", "b"]
@@ -115,6 +117,6 @@ def test_merged_storage_keeps_competing_worlds_separate_after_overwrite():
         for a, b, w in [("a", "a", 0.3), ("a", "b", 0.25), ("b", "a", 0.45)]
     )
     state.publish([{other: "b"}])
-    result = execute(state, (Interpretation.of(Effect("read", *item)),))
+    result = execute(state, (Interpretation.of(BoundOperation("read", *item)),))
     assert result.answer == "b"
     assert [c.weight for c in result.candidates] == pytest.approx([0.45, 0.30, 0.25])

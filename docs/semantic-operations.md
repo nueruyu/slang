@@ -74,7 +74,10 @@ selected argument value.
 [Slot expressions](dataset.md#slot-expressions) select operands and combine
 these four operators. `current` and `input` operate on a field's coordinates;
 `left` and `right` operate on the meanings of its referenced values. Both
-use this evaluator. Field coefficients survive storage and resolution.
+use this evaluator after operand preparation. The output is stored directly as
+numeric coordinates; it is not converted into another expression for later
+replay. Static and formed concepts share the same attribute representation and
+inheritance resolver. Field coefficients survive storage and resolution.
 A list of addresses is merely a compact representation of coefficients 1.
 
 For example, a field containing `red: 1` becomes `red: 0.5` after

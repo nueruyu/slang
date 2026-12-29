@@ -2,7 +2,7 @@
 
 import pytest
 from slang_core.common import NEGATED
-from slang_core.inference import Effect, Interpretation, execute
+from slang_core.inference import BoundOperation, Interpretation, execute
 from slang_core.inference._references import SubjectChoices, remembered_fit
 from slang_core.memory import ConceptHeap, Memory, new_memory
 from slang_core.semantic import Composition, Concept, TurnProjections, match_terms
@@ -33,7 +33,7 @@ def linked(value):
 def test_nested_request_isolated_in_both_orders(heap):
     heap.commit({("rel", "link"): "mid"})
     request = linked(linked("left"))
-    query = Interpretation.of(Effect("read", request, "link"))
+    query = Interpretation.of(BoundOperation("read", request, "link"))
     reference, indexed = Memory(heap), new_memory(heap)
     for state in (reference, indexed):
         state.publish([{("left", "color"): color} for color in ("red", "blue")])

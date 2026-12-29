@@ -104,72 +104,47 @@ class ConceptHeap:
     def local(self, subject: Address, attribute: Axis) -> Values:
         return self._edges.get(subject, {}).get(attribute)
 
-    def _bindings(
-        self,
-        subject: Address,
-        attribute: Axis,
-        overrides: Mapping[Attribute, Values] | None,
-    ) -> Iterator[Mapping[Address, float]]:
-        """Yield present bindings, including empty declarations, through labels."""
-        resolved = {}
+    def _definition(self, subject):
+        if isinstance(subject, str):
+            return self._static[subject]
+        origin = self._origins.get(subject)
+        return (
+            Concept(subject, origin.labels) if origin is not None else Concept(subject)
+        )
 
-        def visit(source):
-            if source in resolved:
-                return resolved[source]
-            key = source, attribute
-            local = (
-                overrides[key] if overrides and key in overrides else self.local(*key)
+    def resolved_attributes(self, subject, overrides=None):
+        concept = self._definition(subject)
+        sources = (
+            concept.identities(self._static) if isinstance(subject, str) else {subject}
+        )
+        edits = {}
+        for source in sources:
+            fields = dict(self._edges.get(source, {}))
+            fields.update(
+                {
+                    axis: value
+                    for (s, axis), value in (overrides or {}).items()
+                    if s == source
+                }
             )
-            if source != subject and subject in self._origins:
-                local = None
-            if local is not None:
-                result = dict(_vector(local).coordinates)
-            elif isinstance(attribute, Presence):
-                result = None
-            else:
-                result = None
-                for parent in sorted(self.labels(source)):
-                    inherited = visit(parent)
-                    if inherited is not None:
-                        if result is None:
-                            result = {}
-                        for k, value in inherited.items():
-                            result[k] = max(
-                                result.get(k, 0), value, key=lambda v: (abs(v), v)
-                            )
-                declared = (
-                    self._static[source].attributes if isinstance(source, str) else {}
-                )
-                if attribute in declared:
-                    result = (result or {}) | dict(declared[attribute])
-            resolved[source] = result
-            return result
+            edits[source] = {
+                axis: _vector(value).coordinates
+                for axis, value in fields.items()
+                if isinstance(axis, (str, int)) and value is not None
+            }
+        return concept.resolved_attributes(self._static, edits)
 
-        result = visit(subject)
-        if result is not None:
-            yield result
+    def declares(self, subject, axis):
+        return axis in self._definition(subject).resolved_attributes(self._static)
 
-    def declares(self, subject: Address, axis: Axis) -> bool:
-        """A static declaration stays present under any local override."""
-        todo = [subject]
-        seen = set()
-        while todo:
-            key = todo.pop()
-            if key in seen:
-                continue
-            seen.add(key)
-            if isinstance(key, str) and axis in self._static[key].attributes:
-                return True
-            todo.extend(self.labels(key))
-        return False
+    def has_attribute(self, subject, attribute, overrides=None):
+        if isinstance(attribute, Presence):
+            return self._presence(subject, overrides) is not None
+        return attribute in self.resolved_attributes(subject, overrides)
 
-    def has_attribute(
-        self,
-        subject: Address,
-        attribute: Axis,
-        overrides: Mapping[Attribute, Values] | None = None,
-    ) -> bool:
-        return next(self._bindings(subject, attribute, overrides), None) is not None
+    def _presence(self, subject, overrides):
+        key = subject, Presence()
+        return overrides[key] if overrides and key in overrides else self.local(*key)
 
     def stored_subjects(self) -> set[Address]:
         """Addresses with published facts, excluding calculated vectors."""
@@ -202,14 +177,9 @@ class ConceptHeap:
         return result
 
     def field(self, subject, attribute, overrides=None) -> SemanticVector:
-        # Local overrides are already complete results. Inherited paths share
-        # each coordinate, retaining its existing strongest occurrence.
-        result = {}
-        for binding in self._bindings(subject, attribute, overrides):
-            for key, value in binding.items():
-                if abs(value) > abs(result.get(key, 0)):
-                    result[key] = value
-        return SemanticVector(result).sparse()
+        if isinstance(attribute, Presence):
+            return _vector(self._presence(subject, overrides))
+        return self.resolved_attributes(subject, overrides).field(attribute)
 
     def read(self, subject, attribute, overrides=None) -> Values:
         field = self.field(subject, attribute, overrides)

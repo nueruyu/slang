@@ -1,4 +1,4 @@
-"""Evaluate candidate effects against a single pre-turn snapshot."""
+"""Evaluate candidate operations against a single pre-turn snapshot."""
 
 from collections import defaultdict
 from collections.abc import Callable
@@ -16,7 +16,8 @@ from slang_core.relational import ResultKind
 from slang_core.scoring import log_score
 
 from ._answers import AnswerCandidate, answer_candidates
-from ._operations import Effect, Interpretation
+from ._bound_operation import BoundOperation
+from ._operations import Interpretation
 from ._references import verification_requests
 from ._updates import updates
 
@@ -32,7 +33,7 @@ class Execution:
     duplicate: bool = False
     published: bool = False
     verification: tuple[float, ...] = ()
-    proposed: tuple[tuple[Effect, ...], ...] = ()
+    proposed: tuple[tuple[BoundOperation, ...], ...] = ()
 
     @cached_property
     def readings(self) -> tuple[Interpretation, ...]:
@@ -84,7 +85,7 @@ def observe(state: Memory, observation: Observation) -> Execution:
         if checks or statements:
             return replace(
                 result,
-                proposed=tuple(r.effects for r in checks + statements),
+                proposed=tuple(r.operations for r in checks + statements),
                 answer=None,
                 verification=tuple(_verify(state, r) for r in checks),
             )
@@ -104,12 +105,12 @@ def _verify(state: Memory, reading: Interpretation) -> float:
     """Strongest history witnessing every requested predicate, without writing."""
     # A verification measures support for the entire proposition in the
     # current memory. No past event is inferred from a matching result.
-    effects = reading.effects + tuple(
+    operations = reading.operations + tuple(
         replace(e, kind=UNION) for e in reading.expectations
     )
     groups = []
-    for target in dict.fromkeys(e.target for e in effects):
-        conditions = tuple(e for e in effects if e.target == target)
+    for target in dict.fromkeys(e.target for e in operations):
+        conditions = tuple(e for e in operations if e.target == target)
         options = [
             filters
             for _, filters in verification_requests(
@@ -136,8 +137,8 @@ def _query(
     by_axis = defaultdict(list)
     multiple = False
     for reading in readings:
-        reads = tuple(dict.fromkeys(e for e in reading.effects if e.kind == "read"))
-        conditions = tuple(e for e in reading.effects if e.kind != "read")
+        reads = tuple(dict.fromkeys(e for e in reading.operations if e.kind == "read"))
+        conditions = tuple(e for e in reading.operations if e.kind != "read")
         weight = log_score(reading.log_prior, reading.comparisons, confidence) - log(
             len(reads)
         )

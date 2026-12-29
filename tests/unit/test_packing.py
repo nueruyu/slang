@@ -95,7 +95,7 @@ def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
 
     def supported(readings):
         return {
-            (r.effects, r.viable, frozenset(r.comparisons))
+            (r.operations, r.viable, frozenset(r.comparisons))
             for r in readings
             if r.viable
         }
@@ -103,5 +103,5 @@ def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
     assert chart.collapsed
     assert len(packed) < len(exhaustive)
     assert all(r.viable for r in packed)
-    assert len({r.effects for r in packed}) == 3
+    assert len({r.operations for r in packed}) == 3
     assert supported(packed) == supported(exhaustive)

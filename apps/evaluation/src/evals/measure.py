@@ -66,7 +66,7 @@ def _observation(result, expected):
         execution
         and not execution.query
         and result.termination == "end"
-        and any(r.viable and r.effects for r in execution.readings)
+        and any(r.viable and r.operations for r in execution.readings)
     )
     return accepted and (
         expected == "accept" or (execution.published and execution.unresolved)

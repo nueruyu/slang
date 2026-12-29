@@ -1,7 +1,7 @@
 from ._answers import AnswerCandidate
+from ._bound_operation import BoundOperation
 from ._execution import Execution, Observation, execute, observe
 from ._operations import (
-    Effect,
     Interpretation,
     accepts_target,
     compile_formation,
@@ -16,7 +16,7 @@ __all__ = [
     "execute",
     "Observation",
     "observe",
-    "Effect",
+    "BoundOperation",
     "Interpretation",
     "compile_formation",
     "compile_shared",

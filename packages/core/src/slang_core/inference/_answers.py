@@ -7,10 +7,10 @@ from slang_core.common import UNION, log_sum_exp
 from slang_core.memory import Address, Memory, Values, members
 from slang_core.semantic import Composition
 
-from ._operations import Effect
+from ._bound_operation import BoundOperation
 from ._references import SubjectChoices, condition_for
 
-_Request = tuple[Effect, tuple[Effect, ...]]
+_Request = tuple[BoundOperation, tuple[BoundOperation, ...]]
 
 
 @dataclass(frozen=True)

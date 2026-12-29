@@ -73,7 +73,7 @@ specificity above the requested resolution. Reversing the request leaves
 the color unanswered. The
 [scoring model](scoring.md) gives the current quantitative interpretation.
 
-### Connections, operations and effects
+### Connections, operations and values
 
 A shape describes how an occurrence can connect to others. Each slot
 constrains a related occurrence and can carry an operation. The adapter
@@ -81,19 +81,21 @@ defines how to find those connections. English uses word order and
 grammatical categories. The core can also receive
 [fully specified interpretations](architecture.md#using-core-without-text).
 
-An operation specifies how to act on bound inputs. An effect records the
-resulting action on a target. Keep the operation and its inputs available
-when comparing interpretations. Different operations can produce the same
-effect in a particular state.
+An operation specifies how to calculate a meaning from selected inputs.
+Binding its slots identifies the concrete target and operand. The evaluated
+result is an attribute value, held separately from the operation and its inputs.
+Different operations can produce the same value; their provenance remains
+available when comparing interpretations. Reading a stored result does not
+execute its operation again.
 
 ```mermaid
 flowchart TD
     S["Subject and location"] --> B["Bind slots"]
-    O["Assignment operation"] --> B
-    B --> E["Effect on subject location"]
-    E --> V{"Applicable in this branch?"}
+    O["Slot expression"] --> B
+    B --> V{"Applicable in this branch?"}
     M["Branch facts"] --> V
-    V -->|Yes| U["Publish atomic update"]
+    V -->|Yes| E["Evaluate expression"]
+    E --> U["Store each result in its possibility"]
     V -->|No| X["No partial write"]
 ```
 
@@ -121,7 +123,7 @@ the two possible signs of red remain separate.
 
 ## Alternatives and memory
 
-An observation groups competing readings of one input. Effects within
+An observation groups competing readings of one input. Operations within
 one reading apply together. Each reading extends one parent at a time
 and can see only that parent’s facts. Consider two possible assignments
 of a cup and a key to rooms.

@@ -9,32 +9,32 @@ from slang_core.relational import Operation, ResultKind
 from slang_core.scoring import Comparison
 from slang_core.semantic import (
     Composition,
-    Effect,
     SemanticSpace,
     SemanticVector,
     TurnProjections,
     evaluate,
 )
 
-from ._effects import _compatible_effects
+from ._bound_operation import BoundOperation
+from ._writes import _compatible_writes
 from .slots import Formation
 
 
 @dataclass(frozen=True)
 class Interpretation:
     formation: Formation | None
-    effects: tuple[Effect, ...]
+    operations: tuple[BoundOperation, ...]
     conflicts: frozenset[str]
     comparisons: tuple[Comparison, ...] = ()
-    expression: Composition | frozenset[Effect] | None = None
-    expectations: tuple[Effect, ...] = ()
+    expression: Composition | frozenset[BoundOperation] | None = None
+    expectations: tuple[BoundOperation, ...] = ()
 
     verifying: bool = field(default=False, kw_only=True)
 
     @classmethod
-    def of(cls, *effects: Effect) -> "Interpretation":
+    def of(cls, *operations: BoundOperation) -> "Interpretation":
         conflicts = set()
-        checked = _compatible_effects(effects, conflicts)
+        checked = _compatible_writes(operations, conflicts)
         return cls(None, checked, frozenset(conflicts))
 
     @property
@@ -45,9 +45,9 @@ class Interpretation:
     def result_kind(self) -> ResultKind:
         if self.verifying:
             return ResultKind.VERIFY
-        if any(e.kind == "read" for e in self.effects):
+        if any(e.kind == "read" for e in self.operations):
             return ResultKind.QUERY
-        return ResultKind.STATEMENT if self.effects else ResultKind.EXPRESSION
+        return ResultKind.STATEMENT if self.operations else ResultKind.EXPRESSION
 
     @property
     def viable(self) -> bool:
@@ -94,7 +94,7 @@ def _compose(edge, operations):
 class _Predicate:
     """Compose nested operators on the selected operand before binding a field."""
 
-    source: tuple[Effect, ...]
+    source: tuple[BoundOperation, ...]
     operations: tuple[Operation, ...] = ()
 
     def apply(self, op: Operation) -> "_Predicate":
@@ -123,7 +123,7 @@ def _modifier(
 ) -> _Predicate:
     return _Predicate(
         tuple(
-            Effect(
+            BoundOperation(
                 substitute(op.action, input=("multiply", "input", weight))
                 if weight != 1
                 else op.action,
@@ -227,16 +227,16 @@ class _Compiler:
         self.comparisons: list[Comparison] = []
         self.expectations = []
         self.conflicts: set[str] = set()
-        self.effects: dict[Formation, _Predicate] = {}
+        self.operations: dict[Formation, _Predicate] = {}
         self.terms: dict[Formation, Composition] = {}
         self.statements: set[Formation] = set()
 
     def compile(self, item: Formation) -> Interpretation:
         self.visit(item)
-        result = _compatible_effects(
+        result = _compatible_writes(
             tuple(
                 edge
-                for node, group in self.effects.items()
+                for node, group in self.operations.items()
                 for edge in self.resolve(node, group)
             ),
             self.conflicts,
@@ -254,7 +254,7 @@ class _Compiler:
 
     def reference(self, node: Formation) -> str | Composition:
         term = self.terms[node]
-        return term if term.changes else node.head.concept.id
+        return term if term.attributes else node.head.concept.id
 
     def visit(
         self, node: Formation, *, predicate: bool = False
@@ -327,7 +327,7 @@ class _Compiler:
     def _emit(self, node, op, optional, roles, bindings, forwarded, predicate):
         children = node.arguments
         if op.predicate is not None:
-            operand = self.effects.pop(children[op.predicate], _Predicate(()))
+            operand = self.operations.pop(children[op.predicate], _Predicate(()))
             group = operand.apply(op)
             if op.compare_on:
                 for edge in operand.source:
@@ -365,7 +365,7 @@ class _Compiler:
                 scope = roles if op.operand is None else bindings[op.operand]
                 if op.compare_role and op.compare_role in scope:
                     self.expectations.append(
-                        Effect(
+                        BoundOperation(
                             "read",
                             self.reference(target),
                             op.attribute,
@@ -386,7 +386,7 @@ class _Compiler:
                 return None
         return _Predicate(
             (
-                Effect(
+                BoundOperation(
                     op.action,
                     self.reference(target),
                     op.attribute,
@@ -404,7 +404,7 @@ class _Compiler:
         predicate: bool,
     ) -> None:
         if predicate:
-            self.effects[node] = group
+            self.operations[node] = group
             return
         edges = self.resolve(node, group)
         if op.compare_on and op.predicate is None:
@@ -430,8 +430,8 @@ class _Compiler:
                 else:
                     self._modify(node, edge)
         else:
-            previous = self.effects.get(node)
-            self.effects[node] = (
+            previous = self.operations.get(node)
+            self.operations[node] = (
                 group
                 if previous is None
                 else _Predicate((*self.resolve(node, previous), *edges))
@@ -469,7 +469,7 @@ class _Compiler:
         )
         self.terms[node] = self.choose(key, outcomes)
 
-    def _compare(self, edge: Effect, axis: str) -> None:
+    def _compare(self, edge: BoundOperation, axis: str) -> None:
         if isinstance(edge.target, (str, Composition)) and isinstance(
             edge.value, (str, Composition)
         ):

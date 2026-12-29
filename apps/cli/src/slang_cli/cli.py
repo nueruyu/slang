@@ -66,7 +66,7 @@ def main() -> None:
                         "conflicts": sorted(r.conflicts),
                         "expression": r.expression,
                         "expectations": [asdict(e) for e in r.expectations],
-                        "effects": [asdict(e) for e in r.effects],
+                        "effects": [asdict(e) for e in r.operations],
                     }
                     for r in result.execution.readings
                 ]

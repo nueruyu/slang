@@ -157,4 +157,4 @@ def test_each_slot_can_update_its_own_target_without_linear_order():
         Formation(Occurrence(None, space.concepts["pair"], shape), args, shape), space
     )
     assert reading.viable
-    assert {(e.target, e.value) for e in reading.effects} == {("a", "b"), ("b", "a")}
+    assert {(e.target, e.value) for e in reading.operations} == {("a", "b"), ("b", "a")}

@@ -101,7 +101,7 @@ and artifact. These values are provisional and do not estimate frequencies.
 The same artifact scale increases the relative importance of cup when
 comparing cups of different colors.
 
-## From definitions to effects
+## From definitions to operations
 
 ```mermaid
 classDiagram
@@ -113,14 +113,14 @@ classDiagram
     Structure --> Shape : supplies operations
     Shape "1" *-- "*" Slot
     Slot --> "0..1" Operation : effect
-    Operation ..> Effect : resolved with arguments
+    Operation ..> BoundOperation : bound arguments
 ```
 
 The diagram shows relationships between definitions and runtime values.
 `LanguageShape` and `Structure` denote JSON definitions. The loader matches
 their local slot names and compiles references to slot indices. A slot's
 `effect` declares an operation. Binding concrete arguments produces the
-effects of an interpretation.
+operations of an interpretation.
 
 ## Position example
 
@@ -160,8 +160,8 @@ uses those names without specifying word order.
 
 The owner of the operation is the default target, here `cup`.
 `attribute` names the axis to update. `operand` names the slot supplying
-its value, here `kitchen`. The resulting effect is
-`Effect("input", "cup", "location", "kitchen")`.
+its value, here `kitchen`. The bound operation is
+`BoundOperation("input", "cup", "location", "kitchen")`.
 Both the subject and the assigned value must support the attribute,
 directly or through inheritance. See the [runnable example](architecture.md#using-core-without-text).
 Positive `weights` select [comparison axes](scoring.md) and their importance.

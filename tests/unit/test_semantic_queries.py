@@ -1,7 +1,7 @@
 from math import exp
 
 import pytest
-from slang_core.inference import Effect, Interpretation, execute
+from slang_core.inference import BoundOperation, Interpretation, execute
 from slang_core.memory import ConceptHeap, new_memory
 from slang_core.semantic import Composition, Concept
 
@@ -24,7 +24,9 @@ def memory():
 
 def ask(state, subject):
     before = state.branches
-    result = execute(state, (Interpretation.of(Effect("read", subject, "location")),))
+    result = execute(
+        state, (Interpretation.of(BoundOperation("read", subject, "location")),)
+    )
     assert state.branches is before
     assert not result.published
     return result
@@ -47,7 +49,9 @@ def test_query_reuses_write_odds_without_allocating_or_requiring_a_modifier(
     assert state.heap.instances("cup") == ()
     expected = {c.value: c.weight for c in result.candidates}
     assert set(expected) == {"garden", None}
-    execute(state, (Interpretation.of(Effect("input", term, "location", "room")),))
+    execute(
+        state, (Interpretation.of(BoundOperation("input", term, "location", "room")),)
+    )
     actual = {
         state.heap.read("cup", "location", local): exp(weight)
         for local, weight in state.worlds()
