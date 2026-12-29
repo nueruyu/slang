@@ -11,12 +11,12 @@ BLUE = Composition({"item"}).modified("color", "blue")
 
 def memory():
     concepts = [
-        Concept("root"),
+        Concept("root", scale=0.125),
         Concept("link"),
-        Concept("item", {"root"}, attributes={"link": set()}, scales={"root": 0.125}),
-        Concept("color"),
-        Concept("red", {"color"}, scales={"color": 0.5}),
-        Concept("blue", {"color"}, scales={"color": 0.5}),
+        Concept("item", {"root"}, attributes={"link": set()}),
+        Concept("color", scale=0.5),
+        Concept("red", {"color"}),
+        Concept("blue", {"color"}),
         Concept("a", attributes={"link": set()}),
         Concept("b", attributes={"link": set()}),
     ]

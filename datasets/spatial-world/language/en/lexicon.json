@@ -374,13 +374,13 @@
   ],
   "child": [
     {
-      "concept": "child",
+      "concept": "child_person",
       "shape": "noun"
     }
   ],
   "teacher": [
     {
-      "concept": "teacher",
+      "concept": "teacher_person",
       "shape": "noun"
     }
   ],
@@ -446,7 +446,7 @@
   ],
   "kid": [
     {
-      "concept": "child",
+      "concept": "child_person",
       "shape": "noun"
     }
   ],

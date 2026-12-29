@@ -8,9 +8,7 @@ from slang_core.semantic import (
 
 
 def _axis(name: str, **parents: float) -> Concept:
-    return Concept(
-        name, SemanticVector(parents), scales={k: 0.25 for k, v in parents.items() if v}
-    )
+    return Concept(name, SemanticVector(parents), scale=0.25)
 
 
 def test_zero_and_missing_axes_do_not_change_a_concept_match():
@@ -31,9 +29,9 @@ def test_zero_and_missing_axes_do_not_change_a_concept_match():
 
 def test_unrelated_growth_cannot_change_path_scales():
     original = [
-        Concept("domain"),
-        Concept("root", {"domain"}, scales={"domain": 0.2}),
-        Concept("leaf", {"root"}, scales={"root": 0.2}),
+        Concept("domain", scale=0.2),
+        Concept("root", {"domain"}, scale=0.2),
+        Concept("leaf", {"root"}),
     ]
     for extra in ([], [Concept("other", {"root"}), Concept("unrelated")]):
         terms = TurnProjections(SemanticSpace(original + extra))

@@ -11,7 +11,8 @@ __all__ = ["concept_from_data", "attach_effect"]
 
 class _ConceptData(TypedDict):
     description: NotRequired[str]
-    labels: list[str] | dict[str, dict[str, float] | float]
+    labels: list[str] | dict[str, float]
+    scale: NotRequired[float]
     partition: NotRequired[list[str]]
     attributes: NotRequired[dict[str, list[str]]]
 
@@ -24,6 +25,7 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
         "attributes",
         "description",
         "partition",
+        "scale",
     }:
         raise ValueError(f"Unsupported fields for concept {key}")
 
@@ -38,17 +40,12 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
     if not isinstance(attributes, dict):
         raise ValueError(f"Expected attributes for {key}")
     labels = entry["labels"]
-    scales = {}
     if isinstance(labels, dict):
         links = {}
         for parent, link in labels.items():
             if not isinstance(parent, str) or not parent:
                 raise ValueError(f"Invalid parent for {key}")
-            if isinstance(link, dict) and not link.keys() - {"scale"}:
-                links[parent] = 1.0
-                if "scale" in link:
-                    scales[parent] = link["scale"]
-            elif type(link) in (int, float):
+            if type(link) in (int, float):
                 links[parent] = link
             else:
                 raise ValueError(f"Invalid parent link for {key}")
@@ -59,10 +56,12 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
     members = references(partition)
     if len(members) != len(partition) or ("partition" in entry and not members):
         raise ValueError(f"Invalid partition for {key}")
+    if "scale" in entry and entry["scale"] is None:
+        raise ValueError(f"Invalid scale for {key}")
     return Concept(
         key,
         parents,
-        scales=scales,
+        scale=entry.get("scale"),
         partition=members,
         attributes={axis: references(values) for axis, values in attributes.items()},
         description=entry.get("description", ""),

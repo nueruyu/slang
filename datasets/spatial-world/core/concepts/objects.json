@@ -1,241 +1,170 @@
 {
   "ball_sphere": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_sports"]
+      "typical_context": ["context_sports"],
+      "mobility": ["movable"]
     }
   },
   "box_object": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_industrial", "context_household"]
+      "typical_context": ["context_industrial", "context_household"],
+      "mobility": ["movable"]
     }
   },
   "book_object": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office", "context_household"]
+      "typical_context": ["context_office", "context_household"],
+      "mobility": ["movable"]
     }
   },
   "cup": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_household"]
+      "typical_context": ["context_household"],
+      "mobility": ["movable"]
     }
   },
   "key_lock": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_household"]
+      "typical_context": ["context_household"],
+      "mobility": ["movable"]
     }
   },
   "rock": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01}
-    },
+    "labels": ["physical_object"],
     "attributes": {
-      "typical_context": ["context_woodland"]
+      "typical_context": ["context_woodland"],
+      "mobility": ["movable"]
     }
   },
   "bat_equipment": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_sports"]
+      "typical_context": ["context_sports"],
+      "mobility": ["movable"]
     }
   },
   "crane_machine": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_industrial"]
+      "typical_context": ["context_industrial"],
+      "mobility": ["movable"]
     }
   },
   "bass_instrument": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_music"]
+      "typical_context": ["context_music"],
+      "mobility": ["movable"]
     }
   },
   "mouse_device": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office"]
+      "typical_context": ["context_office"],
+      "mobility": ["movable"]
     }
   },
   "seal_stamp": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office"]
+      "typical_context": ["context_office"],
+      "mobility": ["movable"]
     }
   },
   "glass_vessel": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_household"]
+      "typical_context": ["context_household"],
+      "mobility": ["movable"]
     }
   },
   "apple": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "food": {"scale": 0.05}
-    },
+    "labels": ["food"],
     "attributes": {
-      "typical_context": ["context_household", "context_garden"]
+      "typical_context": ["context_household", "context_garden"],
+      "mobility": ["movable"]
     }
   },
   "orange_fruit": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "food": {"scale": 0.05}
-    },
+    "labels": ["food"],
     "attributes": {
-      "typical_context": ["context_household", "context_garden"]
+      "typical_context": ["context_household", "context_garden"],
+      "mobility": ["movable"]
     }
   },
   "phone": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office", "context_household"]
+      "typical_context": ["context_office", "context_household"],
+      "mobility": ["movable"]
     }
   },
   "lamp": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office", "context_household"]
+      "typical_context": ["context_office", "context_household"],
+      "mobility": ["movable"]
     }
   },
   "drum": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_music"]
+      "typical_context": ["context_music"],
+      "mobility": ["movable"]
     }
   },
   "guitar": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_music"]
+      "typical_context": ["context_music"],
+      "mobility": ["movable"]
     }
   },
   "hammer": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_industrial"]
+      "typical_context": ["context_industrial"],
+      "mobility": ["movable"]
     }
   },
   "bottle": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_household"]
+      "typical_context": ["context_household"],
+      "mobility": ["movable"]
     }
   },
   "chair": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office", "context_household"]
+      "typical_context": ["context_office", "context_household"],
+      "mobility": ["movable"]
     }
   },
   "table": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office", "context_household"]
+      "typical_context": ["context_office", "context_household"],
+      "mobility": ["movable"]
     }
   },
   "coin": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_household"]
+      "typical_context": ["context_household"],
+      "mobility": ["movable"]
     }
   },
   "notebook": {
-    "labels": {
-      "physical_object": {"scale": 0.01},
-      "movable": {"scale": 0.01},
-      "artifact": {"scale": 0.05}
-    },
+    "labels": ["artifact"],
     "attributes": {
-      "typical_context": ["context_office"]
+      "typical_context": ["context_office"],
+      "mobility": ["movable"]
     }
   }
 }

@@ -1,7 +1,5 @@
 {
   "route": {
-    "labels": {
-      "spatial": {"scale": 0.2}
-    }
+    "labels": ["spatial"]
   }
 }

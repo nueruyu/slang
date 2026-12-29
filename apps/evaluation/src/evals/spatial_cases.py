@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import product
 
-from slang_core.semantic import Concept, SemanticSpace, SemanticVector
+from slang_core.semantic import Concept, SemanticSpace
 from slang_language import Knowledge
 from slang_language.language import LexicalSense, Lexicon
 
@@ -43,32 +43,12 @@ def extend_vocabulary(base: Knowledge, *, unused_per_kind: int = 0) -> Knowledge
 
     objects = (*_OBJECTS[2:], *(f"object-{i:03}" for i in range(unused_per_kind)))
     places = (*_PLACES[2:], *(f"place-{i:03}" for i in range(unused_per_kind)))
-    for words, exemplar, detail, parent in (
-        (objects, "ball", "sphere_shape", "physical_object"),
-        (places, "a", "place_a", "location"),
-    ):
-        # Preserve the exemplar's common properties, not its distinguishing axis.
-        common = {
-            axis: value
-            for axis, value in base.concepts[exemplar].parent_links.coordinates.items()
-            if axis != detail
-        }
+    for words, exemplar in ((objects, "ball"), (places, "a")):
         for word in words:
-            axis = f"detail_{word}"
-            if word in concepts or word in entries or axis in concepts:
+            if word in concepts or word in entries:
                 raise ValueError(f"Vocabulary extension collision: {word}")
-            concepts[axis] = Concept(
-                axis,
-                {parent},
-                f"Specific meaning of {word}",
-                scales=base.concepts[detail].scales,
-            )
-            scales = dict(base.concepts[exemplar].scales)
-            if detail in scales:
-                scales[axis] = scales.pop(detail)
-            concepts[word] = Concept(
-                word, SemanticVector({**common, axis: 1}), scales=scales
-            )
+            # Only the class is known for a new vocabulary item.
+            concepts[word] = Concept(word, base.concepts[exemplar].labels)
             bindings[word] = base.bindings[exemplar]
             entries[word] = (LexicalSense(word, 1.0),)
 

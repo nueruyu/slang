@@ -29,15 +29,15 @@ def test_assignment_reaches_exhaustive_optimum(scores):
 
 def test_named_and_remembered_endpoints_have_the_same_evidence_per_world():
     concepts = [
-        Concept("root"),
+        Concept("root", scale=0.125),
         Concept("endpoint"),
-        Concept("color"),
-        Concept("red", {"color"}, scales={"color": 0.5}),
-        Concept("blue", {"color"}, scales={"color": 0.5}),
-        Concept("cup", {"root"}, scales={"root": 0.125}),
+        Concept("color", scale=0.5),
+        Concept("red", {"color"}),
+        Concept("blue", {"color"}),
+        Concept("cup", {"root"}),
         Concept("red_cup", {"cup"}, attributes={"color": {"red"}}),
         Concept("blue_cup", {"cup"}, attributes={"color": {"blue"}}),
-        Concept("distance", {"root"}, scales={"root": 0.5}),
+        Concept("distance", {"root"}),
         Concept("pair", {"distance"}, attributes={"endpoint": {"red_cup", "blue_cup"}}),
     ]
     heap = ConceptHeap({x.id: x for x in concepts})
@@ -59,6 +59,6 @@ def test_named_and_remembered_endpoints_have_the_same_evidence_per_world():
 
         assert fit({}) == match_terms(p, "pair", "pair").contribution == 1
         assert fit({(b, "color"): "blue"}) < 1
-        assert fit({(d, "endpoint"): a}) == pytest.approx((5 / 9) ** 2)
+        assert fit({(d, "endpoint"): a}) == pytest.approx((7 / 11) ** 2)
         assert fit({(a, "endpoint"): d}) == 1
         assert fit({}) == 1

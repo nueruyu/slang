@@ -30,7 +30,8 @@ def test_extension_preserves_the_original_model() -> None:
     for word, exemplar in (("ring", "ball"), ("c", "a")):
         vector = extended.concepts[word].parent_links
         original = base.concepts[exemplar].parent_links
-        assert vector != original
+        assert vector == original
+        assert extended.concepts[word].id != base.concepts[exemplar].id
         assert all(
             extended.space.relative_scale(word, key) is not None
             for key in vector.coordinates

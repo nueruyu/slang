@@ -18,9 +18,10 @@ def relative_scale(space, term, path):
 
 
 def _declared(space, term, parent):
-    if parent in term.scales:
-        return term.scales[parent]
-    partition = space.concepts[parent].partition
+    source = space.concepts[parent]
+    if source.scale is not None:
+        return source.scale
+    partition = source.partition
     if term.id in partition:
         return 1 / len(partition)
     return None
@@ -59,7 +60,11 @@ def _derived(space, term, parent, active):
         covered.update(space.properties(key))
 
     used = {axis for axis, _ in covered}
-    constraints = direct_bindings(space, term.properties(space.concepts)) - covered
+    properties = term.properties(space.concepts)
+    # A reference outside the vocabulary has no independent static range.
+    if any(value not in space.concepts for _, value in properties):
+        return None
+    constraints = direct_bindings(space, properties) - covered
     for axis, value in sorted(constraints):
         # Multiple values on the same axis have no assumed joint distribution.
         if axis in used or value == term.id:

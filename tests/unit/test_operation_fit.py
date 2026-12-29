@@ -40,8 +40,8 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scale
 
     space = SemanticSpace(
         [
-            Concept("family", SemanticVector({})),
-            Concept("feature", SemanticVector({"family": 1}), scales=scales),
+            Concept("family", SemanticVector({}), scale=scales.get("family")),
+            Concept("feature", SemanticVector({"family": 1})),
             Concept("noise", SemanticVector({})),
             Concept("a", SemanticVector({"feature": 0.25, "noise": 1})),
             Concept("b", SemanticVector({"feature": 0.75})),
@@ -63,9 +63,9 @@ def test_requested_branch_features_follow_their_own_scale():
 
     space = SemanticSpace(
         [
-            Concept("root", SemanticVector({})),
-            Concept("shared", SemanticVector({"root": 1}), scales={"root": 0.25}),
-            Concept("extra", SemanticVector({"root": 1}), scales={"root": 0.75}),
+            Concept("root", SemanticVector({}), scale=0.25),
+            Concept("shared", SemanticVector({"root": 1})),
+            Concept("extra", SemanticVector({"root": 1})),
             Concept("a", SemanticVector({"shared": 1})),
             Concept("b", SemanticVector({"shared": 1, "extra": 1})),
         ]
@@ -115,9 +115,9 @@ def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance
     from slang_core.scoring import log_score
 
     concepts = [
-        Concept("feature"),
-        Concept("detail", {"feature"}, scales={"feature": 0.5}),
-        Concept("first", {"detail"}, scales={"detail": 0.2}),
+        Concept("feature", scale=0.5),
+        Concept("detail", {"feature"}, scale=0.2),
+        Concept("first", {"detail"}),
         Concept("second", {"detail"}),
     ]
     space = SemanticSpace(concepts)
@@ -132,7 +132,7 @@ def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance
         reading = interpret(node, space)
         return log_score(0, reading.comparisons, 1)
 
-    shared = (1 / (1 - log2(0.2))) ** 2
+    shared = 1 / (1 - log2(0.2))
     assert score(()) == pytest.approx(shared)
     assert score((("feature", 0.25),)) == pytest.approx(0.25 * shared)
     assert score((("feature", 0.75),)) == pytest.approx(0.75 * shared)

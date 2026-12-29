@@ -1,27 +1,17 @@
 {
   "move": {
-    "labels": {
-      "spatial_change": {"scale": 1}
-    }
+    "labels": ["spatial_change"]
   },
   "belong": {
-    "labels": {
-      "home_relation": {"scale": 1}
-    }
+    "labels": ["home_relation"]
   },
   "park_action": {
-    "labels": {
-      "spatial_change": {"scale": 0.2}
-    }
+    "labels": ["spatial_change"]
   },
   "book_reserve": {
-    "labels": {
-      "event": {"scale": 0.05}
-    }
+    "labels": ["event"]
   },
   "box_action": {
-    "labels": {
-      "event": {"scale": 0.05}
-    }
+    "labels": ["event"]
   }
 }

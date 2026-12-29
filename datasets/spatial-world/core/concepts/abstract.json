@@ -1,32 +1,23 @@
 {
   "ball_event": {
-    "labels": {
-      "event": {"scale": 0.05}
-    }
+    "labels": ["event"]
   },
   "key_importance": {
-    "labels": {
-      "attribute": {"scale": 0.05}
-    }
+    "labels": ["importance"]
   },
   "glass_material": {
-    "labels": {
-      "material": {"scale": 0.1}
-    }
+    "labels": ["material"]
   },
   "bank_institution": {
-    "labels": {
-      "institution": {"scale": 0.05}
-    }
+    "labels": ["institution"]
   },
   "gold_metal": {
-    "labels": {
-      "material": {"scale": 0.1}
-    }
+    "labels": ["material"]
   },
   "light_radiation": {
-    "labels": {
-      "brightness": {"scale": 0.1}
+    "labels": ["world"],
+    "attributes": {
+      "brightness": []
     }
   }
 }

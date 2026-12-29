@@ -17,7 +17,7 @@ from slang_core.semantic import (
 )
 
 # The mobile path carries more information than the physical path.
-INHERITED = -log2(0.25)
+INHERITED = -log2(0.5)
 DETAIL = -log2(0.1)
 CUP = INHERITED + DETAIL
 COLOR = -log2(0.2)
@@ -28,22 +28,20 @@ def projections():
     return TurnProjections(
         SemanticSpace(
             [
-                Concept("entity"),
-                Concept("physical", {"entity"}, scales={"entity": 0.5}),
-                Concept("mobile", {"entity"}, scales={"entity": 0.25}),
+                Concept("entity", scale=0.5),
+                Concept("physical", {"entity"}, scale=0.2),
+                Concept("mobile", {"entity"}, scale=0.1),
                 Concept(
                     "cup",
                     {"physical", "mobile"},
-                    scales={"physical": 0.2, "mobile": 0.1},
                 ),
                 Concept(
                     "coin",
                     {"physical", "mobile"},
-                    scales={"physical": 0.2, "mobile": 0.1},
                 ),
-                Concept("color"),
-                Concept("red", {"color"}, scales={"color": 0.2}),
-                Concept("blue", {"color"}, scales={"color": 0.2}),
+                Concept("color", scale=0.2),
+                Concept("red", {"color"}, scale=0.3),
+                Concept("blue", {"color"}),
             ]
         )
     )
@@ -100,13 +98,13 @@ def test_unspecified_color_and_different_color_are_distinct(projections):
 
 def test_direction_uses_only_requested_features(projections):
     broad = Composition({"physical"})
-    detailed = Composition({"physical", "mobile"})
+    detailed = Composition({"cup"})
     (forward,) = Comparison.connection(projections, broad, detailed)
     (reverse,) = Comparison.connection(projections, detailed, broad)
     assert forward.affinity == 1
-    assert reverse.affinity == pytest.approx(1 / 2)
+    assert reverse.affinity == pytest.approx(1 / CUP)
     assert forward.contribution == 1
-    assert reverse.specificity == 0.5
+    assert reverse.specificity == pytest.approx(1 / CUP)
 
 
 def test_slot_importance_and_confidence_scale_the_shared_axis_once(projections):
@@ -121,7 +119,7 @@ def test_selected_axis_matches_its_descendant_in_both_orders(projections):
     axis = (("mobile", 1),)
     (broad,) = Comparison.connection(projections, "mobile", "cup", axis)
     (narrow,) = Comparison.connection(projections, "cup", "mobile", axis)
-    shared = 2 / (2 - log2(0.1))
+    shared = INHERITED / CUP
     assert broad.affinity == 1
     assert narrow.affinity == pytest.approx(shared)
     assert broad.contribution == 1
@@ -154,14 +152,14 @@ def test_only_request_levels_and_axes_set_the_denominator(projections):
     space = SemanticSpace(
         [
             *projections.space.concepts.values(),
-            Concept("room", {"physical"}, scales={"physical": 0.3}),
+            Concept("room", {"physical"}),
         ]
     )
     terms = TurnProjections(space)
     (forward,) = Comparison.connection(terms, "cup", "room")
     (reverse,) = Comparison.connection(terms, "room", "cup")
 
-    room = 1 - log2(0.3)
+    room = 1 - log2(0.2)
     assert forward.affinity == pytest.approx(1 / CUP)
     assert reverse.affinity == pytest.approx(1 / room)
     assert reverse.specificity == 1
@@ -171,14 +169,13 @@ def test_only_request_levels_and_axes_set_the_denominator(projections):
 def test_converging_paths_count_the_shared_link_once(projections):
     space = SemanticSpace(
         [
-            Concept("domain"),
-            Concept("entity", {"domain"}, scales={"domain": 0.5}),
+            Concept("domain", scale=0.5),
+            Concept("entity", {"domain"}, scale=0.5),
             *(c for c in projections.space.concepts.values() if c.id != "entity"),
             Concept("other", {"entity"}),
             Concept(
                 "item",
                 {"physical", "mobile", "color"},
-                scales={"physical": 0.2, "mobile": 0.1, "color": 0.4},
             ),
             Concept("peer", {"other", "color"}),
         ]
@@ -186,17 +183,17 @@ def test_converging_paths_count_the_shared_link_once(projections):
     (match,) = Comparison.connection(TurnProjections(space), "item", "peer")
     # Both paths reach the same one-bit entity refinement.
     assert match.affinity == pytest.approx(1 / (1 + CUP))
-    assert match.specificity == pytest.approx(1 / (1 + CUP))
+    assert match.specificity == pytest.approx(COLOR / (1 + CUP))
 
 
 @pytest.mark.parametrize("strength", [0.1, 0.4])
 def test_weak_fine_match_preserves_stronger_ancestor(strength):
     space = SemanticSpace(
         [
-            Concept("domain"),
-            Concept("root", {"domain"}, scales={"domain": 0.8}),
-            Concept("fine", {"root"}, scales={"root": 0.25}),
-            Concept("left", {"fine"}, scales={"fine": 0.5}),
+            Concept("domain", scale=0.8),
+            Concept("root", {"domain"}, scale=0.25),
+            Concept("fine", {"root"}, scale=0.5),
+            Concept("left", {"fine"}),
             Concept("right", SemanticVector({"fine": strength, "root": 1})),
         ]
     )
@@ -205,15 +202,15 @@ def test_weak_fine_match_preserves_stronger_ancestor(strength):
     assert match.affinity == pytest.approx(
         max(base, strength * (base + 2)) / (base + 2 + 1)
     )
-    assert match.specificity == pytest.approx(match.affinity)
+    assert match.specificity == pytest.approx(strength)
 
 
 def test_requested_attribute_can_match_at_an_intermediate_value(projections):
     space = SemanticSpace(
         [
             *projections.space.concepts.values(),
-            Concept("scarlet", {"red"}, scales={"red": 0.3}),
-            Concept("crimson", {"red"}, scales={"red": 0.3}),
+            Concept("scarlet", {"red"}),
+            Concept("crimson", {"red"}),
         ]
     )
     a, b = (Composition({"cup"}).modified("color", v) for v in ("scarlet", "crimson"))
@@ -225,13 +222,13 @@ def test_adding_intermediate_ancestors_cannot_repeat_shared_evidence():
     def score(extra):
         space = SemanticSpace(
             [
-                Concept("root"),
-                Concept("middle", {"root"}, scales={"root": 0.5}),
-                Concept("shared", {"middle"}, scales={"middle": 0.5})
+                Concept("root", scale=0.5 if extra else 0.25),
+                Concept("middle", {"root"}, scale=0.5),
+                Concept("shared", {"middle"}, scale=0.4)
                 if extra
-                else Concept("shared", {"root"}, scales={"root": 0.25}),
-                Concept("left", {"shared"}, scales={"shared": 0.4}),
-                Concept("right", {"shared"}, scales={"shared": 0.4}),
+                else Concept("shared", {"root"}, scale=0.4),
+                Concept("left", {"shared"}),
+                Concept("right", {"shared"}),
             ]
         )
         (match,) = Comparison.connection(TurnProjections(space), "left", "right")
@@ -244,12 +241,12 @@ def test_selected_axis_excludes_other_refinements(projections):
     space = SemanticSpace(
         [
             *projections.space.concepts.values(),
-            Concept("room", {"physical"}, scales={"physical": 0.4}),
-            Concept("hall", {"physical"}, scales={"physical": 0.1}),
+            Concept("room", {"physical"}),
+            Concept("hall", {"physical"}),
         ]
     )
     terms = TurnProjections(space)
-    for request, scale in (("physical", 1), ("room", 0.4), ("hall", 0.1)):
+    for request, scale in (("physical", 1), ("room", 0.2), ("hall", 0.2)):
         (match,) = Comparison.connection(terms, request, "cup")
         assert match.affinity == pytest.approx(1 / (1 - log2(scale)))
         assert match.specificity == 1
@@ -270,40 +267,32 @@ def test_zero_importance_has_no_contribution():
 def test_each_requested_feature_keeps_its_own_reference():
     space = SemanticSpace(
         [
-            Concept("domain"),
-            Concept("a", {"domain"}, scales={"domain": 0.6}),
-            Concept("b", {"domain"}, scales={"domain": 0.7}),
-            Concept("first", {"a"}, scales={"a": 0.4}),
-            Concept("second", {"b"}, scales={"b": 0.3}),
+            Concept("domain", scale=0.6),
+            Concept("a", {"domain"}, scale=0.4),
+            Concept("b", {"domain"}, scale=0.3),
+            Concept("first", {"a"}),
+            Concept("second", {"b"}),
             Concept("candidate", {"a", "b"}),
         ]
     )
     request = Composition({"first", "second"})
     (match,) = Comparison.connection(TurnProjections(space), request, "candidate")
-    assert (
-        match.affinity
-        == match.specificity
-        == pytest.approx(
-            max(-log2(0.6), -log2(0.7)) / max(-log2(0.6 * 0.4), -log2(0.7 * 0.3))
-        )
-    )
+    assert match.affinity == pytest.approx(log2(0.6) / log2(0.6 * 0.3))
+    assert match.specificity == 1
 
 
-def test_candidate_needs_no_scale_to_supply_an_ancestor():
+def test_siblings_reach_the_same_resolution_but_share_only_the_ancestor():
     space = SemanticSpace(
         [
-            Concept("domain"),
-            Concept("root", {"domain"}, scales={"domain": 0.6}),
-            Concept("left", {"root"}, scales={"root": 0.2}),
+            Concept("domain", scale=0.6),
+            Concept("root", {"domain"}, scale=0.2),
+            Concept("left", {"root"}),
             Concept("right", {"root"}),
         ]
     )
     (match,) = Comparison.connection(TurnProjections(space), "left", "right")
-    assert (
-        match.affinity
-        == match.specificity
-        == pytest.approx(log2(0.6) / log2(0.6 * 0.2))
-    )
+    assert match.affinity == pytest.approx(log2(0.6) / log2(0.6 * 0.2))
+    assert match.specificity == 1
 
 
 def test_redundant_dimension_preserves_orthogonality(projections):

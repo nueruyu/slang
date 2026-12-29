@@ -13,10 +13,10 @@ def terms():
     return TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("object", {"root"}, scales={"root": 0.125}),
-                Concept("field"),
-                Concept("value", {"field"}, scales={"field": 0.5}),
+                Concept("root", scale=0.125),
+                Concept("object", {"root"}),
+                Concept("field", scale=0.5),
+                Concept("value", {"field"}),
                 Concept("open", {"object"}, attributes={"field": set()}),
                 Concept("child", {"open"}),
                 Concept("named", {"open"}, attributes={"field": {"value"}}),
@@ -92,13 +92,10 @@ def test_unset_reaches_field_ownership_and_counts_each_inherited_step_once():
     terms = TurnProjections(
         SemanticSpace(
             [
-                Concept("root"),
-                Concept("attribute", {"root"}, scales={"root": 0.5}),
-                *(
-                    Concept(k, {"attribute"}, scales={"attribute": 0.5})
-                    for k in ("a", "b")
-                ),
-                *(Concept(k + "1", {k}, scales={k: 0.5}) for k in ("a", "b")),
+                Concept("root", scale=0.5),
+                Concept("attribute", {"root"}, scale=0.5),
+                *(Concept(k, {"attribute"}, scale=0.5) for k in ("a", "b")),
+                *(Concept(k + "1", {k}) for k in ("a", "b")),
                 Concept("open", attributes={"a": set(), "b": set()}),
                 Concept("defined", attributes={"a": {"a1"}, "b": {"b1"}}),
                 Concept("absent"),

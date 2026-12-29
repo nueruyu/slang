@@ -1,67 +1,47 @@
 {
   "red": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "blue": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "green": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "yellow": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "black": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "white": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "orange_color": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "rose_color": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "gold_color": {
-    "labels": {
-      "color_value": {"scale": 0.08}
-    }
+    "labels": ["color_value"]
   },
   "light_weight": {
-    "labels": {
-      "weight": {"scale": 0.1}
-    }
+    "labels": ["weight"]
   },
   "light_brightness": {
-    "labels": {
-      "brightness": {"scale": 0.1}
-    }
+    "labels": ["brightness"]
   },
   "hard_solid": {
-    "labels": {
-      "material": {"scale": 0.1}
-    }
+    "labels": ["hardness"]
   },
   "hard_difficult": {
-    "labels": {
-      "attribute": {"scale": 0.05}
-    }
+    "labels": ["difficulty"]
+  },
+  "teacher": {
+    "labels": ["occupation"]
+  },
+  "child": {
+    "labels": ["age"]
   }
 }

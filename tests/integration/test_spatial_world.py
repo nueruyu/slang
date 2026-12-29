@@ -34,11 +34,15 @@ def test_typical_settings_are_attributes_independent_of_classification():
     projections = TurnProjections(space)
     # Spatial overlap and one shared setting are the only common evidence.
     fit = match_terms(projections, "cup", "kitchen")
-    context = -log2(0.2**2) + 1
-    cup = -log2(0.01 * 0.5 * 0.2)
-    kitchen = -log2(0.02 * 0.2)
-    assert fit.score == pytest.approx((1 - log2(0.2)) / (cup + 1))
-    assert fit.specificity == pytest.approx((kitchen + context) / (cup + context))
+    context = -log2(0.2 * 0.05)
+    mobility = -log2(0.2 * 0.2)
+    cup = -log2(0.2 * 0.5 * 0.5 * 0.001)
+    kitchen = -log2(0.2 * 0.2 * 0.05)
+    assert fit.score == pytest.approx((1 - log2(0.2)) / cup)
+    # Kitchen lacks mobility. Its setting bit cannot fill the gap.
+    assert fit.specificity == pytest.approx(
+        (kitchen - 1 + context) / (cup + context + mobility)
+    )
     assert match_terms(projections, "cup", "kitchen", "typical_context").score == 1
     assert match_terms(projections, "cup", "kitchen", "cup").score == 0
 
@@ -273,3 +277,32 @@ def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
     assert state.branches is before
     assert engine.interact("ball where?").output == "kitchen"
     assert engine.interact("kitchen where?").output == "garden"
+
+
+def test_classification_and_attribute_values_are_independent():
+    knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
+    space = knowledge.space
+    for subject, parent, axis, value in [
+        ("teacher_person", "person", "occupation", "teacher"),
+        ("child_person", "person", "age", "child"),
+        ("cup", "artifact", "mobility", "movable"),
+        ("kitchen", "location", "setting", "indoor"),
+    ]:
+        assert space.has_axis(subject, parent)
+        assert not space.has_axis(subject, value)
+        assert not space.has_axis(value, parent)
+        assert space.has_axis(value, axis)
+        assert (axis, value) in space.properties(subject)
+    for subject in ("alice", "bob"):
+        assert space.concepts[subject].labels == {"person"}
+    assert not space.has_axis("light_radiation", "brightness")
+    assert not space.has_axis("hard_solid", "material")
+    assert not space.has_axis("color_query", "color_value")
+
+
+def test_shape_describes_an_object_without_inheriting_from_it():
+    space = load_knowledge(_MINIMAL / "knowledge.json").space
+    for subject, value in (("ball", "sphere_shape"), ("box", "container_shape")):
+        assert space.concepts[subject].labels == {"physical_object"}
+        assert ("shape", value) in space.properties(subject)
+        assert not space.has_axis(value, "physical_object")

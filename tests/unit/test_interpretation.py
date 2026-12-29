@@ -18,13 +18,8 @@ def modified_space(engine, changes):
     for key, coordinates in changes.items():
         concept = concepts[key]
         # This fixture exercises graded parent links in isolation.
-        scales = {p: v for p, v in concept.scales.items() if coordinates.get(p, 1)}
-        for parent, strength in coordinates.items():
-            if strength and parent not in concept.labels:
-                scales[parent] = 0.05
         concepts[key] = replace(
             concept,
-            scales=scales,
             attributes={},
             labels=SemanticVector({**concept.parent_links.coordinates, **coordinates}),
         )
@@ -34,7 +29,7 @@ def modified_space(engine, changes):
 @pytest.mark.parametrize("strength", [0, 0.25, 1e-170, 1])
 def test_label_membership_does_not_gate_a_bound_slot(engine, strength):
     space = modified_space(
-        engine, {"cup": {"movable": strength}, "dog": {"movable": strength}}
+        engine, {"cup": {"spatial": strength}, "dog": {"spatial": strength}}
     )
     (formation,) = engine.compose("dog moves cup to kitchen")
     reading = interpret(formation, space)
@@ -55,7 +50,7 @@ def test_pending_support_stays_with_the_compared_subject(engine):
                 "context_aquatic": 0.01,
                 "context_industrial": 1,
                 "location": 0.5,
-                "outdoor": 0.5,
+                "spatial": 0.5,
             },
         },
     )
@@ -69,14 +64,14 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     assert result.unresolved
     group = state.branches
     # Both readings share the context axis. Harbor activates each category differently.
-    base, category, leaf = -2 * log2(0.2), -log2(0.5), -log2(0.05)
+    base, category = -log2(0.2 * 0.05), -log2(0.5)
     expected = {"crane_bird": 0.01, "crane_machine": 1}
     assert len(group) == len(expected)
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")
         assert (comparison.right, comparison.axis) == ("harbor", "typical_context")
         affinity = max(base, (base + category) * expected[comparison.left]) / (
-            base + category + leaf
+            base + category
         )
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})
