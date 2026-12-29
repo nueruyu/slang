@@ -141,3 +141,31 @@ environment. Medians cover five calls. Peak Python allocations are measured
 in a separate call. The ambiguous input includes repeated lexical choices.
 The report checks the full reading count after timing the normal turn.
 Timing is diagnostic and is never used as an accuracy threshold.
+
+## Open-concept inference
+
+The unit and integration suite now checks empty concept registration, inferred
+fields, branch isolation, repeated-word alternatives, unchanged grammar rejection,
+read-only queries and lexical rendering of new values. Numeric arithmetic tests
+bind a concrete subject so they do not depend on excluding a fresh referent.
+An absent field contributes the empty vector to the same arithmetic.
+
+Against main `380fdf7`, the unchanged 141-record evaluation has five newly
+unmatched records:
+
+| Case and turn | Earlier target | New behavior |
+| --- | --- | --- |
+| `incompatible-slot-types`, 1 | Reject `blue move to kitchen` | Adds location to a possible blue subject. |
+| `rejected-input-does-not-update`, 2 | Reject `dog move to red` | Accepts red as the assigned reference. |
+| `rejected-input-does-not-update`, 3 | Keep answering garden | The intervening assignment now makes red the leading location. |
+| `unknown-token`, 1 | Reject `zzq move to garden` | Registers an empty description and adds location. |
+| `unknown-token`, 2 | Reject `ball move to kitchn` | Registers an empty destination description. |
+
+Acceptance stays 56/56 and alternative retention stays 18/18. Answer targets
+change from 37/42 to 36/42; rejection targets from 8/12 to 4/12. The targets
+remain intact to show the change from the earlier closed-vocabulary rules.
+No semantic score, reference prior or data definition was tuned for these cases.
+
+The new empty-description cases assert that known and unanswered candidates
+survive, not that an uncalibrated description uniquely identifies an individual.
+See [unknown concepts](conceptual-model.md#unknown-concepts) for this limit.

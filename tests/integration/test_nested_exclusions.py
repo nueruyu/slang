@@ -108,23 +108,18 @@ def test_color_nouns_do_not_resolve_a_symmetric_copula_by_word_order(engine):
 
 
 @pytest.mark.parametrize("depth", [2, 4])
-def test_repeated_involution_restores_replacement_and_its_checks(engine, depth):
-    engine.interact("dog at garden")
+def test_repeated_involution_restores_replacement_including_inferred_axes(
+    engine, depth
+):
     prefix = "is " + "not " * depth + "at "
     for subject, value in [("dog", "red"), ("blue", "kitchen")]:
         result = engine.interact(subject + " " + prefix + value)
-        assert result.execution.unresolved and not result.execution.committed
-    assert engine.interact("dog where?").output == "garden"
-    assert engine.interact("blue where?").output == "unknown"
-    result = engine.interact("dog " + prefix + "kitchen")
-    (other,) = engine.memory.heap.instances("dog")
-    keys = {("dog", "location"), (other, "location")}
-    assert result.execution.published
-    assert {
-        (dict(p)["dog", "location"], dict(p)[other, "location"])
-        for p in engine.memory.snapshots(keys)
-    } == {("kitchen", None), ("garden", "kitchen")}
-    assert engine.interact("dog where?").output == "kitchen"
+        assert result.execution.published
+        assert any(
+            engine.memory.heap.read(subject, "location", local) == value
+            for local, _ in engine.memory.worlds()
+        )
+    assert "location" not in engine.knowledge.concepts["blue"].attributes
 
 
 def test_both_signs_preserve_the_inherited_empty_axis(engine):

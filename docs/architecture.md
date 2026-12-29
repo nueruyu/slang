@@ -33,9 +33,10 @@ mode before execution. The core can also accept interpretations directly.
 
 ## Using core without text
 
-A non-text caller can supply two readings directly. For assignment,
-both the target and the value must support the attribute. An empty set
-declares the axis without giving it an initial value.
+A non-text caller can supply two readings directly. An operation can introduce
+an existing attribute axis on its target. An empty set declares the axis
+without giving it an initial value; absence supplies an empty operand during
+field evaluation. The assigned value need not declare the target's attribute.
 
 ```python
 from slang_core.inference import BoundOperation, Interpretation, Observation, observe
@@ -149,3 +150,18 @@ operation. Formation uses the same evaluator and stores its result directly in
 The `effect` key in the dataset and `Slot.effect` remain the declaration of an
 operation. The former runtime `Effect` type and `Composition.changes` operation
 log have been removed; callers use `BoundOperation` and numeric attributes.
+
+### Session vocabulary
+
+`ConceptHeap.introduce` registers empty named descriptions in a session-local
+semantic space. The original vocabulary remains immutable. This registry is
+address metadata; observed attributes and subject existence are still stored
+in the executing branch. Existing meaning caches remain valid because this
+operation never replaces a definition.
+
+`Engine` extends its own lexical knowledge for unknown words. It takes atomic
+roles from the slots of the supplied grammar, without a core dependency on
+noun categories or token spelling. Preparation is shared by `compose`,
+`interpret` and `infer`; both chart strategies receive the extended knowledge.
+To resume the extended vocabulary with another engine, pass the current
+engine's `knowledge` together with its `memory`.

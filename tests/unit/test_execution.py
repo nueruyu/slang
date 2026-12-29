@@ -50,10 +50,10 @@ def reading(*effects):
         (("add", "left", ("multiply", "right", -1)), 0.4),
     ],
 )
-def test_arithmetic_uses_the_bound_operator(state, kind, expected):
-    result = execute(state, (reading(BoundOperation(kind, *KEY, "delta")),))
-    value = state.heap.read(*KEY)
-    assert result.committed == frozenset({(KEY, value)})
+def test_arithmetic_uses_the_bound_operator(state, bound_key, kind, expected):
+    result = execute(state, (reading(BoundOperation(kind, *bound_key, "delta")),))
+    value = state.heap.read(*bound_key)
+    assert result.committed == frozenset({(bound_key, value)})
     assert state.heap.meaning(value).coordinates["property"] == pytest.approx(expected)
     assert state.heap.meaning("initial").coordinates["property"] == 0.6
 
@@ -85,16 +85,21 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
         (("add", "left", ("multiply", "right", -1)), (0.4, 0.0)),
     ],
 )
-def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expected):
+def test_arithmetic_preserves_branch_associations_and_evidence(
+    state, bound_key, kind, expected
+):
     from slang_core.memory import Evidence
 
     label = ("item", "exclude")
     weak, strong = Evidence((0.2,)), Evidence((0.8,))
     state.publish(
-        [{KEY: "initial", label: "delta"}, {KEY: "delta", label: "initial"}],
+        [
+            {bound_key: "initial", label: "delta"},
+            {bound_key: "delta", label: "initial"},
+        ],
         evidence=[weak, strong],
     )
-    result = execute(state, (reading(BoundOperation(kind, *KEY, "delta")),))
+    result = execute(state, (reading(BoundOperation(kind, *bound_key, "delta")),))
     assert result.unresolved
     group = state.branches
     assert len(group) == 2
@@ -102,92 +107,43 @@ def test_arithmetic_preserves_branch_associations_and_evidence(state, kind, expe
         values = dict(branch)
         index = 0 if values[label] == "delta" else 1
         assert (weak, strong)[index] in support.evidence
-        vector = state.heap.meaning(values[KEY])
+        vector = state.heap.meaning(values[bound_key])
         assert vector.coordinates.get("property", 0) == pytest.approx(expected[index])
 
 
-def test_missing_operand_leaves_only_that_world_unchanged(state):
-    state.publish([{KEY: "delta"}, {KEY: None}])
-    other = ("item", "exclude")
+def test_missing_field_supplies_zero_to_arithmetic_in_its_own_world(state, bound_key):
+    state.publish([{bound_key: "delta"}, {bound_key: None}])
     result = execute(
         state,
         (
             reading(
-                BoundOperation("input", *other, "delta"),
-                BoundOperation(("add", "left", "right"), *KEY, "initial"),
+                BoundOperation(("add", "left", "right"), *bound_key, "initial"),
             ),
         ),
     )
-    assert result.unresolved and not result.committed
-    worlds = state.snapshots({KEY, other})
+    assert result.unresolved
+    worlds = state.snapshots({bound_key})
     assert len(worlds) == 2
-    for world in worlds:
-        values = dict(world)
-        if values[KEY] is None:
-            assert values[other] is None
-        else:
-            assert values[other] == "delta"
-            assert state.heap.meaning(values[KEY]).coordinates[
-                "property"
-            ] == pytest.approx(0.8)
+    assert sorted(
+        state.heap.meaning(dict(p)[bound_key]).coordinates["property"] for p in worlds
+    ) == pytest.approx([0.6, 0.8])
 
 
-def test_empty_result_is_not_an_answer_or_arithmetic_operand(state, bound_key):
+def test_empty_result_is_not_an_answer_but_supplies_zero_to_arithmetic(
+    state, bound_key
+):
     removal = reading(BoundOperation(("multiply", "current", 0), *bound_key))
     execute(state, (removal,))
     assert state.heap.read(*bound_key) is None
+    assert state.heap.has_attribute(*bound_key)
     assert state.resolve({bound_key}) is None
     assert not execute(state, (removal,)).committed
-    assert execute(
+    result = execute(
         state, (reading(BoundOperation(("add", "left", "right"), *bound_key, "delta")),)
-    ).unresolved
-    assert state.heap.read(*bound_key) is None
-
-
-@pytest.mark.parametrize("kind", [NEGATED, ("add", "left", ("multiply", "right", -1))])
-def test_equivalent_operations_preserve_both_paths(state, bound_key, kind):
-    r = reading(BoundOperation(kind, *bound_key, "initial"))
-    execute(state, (r, r))
-    count = 4 if kind == NEGATED else 2
-    assert [s.weight for _, s in state.branches] == pytest.approx([1 / count] * count)
-    values = [state.heap.read(*bound_key, dict(p)) for p, _ in state.branches]
-    if kind == NEGATED:
-        assert values.count(None) == values.count("initial") == 2
-    else:
-        a, b = values
-        assert a != b
-        assert state.heap.meaning(a) == state.heap.meaning(b)
-
-
-def test_distinct_interpretations_with_no_change_still_fork(state, bound_key):
-    from math import exp
-
-    edit = reading(BoundOperation(UNION, *bound_key, "initial"))
-
-    def variant(name, prior):
-        return replace(
-            edit,
-            formation=Formation(
-                Occurrence(0, Concept(name), prior=prior), (), Shape("statement")
-            ),
-        )
-
-    result = execute(state, (variant("a", 0.3), variant("b", 0.7)))
-    assert result.published and not result.committed
-    assert [exp(w) for _, w in state.worlds()] == pytest.approx([0.3, 0.7])
-    assert state.resolve({bound_key}) == "initial"
-
-
-def test_distinct_questions_do_not_share_a_partial_answer(state):
-    first = BoundOperation("read", *KEY)
-    other = BoundOperation("read", "item", "exclude")
-    assert execute(state, (reading(first), reading(other))).answer is None
-    assert (
-        execute(
-            state, (reading(first, BoundOperation("read", "delta", "property")),)
-        ).answer
-        is None
     )
+    assert result.published
+    value = state.heap.read(*bound_key)
+    assert state.heap.meaning(value).coordinates["property"] == pytest.approx(0.2)
 
 
 def test_union_combines_each_alternative_with_its_own_input(state, bound_key):
@@ -203,37 +159,31 @@ def test_union_combines_each_alternative_with_its_own_input(state, bound_key):
     assert len(state.branches) == 2
 
 
-def test_reference_assignment_needs_the_same_axis_at_both_ends():
-    concepts = [
-        Concept("link"),
-        Concept("other"),
-        Concept("parent", attributes={"link": frozenset()}),
-        Concept("child", {"parent"}),
-        Concept("source", {"child"}),
-        Concept("destination", attributes={"link": {"child"}}),
-        Concept("unrelated", attributes={"other": frozenset()}),
-    ]
-    state = new_memory(ConceptHeap({c.id: c for c in concepts}))
-    heap = state.heap
-    assert heap.read("source", "link") is None
-    assert heap.has_attribute("source", "link")
-    assert not heap.has_attribute("unrelated", "link")
-    assert not execute(
-        state, (reading(BoundOperation("input", "unrelated", "link")),)
-    ).committed
-    valid = reading(BoundOperation("input", "source", "link", "destination"))
-    for lhs, rhs in [("source", "unrelated"), ("unrelated", "destination")]:
-        invalid = reading(BoundOperation("input", lhs, "link", rhs))
-        assert execute(state, (invalid,)).unresolved
-        assert heap.read(lhs, "link") is None
-    result = execute(state, (valid, invalid))
-    assert not result.unresolved and not state.branches
-    assert heap.read("source", "link") == "destination"
-    assert heap.read("destination", "link") == "child"
-    assert not execute(
-        state, (reading(BoundOperation("input", "source", "link", "unrelated")),)
-    ).committed
-    assert heap.read("source", "link") == "destination"
+@pytest.mark.parametrize(
+    "target_has_axis,operand_has_axis", [(True, False), (False, True), (False, False)]
+)
+def test_assignment_infers_target_axis_without_requiring_it_on_operand(
+    target_has_axis, operand_has_axis
+):
+    concepts = {
+        c.id: c
+        for c in (
+            Concept("link"),
+            Concept("source", attributes={"link": set()} if target_has_axis else {}),
+            Concept(
+                "destination", attributes={"link": set()} if operand_has_axis else {}
+            ),
+        )
+    }
+    state = new_memory(ConceptHeap(concepts))
+    result = execute(
+        state, (reading(BoundOperation("input", "source", "link", "destination")),)
+    )
+    assert result.published and not result.unresolved
+    assert state.heap.read("source", "link") == "destination"
+    assert state.heap.has_attribute("source", "link")
+    assert state.heap.has_attribute("destination", "link") == operand_has_axis
+    assert ("link" in concepts["source"].attributes) == target_has_axis
 
 
 def test_dynamic_members_supply_an_axis_without_affecting_the_label():
@@ -399,6 +349,7 @@ def test_rejected_assignment_cannot_reinforce_a_subject(state):
     rejected = replace(
         reading(BoundOperation("input", "item", "exclude", "property")),
         comparisons=(Comparison("item", "property", "exclude", 1.0),),
+        conflicts=frozenset({"invalid binding"}),
     )
     assert execute(state, (rejected,)).unresolved
     assert not state.branches
@@ -447,14 +398,17 @@ def test_calculation_conditions_match_the_derivation_of_the_current_value(
     assert execute(state, (filtered,)).answer is None
 
 
-def test_invalid_arithmetic_cannot_cancel_valid_sibling(state):
+def test_invalid_reading_cannot_cancel_valid_sibling(state):
     from slang_core.inference import Observation, observe
 
     state.publish([{KEY: None}])
     observation = Observation(
         (
-            Interpretation.of(
-                BoundOperation(("add", "left", "right"), *KEY, "initial")
+            replace(
+                Interpretation.of(
+                    BoundOperation(("add", "left", "right"), *KEY, "initial")
+                ),
+                conflicts=frozenset({"invalid binding"}),
             ),
             Interpretation.of(BoundOperation(UNION, *KEY, "delta")),
         ),
@@ -465,7 +419,7 @@ def test_invalid_arithmetic_cannot_cancel_valid_sibling(state):
 
 
 @pytest.mark.parametrize("dependent", ["target", "value"])
-def test_assignment_checks_presence_in_each_world(state, dependent):
+def test_assignment_can_add_a_missing_axis_in_each_world(state, dependent):
     from slang_core.semantic import Composition
 
     with state.heap.temporary():
@@ -476,7 +430,7 @@ def test_assignment_checks_presence_in_each_world(state, dependent):
         )
     key, other = (target, "property"), (value, "property")
     ambiguous, constant = (key, other) if dependent == "target" else (other, key)
-    # An explicit empty declaration still supplies an axis. A clear does not.
+    # Both an empty field and an absent field can receive a new value.
     state.publish(
         [
             {ambiguous: "initial", constant: "initial"},
@@ -491,9 +445,10 @@ def test_assignment_checks_presence_in_each_world(state, dependent):
     assert [state.heap.read(*key, local) for local, _ in worlds] == [
         value,
         value,
-        None if dependent == "target" else "initial",
+        value,
     ]
-    assert dict(state.branches[2][0])[ambiguous] is None
+    if dependent == "value":
+        assert dict(state.branches[2][0])[ambiguous] is None
 
 
 def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():

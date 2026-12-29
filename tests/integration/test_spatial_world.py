@@ -49,14 +49,14 @@ def test_typical_settings_are_attributes_independent_of_classification():
     )
 
 
-def test_unrecognized_input_does_not_execute() -> None:
+def test_unknown_word_does_not_invent_a_modifier_operation() -> None:
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     result = engine.interact("unrecognized ball")
 
     assert result.output == "unknown"
-    assert result.termination == "unknown_input"
-    assert result.unrecognized_words == ("unrecognized",)
-    assert result.execution is None
+    assert result.termination == "abstained"
+    assert not result.unrecognized_words
+    assert not result.execution.published
 
 
 def test_color_question_distinguishes_gold_from_the_material() -> None:
@@ -150,7 +150,7 @@ def test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit():
 
 
 @pytest.mark.parametrize("multiple_senses", [False, True])
-def test_unexplained_input_should_abstain(multiple_senses) -> None:
+def test_known_concept_can_acquire_an_undeclared_attribute(multiple_senses) -> None:
     knowledge = load_knowledge(_ROOT / "datasets/spatial-world")
     if not multiple_senses:
         knowledge = replace(
@@ -160,7 +160,11 @@ def test_unexplained_input_should_abstain(multiple_senses) -> None:
             ),
         )
     engine = Engine(knowledge)
-    assert engine.interact("blue move to kitchen").output == "unknown"
+    assert engine.interact("blue move to kitchen").execution.published
+    assert any(
+        engine.memory.heap.read("blue", "location", local) == "kitchen"
+        for local, _ in engine.memory.worlds()
+    )
 
 
 def test_binding_cannot_reach_across_turns():
@@ -209,7 +213,7 @@ def test_rendering_fallback_does_not_inject_a_predicted_concept() -> None:
     assert result.output is None and result.concepts == ()
     assert engine.render(result) == "unknown"
     assert engine.render(result, fallback="Please clarify") == "Please clarify"
-    assert result.execution is None
+    assert not result.execution.published
 
 
 def test_explicit_uncertainty_is_an_ordinary_prediction() -> None:
@@ -256,7 +260,8 @@ def test_unknown_token_cannot_change_an_existing_value(subject):
     engine.interact(f"{subject} is red")
     assert engine.interact(f"{subject} what-color?").output == "red"
     result = engine.interact(f"{subject} zzq blue")
-    assert result.unrecognized_words == ("zzq",)
+    assert result.termination == "abstained"
+    assert not result.execution.published
     assert engine.interact(f"what-color is {subject}?").output == "red"
 
 
@@ -270,15 +275,17 @@ def test_assignment_keeps_the_destination_reference_and_filters_each_reading():
         state.heap.read("ball_sphere", "location", local) == "kitchen"
         for local, _ in state.worlds()
     )
-    assert all(
-        state.heap.read("ball_event", "location", local) is None
+    assert any(
+        state.heap.read("ball_event", "location", local) == "kitchen"
         for local, _ in state.worlds()
     )
-    before = state.branches
-    assert engine.interact("ball move to red").output == "unknown"
-    assert state.branches is before
-    assert engine.interact("ball where?").output == "kitchen"
+    # The operand is a reference, not its own location attribute.
     assert engine.interact("kitchen where?").output == "garden"
+    assert engine.interact("ball move to red").execution.published
+    assert any(
+        state.heap.read("ball_sphere", "location", local) == "red"
+        for local, _ in state.worlds()
+    )
 
 
 def test_classification_and_attribute_values_are_independent():
