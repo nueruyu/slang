@@ -96,7 +96,7 @@ def _lexical_entries(directory: Path, concepts: Set[str]) -> tuple[dict, dict]:
     words, phrases = {}, {}
     for form, ids in senses.items():
         target = words if form.split() == [form] else phrases
-        target[form] = [{"concept": key, "prior": 1 / len(ids)} for key in sorted(ids)]
+        target[form] = [{"concept": key} for key in sorted(ids)]
     return words, phrases
 
 

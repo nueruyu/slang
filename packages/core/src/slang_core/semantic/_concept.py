@@ -4,7 +4,7 @@ from functools import cached_property
 from graphlib import TopologicalSorter
 from types import MappingProxyType
 
-from ._vector import SemanticVector
+from ._vector import SemanticVector, pooled
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,8 @@ class Concept:
         # Keep activation separate from the set of inherited IDs.
         if isinstance(labels, SemanticVector):
             coordinates = labels.sparse().coordinates
+            if any(v < 0 for v in coordinates.values()):
+                raise ValueError("Parent activations must be nonnegative")
             object.__setattr__(
                 self,
                 "_weights",
@@ -70,7 +72,8 @@ class Concept:
             )
         return result
 
-    def properties(self, concepts: Mapping[str, "Concept"]) -> set[tuple[str, str]]:
+    def signed_properties(self, concepts: Mapping[str, "Concept"]):
+        """Resolve edits before projecting the value into its field."""
         nodes = {
             key: self if key == self.id else concepts[key]
             for key in self.identities(concepts)
@@ -80,13 +83,21 @@ class Concept:
             {k: c.labels for k, c in nodes.items()}
         ).static_order():
             node = nodes[key]
-            pairs = {
-                (axis, v) for axis, values in node.attributes.items() for v in values
-            }
+            pairs = {}
             for parent in node.labels:
-                pairs.update(resolved[parent])
-            resolved[key] = pairs - node.exclusions
+                for pair, direction in resolved[parent].items():
+                    pairs[pair] = max(pairs.get(pair, -1), direction)
+            for axis, values in node.attributes.items():
+                for value in values:
+                    pairs[axis, value] = 1
+            pairs.update(dict.fromkeys(node.exclusions, -1))
+            resolved[key] = pairs
         return resolved[self.id]
+
+    def properties(self, concepts: Mapping[str, "Concept"]) -> set[tuple[str, str]]:
+        return {
+            pair for pair, sign in self.signed_properties(concepts).items() if sign > 0
+        }
 
     def scoped_identities(self, concepts, axis=None, *, value=False):
         for key, strength in self.identities(concepts).items():
@@ -101,10 +112,13 @@ class Concept:
     def meaning(self, concepts: Mapping[str, "Concept"]) -> SemanticVector:
         """Qualify value coordinates by their axis. A value can refer to itself."""
         coordinates = self.identities(concepts)
-        for axis, value in self.properties(concepts):
+        values = []
+        for (axis, value), sign in self.signed_properties(concepts).items():
             for key, strength in concepts[value].scoped_identities(
                 concepts, axis, value=True
             ):
                 pair = (axis, key)
-                coordinates[pair] = max(coordinates.get(pair, 0.0), strength)
+                component = strength if key == axis else sign * strength
+                values.append((pair, component))
+        coordinates.update(pooled(values))
         return SemanticVector(coordinates)

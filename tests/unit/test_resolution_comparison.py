@@ -42,7 +42,7 @@ def test_extra_match_cannot_dilute_an_existing_match():
     assert after.score > before.score
     total = max(-log2(0.5 * 0.2), -log2(0.2 * 0.4), -log2(0.6))
     assert before.score == before.contribution == 0
-    assert after.score == after.contribution == pytest.approx(-log2(0.2) / total)
+    assert after.score == after.specificity == pytest.approx(-log2(0.2) / total)
 
 
 def test_adding_requested_features_is_monotone():
@@ -94,8 +94,9 @@ def test_weak_new_coordinate_does_not_dilute_a_shared_ancestor():
     before = match_terms(terms, "request", "before")
     after = match_terms(terms, "request", "after")
     base = -log2(0.7)
-    union = base + 1 - 2 * log2(0.2)
-    assert before.contribution == pytest.approx(base / union)
+    requested = base + 1 - log2(0.2)
+    assert before.score == pytest.approx(base / requested)
+    assert before.specificity == pytest.approx((base - log2(0.2)) / requested)
     # The weak a route cannot borrow the full ancestor strength from b.
     assert 0.01 * (base + 1) < base
     assert after == before
@@ -153,7 +154,7 @@ def test_equivalent_subdivision_preserves_the_path_product():
             )
         )
         assert match_terms(terms, "request", "root").contribution == pytest.approx(
-            1 / (1 - log2(0.1))
+            (1 / (1 - log2(0.1))) ** 2
         )
 
 
@@ -177,7 +178,7 @@ def test_formed_and_named_terms_share_paths_and_keep_their_ids_local():
         fit = match_terms(terms, left, "cup")
         cup = max(-log2(0.5 * 0.2), -log2(0.25 * 0.1))
         assert fit.score == pytest.approx(cup / (cup - log2(0.1)))
-        assert fit.contribution == fit.score
+        assert fit.specificity == fit.score
         forward = match_terms(terms, "cup", left)
         assert forward.score == 1
         assert forward.contribution == 1
@@ -212,7 +213,7 @@ def test_scoped_and_whole_resolution_start_at_the_requested_reference():
     value = -log2(0.2)
     residual = 4 - value
     assert match_terms(terms, "subject", other).contribution == pytest.approx(
-        value / (value + residual)
+        value / (value + residual) * (1 + value) / (1 + value + residual)
     )
 
 
@@ -229,7 +230,7 @@ def test_activation_weights_each_refinement_before_pooling():
     )
     fit = match_terms(terms, Composition({"a", "b"}), "peer")
     a, b = -log2(0.2), -log2(0.8)
-    assert fit.score == fit.contribution == pytest.approx(max(0.25 * a, b) / max(a, b))
+    assert fit.score == fit.specificity == pytest.approx(max(0.25 * a, b) / max(a, b))
 
 
 def test_longest_information_path_keeps_shorter_ancestors_searchable():
@@ -249,13 +250,11 @@ def test_longest_information_path_keeps_shorter_ancestors_searchable():
     red = Composition({"item"}).modified("color", "red")
     blue = Composition({"item"}).modified("color", "blue")
     # Three bits via short, four via long, plus one independent color bit.
-    assert match_terms(terms, red, blue).score == pytest.approx(2 / 5)
+    assert match_terms(terms, red, blue).score == pytest.approx(4 / 5)
     assert match_terms(terms, "short", "item").score == 1
-    assert match_terms(terms, "short", "item").contribution == pytest.approx(1 / 4)
-    assert match_terms(terms, "short", "item", "short").contribution == pytest.approx(
-        1 / 3
-    )
-    assert match_terms(terms, red, blue, "color").score == -1
+    assert match_terms(terms, "short", "item").contribution == 1
+    assert match_terms(terms, "short", "item", "short").contribution == 1
+    assert match_terms(terms, red, blue, "color").score == 0
 
 
 def test_equal_paths_do_not_count_twice_or_hide_either_parent():

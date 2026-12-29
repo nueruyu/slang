@@ -75,15 +75,16 @@ def test_both_partitions_of_a_predicate_chain_survive(engine):
 
 
 @pytest.mark.parametrize("word", ["red", "green", "blue"])
-def test_nominal_color_can_lose_its_only_value(engine, word):
+def test_color_noun_inherits_color_without_describing_itself(engine, word):
     heap = engine.memory.heap
     noun = word
-    assert heap.read(noun, "color_value") == word
+    assert not heap.has_attribute(noun, "color_value")
+    assert heap.read(f"{word}_property", "color_value") == word
     result = engine.interact(f"{word} is not {word}")
     assert result.termination == "end"
     assert heap.labels(noun) == {"color_value"}
     assert heap.read(noun, "color_value") is None
-    assert engine.knowledge.concepts[noun].attributes["color_value"] == {word}
+    assert "color_value" not in engine.knowledge.concepts[noun].attributes
     assert engine.interact(f"{word} what-color?").output == "unknown"
 
 
@@ -114,7 +115,7 @@ def test_repeated_involution_restores_replacement_and_its_checks(engine, depth):
     assert engine.interact("dog where?").output == "kitchen"
 
 
-def test_removed_local_member_cannot_supply_an_axis_from_its_construction(engine):
+def test_removing_a_value_preserves_the_inherited_empty_axis(engine):
     engine.interact("red cup at garden")
     heap = engine.memory.heap
     (subject,) = heap.instances("cup")
@@ -129,7 +130,7 @@ def test_removed_local_member_cannot_supply_an_axis_from_its_construction(engine
     for patch in worlds:
         local = dict(patch)
         removed = local[subject, Removals("color_value")] == "red"
-        assert heap.has_attribute(subject, "color_value", local) == (not removed)
+        assert heap.has_attribute(subject, "color_value", local)
         assert heap.read(subject, "color_value", local) == (None if removed else "red")
     assert heap.read(subject, "location") == "garden"
 
@@ -143,12 +144,17 @@ def test_restored_assignment_cannot_be_used_as_a_set_modifier(engine):
 def test_explicit_removal_is_queryable_and_reinclusion_invalidates_it(engine):
     engine.interact("cup at garden")
     engine.interact("cup is blue")
-    assert engine.interact("not red cup where?").output == "garden"
+
+    def location_weight():
+        result = engine.interact("not red cup where?")
+        return max(c.weight for c in result.execution.candidates if c.value == "garden")
+
+    unrelated = location_weight()
     engine.interact("cup is not red")
-    assert engine.interact("not red cup where?").output == "garden"
+    excluded = location_weight()
     assert engine.interact("cup what-color?").output == "blue"
     engine.interact("cup is red")
-    assert engine.interact("not red cup where?").output == "unknown"
+    assert location_weight() < unrelated < excluded
 
 
 def test_removal_filter_keeps_branch_specific_targets(engine):

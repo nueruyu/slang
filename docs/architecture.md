@@ -103,7 +103,7 @@ memory address and publishes no facts. See [named and formed concepts](conceptua
 | --- | --- | --- |
 | Project to a chosen depth | `space.project_concept` | Average incoming contributions by link weight at each step. Retain terminal axes. |
 | Resolve inherited IDs | `concept.identities` | Multiply activation along a path and retain the strongest occurrence of each ID. |
-| Combine values | `combine_values` | Add or subtract sparse coordinates and clamp each result to [0, 1]. |
+| Combine values | `combine_values` | Add or subtract sparse coordinates and clamp each result to [-1, 1]. |
 | Compare meanings | `match_terms` | Compare requested attributes and separate affinity from specificity. |
 
 ### Relative resolution along a path

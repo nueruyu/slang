@@ -26,8 +26,8 @@ for sense in lexicon.lookup("cat"):
   unspecified. Concept and descendant counts describe the vocabulary only.
   Rebuild older fragments containing `vector` or `specificity` before loading
   them. See [comparison without calibration](scoring.md#information-weighted-overlap).
-- Lemmas and listed forms preserve spelling and case. Each distinct sense of
-  a form gets equal prior weight. Multiword forms are stored in `phrases.json`
+- Lemmas and listed forms preserve spelling and case. Each sense uses the
+  default lexical weight of 1. Multiword forms are stored in `phrases.json`
   separately from the single-token lexicon.
 - `examples.json` preserves source examples by synset for future pattern learning.
   This stage produces vocabulary fragments only. Dialogue needs additional

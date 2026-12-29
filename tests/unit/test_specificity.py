@@ -1,4 +1,3 @@
-import pytest
 from slang_core.semantic import (
     Concept,
     SemanticSpace,
@@ -38,7 +37,7 @@ def test_unrelated_growth_cannot_change_path_scales():
     ]
     for extra in ([], [Concept("other", {"root"}), Concept("unrelated")]):
         terms = TurnProjections(SemanticSpace(original + extra))
-        assert match_terms(terms, "root", "leaf").specificity == pytest.approx(0.5)
+        assert match_terms(terms, "root", "leaf").specificity == 1
 
 
 def test_implicit_identity_distinguishes_siblings_without_changing_projection() -> None:

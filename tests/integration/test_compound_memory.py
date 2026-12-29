@@ -79,7 +79,9 @@ def test_evaluating_a_question_cannot_allocate_a_missing_compound(engine):
     engine.interact("red cup at kitchen")
     heap = engine.memory.heap
     before = heap.instances("cup")
-    assert engine.interact("blue cup where?").output == "unknown"
+    query = engine.interact("blue cup where?")
+    assert {c.value for c in query.execution.candidates} == {"kitchen", None}
+    assert not query.execution.committed
     assert engine.interact("blue cup at garden?").output == "unknown"
     assert heap.instances("cup") == before
 

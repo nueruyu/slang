@@ -36,7 +36,7 @@ def ask(state, subject):
 
 
 @pytest.mark.parametrize(
-    "color,answer", [(None, "garden"), ("red", "garden"), ("blue", None)]
+    "color,answer", [(None, None), ("red", "garden"), ("blue", "garden")]
 )
 def test_query_reuses_write_odds_without_allocating_or_requiring_a_modifier(
     color, answer
@@ -68,11 +68,11 @@ def test_ancestor_request_competes_with_no_match_using_the_same_fit():
     result = ask(state, "container")
     # Container and cup carry 3 and 4 bits along the same path.
     assert result.answer == "garden"
-    assert result.candidates[0].weight == pytest.approx(0.05 + 0.9 * 3 / 4)
+    assert result.candidates[0].weight == pytest.approx(0.95)
     assert result.candidates[1].value is None
 
 
-def test_partial_and_conflicting_candidates_keep_distinct_weights_in_one_world():
+def test_undeclared_and_orthogonal_fields_have_different_resolution():
     state = memory()
     with state.heap.temporary():
         second = state.heap.create(Composition({"cup"}))
@@ -85,7 +85,7 @@ def test_partial_and_conflicting_candidates_keep_distinct_weights_in_one_world()
         )
     result = ask(state, Composition({"cup"}).modified("color", "red"))
     scores = {c.value: c.weight for c in result.candidates}
-    assert scores["garden"] > scores["room"] > 0
+    assert scores["room"] > scores["garden"] > 0
     assert scores[None] > 0
     assert sum(scores.values()) == pytest.approx(1)
 
@@ -117,4 +117,4 @@ def test_reference_ignores_unrequested_fields_but_retains_subject_resolution(ext
     state = memory()
     state.publish([{("cup", "location"): "garden", **extra}])
     assert ask(state, "cup").candidates[0].weight == pytest.approx(0.95)
-    assert ask(state, "container").candidates[0].weight == pytest.approx(0.725)
+    assert ask(state, "container").candidates[0].weight == pytest.approx(0.95)

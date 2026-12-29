@@ -40,9 +40,9 @@ def test_attribute_values_do_not_become_labels_of_the_subject(engine):
     for phrase in ("red cup", "not red cup"):
         (reading,) = engine.interpret(phrase)
         assert reading.expression.labels == {"cup"}
-        assert reading.expression.parent_links(engine.knowledge.concepts).coordinates == {
-            "cup": 1
-        }
+        assert reading.expression.parent_links(
+            engine.knowledge.concepts
+        ).coordinates == {"cup": 1}
 
 
 def test_projected_levels_are_shared_without_conflating_equal_vector_names(
@@ -91,12 +91,10 @@ def test_property_edits_affect_only_relevant_comparisons(engine):
 
     projections = TurnProjections(engine.knowledge.space)
     blue = Composition({"cup"}).modified("color_value", "blue")
-    assert Comparison.compare(projections, "red", RED, "color_value").affinity == 1
-    assert Comparison.compare(projections, "red", blue, "color_value").affinity == -1
     (negative,) = engine.interpret("not red cup")
-    assert Comparison.compare(
-        projections, "red", negative.expression, "color_value"
-    ).affinity == -1
+    for target, expected in ((RED, 1), (blue, 0), (negative.expression, -1)):
+        fit = Comparison.compare(projections, "red_property", target, "color_value")
+        assert fit.affinity == expected
     for term in ("cup", RED, blue, negative.expression):
         (score,) = Comparison.connection(projections, "at", term, (("spatial", 1),))
         assert score.affinity > 0

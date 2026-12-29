@@ -1,0 +1,16 @@
+{
+  "red_property": {"labels": [], "attributes": {"color_value": ["red"]}},
+  "blue_property": {"labels": [], "attributes": {"color_value": ["blue"]}},
+  "green_property": {"labels": [], "attributes": {"color_value": ["green"]}},
+  "yellow_property": {"labels": [], "attributes": {"color_value": ["yellow"]}},
+  "black_property": {"labels": [], "attributes": {"color_value": ["black"]}},
+  "white_property": {"labels": [], "attributes": {"color_value": ["white"]}},
+  "orange_color_property": {"labels": [], "attributes": {"color_value": ["orange_color"]}},
+  "rose_color_property": {"labels": [], "attributes": {"color_value": ["rose_color"]}},
+  "gold_color_property": {"labels": [], "attributes": {"color_value": ["gold_color"]}},
+  "light_weight_property": {"labels": [], "attributes": {"weight": ["light_weight"]}},
+  "light_brightness_property": {"labels": [], "attributes": {"brightness": ["light_brightness"]}},
+  "hard_solid_property": {"labels": [], "attributes": {"material": ["hard_solid"]}},
+  "hard_difficult_property": {"labels": [], "attributes": {"attribute": ["hard_difficult"]}},
+  "key_importance_property": {"labels": [], "attributes": {"attribute": ["key_importance"]}}
+}

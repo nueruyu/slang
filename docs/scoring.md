@@ -53,52 +53,53 @@ ranges and do not estimate empirical word frequencies.
 
 ### Signed affinity
 
-For each requested field, let `A` be its requested mass, `B` its observed
-mass and `C` the shared information. When both positive descriptions
-have unmatched information on this field, subtract both residuals
-`(A - C) + (B - C)` from `C`. A missing field adds nothing to the
-numerator and stays in the denominator. Different subject IDs cannot
-cancel shared ancestry. Opposite signs on the same value invert its
-shared evidence. Excluding a different value supplies no positive rival.
+Let `a_i` and `b_i` be the requested and supplied directions (-1, 0 or
+1) of each component and `w_i` its information. Use the same product for
+positive and negative evidence. With fractional activations, only the
+shared magnitude participates, i.e. the smaller active part of each
+component. Pool alternative subject paths by their strongest overlap
+and sum independent fields as described above.
 
-Sum the signed evidence, divide by the requested mass and bound the
-result to [-1, 1]. For two four-bit values sharing three bits, the
-affinity is `(3 - 1 - 1) / 4 = 0.25`.
+    affinity = sum(w_i * a_i * b_i) / sum(w_i * abs(a_i))
 
-Specificity measures the resolution reached on the requested scopes.
-Its numerator includes the requested information and competing detail
-already charged in affinity. Its denominator includes all extra detail
-on those scopes, including a finer descendant or an additional value on
-a satisfied field. An unrelated field affects neither quantity.
-Multiply affinity by specificity once, after accumulating child evidence.
+An explicit exclusion reverses the value and its inherited components
+within the field. It leaves the owner, subject and other fields intact.
+Repeated paths count once per direction and opposite components cancel.
+Different IDs alone establish neither agreement nor opposition.
 
-A field without a calibrated range uses its independent structural
-coordinates for affinity. Other fields keep their measured information.
-Only measured bits set specificity. With no calibrated request bits the
-contribution is zero. A declared scale of 1 carries zero bits and is known.
-A missing request scope yields no comparison.
+- Omit values on a declared but unset candidate field from both sums.
+  If this leaves no comparable request, affinity is 1.
+- An undeclared field has zero overlap and retains the requested mass.
+- An uncalibrated constraint can still participate in structural agreement.
+  It supplies no measured bits. An explicit unit scale adds zero bits.
+
+### Specificity and contribution
+
+For each requested scope j, let Q_j and B_j be the unsigned request
+and candidate information at that scope. Include the path to each
+requested field separately from its values, counting shared prefixes
+only once. An unset field supplies its ownership path alone. An absent
+field supplies neither ownership nor values. Cap each scope independently.
+
+    specificity = sum(min(Q_j, B_j)) / sum(Q_j)
+    contribution = affinity * specificity
+
+A request without measured information has zero specificity. Extra
+candidate fields and detail beyond the requested resolution have no
+effect. Never subtract a second penalty for a different value.
+
+For spatial-world, a red cup requests 9.966 subject bits, one setting
+bit and 3.644 red bits. The paths to the setting and color fields add
+4.644 and 6.966 bits respectively to the requested resolution.
 
 | Request | Candidate | Affinity | Specificity | Contribution |
 | --- | --- | ---: | ---: | ---: |
-| cup | red cup | 1.000 | 1.000 | 1.000 |
-| red cup | cup | 0.751 | 1.000 | 0.751 |
-| red cup | blue cup | 0.252 | 1.000 | 0.252 |
-| red cup | red and blue cup | 1.000 | 0.800 | 0.800 |
-| red cup | not red cup | 0.501 | 1.000 | 0.501 |
-| red cup | light cup (weight) | 0.751 | 1.000 | 0.751 |
-| cup | kitchen | 0.303 | 0.660 | 0.200 |
-
-These spatial-world measurements omit slot weights. The strongest cup path
-through movable and spatial yields `-log2(0.01 * 0.5 * 0.2) = 9.966` bits.
-The household setting adds one bit, giving 10.966 bits in total.
-The nine color values use a provisional relative scale of 0.08.
-Red and blue each contribute `-log2(0.08) = 3.644` competing bits.
-A request for a red cup leaves weight unspecified.
-
-Cup and kitchen share 2.322 bits through spatial and one through the
-household attribute. Kitchen supplies 8.966 bits including that attribute.
-Their contribution is `3.322 / (10.966 + 8.966 - 3.322) = 0.200`
-with rounding. Comparing only typical_context gives full agreement.
+| cup | red cup | 1 | 1 | 1 |
+| red cup | cup with color unset | 1 | 0.861 | 0.861 |
+| red cup | blue cup | 0.751 | 1 | 0.751 |
+| red cup | explicitly not red cup | 0.501 | 1 | 0.501 |
+| orange color modifier | orange fruit | 1 | 0.657 | 0.657 |
+| orange color modifier | orange color | 0 | 0 | 0 |
 
 ### Selecting an axis
 
@@ -106,12 +107,12 @@ A selected concept retains the information it inherits. Only refinements
 along the selected branch enter the comparison. In spatial-world, selecting
 `spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
 add 5.322 and 7.644 distinct bits, respectively. Their shared 2.322 bits
-give an affinity of 0.304 and a contribution of 0.152. Selecting `cup`
+give an affinity of 0.304 and a contribution of 0.304. Selecting `cup`
 itself keeps 9.966 bits and omits the separate household setting.
 
 For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore
-share zero bits and yield affinity -1 on color alone.
+share zero bits and yield affinity 0 on color alone.
 
 ## Where comparisons apply
 
@@ -124,8 +125,9 @@ an operand contributes no extra evidence unless explicitly weighted.
 
 ## Relative weights
 
-By default a spelling divides mass among meanings and then among variants
-of each meaning. Imported entries can supply explicit priors.
+Each lexical entry defaults to weight 1 (zero log weight). Adding a
+grammatical use leaves existing weights unchanged. Explicit priors remain
+supported as a distribution over the entries of a spelling.
 
 A reading starts with the sum of the log priors of its lexical senses.
 A shared token contributes once. Implicit nodes have no lexical prior.
@@ -223,6 +225,5 @@ no further information. This does not suppress a sibling's independent path.
 
 For multiple referenced subjects, use a maximum-weight one-to-one assignment
 within each field. Match pairs by their signed overlap. Unmatched requests
-retain their mass and earn no overlap. Unmatched values on a requested
-field affect specificity. Accumulate the signed overlap and resolution
+retain their mass and earn no overlap. Extra candidate endpoints supply no additional evidence. Accumulate the signed overlap and resolution
 of each selected pair separately before normalizing at the outer level.
