@@ -3,9 +3,8 @@
 from dataclasses import dataclass
 from math import exp
 
-from slang_core.common import log_sum_exp
+from slang_core.common import UNION, log_sum_exp
 from slang_core.memory import Address, Memory, Values, members
-from slang_core.relational import ACTIONS
 from slang_core.semantic import Composition
 
 from ._operations import Effect
@@ -25,24 +24,28 @@ class AnswerCandidate:
         return exp(self.log_weight)
 
 
-def _description(read, conditions):
+def _descriptions(read, conditions):
     """Fold descriptive conditions into the request. Keep operation provenance exact."""
-    term = read.target
+    terms = [read.target]
     checks = []
     for condition in conditions:
-        action = ACTIONS[condition.kind]
         if (
             condition.target != read.target
-            or isinstance(term, int)
+            or isinstance(read.target, int)
             or condition.value is None
-            or action.member is None
+            or condition.calculated
         ):
             checks.append(condition)
             continue
-        if isinstance(term, str):
-            term = Composition({term})
-        term = term.modified(condition.attribute, condition.value, action.member)
-    return term, checks
+        action = UNION if condition.kind == "input" else condition.kind
+        terms = [
+            result
+            for term in terms
+            for result in (
+                Composition({term}) if isinstance(term, str) else term
+            ).modifications(condition.attribute, condition.value, action)
+        ]
+    return terms, checks
 
 
 def _supported(heap, target, subject, checks, local):
@@ -62,22 +65,23 @@ def _world(choices, weighted_requests, local):
     proposals = []
     heap = choices.heap
     for (read, conditions), prior in weighted_requests:
-        term, checks = _description(read, conditions)
-        if isinstance(term, int):
-            if choices.available(term, local) and _supported(
-                heap, term, term, checks, local
+        terms, checks = _descriptions(read, conditions)
+        for term in terms:
+            if isinstance(term, int):
+                if choices.available(term, local) and _supported(
+                    heap, term, term, checks, local
+                ):
+                    yield heap.read(term, read.attribute, local), prior
+                else:
+                    yield None, prior
+                continue
+            for subject, score in choices.contributions(
+                term, local, read_axis=read.attribute
             ):
-                yield heap.read(term, read.attribute, local), prior
-            else:
-                yield None, prior
-            continue
-        for subject, score in choices.contributions(
-            term, local, read_axis=read.attribute
-        ):
-            if _supported(heap, read.target, subject, checks, local):
-                proposals.append(
-                    (heap.read(subject, read.attribute, local), prior, score)
-                )
+                if _supported(heap, read.target, subject, checks, local):
+                    proposals.append(
+                        (heap.read(subject, read.attribute, local), prior, score)
+                    )
     if proposals:
         missing, *weights = choices.prior.log_weights(tuple(s for _, _, s in proposals))
         yield None, max(p for _, p, _ in proposals) + missing

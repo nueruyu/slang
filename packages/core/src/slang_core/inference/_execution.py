@@ -6,11 +6,10 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from math import exp, isclose, isfinite, log
 
-from slang_core.common import log_sum_exp
+from slang_core.common import UNION, log_sum_exp
 from slang_core.memory import (
     Memory,
     Patch,
-    Removals,
     Values,
 )
 from slang_core.relational import ResultKind
@@ -106,7 +105,7 @@ def _verify(state: Memory, reading: Interpretation) -> float:
     # A verification measures support for the entire proposition in the
     # current memory. No past event is inferred from a matching result.
     effects = reading.effects + tuple(
-        replace(e, kind="include") for e in reading.expectations
+        replace(e, kind=UNION) for e in reading.expectations
     )
     groups = []
     for target in dict.fromkeys(e.target for e in effects):
@@ -179,7 +178,7 @@ def _update(state, readings, viable, confidence):
     changes = state.advance(children, subjects=subjects)
     return Execution(
         readings,
-        frozenset((k, v) for k, v in changes if not isinstance(k[1], Removals)),
+        frozenset(changes),
         unresolved=len({edit for _, edit, _ in children}) > 1,
         published=True,
     )

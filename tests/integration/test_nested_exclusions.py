@@ -1,4 +1,5 @@
 import pytest
+from slang_core.common import NEGATED, UNION
 from slang_core.semantic import Effect
 from slang_language import Engine, load_knowledge
 
@@ -11,7 +12,7 @@ def engine():
 def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     result = engine.interact("not red")
     assert any(
-        r.expression == {Effect("remove", None, "color_value", "red")}
+        r.expression == {Effect(NEGATED, None, "color_value", "red")}
         for r in result.execution.readings
     )
     assert not result.execution.committed
@@ -19,7 +20,7 @@ def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     assert engine.memory.heap.instances("cup") == ()
 
 
-def test_negative_query_can_locate_a_blue_cup_without_explicit_removal(engine):
+def test_negative_query_can_locate_a_blue_cup_without_explicit_negation(engine):
     engine.interact("cup at kitchen")
     engine.interact("cup is blue")
     assert engine.interact("not red cup where?").output == "kitchen"
@@ -27,8 +28,7 @@ def test_negative_query_can_locate_a_blue_cup_without_explicit_removal(engine):
     assert engine.interact("cup what-color?").output == "blue"
 
 
-def test_removing_last_member_is_local_to_each_matching_target(engine):
-    from slang_core.memory import Removals
+def test_conflict_is_local_to_each_matching_target(engine):
 
     engine.interact("cup is red")
     engine.interact("red cup at kitchen")
@@ -36,12 +36,20 @@ def test_removing_last_member_is_local_to_each_matching_target(engine):
     state = engine.memory
     assert result.execution.unresolved
     targets = ("cup", *state.heap.instances("cup"))
-    removed = Removals("color_value")
+    removed = "color_value"
     keys = {(s, a) for s in targets for a in ("color_value", removed)}
     selected = set()
     for patch in state.snapshots(keys):
         local = dict(patch)
-        (target,) = [s for s in targets if local[s, removed] == "red"]
+        negatives = [
+            s for s in targets if negative(state.heap, s, removed, local) == "red"
+        ]
+        if not negatives:
+            assert any(
+                state.heap.read(s, "color_value", local) == "red" for s in targets
+            )
+            continue
+        (target,) = negatives
         selected.add(target)
         assert state.heap.read(target, "color_value", local) is None
         if target != "cup":
@@ -52,7 +60,7 @@ def test_removing_last_member_is_local_to_each_matching_target(engine):
 @pytest.mark.parametrize("depth", [1, 2, 3, 4])
 def test_nested_predicates_are_evaluated_from_inside_out(engine, depth):
     text = "not " * depth + "red"
-    expected = "remove" if depth % 2 else "include"
+    expected = NEGATED if depth % 2 else UNION
     assert any(
         r.expression == {Effect(expected, None, "color_value", "red")}
         for r in engine.interpret(text)
@@ -115,33 +123,32 @@ def test_repeated_involution_restores_replacement_and_its_checks(engine, depth):
     assert engine.interact("dog where?").output == "kitchen"
 
 
-def test_removing_a_value_preserves_the_inherited_empty_axis(engine):
+def test_both_signs_preserve_the_inherited_empty_axis(engine):
     engine.interact("red cup at garden")
     heap = engine.memory.heap
     (subject,) = heap.instances("cup")
     assert heap.has_attribute(subject, "color_value")
     engine.interact("red cup is not red")
-    from slang_core.memory import Removals
 
     worlds = engine.memory.snapshots(
-        {(subject, "color_value"), (subject, Removals("color_value"))}
+        {(subject, "color_value"), (subject, "color_value")}
     )
-    assert len(worlds) == 2
+    assert len(worlds) == 4
     for patch in worlds:
         local = dict(patch)
-        removed = local[subject, Removals("color_value")] == "red"
+        removed = negative(heap, subject, "color_value", local) == "red"
         assert heap.has_attribute(subject, "color_value", local)
         assert heap.read(subject, "color_value", local) == (None if removed else "red")
     assert heap.read(subject, "location") == "garden"
 
 
-def test_restored_assignment_cannot_be_used_as_a_set_modifier(engine):
+def test_restored_assignment_uses_the_same_expression_during_formation(engine):
     (reading,) = engine.interpret("not not at kitchen dog")
-    assert not reading.viable
-    assert reading.expression is None
+    assert reading.viable
+    assert reading.expression.coordinates == {"location": {"kitchen": 1}}
 
 
-def test_explicit_removal_is_queryable_and_reinclusion_invalidates_it(engine):
+def test_negative_evidence_remains_queryable_after_conflicting_input(engine):
     engine.interact("cup at garden")
     engine.interact("cup is blue")
 
@@ -157,7 +164,7 @@ def test_explicit_removal_is_queryable_and_reinclusion_invalidates_it(engine):
     assert location_weight() < unrelated < excluded
 
 
-def test_removal_filter_keeps_branch_specific_targets(engine):
+def test_negative_filter_keeps_branch_specific_targets(engine):
     engine.interact("red cup at kitchen")
     engine.interact("blue cup at garden")
     engine.interact("cup is not red")
@@ -165,19 +172,24 @@ def test_removal_filter_keeps_branch_specific_targets(engine):
     assert {c.value for c in result.execution.candidates} == {"kitchen", "garden", None}
 
 
-def test_replacement_resets_removal_history_for_that_attribute(engine):
-    from slang_core.memory import Removals
+def test_direct_input_supplies_the_whole_field(engine):
 
     heap = engine.memory.heap
     engine.interact("cup at kitchen")
     engine.interact("cup is not at garden")
-    removed = Removals("location")
+    removed = "location"
 
     def pairs():
         subjects = ("cup", *heap.instances("cup"))
         keys = {(s, k) for s in subjects for k in ("location", removed)}
         return [
-            {s: (dict(p)[s, "location"], dict(p)[s, removed]) for s in subjects}
+            {
+                s: (
+                    heap.read(s, "location", dict(p)),
+                    negative(heap, s, removed, dict(p)),
+                )
+                for s in subjects
+            }
             for p in engine.memory.snapshots(keys)
         ]
 
@@ -187,3 +199,41 @@ def test_replacement_resets_removal_history_for_that_attribute(engine):
         (removal,) = [r for v, r in world.values() if v == "garden"]
         assert removal is None
     assert engine.interact("cup where?").output == "garden"
+
+
+def test_inherited_conflict_forks_once_before_memory_binding(tmp_path):
+    import json
+    import shutil
+
+    from slang_core.memory import Presence
+
+    world = tmp_path / "world"
+    shutil.copytree("datasets/spatial-world", world)
+    path = world / "core/concepts/objects.json"
+    entries = json.loads(path.read_text())
+    entries["cup"]["attributes"]["color_value"] = ["red"]
+    path.write_text(json.dumps(entries))
+    engine = Engine(load_knowledge(world))
+    assert len(engine.interpret("not red cup")) == 2
+    engine.interact("not red cup at garden")
+    heap = engine.memory.heap
+    assert len(engine.memory.branches) == 2
+    signs = set()
+    for local, _ in engine.memory.worlds():
+        (subject,) = [s for s in heap.instances("cup") if (s, Presence()) in local]
+        assert heap.read(subject, "location", local) == "garden"
+        signs.add(
+            (
+                heap.read(subject, "color_value", local),
+                negative(heap, subject, "color_value", local),
+            )
+        )
+    assert signs == {("red", None), (None, "red")}
+
+
+def negative(heap, subject, axis, local=None):
+    from slang_core.memory import pack
+
+    return pack(
+        k for k, v in heap.field(subject, axis, local).coordinates.items() if v < 0
+    )

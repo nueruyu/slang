@@ -1,4 +1,5 @@
 import pytest
+from slang_core.common import NEGATED, UNION
 from slang_core.inference import Effect, Interpretation, Observation, observe
 from slang_core.memory import ConceptHeap, Presence, new_memory
 from slang_core.semantic import Composition, Concept
@@ -13,8 +14,8 @@ def memory():
 
 
 RED = Composition({"item"}).modified("color", "red")
-CREATE = Interpretation.of(Effect("assign", RED, "link", "x"))
-OTHER = Interpretation.of(Effect("assign", "other", "link", "y"))
+CREATE = Interpretation.of(Effect("input", RED, "link", "x"))
+OTHER = Interpretation.of(Effect("input", "other", "link", "y"))
 
 
 def apply(state, *readings):
@@ -24,7 +25,7 @@ def apply(state, *readings):
 def test_correlated_updates_match_separate_sessions():
     shared = memory()
     apply(shared, CREATE, OTHER)
-    change = Interpretation.of(Effect("include", RED, "color", "blue"))
+    change = Interpretation.of(Effect(UNION, RED, "color", "blue"))
     apply(shared, change)
 
     def outcomes(state):
@@ -60,24 +61,26 @@ def test_correlated_updates_match_separate_sessions():
     }
 
 
-@pytest.mark.parametrize("action", ["assign", "include", "remove"])
+@pytest.mark.parametrize("action", ["input", UNION, NEGATED])
 def test_conditional_addresses_cannot_be_used_outside_their_branch(action):
     state = memory()
     apply(state, CREATE, OTHER)
     (ref,) = state.heap.instances("item")
     apply(state, Interpretation.of(Effect(action, "other", "color", ref)))
-    from slang_core.memory import Removals
-
-    key = ("other", Removals("color") if action == "remove" else "color")
+    key = ("other", "color")
     exists = (ref, Presence())
-    outcomes = {(dict(p)[exists], dict(p)[key]) for p in state.snapshots({key, exists})}
-    assert outcomes == {(ref, ref), (ref, None), (None, None)}
+    sign = -1 if action == NEGATED else 1
+    outcomes = {
+        (dict(p)[exists], state.heap.field(*key, dict(p)).coordinates.get(ref, 0))
+        for p in state.snapshots({key, exists})
+    }
+    assert outcomes == {(ref, sign), (ref, 0), (None, 0)}
     # A visible reference can itself be the selected target, never a sibling.
     for local, _ in state.worlds():
         destinations = {
             s
             for s in ("other", ref)
-            if state.heap.matches(state.heap.read(s, key[1], local), ref)
+            if state.heap.field(s, "color", local).coordinates.get(ref, 0) == sign
         }
         assert len(destinations) == int(local.get(exists) == ref)
 
@@ -87,7 +90,7 @@ def test_resolved_conflicts_are_atomic_in_either_order():
         state = memory()
         apply(state, CREATE)
         (ref,) = state.heap.instances("item")
-        edits = (Effect("assign", RED, "link", "x"), Effect("assign", ref, "link", "y"))
+        edits = (Effect("input", RED, "link", "x"), Effect("input", ref, "link", "y"))
         result = apply(
             state, Interpretation.of(*(reversed(edits) if reverse else edits))
         )
@@ -103,7 +106,8 @@ def test_non_writing_interpretation_preserves_prior_world():
     apply(state, OTHER, Interpretation.of())
     key = ("other", "link")
     assert {
-        dict(p)[key]: s.weight for p, s in state.weighted_snapshots({key})
+        state.heap.read(*key, dict(p)): s.weight
+        for p, s in state.weighted_snapshots({key})
     } == pytest.approx({"y": 0.5, None: 0.5})
 
 
@@ -142,16 +146,19 @@ def test_cached_memory_matches_reference_after_every_turn():
         assert reference.snapshots(keys) == indexed.snapshots(keys)
 
 
-def test_bound_removal_preserves_other_members():
+def test_union_forks_only_the_conflicting_member():
     state = memory()
     heap = state.heap
     with heap.temporary():
         subject = heap.create(Composition({"item"}))
         key = (subject, "color")
         heap.commit({key: frozenset({"red", "blue"})})
-    result = apply(state, Interpretation.of(Effect("remove", *key, "red")))
-    assert not result.unresolved
-    assert heap.read(*key) == "blue"
+    result = apply(state, Interpretation.of(Effect(NEGATED, *key, "red")))
+    assert result.unresolved
+    assert {heap.read(*key, local) for local, _ in state.worlds()} == {
+        "blue",
+        frozenset({"red", "blue"}),
+    }
 
 
 def test_distinct_readings_keep_individual_weights_for_identical_writes():
@@ -171,7 +178,7 @@ def test_distinct_readings_keep_individual_weights_for_identical_writes():
         source = Occurrence(0, Concept(sense), prior=prior)
         return Interpretation(
             Formation(source, (), Shape("statement")),
-            (Effect("assign", *key, color),),
+            (Effect("input", *key, color),),
             frozenset(),
         )
 
@@ -211,7 +218,7 @@ def test_converging_writes_preserve_each_path_and_its_weight():
         ]
     )
     for key, value in [(link, "y"), (color, "blue")]:
-        apply(state, Interpretation.of(Effect("assign", *key, value)))
+        apply(state, Interpretation.of(Effect("input", *key, value)))
         worlds = list(state.worlds())
         assert [exp(w) for _, w in worlds] == pytest.approx(weights)
         assert all(local[key] == value for local, _ in worlds)
@@ -223,8 +230,8 @@ def test_converging_writes_preserve_each_path_and_its_weight():
     ]
     apply(
         state,
-        Interpretation.of(Effect("assign", *link, "x")),
-        Interpretation.of(Effect("assign", *link, "y")),
+        Interpretation.of(Effect("input", *link, "x")),
+        Interpretation.of(Effect("input", *link, "y")),
     )
     assert sorted(exp(w) for _, w in state.worlds()) == pytest.approx(
         [0.15] * 4 + [0.2] * 2

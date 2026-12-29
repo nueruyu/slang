@@ -2,40 +2,10 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from types import MappingProxyType
+
+from slang_core.common import Formula, formula, variables
 
 from ._shape import Shape
-
-
-@dataclass(frozen=True)
-class Action:
-    """An attribute edit separates membership from the scope of replacement."""
-
-    member: str | None = None
-    replacement: bool = False
-
-    def edit(self, values, removed, member):
-        if not self.edits_member:
-            raise ValueError("Expected a membership operation")
-        if self.member == "include":
-            return values | {member}, removed - {member}
-        return values - {member}, removed | {member}
-
-    @property
-    def edits_member(self) -> bool:
-        return self.member is not None and not self.replacement
-
-
-ACTIONS = MappingProxyType(
-    {
-        "clear": Action(replacement=True),
-        "assign": Action("include", replacement=True),
-        "include": Action("include"),
-        "remove": Action("remove"),
-        "add": Action(),
-        "subtract": Action(),
-    }
-)
 
 
 class ResultKind(Enum):
@@ -54,42 +24,37 @@ class Operation:
     operand: int | None = None
     role: str | None = None
     compare_on: str | None = None
-    action: str | None = None
+    action: Formula | None = None
     predicate: int | None = None
-    transforms: tuple[tuple[str, str], ...] = ()
     compare_role: str | None = None
+    transform: Formula | None = None
 
     def validate(self, shape: Shape, axes: set[str]) -> None:
-        writes = ACTIONS.keys()
         if self.result_kind is ResultKind.VERIFY:
             raise ValueError("Verification is a read mode")
-        if self.action == "clear" and (self.role or self.operand is not None):
-            raise ValueError("Clearing takes no operand")
+        if self.action is not None and self.result_kind is not ResultKind.QUERY:
+            expr = formula(self.action)
+            names = variables(expr)
+            if not names or not (
+                names <= {"left", "right"} or names <= {"current", "input"}
+            ):
+                raise ValueError("Expected a single vector space per expression")
+        if self.transform is not None:
+            if (
+                self.predicate is None
+                or not variables(self.transform) <= {"input"}
+                or self.action is None
+            ):
+                raise ValueError("Expected a predicate operand transform")
         if not isinstance(self.result_kind, ResultKind):
             raise ValueError("Expected a result kind")
         if self.predicate is not None:
-            if (
-                self.action
-                or self.target is not None
-                or self.operand is not None
-                or self.role
-            ):
+            if self.target is not None or self.operand is not None or self.role:
                 raise ValueError("A predicate provides its own action and operands")
             if self.result_kind not in {ResultKind.EXPRESSION, ResultKind.STATEMENT}:
                 raise ValueError("Expected expression or statement")
-            if any(
-                not isinstance(action, str) or action not in writes
-                for pair in self.transforms
-                for action in pair
-            ):
-                raise ValueError("Invalid action mapping")
-            if self.result_kind is ResultKind.EXPRESSION and (
-                not self.transforms
-                or any(not ACTIONS[b].edits_member for _, b in self.transforms)
-            ):
-                raise ValueError("Expression requires a set update")
-        elif self.transforms:
-            raise ValueError("Missing predicate slot")
+            if self.result_kind is ResultKind.EXPRESSION and self.action is None:
+                raise ValueError("Missing predicate expression")
         elif self.result_kind is ResultKind.ROLE:
             if (
                 self.operand is None
@@ -106,14 +71,13 @@ class Operation:
             if self.result_kind is ResultKind.QUERY:
                 if self.action != "read":
                     raise ValueError("Expected a read")
-            elif self.action not in writes:
+            elif self.action is None:
                 raise ValueError("Invalid action")
             if self.result_kind is ResultKind.EXPRESSION and (
                 self.target != shape.result
                 or self.attribute is not None
                 or self.role
                 or self.operand is not None
-                or not ACTIONS[self.action].edits_member
             ):
                 raise ValueError(
                     "Composition must apply source attributes to its result slot"
@@ -137,27 +101,3 @@ class Operation:
         ):
             if axis is not None and axis not in axes:
                 raise ValueError(f"Unknown operation axis {axis}")
-
-
-def compose_action(kind: str, operations: tuple[Operation, ...]) -> str | None:
-    """Apply maps to membership while preserving the scope of a positive edit.
-
-    A direct mapping of a whole action replaces its scope too. Membership
-    maps change only the predicate, even when several wrappers intervene.
-    """
-    scope = None
-    for op in operations:
-        if not op.transforms:
-            continue
-        mapping = dict(op.transforms)
-        action = ACTIONS.get(kind)
-        if action and action.replacement:
-            scope = None if kind in mapping else kind
-            if scope:
-                kind = action.member
-        kind = mapping.get(kind)
-        if kind is None:
-            return None
-        if not ACTIONS[kind].edits_member:
-            scope = None
-    return scope if scope and ACTIONS[scope].member == kind else kind

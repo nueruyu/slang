@@ -1,6 +1,7 @@
 """Comparison results must not depend on evaluation order or storage."""
 
 import pytest
+from slang_core.common import NEGATED
 from slang_core.inference import Effect, Interpretation, execute
 from slang_core.inference._references import SubjectChoices, remembered_fit
 from slang_core.memory import ConceptHeap, Memory, new_memory
@@ -84,8 +85,8 @@ def test_negative_coordinate_does_not_reverse_another_value(heap):
     p = TurnProjections(heap.space)
     thing = Composition({"thing"})
     red = thing.modified("color", "red")
-    not_red = thing.modified("color", "red", "remove")
-    not_blue = thing.modified("color", "blue", "remove")
+    not_red = thing.modified("color", "red", NEGATED)
+    not_blue = thing.modified("color", "blue", NEGATED)
     assert match_terms(p, red, not_red, "color").score == -1
     assert match_terms(p, red, not_blue, "color").score == 0
     assert match_terms(p, not_blue, red, "color").score == 0
@@ -102,12 +103,18 @@ def test_unrequested_value_cannot_dilute_a_satisfied_field(heap):
 
 
 def test_calculated_coordinates_survive_resolution(heap):
-    from slang_core.semantic import combine_values
+    from slang_core.semantic import evaluate
 
     p = TurnProjections(heap.space)
     with heap.temporary():
         result = heap.allocate(
-            combine_values(heap.meaning("red"), heap.meaning("blue"), "add")
+            next(
+                evaluate(
+                    ("add", "left", "right"),
+                    left=heap.meaning("red"),
+                    right=heap.meaning("blue"),
+                )
+            )
         )
         stored = remembered_fit(p, heap, "thing", "thing", {("thing", "color"): result})
         assert stored.contribution == 1

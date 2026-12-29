@@ -26,7 +26,9 @@ Correlated properties may overstate the evidence. The numerical examples
 below test the calculation under the bundled ranges. They do not establish
 that these ranges predict human judgments.
 
-For a declared range fraction `r`, use `-log2(r)` bits. The ranges in the
+For a declared range fraction $r$, use $I(r)=-\log_2(r)$ bits.
+For a path $p$, its relative range is $R(p)=\prod_{e\in p}r_e$,
+and $I(R(p))=\sum_{e\in p}I(r_e)$. The ranges in the
 bundled worlds are provisional. These units describe the model's relative
 ranges and do not estimate empirical word frequencies.
 
@@ -53,14 +55,35 @@ ranges and do not estimate empirical word frequencies.
 
 ### Signed affinity
 
-Let `a_i` and `b_i` be the requested and supplied directions (-1, 0 or
-1) of each component and `w_i` its information. Use the same product for
-positive and negative evidence. With fractional activations, only the
-shared magnitude participates, i.e. the smaller active part of each
-component. Pool alternative subject paths by their strongest overlap
-and sum independent fields as described above.
+For each already projected information coordinate, let $q_i$ and $b_i$
+be the signed information carried by the request and candidate. The sign
+is its direction; the magnitude includes its numeric activation and relative
+scale. Overlap and requested mass are
 
-    affinity = sum(w_i * a_i * b_i) / sum(w_i * abs(a_i))
+$$
+h(q_i,b_i)=\operatorname{sgn}(q_i b_i)\min(|q_i|,|b_i|),
+\qquad m(q_i)=|q_i|.
+$$
+
+Thus equal negative values agree, opposite signs oppose, and a missing
+coordinate contributes zero overlap. For one information bit, 0.5 against
+1 supplies 0.5 overlap, and 0.5 against -1 supplies -0.5. No sign-dependent
+comparison formula or positive-only conversion is used.
+
+Within an attribute, sum the prefix-deduplicated information increments.
+For alternative inheritance paths describing one subject, take the largest
+requested magnitude and the overlap of greatest absolute magnitude. These
+are two aggregation scopes, not different positive and negative rules.
+For comparable scopes $J$, let these aggregates be $H_j$ and $M_j$:
+
+$$
+A=\frac{\sum_{j\in J}H_j}{\sum_{j\in J}M_j}.
+$$
+
+A declared but unset candidate field is omitted from these sums. If the
+denominator is zero because the comparable request is unset, $A=1$;
+with no comparable evidence and no unset field, $A=0$. The implementation
+bounds floating-point results to [-1, 1].
 
 An explicit exclusion reverses the value and its inherited components
 within the field. It leaves the owner, subject and other fields intact.
@@ -75,14 +98,23 @@ Different IDs alone establish neither agreement nor opposition.
 
 ### Specificity and contribution
 
-For each requested scope j, let Q_j and B_j be the unsigned request
-and candidate information at that scope. Include the path to each
-requested field separately from its values, counting shared prefixes
-only once. An unset field supplies its ownership path alone. An absent
-field supplies neither ownership nor values. Cap each scope independently.
+For each requested scope $j$, let $Q_j$ and $B_j$ be its unsigned
+request and candidate information. Attribute values sum independent
+increments; subject paths use the strongest path. Let $O_Q$ be the total
+information of owning the requested fields and $O_B$ the ownership
+information the candidate supplies for those fields. Shared ownership
+prefixes count once. An unset field supplies ownership alone; an absent
+field supplies neither ownership nor values.
 
-    specificity = sum(min(Q_j, B_j)) / sum(Q_j)
-    contribution = affinity * specificity
+$$
+D=\frac{O_B+\sum_j\min(Q_j,B_j)}{O_Q+\sum_j Q_j},
+\qquad C=A D.
+$$
+
+Here $A$ is affinity, $D$ specificity and $C$ contribution. The
+denominator uses the request's resolution. Candidate detail beyond that
+resolution cannot raise $D$. A zero denominator gives $D=0$.
+Ownership is included in specificity, not as evidence of matching values.
 
 A request without measured information has zero specificity. Extra
 candidate fields and detail beyond the requested resolution have no
@@ -228,3 +260,7 @@ For multiple referenced subjects, use a maximum-weight one-to-one assignment
 within each field. Match pairs by their signed overlap. Unmatched requests
 retain their mass and earn no overlap. Extra candidate endpoints supply no additional evidence. Accumulate the signed overlap and resolution
 of each selected pair separately before normalizing at the outer level.
+For reference coefficients a and b, multiply signed overlap by
+`sign(a*b) * min(abs(a), abs(b))`, requested and compared information by
+`abs(a)`, and reached information by `min(abs(a), abs(b))`. This preserves
+the same shared-magnitude rule for numeric references.

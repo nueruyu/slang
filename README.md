@@ -30,6 +30,7 @@ A question needs an agreed answer. Use `--trace` to inspect alternatives.
 - [Architecture](docs/architecture.md) shows package dependencies, the
   non-text API and the boundary between rules and optimizations.
 - [Dataset](docs/dataset.md) follows a word from the lexicon to a memory update.
+- [Semantic operations](docs/semantic-operations.md) gives the four operator equations and branching examples.
 - [Scoring](docs/scoring.md) explains comparisons, weights and answer ranking.
 - [Evaluation](docs/evaluation.md) distinguishes regression checks, challenge
   cases and frozen comparisons.

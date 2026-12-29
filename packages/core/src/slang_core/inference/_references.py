@@ -5,18 +5,23 @@ from dataclasses import dataclass, replace
 from itertools import product
 from math import fsum
 
+from slang_core.common import variables
 from slang_core.memory import (
     Address,
     Attribute,
     Calculation,
     ConceptHeap,
     Presence,
-    Removals,
     Values,
     members,
 )
-from slang_core.relational import ACTIONS
-from slang_core.semantic import Composition, TurnProjections, match_terms
+from slang_core.semantic import (
+    Composition,
+    SemanticVector,
+    TurnProjections,
+    evaluate,
+    match_terms,
+)
 
 from ._effects import _compatible_effects
 from ._operations import Effect
@@ -35,10 +40,23 @@ def _verification_subjects(
 
 
 def condition_for(subject, axis, action, value):
-    edit = ACTIONS[action]
-    if edit.member is None:
+    if variables(action) & {"left", "right"}:
         return (subject, axis), Calculation(action, value)
-    return (subject, Removals(axis) if edit.member == "remove" else axis), value
+    # Conditions can carry any weighted components, not a sign-only category.
+    results = tuple(
+        evaluate(
+            action,
+            current=SemanticVector({}),
+            input=SemanticVector({value: 1})
+            if value is not None
+            else SemanticVector({}),
+        )
+    )
+    if value is not None:
+        results = tuple(
+            SemanticVector({value: 0} | dict(row.coordinates)) for row in results
+        )
+    return (subject, axis), results
 
 
 _Term = Address | Composition
@@ -223,8 +241,7 @@ def bind_writes(state, effects, choices, local):
     ):
         return
     if any(
-        ACTIONS[e.kind].replacement and not _accepts_replacement(heap, e, local)
-        for e in effects
+        e.kind == "input" and not _accepts_replacement(heap, e, local) for e in effects
     ):
         return
     terms = tuple(dict.fromkeys(e.target for e in effects))

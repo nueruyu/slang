@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
-from math import copysign
 
 from ._composition import Composition
 from ._concept import Concept
@@ -173,10 +172,7 @@ def information(
     if isinstance(term, SemanticVector):
         # Arithmetic already resolved inheritance. Preserve the signs of
         # the surviving coordinates without replaying the source facts.
-        links = {
-            k: abs(term.coordinates[k])
-            for k in direct_refinements(space, _labels(term))
-        }
+        links = {k: 1.0 for k in direct_refinements(space, _labels(term))}
         subject = Concept(-1, SemanticVector(links))
         properties = {k: v for k, v in term.coordinates.items() if isinstance(k, tuple)}
     else:
@@ -190,7 +186,7 @@ def information(
         result.unset.update(overrides)
         for scope, values in overrides.items():
             for value, present in values.items():
-                properties[scope, value] = 1 if present else -1
+                properties[scope, value] = present
     result.unset.difference_update(k for k, _ in properties)
     bindings = {}
     # A bound scalar stops at its field. An independent referent retains
@@ -259,7 +255,12 @@ def information(
                 if not activation:
                     del values[pair]
                 else:
-                    values[pair] = copysign(values[pair], activation)
+                    if source == name:
+                        values[pair] = (
+                            activation
+                            if values is result.coordinates
+                            else abs(values[pair]) * activation
+                        )
     # Prefer the qualified occurrence so the same refinement can match a
     # property on another subject without contributing twice on this one.
     if axis is None:

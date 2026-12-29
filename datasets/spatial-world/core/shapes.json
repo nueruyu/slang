@@ -2,11 +2,6 @@
   "change": {
     "slots": {
       "subject": {
-        "effect": {
-          "result_kind": "statement",
-          "action": "clear",
-          "attribute": "location"
-        },
         "weights": {
           "spatial": 1
         }
@@ -14,7 +9,7 @@
       "path": {
         "effect": {
           "result_kind": "statement",
-          "action": "assign",
+          "action": "input",
           "attribute": "location",
           "role": "destination",
           "compare_role": "origin",
@@ -57,7 +52,7 @@
       "subject": {
         "effect": {
           "result_kind": "statement",
-          "action": "assign",
+          "action": "input",
           "attribute": "location",
           "operand": "location"
         },
@@ -94,11 +89,6 @@
         }
       },
       "subject": {
-        "effect": {
-          "result_kind": "statement",
-          "action": "clear",
-          "attribute": "location"
-        },
         "weights": {
           "spatial": 1
         }
@@ -106,7 +96,7 @@
       "path": {
         "effect": {
           "result_kind": "statement",
-          "action": "assign",
+          "action": "input",
           "attribute": "location",
           "role": "destination",
           "compare_role": "origin",
@@ -130,7 +120,7 @@
           "result_kind": "statement",
           "attribute": "home_relation",
           "compare_on": "typical_context",
-          "transform": true
+          "predicate": true
         },
         "weights": {
           "spatial": 1
@@ -168,11 +158,8 @@
       "predicate": {
         "effect": {
           "result_kind": "expression",
-          "transforms": {
-            "include": "remove",
-            "remove": "include"
-          },
-          "transform": true
+          "action": ["union", "current", "input"],
+          "transform": ["multiply", "input", -1]
         }
       },
       "target": {}
@@ -184,7 +171,7 @@
       "predicate": {
         "effect": {
           "result_kind": "statement",
-          "transform": true
+          "predicate": true
         }
       }
     }
@@ -194,7 +181,7 @@
       "target": {
         "effect": {
           "result_kind": "expression",
-          "action": "include"
+          "action": ["union", "current", "input"]
         }
       }
     }

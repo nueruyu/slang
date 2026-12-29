@@ -45,6 +45,9 @@ For semantic comparisons, inspect the following where applicable.
 - Contrast a missing value, a competing value and an unrelated field.
   Test unknown calibration separately from a known unit scale.
 - Verify that alternatives survive and that facts stay on compatible branches.
+- Carry fractional, negative, zero and above-one values through formation,
+  storage, another operation and comparison. Compare equivalent static,
+  formed and remembered representations, including optimized execution.
 
 For example, request a red cup and compare a plain cup, a blue cup and
 a lightweight cup. Blue supplies no red component. Compare it also with an explicit

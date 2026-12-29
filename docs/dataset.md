@@ -28,10 +28,17 @@ The `attributes` mapping gives simultaneous values by axis. For example,
 `{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}` describes
 one two-colored cup. All IDs must exist. A spelling comes from the lexicon.
 
-An empty list such as `"color_value": []` declares an attribute whose value
-is unknown. Inherited values still apply. Omit the key throughout the
-ancestry to leave the attribute undeclared. An explicit exclusion is
-evidence against a particular value.
+Lists are shorthand for coordinates of value 1. A mapping preserves numeric
+values, for example `"color_value": {"red": 0.5, "blue": -2}`. These are
+signed meaning values, not probabilities. Values are finite and are not
+clipped to [-1, 1]. A zero entry masks that inherited coordinate.
+
+An empty list or mapping declares an attribute with no specified local values;
+inherited values still apply. A computed empty field in memory masks earlier
+values for that subject.
+Omit the key throughout the ancestry to leave the attribute undeclared.
+Negative coordinates express opposing evidence on the same field; they
+are not stored in a separate exclusion structure.
 
 Use `labels` for inheritance. Put associations such as typical settings in
 `attributes`. In spatial-world, cup and kitchen both have
@@ -139,7 +146,7 @@ uses those names without specifying word order.
       "subject": {
         "effect": {
           "result_kind": "statement",
-          "action": "assign",
+          "action": "input",
           "attribute": "location",
           "operand": "location"
         },
@@ -154,17 +161,43 @@ uses those names without specifying word order.
 The owner of the operation is the default target, here `cup`.
 `attribute` names the axis to update. `operand` names the slot supplying
 its value, here `kitchen`. The resulting effect is
-`Effect("assign", "cup", "location", "kitchen")`.
+`Effect("input", "cup", "location", "kitchen")`.
 Both the subject and the assigned value must support the attribute,
 directly or through inheritance. See the [runnable example](architecture.md#using-core-without-text).
 Positive `weights` select [comparison axes](scoring.md) and their importance.
 
-For movement, the `change` structure clears the subject's location. Its
-optional path supplies a replacement via `role: destination` and explicitly
-names `target: subject`. The assignment takes effect alongside the clear
-regardless of slot order. An absent optional path contributes no assignment.
-A missing required operand invalidates that reading. `compare_role: origin`
-compares the origin with the location before the update.
+For movement, the optional path supplies `role: destination` and names
+`target: subject`. An absent optional destination supplies the empty vector
+to the same expression. A missing required operand invalidates the reading.
+`compare_role: origin` compares the origin with the previous location.
+
+## Slot expressions
+
+A write's `action` is an operand or a nested array of the form
+`[operator, a, b]`. Python callers use tuples. `read` is a query mode.
+Choose the operands according to what the slot returns.
+
+| Expression | Result |
+| --- | --- |
+| `"input"` | The supplied address, or an empty field for an absent optional destination |
+| `["union", "current", "input"]` | Combine the current signed addresses with the operand |
+| `["union", "current", ["multiply", "input", -1]]` | Combine the field with the opposite of the selected operand |
+| `["multiply", "current", 0]` | Empty the field, masking inherited values |
+| `["intersect", "left", "right"]` | A new vector containing the common signed components of two resolved meanings |
+| `["add", "left", ["multiply", "right", -1]]` | The difference of those meanings |
+
+`current` contains the field's signed numeric coordinates; `input` supplies
+the selected address with coefficient 1. Expressions can scale it to any
+finite value. `left` and `right` resolve the referenced concepts into their
+meaning coordinates, preserving field coefficients. Scalar
+literals broadcast across the participating coordinates. The two spaces
+cannot be mixed in one expression. A wrapper with `predicate: true` forwards
+its predicate. A wrapper with `transform: ["multiply", "input", -1]`
+transforms the selected operand before its field expression runs. Each
+result continues independently, including in nested transforms. Reusing an
+intermediate result within one expression reuses its selected outcome.
+See [the operation equations](semantic-operations.md) for branching, zero,
+and grouping rules.
 
 ## Values and modifiers
 

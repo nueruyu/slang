@@ -18,13 +18,12 @@ class SemanticVector:
     def __post_init__(self) -> None:
         coordinates = dict(self.coordinates)
         for axis, value in coordinates.items():
-            if (
-                (not axis and type(axis) is not int)
-                or not isfinite(value)
-                or not -1.0 <= value <= 1.0
-            ):
+            if (not axis and type(axis) is not int) or not isfinite(value):
                 raise ValueError(f"Invalid semantic coordinate: {axis}={value}")
         object.__setattr__(self, "coordinates", MappingProxyType(coordinates))
+
+    def __hash__(self):
+        return hash(frozenset(self.coordinates.items()))
 
     def sparse(self) -> "SemanticVector":
         """Canonical concept coordinates. A request may still specify a zero target."""

@@ -137,6 +137,10 @@ class _PackedChart(SlotChart):
                 reading = compile_shared(
                     item, self._projections, self._folded, self._connection
                 )
+                if reading is None:
+                    # A signed fork needs the full tree for every parent.
+                    kept.add(item)
+                    continue
                 key = (
                     reading.expression,
                     frozenset(reading.effects),

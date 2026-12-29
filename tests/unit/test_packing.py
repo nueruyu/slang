@@ -41,6 +41,7 @@ def _pending(state):
         "cup is not red",
         "cup is red",
         "cup is not not red",
+        "red not red cup at garden",
         "cup moves to garden",
         "cup belongs in kitchen",
         "mouse belongs in office",

@@ -49,8 +49,8 @@ concepts = {
 concepts["location"] = Concept("location")
 memory = new_memory(ConceptHeap(concepts))
 observation = Observation((
-    Interpretation.of(Effect("assign", "cup", "location", "kitchen")),
-    Interpretation.of(Effect("assign", "cup", "location", "garden")),
+    Interpretation.of(Effect("input", "cup", "location", "kitchen")),
+    Interpretation.of(Effect("input", "cup", "location", "garden")),
 ), id="sample-1")
 result = observe(memory, observation)
 assert result.published and result.unresolved
@@ -103,8 +103,13 @@ memory address and publishes no facts. See [named and formed concepts](conceptua
 | --- | --- | --- |
 | Project to a chosen depth | `space.project_concept` | Average incoming contributions by link weight at each step. Retain terminal axes. |
 | Resolve inherited IDs | `concept.identities` | Multiply activation along a path and retain the strongest occurrence of each ID. |
-| Combine values | `combine_values` | Add or subtract sparse coordinates and clamp each result to [-1, 1]. |
+| Evaluate a slot expression | `evaluate` | Apply the four coordinate operations and yield each alternative independently. |
 | Compare meanings | `match_terms` | Compare requested attributes and separate affinity from specificity. |
+
+The [operation equations](semantic-operations.md) define numeric results and
+branching. Field storage preserves signed coefficients; unit addresses are
+only a compact encoding. Reading positive answer candidates is separate
+from resolving the complete signed field for computation and comparison.
 
 ### Relative resolution along a path
 

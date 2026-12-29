@@ -7,7 +7,6 @@ from ._heap import (
     ConceptHeap,
     Expected,
     Presence,
-    Removals,
     Values,
     members,
     pack,
@@ -18,7 +17,6 @@ from ._optimization import CachedMemory
 __all__ = [
     "Calculation",
     "Expected",
-    "Removals",
     "Presence",
     "Values",
     "members",

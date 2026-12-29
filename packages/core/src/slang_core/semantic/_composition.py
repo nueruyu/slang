@@ -5,16 +5,35 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from slang_core.common import UNION, Formula, formula, variables
+
+from ._arithmetic import evaluate
 from ._concept import Concept
 from ._vector import SemanticVector
 
 
 @dataclass(frozen=True)
 class Effect:
-    kind: str
+    kind: Formula
     target: str | int | Composition | None
     attribute: str
     value: str | int | Composition | None = None
+
+    def __post_init__(self):
+        if self.kind != "read":
+            object.__setattr__(self, "kind", formula(self.kind))
+
+    @property
+    def is_union(self):
+        return (
+            isinstance(self.kind, tuple)
+            and self.kind[:2] == ("union", "current")
+            and "current" not in variables(self.kind[2])
+        )
+
+    @property
+    def calculated(self):
+        return bool(variables(self.kind) & {"left", "right"})
 
     @property
     def key(self):
@@ -33,30 +52,71 @@ class Composition:
         object.__setattr__(self, "changes", frozenset(self.changes))
 
     @property
+    def coordinates(self):
+        result = {}
+        for change in self.changes:
+            if change.value is None:
+                result.setdefault(change.attribute, {})
+                continue
+            rows = tuple(
+                evaluate(
+                    change.kind,
+                    current=SemanticVector({}),
+                    input=SemanticVector({change.value: 1}),
+                )
+            )
+            if len(rows) != 1:
+                raise ValueError("A construction stores one selected result")
+            result.setdefault(change.attribute, {})[change.value] = rows[
+                0
+            ].coordinates.get(change.value, 0)
+        return result
+
+    @property
     def properties(self) -> frozenset[tuple[str, str]]:
         return frozenset(
-            (p.attribute, p.value) for p in self.changes if p.kind == "include"
+            (axis, key)
+            for axis, values in self.coordinates.items()
+            for key, v in values.items()
+            if v > 0
         )
 
-    def modified(self, axis: str, value: str, action: str = "include") -> "Composition":
-        # Independent member updates commute. For the same member, the
-        # outer expression observes the result of the inner expression.
-        change = Effect(action, None, axis, value)
-        if change in self.changes:
-            return self
-        remaining = frozenset(
-            p for p in self.changes if (p.attribute, p.value) != (axis, value)
+    def modifications(self, axis, value, action=UNION, *, concepts=None):
+        own = self.coordinates
+        inherited = {}
+        if concepts is not None:
+            inherited = self.materialize(-1).signed_properties(concepts)
+        previous = {key: v for (a, key), v in inherited.items() if a == axis}
+        previous.update(own.get(axis, {}))
+        other = frozenset(p for p in self.changes if p.attribute != axis)
+        operand = (
+            SemanticVector({value: 1}) if value is not None else SemanticVector({})
         )
-        return Composition(self.labels, remaining | {change})
+        for row in evaluate(action, current=SemanticVector(previous), input=operand):
+            changes = frozenset(
+                Effect(
+                    UNION
+                    if strength == 1
+                    else ("union", "current", ("multiply", "input", strength)),
+                    None,
+                    axis,
+                    key,
+                )
+                for key, strength in (
+                    dict.fromkeys(previous, 0) | dict(row.coordinates)
+                ).items()
+            )
+            if not changes:
+                changes = frozenset({Effect(("multiply", "current", 0), None, axis)})
+            yield Composition(self.labels, other | changes)
+
+    def modified(self, axis: str, value: str, action: Formula = UNION) -> "Composition":
+        """Single-result convenience for unambiguous constructions."""
+        (result,) = self.modifications(axis, value, action)
+        return result
 
     def materialize(self, id: str | int) -> Concept:
-        attributes = {}
-        for axis, value in self.properties:
-            attributes.setdefault(axis, set()).add(value)
-        exclusions = frozenset(
-            (edit.attribute, edit.value) for edit in self.changes if edit.kind == "remove"
-        )
-        return Concept(id, self.labels, attributes=attributes, exclusions=exclusions)
+        return Concept(id, self.labels, attributes=self.coordinates)
 
     def parent_links(self, concepts: Mapping[str, Concept]) -> SemanticVector:
         for label in self.labels:

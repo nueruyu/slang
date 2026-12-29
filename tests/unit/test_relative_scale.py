@@ -1,4 +1,5 @@
 import pytest
+from slang_core.common import NEGATED
 from slang_core.knowledge import concept_from_data
 from slang_core.semantic import Composition, Concept, SemanticSpace
 
@@ -93,6 +94,6 @@ def test_calibrated_label_covers_its_own_inherited_facts_once():
 def test_no_joint_estimate_for_two_values_or_removal():
     space = world()
     two = Composition({"cup"}).modified("size", "s").modified("size", "l")
-    removed = Composition({"named"}).modified("color", "red", "remove")
+    removed = Composition({"named"}).modified("color", "red", NEGATED)
     assert space.relative_scale(two.materialize(0), "cup") is None
     assert space.relative_scale(removed.materialize(1), "named") is None

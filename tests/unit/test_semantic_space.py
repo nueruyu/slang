@@ -35,7 +35,7 @@ def test_vector_is_a_snapshot() -> None:
     assert vector.coordinates["axis"] == 0.5
 
 
-@pytest.mark.parametrize("value", [-1.1, 1.1, float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
 def test_invalid_coordinates_are_rejected(value: float) -> None:
     with pytest.raises(ValueError, match="Invalid semantic coordinate"):
         SemanticVector({"axis": value})
@@ -68,3 +68,9 @@ def test_project_preserves_terminal_axes_at_mixed_depths() -> None:
     assert space.project(vector, 2).coordinates == {"root": 0.8, "other": pytest.approx(0.4)}
     assert space.project(vector, 8) == space.project(vector, 2)
 
+
+
+@pytest.mark.parametrize("activation", [-1.1, 1.1])
+def test_numeric_arithmetic_does_not_expand_parent_activation_range(activation):
+    with pytest.raises(ValueError, match="Parent activations"):
+        Concept("leaf", SemanticVector({"parent": activation}))

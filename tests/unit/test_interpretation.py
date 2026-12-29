@@ -34,7 +34,7 @@ def test_label_membership_does_not_gate_a_bound_slot(engine, strength):
     (formation,) = engine.compose("dog moves cup to kitchen")
     reading = interpret(formation, space)
     assert reading.viable
-    assert reading.effects == (Effect("assign", "cup", "location", "kitchen"),)
+    assert reading.effects == (Effect("input", "cup", "location", "kitchen"),)
     state = new_memory(ConceptHeap(space.concepts))
     execute(state, (reading,))
     assert state.resolve({("cup", "location")}) == "kitchen"

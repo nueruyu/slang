@@ -48,8 +48,8 @@ def test_empty_override_masks_a_value_but_a_removal_opposes_it(terms):
 
     assert compare({}) == match_terms(terms, REQUEST, "open")
     assert compare({}).score == 1
-    assert compare({"value": False}).score == 0.5
-    assert compare({"value": True}).contribution == 1
+    assert compare({"value": -1}).score == 0.5
+    assert compare({"value": 1}).contribution == 1
 
 
 def test_unset_only_request_has_no_positive_or_negative_evidence(terms):

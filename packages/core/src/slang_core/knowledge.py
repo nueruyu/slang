@@ -3,6 +3,7 @@
 from dataclasses import replace
 from typing import NotRequired, TypedDict
 
+from .common import formula
 from .relational import Operation, ResultKind, Shape
 from .semantic import Concept, SemanticVector
 
@@ -14,7 +15,7 @@ class _ConceptData(TypedDict):
     labels: list[str] | dict[str, float]
     scale: NotRequired[float]
     partition: NotRequired[list[str]]
-    attributes: NotRequired[dict[str, list[str]]]
+    attributes: NotRequired[dict[str, list[str] | dict[str, float]]]
 
 
 def concept_from_data(key: str, entry: _ConceptData) -> Concept:
@@ -63,7 +64,10 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
         parents,
         scale=entry.get("scale"),
         partition=members,
-        attributes={axis: references(values) for axis, values in attributes.items()},
+        attributes={
+            axis: (values if isinstance(values, dict) else references(values))
+            for axis, values in attributes.items()
+        },
         description=entry.get("description", ""),
     )
 
@@ -110,7 +114,7 @@ def _operation(index, raw, indexes):
         "compare_role",
         "compare_on",
         "transform",
-        "transforms",
+        "predicate",
     }:
         raise ValueError("Unknown operation fields")
     kind = ResultKind(fields.pop("result_kind"))
@@ -119,8 +123,15 @@ def _operation(index, raw, indexes):
         if ref not in indexes:
             raise ValueError("Unknown operand slot")
         fields["operand"] = indexes[ref]
-    if "transforms" in fields:
-        fields["transforms"] = tuple(fields["transforms"].items())
+    if "action" in fields and kind is not ResultKind.QUERY:
+        fields["action"] = formula(fields["action"])
+    predicate = fields.pop("predicate", False)
+    if type(predicate) is not bool or (predicate and "transform" in fields):
+        raise ValueError("Expected a predicate or an operand transform")
+    if (predicate or "transform" in fields) and (
+        "target" in fields or kind is ResultKind.ROLE
+    ):
+        raise ValueError("A predicate provides its own target")
     if "target" in fields:
         ref = fields["target"]
         if (
@@ -133,7 +144,9 @@ def _operation(index, raw, indexes):
         fields["operand"] = index
     elif kind is ResultKind.ROLE:
         fields["operand"] = index
-    elif fields.pop("transform", False):
+    elif "transform" in fields or predicate:
+        if "transform" in fields:
+            fields["transform"] = formula(fields["transform"])
         fields["predicate"] = index
     else:
         fields["target"] = index

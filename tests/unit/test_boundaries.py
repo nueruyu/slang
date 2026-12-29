@@ -9,7 +9,7 @@ def test_space_dependencies() -> None:
     allowed = {
         "common": set(),
         "semantic": {"common"},
-        "relational": set(),
+        "relational": {"common"},
         "scoring": {"common", "semantic"},
         "memory": {"semantic", "common", "possibility"},
         "possibility": {"common"},

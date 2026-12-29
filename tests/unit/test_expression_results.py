@@ -1,4 +1,5 @@
 import pytest
+from slang_core.common import UNION
 from slang_core.inference import Effect
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
@@ -19,16 +20,16 @@ def test_predicate_application_consumes_a_modifier_without_rewriting_the_subject
     assert expression.expression == RED and not expression.effects
     (statement,) = engine.interpret("cup is red")
     assert statement.expression is None
-    assert statement.effects == (Effect("include", "cup", "color_value", "red"),)
+    assert statement.effects == (Effect(UNION, "cup", "color_value", "red"),)
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("red cup at kitchen", Effect("assign", RED, "location", "kitchen")),
+        ("red cup at kitchen", Effect("input", RED, "location", "kitchen")),
         ("red cup where?", Effect("read", RED, "location")),
-        ("red cup is blue", Effect("include", RED, "color_value", "blue")),
-        ("the red cup moved to garden", Effect("assign", RED, "location", "garden")),
+        ("red cup is blue", Effect(UNION, RED, "color_value", "blue")),
+        ("the red cup moved to garden", Effect("input", RED, "location", "garden")),
     ],
 )
 def test_only_value_returning_scopes_can_be_modified(engine, text, expected):

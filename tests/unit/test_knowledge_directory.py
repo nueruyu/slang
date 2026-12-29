@@ -135,7 +135,7 @@ def test_inherit_attribute_sets_through_multiple_labels(tmp_path):
     heap = ConceptHeap(world.concepts)
     expected = {"first", "second", "third"}
     assert heap.read("both", "feature") == expected
-    assert world.concepts["one"].attributes["feature"] == {"second"}
+    assert world.concepts["one"].attributes["feature"] == {"second": 1}
     assert world.concepts["both"].parent_links.coordinates == {"one": 1, "two": 1}
     with heap.temporary():
         subject = heap.compose(Composition(frozenset({"two", "one"})))
@@ -167,7 +167,7 @@ def test_retired_semantic_gates_are_rejected(tmp_path, field):
     _split_minimal_world(tmp_path)
     path = tmp_path / "structures.json"
     rules = json.loads(path.read_text())
-    rules["change"]["slots"]["subject"]["effect"][field] = {"0": "object"}
+    rules["change"]["slots"]["path"]["effect"][field] = {"0": "object"}
     _write(path, rules)
     with pytest.raises(ValueError, match="Unknown operation fields"):
         load_knowledge(tmp_path)

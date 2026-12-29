@@ -64,7 +64,7 @@ def test_role_cannot_escape_its_operand_slot(engine):
     bindings["move"] = replace(
         move,
         declared_slots=(
-            replace(move.slots[0], effect=replace(move.operations[1], operand=0)),
+            replace(move.slots[0], effect=replace(move.operations[0], operand=0)),
             replace(move.slots[1], effect=None),
         ),
     )
@@ -116,7 +116,11 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
     for location, prior in before.items():
-        paths = sorted(s.weight for p, s in state.branches if dict(p)[key] == location)
+        paths = sorted(
+            s.weight
+            for p, s in state.branches
+            if state.heap.read(*key, dict(p)) == location
+        )
         assert paths == pytest.approx([prior * 0.05, prior * 0.95])
 
 
@@ -131,7 +135,7 @@ def test_incomplete_predicates_do_not_execute(engine):
         replace(
             red.operations[0],
             result_kind=ResultKind.STATEMENT,
-            action="assign",
+            action="input",
             attribute="color_value",
             role="destination",
         ),
@@ -156,7 +160,7 @@ def test_missing_value_must_be_declared_to_clear_a_binding(engine, text):
     bindings["move"] = replace(
         movement,
         declared_slots=(
-            replace(movement.slots[0], effect=movement.operations[1]),
+            replace(movement.slots[0], effect=movement.operations[0]),
             replace(movement.slots[1], effect=None),
         ),
     )

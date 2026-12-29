@@ -145,7 +145,7 @@ def test_modifier_order_and_selective_negation(engine):
     }
     engine.interact("red blue cup at kitchen")
     engine.interact("blue red cup is not red")
-    assert engine.interact("cup what-color?").output == "blue"
+    assert engine.interact("cup what-color?").output == "unknown"
     assert engine.interact("blue cup where?").output == "kitchen"
     result = engine.interact("blue red cup where?")
     assert {c.value for c in result.execution.candidates} == {None, "kitchen"}
@@ -153,9 +153,14 @@ def test_modifier_order_and_selective_negation(engine):
     old, new = heap.instances("cup")
     keys = {(s, "color_value") for s in (old, new)}
     assert {
-        (dict(p)[old, "color_value"], dict(p)[new, "color_value"])
+        (heap.read(old, "color_value", dict(p)), heap.read(new, "color_value", dict(p)))
         for p in engine.memory.snapshots(keys)
-    } == {("blue", None), (frozenset({"blue", "red"}), "blue")}
+    } == {
+        ("blue", None),
+        (frozenset({"blue", "red"}), "blue"),
+        (frozenset({"blue", "red"}), None),
+        (frozenset({"blue", "red"}), frozenset({"blue", "red"})),
+    }
     assert not heap.has_facts("cup")
 
 
@@ -170,7 +175,7 @@ def test_apply_combines_properties_and_preserves_relation_operations(engine):
     engine.interact("cup moved to garden")
     assert engine.interact("cup where?").output == "garden"
     engine.interact("cup is not red")
-    assert engine.interact("cup what-color?").output == "blue"
+    assert engine.interact("cup what-color?").output == "unknown"
 
 
 def test_negation_applies_only_to_selected_subject(engine):
@@ -185,13 +190,17 @@ def test_negation_applies_only_to_selected_subject(engine):
     keys = {key, (fresh, "location"), ("cup", "location"), (fresh, "color_value")}
     assert {
         (
-            dict(p)[key],
+            state.heap.read(*key, dict(p)),
             dict(p)["cup", "location"],
             dict(p)[fresh, "location"],
-            dict(p)[fresh, "color_value"],
+            state.heap.read(fresh, "color_value", dict(p)),
         )
         for p in state.snapshots(keys)
-    } == {(both, None, "kitchen", None), ("blue", "kitchen", None, None)}
+    } == {
+        (both, None, "kitchen", None),
+        ("blue", "kitchen", None, None),
+        (both, "kitchen", None, None),
+    }
 
 
 @pytest.mark.parametrize("prior_color", [False, True])
