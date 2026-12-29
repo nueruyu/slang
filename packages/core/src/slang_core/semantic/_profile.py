@@ -3,11 +3,10 @@
 from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
 
-from ._composition import Composition
-from ._concept import Concept
+from ._meaning import meaning
 from ._scale import additional_bits, direct_bindings, direct_refinements, value_range
 from ._space import SemanticSpace
-from ._vector import SemanticVector, pooled
+from ._vector import pooled
 
 
 @dataclass
@@ -57,13 +56,13 @@ class _Profile:
     def add(
         self,
         space: SemanticSpace,
-        concept: Concept,
+        concept,
         scope: str | None,
         *,
         value=False,
         activation=1.0,
     ):
-        identities = concept.identities(space.concepts)
+        identities = concept.ancestry
         if scope is not None and scope not in identities and not value:
             return
         # An attribute binding can point outside the axis hierarchy.
@@ -82,12 +81,14 @@ class _Profile:
             # value. A temporary handle adds no constraint of its own.
             if key == concept.id and key not in space.concepts:
                 continue
-            if key == concept.id and concept.labels:
+            if key == concept.id and concept.nodes[key].labels:
                 if reference is not None and not value and key != reference:
                     continue
             coordinate = scope, key
             self.coordinates[coordinate] = (
-                strength if value and key == scope else strength * activation
+                strength
+                if value and key == scope
+                else concept.identities.get(key, 0) * activation
             )
         # A selected subject axis includes its own ancestry. Bound values
         # stop at the field, so a color does not also charge the color axis.
@@ -99,7 +100,7 @@ class _Profile:
                     for k, v in axis.identities(space.concepts).items()
                 }
             )
-        lengths, steps = _paths(space, concept, strengths)
+        lengths, steps = _paths(space, concept.nodes, strengths)
         if value:
             # Each field uses the increments of its values. A shared prefix
             # contributes once even when one side has several refinements.
@@ -109,12 +110,14 @@ class _Profile:
         else:
             for key, length in lengths.items():
                 if length and key in space.concepts:
-                    self.bits[scope, key] = length * strengths[key] * activation
+                    self.bits[scope, key] = (
+                        length * concept.identities.get(key, 0) * activation
+                    )
         self.refinements.update((scope, k) for k, (_, _, v) in steps.items() if v)
 
 
-def _paths(space, concept, strengths):
-    nodes = {k: concept if k == concept.id else space.concepts[k] for k in strengths}
+def _paths(space, nodes, strengths):
+    nodes = {k: nodes[k] for k in strengths}
     graph = {
         k: direct_refinements(space, node.labels.intersection(strengths))
         for k, node in nodes.items()
@@ -150,18 +153,10 @@ def ownership(space, fields):
     bits = {}
     for axis in sorted(fields):
         node = space.concepts[axis]
-        _, steps = _paths(space, node, node.identities(space.concepts))
+        _, steps = _paths(space, space.concepts, node.identities(space.concepts))
         for key, increment in _increments(axis, steps):
             bits[key] = max(bits.get(key, 0), increment)
     return bits
-
-
-def _labels(term):
-    if isinstance(term, Composition):
-        return term.labels
-    if isinstance(term, SemanticVector):
-        return {key for key in term.coordinates if isinstance(key, str)}
-    return {term}
 
 
 def information(
@@ -169,24 +164,14 @@ def information(
 ):
     space = projections.space
     result = _Profile()
-    if isinstance(term, SemanticVector):
-        # Arithmetic already resolved inheritance. Preserve the signs of
-        # the surviving coordinates without replaying the source facts.
-        links = {k: 1.0 for k in direct_refinements(space, _labels(term))}
-        subject = Concept(-1, SemanticVector(links))
-        properties = {k: v for k, v in term.coordinates.items() if isinstance(k, tuple)}
-    else:
-        subject = projections.concept(term)
-        properties = subject.signed_properties(space.concepts)
-    for key in subject.identities(space.concepts):
-        node = subject if key == subject.id else space.concepts[key]
-        result.unset.update(node.attributes)
-    if overrides:
-        properties = {k: v for k, v in properties.items() if k[0] not in overrides}
-        result.unset.update(overrides)
-        for scope, values in overrides.items():
-            for value, present in values.items():
-                properties[scope, value] = present
+    subject = meaning(projections, term, overrides)
+    properties = {
+        (key, value): strength
+        for key, values in subject.attributes.items()
+        for value, strength in values.items()
+        if strength
+    }
+    result.unset.update(subject.attributes)
     result.unset.difference_update(k for k, _ in properties)
     bindings = {}
     # A bound scalar stops at its field. An independent referent retains
@@ -203,12 +188,14 @@ def information(
             continue
         # Resolve the value before deciding whether its ancestry reaches
         # the field. A stored address and its description share one scope.
-        bound = {v for v in _labels(child) if v == key or space.has_axis(v, key)}
+        view = meaning(projections, child, edits)
+        bound = {
+            v: weight
+            for v, weight in view.references.items()
+            if v == key or space.has_axis(v, key)
+        }
         if bound:
-            for v in bound:
-                weight = (
-                    child.coordinates[v] if isinstance(child, SemanticVector) else 1
-                )
+            for v, weight in bound.items():
                 bindings[key, v] = activation * weight
             continue
         if value in path:
@@ -231,36 +218,27 @@ def information(
         projection = _Profile()
         projection.add(
             space,
-            space.concepts[value],
+            meaning(projections, space.concepts[value]),
             key,
             value=True,
             activation=bindings[key, value],
         )
         result.scopes.update(projection.scopes)
         result.refinements.update(projection.refinements)
-        components.extend(projection.coordinates.items())
-        increments.extend(projection.bits.items())
+        components.extend(
+            ((key, name), value)
+            for name, value in subject.restrict_field(
+                key, {name: v for (scope, name), v in projection.coordinates.items()}
+            ).items()
+        )
+        increments.extend(
+            ((key, name), value)
+            for name, value in subject.restrict_field(
+                key, {name: v for (scope, name), v in projection.bits.items()}
+            ).items()
+        )
     result.coordinates.update(pooled(components))
     result.bits.update(pooled(increments))
-    if isinstance(term, SemanticVector):
-        # Projection recovers the information weights, not erased coordinates.
-        # Only explicit edits may add new values after arithmetic.
-        for values in (result.coordinates, result.bits):
-            for pair in tuple(values):
-                scope, name = pair
-                if scope in (overrides or {}):
-                    continue
-                source = name if subject_scope and scope == axis else pair
-                activation = term.coordinates.get(source, 0)
-                if not activation:
-                    del values[pair]
-                else:
-                    if source == name:
-                        values[pair] = (
-                            activation
-                            if values is result.coordinates
-                            else abs(values[pair]) * activation
-                        )
     # Prefer the qualified occurrence so the same refinement can match a
     # property on another subject without contributing twice on this one.
     if axis is None:

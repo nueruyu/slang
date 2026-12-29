@@ -23,8 +23,8 @@ from slang_core.semantic import (
     match_terms,
 )
 
-from ._effects import _compatible_effects
-from ._operations import Effect
+from ._bound_operation import BoundOperation
+from ._writes import _compatible_writes
 
 
 def _verification_subjects(
@@ -64,9 +64,10 @@ _Term = Address | Composition
 
 def _references(heap: ConceptHeap, term: _Term):
     for subject in _verification_subjects(heap, term):
-        required = term.changes if isinstance(term, Composition) else ()
+        fields = term.attributes if isinstance(term, Composition) else {}
         filters = {
-            condition_for(subject, p.attribute, p.kind, p.value) for p in required
+            ((subject, axis), (SemanticVector(values),))
+            for axis, values in fields.items()
         }
         if subject in heap.conditional:
             filters.add(((subject, Presence()), subject))
@@ -74,7 +75,7 @@ def _references(heap: ConceptHeap, term: _Term):
 
 
 def verification_requests(
-    heap: ConceptHeap, read: Effect, conditions: tuple[Effect, ...]
+    heap: ConceptHeap, read: BoundOperation, conditions: tuple[BoundOperation, ...]
 ):
     """Test modifiers against current facts in each visible history."""
     for subject, required in _references(heap, read.target):
@@ -124,7 +125,9 @@ def attribute_inputs(state, subjects):
         seen.add(subject)
         if isinstance(subject, Composition):
             pending.extend(subject.labels)
-            pending.extend(p.value for p in subject.changes if p.value is not None)
+            pending.extend(
+                value for values in subject.attributes.values() for value in values
+            )
             continue
         pending.extend(state.heap.labels(subject))
         pending.extend(state.heap.references(subject))
@@ -221,40 +224,44 @@ class SubjectChoices:
         )
 
 
-def _accepts_replacement(heap, effect, local):
+def _accepts_replacement(heap, operation, local):
     """Rebinding must not repair an invalid operation on the input description."""
-    target = effect.target
+    target = operation.target
     if isinstance(target, Composition):
-        return any(p.attribute == effect.attribute for p in target.changes) or any(
-            heap.has_attribute(label, effect.attribute, local)
+        return operation.attribute in target.attributes or any(
+            heap.has_attribute(label, operation.attribute, local)
             for label in target.labels
         )
-    return heap.has_attribute(target, effect.attribute, local)
+    return heap.has_attribute(target, operation.attribute, local)
 
 
-def bind_writes(state, effects, choices, local):
+def bind_writes(state, operations, choices, local):
     """Inherit the parent weight for every compatible binding."""
     heap = state.heap
     if any(
         e.value in heap.conditional and local.get((e.value, Presence())) is None
-        for e in effects
+        for e in operations
     ):
         return
     if any(
-        e.kind == "input" and not _accepts_replacement(heap, e, local) for e in effects
+        e.kind == "input" and not _accepts_replacement(heap, e, local)
+        for e in operations
     ):
         return
-    terms = tuple(dict.fromkeys(e.target for e in effects))
+    terms = tuple(dict.fromkeys(e.target for e in operations))
     for selected in product(*(choices.bindings(t, local) for t in terms)):
         targets = {t: option.subject for t, option in zip(terms, selected, strict=True)}
         fresh = frozenset(option.subject for option in selected if option.fresh)
-        bound, initial = _bind(heap, effects, targets, local)
+        bound, initial = _bind(heap, operations, targets, local)
         for term, subject in targets.items():
             if isinstance(term, Composition):
-                initial.update(replace(p, target=subject) for p in term.changes)
+                initial.update(
+                    (subject, axis, SemanticVector(values))
+                    for axis, values in term.attributes.items()
+                )
         conflicts = set()
-        setup = _compatible_effects(tuple(initial), conflicts)
-        checked = _compatible_effects(bound, conflicts)
+        setup = tuple(initial)
+        checked = _compatible_writes(bound, conflicts)
         if not conflicts:
             yield (
                 checked,
@@ -267,7 +274,7 @@ def bind_writes(state, effects, choices, local):
 
 def _bind(
     heap: ConceptHeap,
-    effects: tuple[Effect, ...],
+    operations: tuple[BoundOperation, ...],
     selected: dict[_Term, Address],
     local: Mapping[Attribute, Values],
 ):
@@ -282,15 +289,18 @@ def _bind(
                 address in heap.conditional and local.get((address, Presence())) is None
             )
         ):
-            initial.update(replace(p, target=address) for p in term.changes)
+            initial.update(
+                (address, axis, SemanticVector(values))
+                for axis, values in term.attributes.items()
+            )
         return address
 
-    for effect in effects:
-        target = selected[effect.target]
-        value = materialize(effect.value) if effect.value is not None else None
+    for operation in operations:
+        target = selected[operation.target]
+        value = materialize(operation.value) if operation.value is not None else None
         bound.append(
-            replace(effect, target=target, value=value)
-            if target != effect.target or value != effect.value
-            else effect
+            replace(operation, target=target, value=value)
+            if target != operation.target or value != operation.value
+            else operation
         )
     return tuple(bound), initial

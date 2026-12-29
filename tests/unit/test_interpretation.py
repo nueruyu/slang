@@ -2,7 +2,7 @@ from dataclasses import replace
 from math import log2
 
 import pytest
-from slang_core.inference import Effect, execute, interpret
+from slang_core.inference import BoundOperation, execute, interpret
 from slang_core.memory import ConceptHeap, new_memory
 from slang_core.semantic import SemanticSpace, SemanticVector
 from slang_language import Engine, load_knowledge
@@ -34,7 +34,9 @@ def test_label_membership_does_not_gate_a_bound_slot(engine, strength):
     (formation,) = engine.compose("dog moves cup to kitchen")
     reading = interpret(formation, space)
     assert reading.viable
-    assert reading.effects == (Effect("input", "cup", "location", "kitchen"),)
+    assert reading.operations == (
+        BoundOperation("input", "cup", "location", "kitchen"),
+    )
     state = new_memory(ConceptHeap(space.concepts))
     execute(state, (reading,))
     assert state.resolve({("cup", "location")}) == "kitchen"

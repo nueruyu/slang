@@ -1,6 +1,6 @@
 import pytest
 from slang_core.common import NEGATED, UNION
-from slang_core.semantic import Effect
+from slang_core.inference import BoundOperation
 from slang_language import Engine, load_knowledge
 
 
@@ -12,7 +12,7 @@ def engine():
 def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     result = engine.interact("not red")
     assert any(
-        r.expression == {Effect(NEGATED, None, "color_value", "red")}
+        r.expression == {BoundOperation(NEGATED, None, "color_value", "red")}
         for r in result.execution.readings
     )
     assert not result.execution.committed
@@ -62,12 +62,12 @@ def test_nested_predicates_are_evaluated_from_inside_out(engine, depth):
     text = "not " * depth + "red"
     expected = NEGATED if depth % 2 else UNION
     assert any(
-        r.expression == {Effect(expected, None, "color_value", "red")}
+        r.expression == {BoundOperation(expected, None, "color_value", "red")}
         for r in engine.interpret(text)
     )
     result = engine.interact("cup is " + text)
     assert {
-        e.kind for r in result.execution.readings if r.viable for e in r.effects
+        e.kind for r in result.execution.readings if r.viable for e in r.operations
     } == {expected}
     assert engine.interact("cup what-color?").output == (
         "red" if depth % 2 == 0 else "unknown"
@@ -145,7 +145,7 @@ def test_both_signs_preserve_the_inherited_empty_axis(engine):
 def test_restored_assignment_uses_the_same_expression_during_formation(engine):
     (reading,) = engine.interpret("not not at kitchen dog")
     assert reading.viable
-    assert reading.expression.coordinates == {"location": {"kitchen": 1}}
+    assert reading.expression.attributes == {"location": {"kitchen": 1}}
 
 
 def test_negative_evidence_remains_queryable_after_conflicting_input(engine):

@@ -1,5 +1,6 @@
 from ._arithmetic import evaluate
-from ._composition import Composition, Effect
+from ._attributes import Attributes
+from ._composition import Composition
 from ._concept import Concept
 from ._fit import SemanticFit
 from ._match import match_terms
@@ -20,7 +21,7 @@ __all__ = [
     "AxisStatistics",
     "Concept",
     "Composition",
-    "Effect",
+    "Attributes",
     "LocalSemanticSpace",
     "SemanticSpace",
     "TurnProjections",

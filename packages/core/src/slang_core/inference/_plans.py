@@ -6,17 +6,19 @@ from dataclasses import dataclass, replace
 
 from slang_core.memory import Evidence, Memory, Support
 from slang_core.scoring import log_score
+from slang_core.semantic import SemanticVector
 
-from ._operations import Effect, Interpretation
+from ._bound_operation import BoundOperation
+from ._operations import Interpretation
 from ._references import SubjectChoices, bind_writes
 
 
 @dataclass(frozen=True)
 class _Plan:
     support: Support
-    effects: tuple[Effect, ...]
-    initial: tuple[Effect, ...]
-    expectations: tuple[Effect, ...]
+    operations: tuple[BoundOperation, ...]
+    initial: tuple[tuple[int | str, str, SemanticVector], ...]
+    expectations: tuple[BoundOperation, ...]
     fresh: frozenset[int]
 
 
@@ -28,9 +30,9 @@ def plans(
     local,
 ) -> Iterator[_Plan]:
     for r in viable:
-        bindings = bind_writes(state, r.effects, choices, local)
+        bindings = bind_writes(state, r.operations, choices, local)
         affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
-        for effects, targets, initial, fresh, log_mass in bindings:
+        for operations, targets, initial, fresh, log_mass in bindings:
             base = r.log_prior + log_mass
             weight = log_score(base, r.comparisons, confidence)
             gains = defaultdict(list)
@@ -51,4 +53,4 @@ def plans(
                 if e.target in targets
             )
             support = Support(weight, frozenset({replace(evidence, log_prior=base)}))
-            yield _Plan(support, effects, initial, expectations, fresh)
+            yield _Plan(support, operations, initial, expectations, fresh)

@@ -27,7 +27,7 @@ flowchart TD
 | [evaluation](../apps/evaluation) | The `evals` commands, benchmarks, targets and reports |
 
 For text, `Engine` finds possible formations and uses the core to bind
-their slots and compute effects. A formation links a source occurrence
+their slots and bind operations. A formation links a source occurrence
 to its arguments. The adapter interprets positions and applies question
 mode before execution. The core can also accept interpretations directly.
 
@@ -38,7 +38,7 @@ both the target and the value must support the attribute. An empty set
 declares the axis without giving it an initial value.
 
 ```python
-from slang_core.inference import Effect, Interpretation, Observation, observe
+from slang_core.inference import BoundOperation, Interpretation, Observation, observe
 from slang_core.memory import ConceptHeap, new_memory
 from slang_core.semantic import Concept
 
@@ -49,8 +49,8 @@ concepts = {
 concepts["location"] = Concept("location")
 memory = new_memory(ConceptHeap(concepts))
 observation = Observation((
-    Interpretation.of(Effect("input", "cup", "location", "kitchen")),
-    Interpretation.of(Effect("input", "cup", "location", "garden")),
+    Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),
+    Interpretation.of(BoundOperation("input", "cup", "location", "garden")),
 ), id="sample-1")
 result = observe(memory, observation)
 assert result.published and result.unresolved
@@ -95,9 +95,24 @@ belong to the vocabulary and can outlive a session.
 
 ## Computing meaning
 
-`Concept` resolves inherited attributes. `TurnProjections` materializes a
-pending composition with a private turn-local ID. Comparing it allocates no
-memory address and publishes no facts. See [named and formed concepts](conceptual-model.md#named-and-formed-concepts).
+`Concept` and `Composition` both hold immutable `Attributes`: an axis maps to
+signed numeric coordinates. `Composition` holds the evaluated values of a
+formed concept, not an operation log. Materializing or comparing it never
+replays arithmetic. `TurnProjections` supplies a private turn-local ID;
+comparison allocates no memory address and publishes no facts.
+
+`Concept.resolved_attributes` is the single inheritance resolver for definitions,
+formed values and memory fields. Definitions override individual coordinates;
+branch observations replace a whole field. Memory supplies only the updates
+visible in the selected branch. A dynamic subject's initial attributes become
+visible when that subject is published in that branch, not merely because its
+address exists.
+
+Before comparison, an internal view holds resolved attributes, actual ID
+coefficients and inheritance metadata. Already-evaluated vectors retain their
+coordinates exactly: ancestry is used for information paths, never to recreate
+removed coordinates. Comparison does not build a synthetic concept and then
+repair its projected coefficients. See [named and formed concepts](conceptual-model.md#named-and-formed-concepts).
 
 | Task | Entry point | Behavior |
 | --- | --- | --- |
@@ -117,3 +132,20 @@ from resolving the complete signed field for computation and comparison.
 the specified links. Each parent supplies its own child scale. A concept can have different resolutions through
 different parents. See [scale declarations](dataset.md#relative-scales)
 and [how scales affect comparison](scoring.md#information-weighted-overlap).
+
+### Operation lifecycle
+
+`Operation` defines a slot expression. `BoundOperation` in inference identifies
+its concrete target and operand; `Interpretation.operations` retains these
+operations for evaluation and provenance. They are not attribute values.
+
+Inference prepares operands, calls the shared semantic `evaluate`, then stores
+each result in its own possibility. Field expressions store signed attribute
+coordinates; resolved-meaning expressions store the calculated vector and its
+operation provenance. Reading either value does not execute its producing
+operation. Formation uses the same evaluator and stores its result directly in
+`Composition.attributes`.
+
+The `effect` key in the dataset and `Slot.effect` remain the declaration of an
+operation. The former runtime `Effect` type and `Composition.changes` operation
+log have been removed; callers use `BoundOperation` and numeric attributes.

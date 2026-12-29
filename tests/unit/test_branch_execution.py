@@ -1,6 +1,6 @@
 import pytest
 from slang_core.common import NEGATED, UNION
-from slang_core.inference import Effect, Interpretation, Observation, observe
+from slang_core.inference import BoundOperation, Interpretation, Observation, observe
 from slang_core.memory import ConceptHeap, Presence, new_memory
 from slang_core.semantic import Composition, Concept
 
@@ -14,8 +14,8 @@ def memory():
 
 
 RED = Composition({"item"}).modified("color", "red")
-CREATE = Interpretation.of(Effect("input", RED, "link", "x"))
-OTHER = Interpretation.of(Effect("input", "other", "link", "y"))
+CREATE = Interpretation.of(BoundOperation("input", RED, "link", "x"))
+OTHER = Interpretation.of(BoundOperation("input", "other", "link", "y"))
 
 
 def apply(state, *readings):
@@ -25,7 +25,7 @@ def apply(state, *readings):
 def test_correlated_updates_match_separate_sessions():
     shared = memory()
     apply(shared, CREATE, OTHER)
-    change = Interpretation.of(Effect(UNION, RED, "color", "blue"))
+    change = Interpretation.of(BoundOperation(UNION, RED, "color", "blue"))
     apply(shared, change)
 
     def outcomes(state):
@@ -66,7 +66,7 @@ def test_conditional_addresses_cannot_be_used_outside_their_branch(action):
     state = memory()
     apply(state, CREATE, OTHER)
     (ref,) = state.heap.instances("item")
-    apply(state, Interpretation.of(Effect(action, "other", "color", ref)))
+    apply(state, Interpretation.of(BoundOperation(action, "other", "color", ref)))
     key = ("other", "color")
     exists = (ref, Presence())
     sign = -1 if action == NEGATED else 1
@@ -90,7 +90,10 @@ def test_resolved_conflicts_are_atomic_in_either_order():
         state = memory()
         apply(state, CREATE)
         (ref,) = state.heap.instances("item")
-        edits = (Effect("input", RED, "link", "x"), Effect("input", ref, "link", "y"))
+        edits = (
+            BoundOperation("input", RED, "link", "x"),
+            BoundOperation("input", ref, "link", "y"),
+        )
         result = apply(
             state, Interpretation.of(*(reversed(edits) if reverse else edits))
         )
@@ -153,7 +156,7 @@ def test_union_forks_only_the_conflicting_member():
         subject = heap.create(Composition({"item"}))
         key = (subject, "color")
         heap.commit({key: frozenset({"red", "blue"})})
-    result = apply(state, Interpretation.of(Effect(NEGATED, *key, "red")))
+    result = apply(state, Interpretation.of(BoundOperation(NEGATED, *key, "red")))
     assert result.unresolved
     assert {heap.read(*key, local) for local, _ in state.worlds()} == {
         "blue",
@@ -178,7 +181,7 @@ def test_distinct_readings_keep_individual_weights_for_identical_writes():
         source = Occurrence(0, Concept(sense), prior=prior)
         return Interpretation(
             Formation(source, (), Shape("statement")),
-            (Effect("input", *key, color),),
+            (BoundOperation("input", *key, color),),
             frozenset(),
         )
 
@@ -188,7 +191,7 @@ def test_distinct_readings_keep_individual_weights_for_identical_writes():
         reading("b", 0.35, "blue"),
         reading("c", 0.45, "red"),
     )
-    result = apply(state, Interpretation.of(Effect("read", *key)))
+    result = apply(state, Interpretation.of(BoundOperation("read", *key)))
     assert result.answer == "red"
     assert [c.weight for c in result.candidates] == pytest.approx([0.45, 0.35, 0.2])
     assert sorted(exp(w) for _, w in state.worlds()) == pytest.approx([0.2, 0.35, 0.45])
@@ -218,7 +221,7 @@ def test_converging_writes_preserve_each_path_and_its_weight():
         ]
     )
     for key, value in [(link, "y"), (color, "blue")]:
-        apply(state, Interpretation.of(Effect("input", *key, value)))
+        apply(state, Interpretation.of(BoundOperation("input", *key, value)))
         worlds = list(state.worlds())
         assert [exp(w) for _, w in worlds] == pytest.approx(weights)
         assert all(local[key] == value for local, _ in worlds)
@@ -230,8 +233,8 @@ def test_converging_writes_preserve_each_path_and_its_weight():
     ]
     apply(
         state,
-        Interpretation.of(Effect("input", *link, "x")),
-        Interpretation.of(Effect("input", *link, "y")),
+        Interpretation.of(BoundOperation("input", *link, "x")),
+        Interpretation.of(BoundOperation("input", *link, "y")),
     )
     assert sorted(exp(w) for _, w in state.worlds()) == pytest.approx(
         [0.15] * 4 + [0.2] * 2

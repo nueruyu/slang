@@ -2,7 +2,7 @@ from math import fsum
 
 import pytest
 from slang_core.common import NEGATED, UNION
-from slang_core.inference import Effect, Interpretation, execute
+from slang_core.inference import BoundOperation, Interpretation, execute
 from slang_core.memory import ConceptHeap, Presence, new_memory
 from slang_core.semantic import Composition, Concept
 
@@ -25,7 +25,7 @@ def memory():
 
 
 def write(term, value):
-    return Interpretation.of(Effect("input", term, "link", value))
+    return Interpretation.of(BoundOperation("input", term, "link", value))
 
 
 @pytest.mark.parametrize("count", [1, 3, 10])
@@ -84,7 +84,8 @@ def test_same_subject_is_chosen_once_for_multiple_effects():
     execute(state, (write(RED, "a"),))
     (old,) = state.heap.instances("item")
     statement = Interpretation.of(
-        Effect("input", RED, "link", "b"), Effect(UNION, RED, "color", "blue")
+        BoundOperation("input", RED, "link", "b"),
+        BoundOperation(UNION, RED, "color", "blue"),
     )
     execute(state, (statement,))
     _, new = state.heap.instances("item")
@@ -203,7 +204,9 @@ def test_positive_input_does_not_erase_the_negative_path():
 
     state = memory()
     removed = ("item", "color")
-    execute(state, (Interpretation.of(Effect(NEGATED, "item", "color", "red")),))
+    execute(
+        state, (Interpretation.of(BoundOperation(NEGATED, "item", "color", "red")),)
+    )
     assert negative(state.heap, *removed) == "red"
     execute(state, (write(RED, "a"),))
     (new,) = state.heap.instances("item")
@@ -261,7 +264,9 @@ def test_memory_expectation_compares_the_stored_values_current_attributes():
     state = memory()
     state.publish([{("a", "link"): "item"}])
     state.publish([{("item", "color"): "blue"}, {("item", "color"): "red"}])
-    move = replace(write("a", "b"), expectations=(Effect("read", "a", "link", RED),))
+    move = replace(
+        write("a", "b"), expectations=(BoundOperation("read", "a", "link", RED),)
+    )
     execute(state, (move,))
     scores = {
         local["item", "color"]: score

@@ -1,6 +1,6 @@
 import pytest
 from slang_core.common import UNION
-from slang_core.inference import Effect
+from slang_core.inference import BoundOperation
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
 
@@ -17,24 +17,27 @@ def test_predicate_application_consumes_a_modifier_without_rewriting_the_subject
     engine,
 ):
     (expression,) = engine.interpret("red cup")
-    assert expression.expression == RED and not expression.effects
+    assert expression.expression == RED and not expression.operations
     (statement,) = engine.interpret("cup is red")
     assert statement.expression is None
-    assert statement.effects == (Effect(UNION, "cup", "color_value", "red"),)
+    assert statement.operations == (BoundOperation(UNION, "cup", "color_value", "red"),)
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("red cup at kitchen", Effect("input", RED, "location", "kitchen")),
-        ("red cup where?", Effect("read", RED, "location")),
-        ("red cup is blue", Effect(UNION, RED, "color_value", "blue")),
-        ("the red cup moved to garden", Effect("input", RED, "location", "garden")),
+        ("red cup at kitchen", BoundOperation("input", RED, "location", "kitchen")),
+        ("red cup where?", BoundOperation("read", RED, "location")),
+        ("red cup is blue", BoundOperation(UNION, RED, "color_value", "blue")),
+        (
+            "the red cup moved to garden",
+            BoundOperation("input", RED, "location", "garden"),
+        ),
     ],
 )
 def test_only_value_returning_scopes_can_be_modified(engine, text, expected):
     viable = [r for r in engine.interpret(text) if r.viable]
-    assert viable and all(r.effects == (expected,) for r in viable)
+    assert viable and all(r.operations == (expected,) for r in viable)
 
 
 def test_attribute_values_do_not_become_labels_of_the_subject(engine):

@@ -59,7 +59,7 @@ def benchmark():
             **metrics,
             "readings": len(readings),
             "expressions": len({r.expression for r in readings}),
-            "effect_sets": len({frozenset(r.effects) for r in readings}),
+            "effect_sets": len({frozenset(r.operations) for r in readings}),
         }
 
         statement = text + " is red"

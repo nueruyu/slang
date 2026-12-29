@@ -1,4 +1,4 @@
-from slang_core.inference import Effect, Interpretation, execute
+from slang_core.inference import BoundOperation, Interpretation, execute
 from slang_core.memory import ConceptHeap, Memory
 from slang_core.semantic import (
     Composition,
@@ -26,7 +26,7 @@ def memory():
 
 def apply(state, ref, expression, operand=None):
     return execute(
-        state, (Interpretation.of(Effect(expression, ref, "field", operand)),)
+        state, (Interpretation.of(BoundOperation(expression, ref, "field", operand)),)
     )
 
 
@@ -179,3 +179,13 @@ def test_zero_override_is_preserved_by_a_later_modification():
     assert updated.materialize("formed").signed_properties(concepts) == {
         ("field", "other"): 1
     }
+
+
+def test_resolved_expression_does_not_broadcast_over_unused_current_value():
+    state, ref = memory()
+    apply(state, ref, ("add", "right", 1), "other")
+    result = state.heap.meaning(state.heap.read(ref, "field"))
+    assert result.coordinates == {
+        key: value + 1 for key, value in state.heap.meaning("other").coordinates.items()
+    }
+    assert "value" not in result.coordinates

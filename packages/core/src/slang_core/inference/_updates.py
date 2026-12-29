@@ -44,7 +44,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
         for plan in plans(state, viable, confidence, choices, local):
             for patch in apply_plan(state, plan, local):
                 applicable = True
-                subjects.update(e.target for e in plan.effects)
+                subjects.update(e.target for e in plan.operations)
                 support = prior.combine(plan.support)
                 gain = _memory_score(state.heap, plan.expectations, local)
                 if gain is not None:

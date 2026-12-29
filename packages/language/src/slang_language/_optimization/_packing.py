@@ -143,7 +143,7 @@ class _PackedChart(SlotChart):
                     continue
                 key = (
                     reading.expression,
-                    frozenset(reading.effects),
+                    frozenset(reading.operations),
                     frozenset(reading.comparisons),
                     reading.conflicts,
                     reading.expectations,
