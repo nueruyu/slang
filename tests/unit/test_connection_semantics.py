@@ -70,7 +70,7 @@ def test_ancestor_only_fully_matches_when_requested(projections):
     (broad,) = Comparison.connection(projections, "entity", "cup")
     (narrow,) = Comparison.connection(projections, "cup", "entity")
     assert broad.affinity == 1
-    assert broad.contribution == 0
+    assert broad.contribution == 1
     assert narrow.affinity == pytest.approx(2**-CUP)
 
 

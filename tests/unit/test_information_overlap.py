@@ -144,7 +144,7 @@ def test_unscaled_value_is_observed_even_beside_calibrated_information():
     assert conflict.score == missing.score == 0.5
     assert conflict.contribution < exact.contribution
     assert match_terms(terms, A, B, "axis").score == 0.5
-    assert match_terms(terms, A, A, "axis").contribution == 0
+    assert match_terms(terms, A, A, "axis").contribution == 1
     assert match_terms(terms, "object", A).score == 1
 
 
@@ -322,7 +322,7 @@ def test_unscaled_orthogonal_and_missing_values_supply_no_agreement():
     conflict = match_terms(terms, A, B)
     unrelated = Composition({"object"}).modified("other", "detail")
     assert conflict.score == missing.score == match_terms(terms, A, unrelated).score
-    assert match_terms(terms, A, B, "axis").contribution == 0
+    assert match_terms(terms, A, B, "axis").contribution == 0.5
 
 
 @pytest.mark.parametrize("scales", [{}, {"root": 0.2}])

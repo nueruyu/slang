@@ -85,7 +85,7 @@ The deficit is nonnegative because overlap cannot exceed the requested
 mass. Affinity is in [0, 1]; signed evidence remains inside $H$, not in the
 final affinity. The implementation uses `max(0, M - H)` to protect against
 floating-point roundoff. Empty comparable evidence gives $A=1$ through the
-same formula; specificity remains zero when no information is available.
+same formula. Unknown calibration is resolved as described below.
 
 One unmatched bit halves affinity. One bit with an opposite sign has
 overlap -1 and a deficit of two bits, giving affinity 1/4. Matching negative
@@ -104,8 +104,26 @@ within the field. It leaves the owner, subject and other fields intact.
 Repeated paths count once per direction and opposite components cancel.
 Different IDs alone establish neither agreement nor opposition.
 
-An uncalibrated constraint can still participate in structural agreement.
-It supplies no measured bits. An explicit unit scale adds zero bits.
+### Unknown scales
+
+Resolve calibration within each requested scope before computing overlap. If one
+side has no scale, borrow the other side's information weights. Use a matching
+coordinate's weight where available; otherwise use the scope's information
+(sum of independent field increments, maximum over subject paths). Divide out
+numeric activation before borrowing, then apply each side's own signed activation.
+Thus a half-strength unknown value compared with an unrelated two-bit value
+requests one bit and has affinity 1/2 in either direction at that request strength.
+
+If neither side has calibration, use a common unit comparison weight. This is
+not an inferred or stored one-bit fact. A known unit scale remains zero bits and
+is never confused with missing calibration. Borrowing creates no coordinates:
+a missing attribute or value stays absent. An unset field is still excluded
+from value agreement. Only independent constraints request weight; ancestor
+coordinates can supply evidence without being counted as new constraints.
+
+The adjustment is local to a comparison. Static definitions, branch-local parent
+choices and observed values remain unchanged. Fully calibrated comparisons use
+the existing weights without adjustment.
 
 ### Specificity and contribution
 
@@ -118,7 +136,11 @@ prefixes count once. An unset field supplies ownership alone; an absent
 field supplies neither ownership nor values.
 
 $$
-D=\frac{O_B+\sum_j\min(Q_j,B_j)}{O_Q+\sum_j Q_j},
+D=\begin{cases}
+1 & \text{if either compared side has unknown calibration},\\
+\dfrac{O_B+\sum_j\min(Q_j,B_j)}{O_Q+\sum_j Q_j}
+& \text{otherwise},
+\end{cases}
 \qquad C=A D.
 $$
 
@@ -127,9 +149,10 @@ denominator uses the request's resolution. Candidate detail beyond that
 resolution cannot raise $D$. A zero denominator gives $D=0$.
 Ownership is included in specificity, not as evidence of matching values.
 
-A request without measured information has zero specificity. Extra
-candidate fields and detail beyond the requested resolution have no
-effect. Never subtract a second penalty for a different value.
+Unknown calibration does not reduce specificity. A fully calibrated zero-bit
+comparison still follows the zero-denominator rule; an absent value is not an
+uncalibrated value. Extra candidate fields and detail beyond the requested
+resolution have no effect. Never subtract a second penalty for a different value.
 
 For spatial-world a red cup requests 12.288 subject bits, one bit
 each for mobility and household context, and 3.644 red bits. Field
@@ -283,11 +306,14 @@ the same shared-magnitude rule for numeric references.
 
 For observed axes A, the eligible set is
 
-`E = {p | A is a subset of resolved_attributes(p)}`.
+`B(p) = A intersect keys(resolved_attributes(p))`.
 
-Keep `p` only if no strict ancestor of `p` is also in E. This is an ancestry
-ordering, not a minimum-depth heuristic. Empty A generates no parent inference.
-Keep a separate hypothesis with no existing parent.
+Keep every candidate with nonempty B(p), including partial explanations. Discard
+p only if a strict ancestor already explains all of B(p). A child explaining
+another observed axis remains eligible alongside its partial ancestor. This is
+an ancestry ordering, not a minimum-depth heuristic. Empty A generates no parent
+inference. Keep a separate hypothesis with no existing parent. Observations not
+explained by a parent stay on the individual; they are never discarded.
 
 For each newly proposed parent p, compare the explicit attributes of each
 updated example with p using `match_terms`. Add
@@ -301,5 +327,5 @@ through the existing memory update; do not pool worlds sharing a parent or an
 answer. New attribute ownership triggers inference, while repeated ownership
 alone does not create another set of identical parent forks.
 
-Specificity is subsequently derived from the selected inheritance paths with
-the existing formula. No specificity constant is assigned to unknown words.
+Subsequent comparisons use the selected inheritance paths and the common
+unknown-scale rule. There is no unknown-word-specific comparison or bonus.

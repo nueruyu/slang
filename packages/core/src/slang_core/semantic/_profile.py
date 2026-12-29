@@ -4,7 +4,13 @@ from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
 
 from ._meaning import meaning
-from ._scale import additional_bits, direct_bindings, direct_refinements, value_range
+from ._scale import (
+    additional_bits,
+    direct_bindings,
+    direct_refinements,
+    relative_scale,
+    value_range,
+)
 from ._space import SemanticSpace
 from ._vector import pooled
 
@@ -20,19 +26,18 @@ class _Profile:
 
     children: dict[str, list[tuple["_Profile", float]]] = field(default_factory=dict)
 
-    def unscaled_fields(self, space, fields):
-        return {
+    calibrated: set[str | None] = field(default_factory=set)
+
+    def unscaled_scopes(self, space):
+        return ({scope for scope, _ in self.coordinates} - self.calibrated) | {
             key
             for key, value in self.bindings
-            if key in fields
-            and (key, value) not in self.refinements
+            if (key, value) not in self.refinements
             and value_range(space, value, key) is None
         }
 
     def constraints(self, space: SemanticSpace):
         """Only independent requests carry mass. All ancestors can supply evidence."""
-        if not self.bindings:
-            return self.coordinates
         # A compound name adds no structural condition beyond its parents
         # and values unless it contributes an independent refinement.
         subject = set()
@@ -42,7 +47,6 @@ class _Profile:
             node = space.concepts.get(key)
             if (
                 node
-                and node.labels
                 and any(node.attributes.values())
                 and (None, key) not in self.refinements
             ):
@@ -51,6 +55,13 @@ class _Profile:
         keys = self.bindings | {
             (None, key) for key in direct_refinements(space, subject)
         }
+        for scope in self.scopes - {None} - {axis for axis, _ in self.bindings}:
+            keys.update(
+                (scope, key)
+                for key in direct_refinements(
+                    space, {key for axis, key in self.coordinates if axis == scope}
+                )
+            )
         return {key: self.coordinates[key] for key in keys if key in self.coordinates}
 
     def add(
@@ -101,6 +112,17 @@ class _Profile:
                 }
             )
         lengths, steps = _paths(space, concept.nodes, strengths)
+        if value:
+            calibrated = value_range(space, concept.id, scope) is not None
+        else:
+            calibrated = any(lengths.values()) or any(
+                relative_scale(space, node, (parent,)) is not None
+                for node in concept.nodes.values()
+                for parent in node.labels
+                if parent in strengths
+            )
+        if calibrated:
+            self.calibrated.add(scope)
         if value:
             # Each field uses the increments of its values. A shared prefix
             # contributes once even when one side has several refinements.
@@ -224,6 +246,7 @@ def information(
             activation=bindings[key, value],
         )
         result.scopes.update(projection.scopes)
+        result.calibrated.update(projection.calibrated)
         result.refinements.update(projection.refinements)
         components.extend(
             ((key, name), value)

@@ -195,21 +195,25 @@ use the ordinary existing-versus-new reference alternatives. They do not force
 individual identity. `x where?` considers the remembered location and the
 unanswered alternative without writing either one to memory.
 
-Semantic comparison, input confidence and reference weights are unchanged.
-An empty description without a parent still has zero measured specificity.
+Input confidence and reference weights are unchanged. A description without a
+parent uses the common unknown-scale rule: borrow calibration from the comparison
+partner and do not penalize specificity when calibration is unavailable.
 A parent hypothesis supplies inherited attributes and the existing relative
 scales; it does not copy individual observed values into the definition.
 
 ### Inferring parents from examples
 
 Collect the explicitly observed attribute axes for a new description in one
-world. A parent candidate must own every axis, including inherited declarations.
-Discard a candidate if one of its ancestors already owns them all. This leaves
-the most abstract sufficient concepts, which can be incomparable.
+world. A parent candidate can explain any nonempty subset of those axes,
+including inherited declarations. Discard a candidate only if an ancestor
+already explains its entire subset. Partial ancestors and more complete children
+can both remain; an exact-valued child adding no observed axis is redundant.
 
 For example, the current data supplies `physical_object` and `location` as
-candidates after `unseen move to kitchen`. Adding `unseen is red` leaves
-`physical_object`. The possibility with no existing parent remains alongside
+candidates after `unseen move to kitchen`. Adding `unseen is red` keeps both:
+`physical_object` explains position and color, while `location` explains position.
+Color-owning concepts can also explain the color subset. Ordinary semantic
+comparison weighs these candidates. The possibility with no existing parent remains alongside
 the inferred parents. An added axis triggers a fresh candidate search; values
 in an existing field do not repeatedly fork the same parent choices.
 

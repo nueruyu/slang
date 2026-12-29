@@ -166,55 +166,59 @@ change from 37/42 to 36/42; rejection targets from 8/12 to 4/12. The targets
 remain intact to show the change from the earlier closed-vocabulary rules.
 No semantic score, reference prior or data definition was tuned for these cases.
 
-The new empty-description cases assert that known and unanswered candidates
-survive, not that an uncalibrated description uniquely identifies an individual.
-See [unknown concepts](conceptual-model.md#unknown-concepts) for this limit.
+The empty-description cases preserve known and unanswered alternatives. The
+unknown-scale tests below additionally verify successful reuse; they do not
+establish unique individual identity. See [unknown concepts](conceptual-model.md#unknown-concepts).
 
 ## Parent inference and reuse
 
-The parent-inference tests start with an unrecognized word. After
-`unseen move to kitchen`, its branch-local parent is either `physical_object`,
-`location`, or unmatched. `unseen where` returns kitchen. After
-`unseen is red`, the eligible existing parent is `physical_object`; the
-unmatched possibility and separate-individual interpretation remain.
-Both `unseen where` and `unseen what-color` retrieve the acquired values.
+The tests start with an unrecognized word. Position and then color can be learned
+and retrieved with both reference and cached memory. A core-only example also
+learns and reuses two attributes with no possible parent in the vocabulary. The
+static description stays empty, and fresh-individual alternatives remain.
 
-Unit tests independently cover inherited ownership, incomparable broadest
-parents, value agreement through the existing comparison, separation of parent
-hypotheses and observed facts, cache equivalence, and world-local scoring when
-a question has multiple possible axes. CLI traces distinguish parent metadata
-from attribute and presence entries.
-
-Against #122, the 141-record evaluation keeps the same acceptance, answer,
-rejection and rank outcomes. The first unknown-token statement now reports
-multiple possibilities because it retains parent hypotheses. No dataset
-expectations or scales were changed for this experiment.
+Parent eligibility now retains partial explanations. Unit tests distinguish a
+position-only ancestor, a position-and-color child, incomparable owners, a
+redundant descendant, and a concept owning none of the observed axes. Integration
+tests verify that observed fields stay in their own worlds, guessed attributes
+do not count as new observations, and reference caches use local parent choices.
 
 ### Additional examples and distractor parents
 
-`tests/integration/test_parent_learning.py` extends the test vocabulary with
-categories owning weight or brightness, plus partial owners and a more specific
-child whose weight value exactly matches the observation. Production definitions,
-relative scales and scoring are unchanged.
+The test-only vocabulary adds weight/brightness owners and an unnecessarily
+specific exact-valued child. Position → color → weight retains physical_object,
+location, weighable_object, weighable_location and colored_weight as separate
+possibilities, alongside other partial owners and the unmatched hypothesis.
+The specific_weighable child is excluded because its ancestor explains the same
+observed axes. Ambiguous light readings keep observed weight and brightness apart.
+No production definition or evaluation target is changed.
 
-| Examples | Eligible existing parents |
-| --- | --- |
-| `unseen move to kitchen` | physical_object, location |
-| Then `unseen is red` | physical_object |
-| Then `unseen is lightweight` | weighable_object |
-| Alternatively, `unseen is light` | weighable_object in the weight reading; luminous_object in the brightness reading |
+The earlier unique-answer targets are preserved in the tests. With partial parents,
+position → color → weight and position → color → ambiguous light currently return
+unknown for the location question, instead of the expected kitchen. Both kitchen
+and red remain available on compatible worlds. A partial weight/color parent can
+support a separate individual carrying the latest property. The location-bearing
+individual and that separate individual then tie, so the query retains kitchen
+and unanswered alternatives with equal leading weight. On the original dataset,
+position → color → weight gives maximum weights 0.00450549 for both kitchen and
+unanswered; the color query similarly ties red and unanswered at 0.00458441.
+These are ranking regressions, not missing observations or zero specificity. Do not repair
+them by excluding partial parents, pooling worlds or adding a reuse bonus.
 
-Every stage also retains the unmatched hypothesis. The location-plus-weight
-and color-plus-weight distractors each lack a required axis and are excluded.
-The exact-valued specific child is excluded because its ancestor already owns
-all required axes. Reference and cached execution agree. Three orders of the
-unambiguous examples end with the same eligible parent and retrieve kitchen
-and red; branch weights are not asserted to be order-independent. Another
-color example alone does not imply ownership of another attribute.
+The reverse example orders still retrieve kitchen and red. The unmodified dataset
+has no parent owning all three fields; its test retains partial parents, observations
+and unanswered alternatives without asserting a unique answer. These cases do not
+establish order-independent learning or individual identification.
 
-A separate case uses the original dataset, which has no parent owning location,
-color and weight together. It retains the observed values and the unmatched
-hypothesis instead of selecting a partial owner. Answer candidates survive;
-this case does not establish successful answer selection without a suitable
-parent. The ambiguous light example additionally checks that weight and
-brightness observations never combine across incompatible readings.
+### Unknown-scale comparison checks
+
+Unit tests cover root self-comparison, borrowing one- and multi-bit information
+in both directions, signed and fractional values, known unit scales, absent and
+unset values, irrelevant fields, formed/vector equivalence and read-only scale
+resolution. Known-scale comparison expectations are retained. An uncalibrated
+ancestor is charged once rather than again for each repeated path component.
+
+The 141-record evaluation retains the previous acceptance, answer, rejection and
+ranking outcomes (56/56 accepted, 18/18 retained, 36/42 answered, 46/53 uniquely
+first-ranked targets). This existing evaluation does not include the third-example
+ranking regressions described above.

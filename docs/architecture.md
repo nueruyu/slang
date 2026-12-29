@@ -174,7 +174,9 @@ it is not a semantic axis. `heap.space_for(local)` supplies an immutable view
 of the definitions in one world. Static definitions and lexical entries are
 unchanged. Empty parent metadata represents the unmatched hypothesis.
 
-The semantic parent selector searches attribute ownership and ancestry. Inference
+The semantic parent selector finds broadest explanations of nonempty observed
+attribute subsets. Unknown-scale alignment is centralized in semantic comparison,
+including recursive reference fields; callers and caches use the same rule. Inference
 uses explicit observations to propose and score alternatives. Field resolution,
 reference comparison, arithmetic operands and connection comparison consume the
 selected world's definitions. Reference-cache dependencies include the parent

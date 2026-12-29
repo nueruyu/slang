@@ -48,7 +48,7 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scale
     assert match_terms(TurnProjections(space), "a", "b", "family").score == 1
     assert match_terms(
         TurnProjections(space), "b", "a", "family"
-    ).score == pytest.approx(2 ** -(0.5 if scales else 1))
+    ).score == pytest.approx(2 ** -0.5)
     assert match_terms(TurnProjections(space), "a", "b", "noise").score == 0.5
     for key, concept in space.concepts.items():
         assert space.concept_levels(key) == space.abstraction_levels(

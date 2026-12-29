@@ -18,7 +18,11 @@ def test_broadest_owners_include_inherited_attributes_and_keep_incomparable_pare
     ]
     space = SemanticSpace(concepts)
     assert parent_candidates(space, {"position"}) == ("image", "spatial")
-    assert parent_candidates(space, {"position", "color"}) == ("image", "object")
+    assert parent_candidates(space, {"position", "color"}) == (
+        "image",
+        "object",
+        "spatial",
+    )
     assert parent_candidates(space, {"other"}) == ()
     assert parent_candidates(space, set()) == ()
 
@@ -88,9 +92,8 @@ def test_unknown_learning_and_later_reuse(cached):
     assert any(c.value is None for c in result.execution.candidates)
 
     engine.infer("unseen is red")
-    assert {tuple(dict(p)[name, Parents()]) for p, _ in state.parents()} == {
-        ("physical_object",),
-        (),
+    assert {("physical_object",), ("location",), ("red_property",), ()} <= {
+        tuple(dict(p)[name, Parents()]) for p, _ in state.parents()
     }
     assert engine.interact("unseen where").output == "kitchen"
     assert engine.interact("unseen what-color").output == "red"
@@ -134,7 +137,7 @@ def test_parent_hypotheses_change_resolution_without_changing_the_formula():
         space = heap.space_for(local)
         fit = match_terms(TurnProjections(space), name, name)
         assert fit.score == 1
-        assert fit.specificity == (1 if local[name, Parents()] else 0)
+        assert fit.specificity == 1
 
 
 def test_reference_cache_distinguishes_parent_hypotheses_with_identical_facts():
@@ -202,3 +205,42 @@ def test_query_axes_are_scored_in_the_same_world_as_the_inferred_parent():
         sorted(expected)
     )
     assert len(result.candidates) == 4
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_no_existing_parent_is_required_for_learning_and_later_reuse(cached):
+    concepts = {
+        name: Concept(name) for name in ("axis", "value", "second_axis", "second_value")
+    }
+    heap = ConceptHeap(concepts)
+    heap.introduce(["x"])
+    state = new_memory(heap) if cached else Memory(heap)
+    first = execute(
+        state, (Interpretation.of(BoundOperation("input", "x", "axis", "value")),)
+    )
+    assert first.published
+    assert {
+        tuple(heap.field("x", Parents(), dict(p)).coordinates)
+        for p, _ in state.parents()
+    } == {()}
+    query = (Interpretation.of(BoundOperation("read", "x", "axis")),)
+    assert execute(state, query).answer == "value"
+    execute(
+        state,
+        (
+            Interpretation.of(
+                BoundOperation("input", "x", "second_axis", "second_value")
+            ),
+        ),
+    )
+    assert execute(state, query).answer == "value"
+    assert (
+        execute(
+            state, (Interpretation.of(BoundOperation("read", "x", "second_axis")),)
+        ).answer
+        == "second_value"
+    )
+    assert not heap.space.concepts["x"].labels
+    assert not heap.space.concepts["x"].attributes
+    # The high-scoring reuse alternative must not erase the fresh-individual one.
+    assert heap.instances("x")
