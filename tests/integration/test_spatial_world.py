@@ -38,13 +38,15 @@ def test_typical_settings_are_attributes_independent_of_classification():
     mobility = -log2(0.2 * 0.2)
     cup = -log2(0.2 * 0.5 * 0.5 * 0.001)
     kitchen = -log2(0.2 * 0.2 * 0.05)
-    assert fit.score == pytest.approx((1 - log2(0.2)) / cup)
+    assert fit.score == pytest.approx(2 ** -(cup - (1 - log2(0.2))))
     # Kitchen lacks mobility. Its setting bit cannot fill the gap.
     assert fit.specificity == pytest.approx(
         (kitchen - 1 + context) / (cup + context + mobility)
     )
     assert match_terms(projections, "cup", "kitchen", "typical_context").score == 1
-    assert match_terms(projections, "cup", "kitchen", "cup").score == 0
+    assert match_terms(projections, "cup", "kitchen", "cup").score == pytest.approx(
+        2 ** -(cup - 2)
+    )
 
 
 def test_unrecognized_input_does_not_execute() -> None:

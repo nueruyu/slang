@@ -53,7 +53,7 @@ ranges and do not estimate empirical word frequencies.
   occupying a tenth of its axis adds 3.322 bits, even if the compound also
   declares a tenth of its parent's range.
 
-### Signed affinity
+### Affinity from information deficit
 
 For each already projected information coordinate, let $q_i$ and $b_i$
 be the signed information carried by the request and candidate. The sign
@@ -77,24 +77,35 @@ are two aggregation scopes, not different positive and negative rules.
 For comparable scopes $J$, let these aggregates be $H_j$ and $M_j$:
 
 $$
-A=\frac{\sum_{j\in J}H_j}{\sum_{j\in J}M_j}.
+M=\sum_{j\in J}M_j,\qquad H=\sum_{j\in J}H_j,
+\qquad \Delta=M-H,\qquad A=2^{-\Delta}.
 $$
 
-A declared but unset candidate field is omitted from these sums. If the
-denominator is zero because the comparable request is unset, $A=1$;
-with no comparable evidence and no unset field, $A=0$. The implementation
-bounds floating-point results to [-1, 1].
+The deficit is nonnegative because overlap cannot exceed the requested
+mass. Affinity is in [0, 1]; signed evidence remains inside $H$, not in the
+final affinity. The implementation uses `max(0, M - H)` to protect against
+floating-point roundoff. Empty comparable evidence gives $A=1$ through the
+same formula; specificity remains zero when no information is available.
+
+One unmatched bit halves affinity. One bit with an opposite sign has
+overlap -1 and a deficit of two bits, giving affinity 1/4. Matching negative
+values give affinity 1. This uses the same signed overlap in every case.
+Adding shared information increases $M$ and $H$ equally, leaving the deficit
+unchanged. Independent deficits add, so their affinity factors multiply.
+There is no separate comparison after selecting a common ancestor.
+
+A declared but unset candidate field is omitted from $M$ and $H$. An absent
+field retains its requested mass and supplies zero overlap. Neither is
+explicit opposition. Affinity is a relative range factor, not a calibrated
+probability of identity or correctness.
 
 An explicit exclusion reverses the value and its inherited components
 within the field. It leaves the owner, subject and other fields intact.
 Repeated paths count once per direction and opposite components cancel.
 Different IDs alone establish neither agreement nor opposition.
 
-- Omit values on a declared but unset candidate field from both sums.
-  If this leaves no comparable request, affinity is 1.
-- An undeclared field has zero overlap and retains the requested mass.
-- An uncalibrated constraint can still participate in structural agreement.
-  It supplies no measured bits. An explicit unit scale adds zero bits.
+An uncalibrated constraint can still participate in structural agreement.
+It supplies no measured bits. An explicit unit scale adds zero bits.
 
 ### Specificity and contribution
 
@@ -129,10 +140,10 @@ color together, counting the shared attribute prefix once.
 | --- | --- | ---: | ---: | ---: |
 | cup | red cup | 1 | 1 | 1 |
 | red cup | cup with color unset | 1 | 0.884 | 0.884 |
-| red cup | blue cup | 0.797 | 1 | 0.797 |
-| red cup | explicitly not red cup | 0.594 | 1 | 0.594 |
+| red cup | blue cup | 0.080 | 1 | 0.080 |
+| red cup | explicitly not red cup | 0.0064 | 1 | 0.0064 |
 | orange color modifier | orange fruit | 1 | 0.560 | 0.560 |
-| orange color modifier | orange color | 0 | 0 | 0 |
+| orange color modifier | orange color | 0.080 | 0 | 0 |
 
 ### Selecting an axis
 
@@ -140,12 +151,14 @@ A selected concept retains the information it inherits. Only refinements
 along the selected branch enter the comparison. In spatial-world, selecting
 `spatial` keeps its link to `world` (2.322 bits). The `at` and `cup` branches
 add 5.322 and 9.966 distinct bits, respectively. Their shared 2.322 bits
-give an affinity of 0.304 and a contribution of 0.304. Selecting `cup`
+leave a 5.322-bit deficit for an `at` request, giving affinity and
+contribution 0.025. Selecting `cup`
 itself keeps 12.288 bits and omits the separate mobility and context values.
 
 For a bound property, the axis qualifies the value. Sharing the field name
 alone supplies no evidence that two values agree. Red and blue therefore
-share zero bits and yield affinity 0 on color alone.
+share zero value bits. With a 3.644-bit request they yield affinity 0.080
+on color alone, the same factor as on a cup with otherwise matching fields.
 
 ## Where comparisons apply
 
@@ -191,8 +204,8 @@ For contributions `s_i` and uncertainty `e` (default 0.05), compute
 With no existing candidate, the fresh multiplier is one. For an exact
 match the fresh-to-best odds are 1:19 regardless of candidate count.
 Additional worlds change normalized shares but never those odds.
-Negative contributions distinguish existing candidates without increasing
-the fresh preference beyond its value at zero. Configure uncertainty with
+The semantic matcher now supplies nonnegative contributions. The existing
+reference conversion above is unchanged by the affinity formula. Configure uncertainty with
 `ReferencePrior(uncertainty=...)` when creating memory.
 
 Select once for all effects on the same term. Apply the description's
@@ -259,7 +272,8 @@ no further information. This does not suppress a sibling's independent path.
 For multiple referenced subjects, use a maximum-weight one-to-one assignment
 within each field. Match pairs by their signed overlap. Unmatched requests
 retain their mass and earn no overlap. Extra candidate endpoints supply no additional evidence. Accumulate the signed overlap and resolution
-of each selected pair separately before normalizing at the outer level.
+of each selected pair separately before computing the outer deficit and
+specificity. Do not average or multiply pair affinities in this path.
 For reference coefficients a and b, multiply signed overlap by
 `sign(a*b) * min(abs(a), abs(b))`, requested and compared information by
 `abs(a)`, and reached information by `min(abs(a), abs(b))`. This preserves

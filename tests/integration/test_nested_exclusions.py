@@ -20,10 +20,14 @@ def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     assert engine.memory.heap.instances("cup") == ()
 
 
-def test_negative_query_can_locate_a_blue_cup_without_explicit_negation(engine):
+def test_negative_query_retains_a_blue_cup_without_explicit_negation(engine):
     engine.interact("cup at kitchen")
     engine.interact("cup is blue")
-    assert engine.interact("not red cup where?").output == "kitchen"
+    before = engine.memory.branches
+    result = engine.interact("not red cup where?")
+    assert engine.memory.branches is before
+    assert {c.value for c in result.execution.candidates} == {"kitchen", None}
+    assert all(c.weight > 0 for c in result.execution.candidates)
     assert not engine.interact("cup is not red").execution.committed
     assert engine.interact("cup what-color?").output == "blue"
 
@@ -161,7 +165,10 @@ def test_negative_evidence_remains_queryable_after_conflicting_input(engine):
     excluded = location_weight()
     assert engine.interact("cup what-color?").output == "blue"
     engine.interact("cup is red")
-    assert location_weight() < unrelated < excluded
+    # After the conflict, the earlier explicit exclusion still supports some
+    # histories. Its weight need not fall below the pre-exclusion query.
+    assert 0 < location_weight() < excluded
+    assert unrelated < excluded
 
 
 def test_negative_filter_keeps_branch_specific_targets(engine):

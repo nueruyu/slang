@@ -60,6 +60,12 @@ and execution errors still fail the job.
   as skipped. The current renderer returns lexical values. This metric does
   not judge paraphrases.
 
+The partial-description challenges preserve two former integration-test targets:
+retrieving a cup with an unobserved `light` modifier, and retrieving a blue cup
+with `not red`. Those preferred answers require contextual or color information
+beyond exact agreement. Integration tests retain the known and unanswered
+alternatives without imposing that ranking.
+
 Arithmetic, attribute availability and accumulated evidence use bound subjects
 in unit tests. They do not assert that a description resolves to that subject.
 Meaning comparisons use calibrated inheritance links and explicit attributes.

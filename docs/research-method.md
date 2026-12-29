@@ -44,6 +44,9 @@ For semantic comparisons, inspect the following where applicable.
   or subdivide a link while preserving its total scale and activation.
 - Contrast a missing value, a competing value and an unrelated field.
   Test unknown calibration separately from a known unit scale.
+- Increase shared ancestry without changing the information deficit; affinity
+  must stay constant. Independent deficits must produce multiplying affinity
+  factors. Keep specificity and reference weighting fixed when isolating affinity.
 - Verify that alternatives survive and that facts stay on compatible branches.
 - Carry fractional, negative, zero and above-one values through formation,
   storage, another operation and comparison. Compare equivalent static,

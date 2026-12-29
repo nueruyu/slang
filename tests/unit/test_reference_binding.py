@@ -29,7 +29,7 @@ def write(term, value):
 
 
 @pytest.mark.parametrize("count", [1, 3, 10])
-@pytest.mark.parametrize("known, expected", [(RED, 0.05), (BLUE, 0.275)])
+@pytest.mark.parametrize("known, expected", [(RED, 0.05), (BLUE, 0.5)])
 def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
     count, known, expected
 ):
@@ -111,7 +111,7 @@ def test_temporary_duplicate_does_not_replace_or_remove_published_address():
 
 
 @pytest.mark.parametrize(
-    "color, reuse", [("red", 0.95), (None, 0.05 + 0.9 * (3 / 4) ** 2), ("blue", 0.725)]
+    "color, reuse", [("red", 0.95), (None, 0.05 + 0.9 * 0.5 * 3 / 4), ("blue", 0.5)]
 )
 def test_compare_before_applying_modifier_and_keep_new_subject_independent(
     color, reuse
@@ -143,7 +143,7 @@ def test_compare_each_branch_after_replacing_the_original_color():
     _, new = state.heap.instances("item")
     worlds = state.weighted_snapshots({(old, "color"), (new, Presence())})
     # Three shared bits and one orthogonal color bit. Both colors are known.
-    blue_reuse = 0.05 + 0.9 * 3 / 4
+    blue_reuse = 0.05 + 0.9 * 2**-1
     blue_fresh_odds = (1 - blue_reuse) / blue_reuse
     fresh_odds = 1 / 19
     total = 2 + blue_fresh_odds + fresh_odds

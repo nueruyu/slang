@@ -43,10 +43,10 @@ def test_missing_and_conflicting_values(terms, term):
     assert forward.score == 1
     assert forward.contribution == 1
     assert reverse.specificity == pytest.approx(BASE / (BASE + VALUE))
-    assert reverse.score == pytest.approx(BASE / (BASE + VALUE))
-    assert conflict.contribution == pytest.approx(BASE / (BASE + VALUE))
+    assert reverse.score == pytest.approx(0.1)
+    assert conflict.contribution == pytest.approx(0.1)
     assert match_terms(terms, term, A).contribution == 1
-    assert match_terms(terms, term, B, "axis").contribution == 0
+    assert match_terms(terms, term, B, "axis").contribution == pytest.approx(0.1)
     assert match_terms(terms, term, B, "root").contribution == 1
 
 
@@ -62,7 +62,7 @@ def test_residual(terms):
         )
     )
     assert match_terms(terms, "named", A).contribution == pytest.approx(
-        ((BASE + VALUE) / (BASE + VALUE + 1)) ** 2
+        0.5 * (BASE + VALUE) / (BASE + VALUE + 1)
     )
 
 
@@ -91,10 +91,9 @@ def test_redundant_inheritance_and_unrelated_growth():
 
 def test_selected_axis_retains_its_own_information_without_other_branches():
     projections = TurnProjections(load_knowledge("datasets/spatial-world").space)
-    spatial = -log2(0.2)
     location = -log2(0.5 * 0.05)
     fit = match_terms(projections, "at", "cup", "spatial")
-    assert fit.score == pytest.approx(spatial / (spatial + location))
+    assert fit.score == pytest.approx(2**-location)
     assert fit.specificity == 1
     for axis in ("cup", "spatial"):
         assert match_terms(projections, axis, axis, axis).contribution == 1
@@ -118,9 +117,11 @@ def test_inherited_strength_follows_each_link_and_keeps_the_strongest_path():
     terms = TurnProjections(space)
     assert match_terms(terms, "leaf", "weak").contribution == 1
     assert match_terms(terms, "child", "weak").score == pytest.approx(
-        0.8 * 0.1 / (0.25 * 0.5)
+        2 ** -(0.25 * 0.5 - 0.8 * 0.1)
     )
-    assert match_terms(terms, "weak", "child").score == pytest.approx(0.8)
+    assert match_terms(terms, "weak", "child").score == pytest.approx(
+        2 ** -(0.1 - 0.08)
+    )
 
 
 def test_unscaled_value_is_observed_even_beside_calibrated_information():
@@ -142,7 +143,7 @@ def test_unscaled_value_is_observed_even_beside_calibrated_information():
     assert 0 < missing.score < 1
     assert conflict.score == missing.score == 0.5
     assert conflict.contribution < exact.contribution
-    assert match_terms(terms, A, B, "axis").score == 0
+    assert match_terms(terms, A, B, "axis").score == 0.5
     assert match_terms(terms, A, A, "axis").contribution == 0
     assert match_terms(terms, "object", A).score == 1
 
@@ -179,11 +180,11 @@ def test_self_binding_matches_a_bound_value_once_and_only_on_its_axis():
         )
     )
     assert match_terms(terms, "a", A).score == 1
-    assert match_terms(terms, A, "a").score == pytest.approx(2 / 3)
+    assert match_terms(terms, A, "a").score == pytest.approx(0.5)
     assert match_terms(terms, A, "a", "axis").score == 1
     assert (
         match_terms(terms, "a", Composition({"object"}).modified("other", "a")).score
-        == 0
+        == 0.25
     )
     assert match_terms(terms, "a", A).contribution == 1
 
@@ -193,7 +194,7 @@ def test_color_property_matches_the_same_color_in_a_compound():
     red = Composition({"cup"}).modified("color_value", "red")
     blue = Composition({"cup"}).modified("color_value", "blue")
     assert match_terms(terms, "red_property", red).contribution > 0
-    assert match_terms(terms, "red_property", blue).contribution == 0
+    assert match_terms(terms, "red_property", blue).contribution == pytest.approx(0.08)
     assert match_terms(terms, "red_property", red, "color_value").score == 1
 
 
@@ -246,10 +247,10 @@ def test_orthogonal_value_supplies_resolution_but_no_agreement():
     # Three shared bits, one requested, two orthogonal, two unrelated.
     extra = Composition({"object"}).modified("other", "detail")
     cases = [
-        ("object", 3 / 4, 3 / 4),
-        (B, 3 / 4, 1),
-        (extra, 3 / 4, 3 / 4),
-        (B.modified("other", "detail"), 3 / 4, 1),
+        ("object", 0.5, 3 / 4),
+        (B, 0.5, 1),
+        (extra, 0.5, 3 / 4),
+        (B.modified("other", "detail"), 0.5, 1),
         (A.modified("other", "detail"), 1, 1),
     ]
     for candidate, affinity, specificity in cases:
@@ -257,8 +258,8 @@ def test_orthogonal_value_supplies_resolution_but_no_agreement():
         assert fit.score == pytest.approx(affinity)
         assert fit.specificity == pytest.approx(specificity)
         assert fit.contribution == pytest.approx(affinity * specificity)
-    assert match_terms(terms, B, A).score == 3 / 4
-    assert match_terms(terms, B, A, "axis").score == 0
+    assert match_terms(terms, B, A).score == 0.5
+    assert match_terms(terms, B, A, "axis").score == 0.5
     assert match_terms(terms, A, B, "axis").specificity == 1
 
 
@@ -299,7 +300,7 @@ def test_more_specific_value_satisfies_requested_value_without_repeating_ancesto
         broad = match_terms(terms, A, detail)
         assert broad.score == 1
         assert broad.specificity == 1
-        assert match_terms(terms, detail, A).score == 0.5
+        assert match_terms(terms, detail, A).score == 0.25
         assert match_terms(terms, A, detail, "axis").score == 1
 
 
@@ -363,7 +364,7 @@ def test_known_unit_scale_does_not_trigger_structural_fallback():
     assert match_terms(terms, request, "object") == match_terms(terms, A, "object")
 
 
-@pytest.mark.parametrize("shared, expected", [(3, 0.75), (2, 0.5), (1, 0.25)])
+@pytest.mark.parametrize("shared, expected", [(3, 0.5), (2, 0.25), (1, 0.125)])
 def test_siblings_share_only_their_common_prefix(shared, expected):
     terms = TurnProjections(
         SemanticSpace(
@@ -380,10 +381,8 @@ def test_siblings_share_only_their_common_prefix(shared, expected):
 
 def test_removal_opposes_only_the_bound_value(terms):
     negative = Composition({"object"}).modified("axis", "a", NEGATED)
-    assert match_terms(terms, A, negative).score == pytest.approx(
-        (BASE - VALUE) / (BASE + VALUE)
-    )
-    assert match_terms(terms, negative, A, "axis").score == -1
+    assert match_terms(terms, A, negative).score == pytest.approx(2 ** -(2 * VALUE))
+    assert match_terms(terms, negative, A, "axis").score == pytest.approx(0.01)
     assert match_terms(terms, negative, negative, "axis").score == 1
     assert match_terms(terms, A, negative, "root").score == 1
     assert match_terms(terms, negative, "object") == match_terms(terms, A, "object")
@@ -417,22 +416,22 @@ def test_inherited_exclusion_can_be_reversed_by_explicit_inclusion(terms):
         )
     )
     restored = Composition({"inherited"}).modified("axis", "a")
-    assert match_terms(terms, A, "inherited", "axis").score == -1
+    assert match_terms(terms, A, "inherited", "axis").score == pytest.approx(0.01)
     assert match_terms(terms, A, restored, "axis").score == 1
 
 
 def test_distinct_values_are_not_alternative_paths_to_one_value(terms):
     both = A.modified("axis", "b")
     assert match_terms(terms, both, both).score == 1
-    assert match_terms(terms, both, A).score == pytest.approx(
-        (BASE + VALUE) / (BASE + 2 * VALUE)
-    )
-    assert match_terms(terms, both, A, "axis").score == 0.5
+    assert match_terms(terms, both, A).score == pytest.approx(2**-VALUE)
+    assert match_terms(terms, both, A, "axis").score == pytest.approx(0.1)
     assert match_terms(terms, A, both, "axis").score == 1
 
 
 def test_signed_fields_follow_the_same_weighted_product_in_both_directions():
     from itertools import product
+
+    import numpy as np
 
     weights = {"a": 1, "b": 2, "c": 3}
     space = SemanticSpace(
@@ -460,10 +459,18 @@ def test_signed_fields_follow_the_same_weighted_product_in_both_directions():
     def mass(signs):
         return sum(w * abs(v) for w, v in zip(weights.values(), signs, strict=True))
 
+    signs = np.array(list(requests))
+    coefficients = np.array(list(weights.values()))
+    # Batch all pairs independently of the scalar comparison implementation.
+    requested = (abs(signs) * coefficients).sum(axis=1)[:, None]
+    shared = ((signs[:, None, :] * signs[None, :, :]) * coefficients).sum(axis=2)
+    batched = 2.0 ** -(requested - shared)
+    indices = {key: i for i, key in enumerate(requests)}
     for (a, left), (b, right) in product(requests.items(), repeat=2):
         fit = match_terms(projections, left, right, "axis")
         dot = sum(w * x * y for w, x, y in zip(weights.values(), a, b, strict=True))
-        assert fit.score == pytest.approx(dot / mass(a))
+        assert fit.score == pytest.approx(2 ** -(mass(a) - dot))
+        assert fit.score == batched[indices[a], indices[b]]
         assert fit.specificity == pytest.approx(min(1, mass(b) / mass(a)))
 
 
@@ -490,7 +497,7 @@ def test_negation_reverses_the_entire_value_path_and_preserves_ownership():
         Composition({"object"}).modified("axis", "a", NEGATED),
     ):
         fit = match_terms(terms, A, value, "axis", resolve=lambda _: (negative, None))
-        assert fit.score == -1
+        assert fit.score == 1 / 16
         assert fit.specificity == 1
 
 
@@ -512,7 +519,7 @@ def test_opposite_values_cancel_only_the_shared_component():
     meaning = space.concepts["mixed"].meaning(space.concepts)
     assert ("axis", "mid") not in meaning.coordinates
     assert match_terms(terms, A, "mixed", "axis").score == 0.5
-    assert match_terms(terms, B, "mixed", "axis").score == -0.5
+    assert match_terms(terms, B, "mixed", "axis").score == 1 / 8
     assert match_terms(terms, "mixed", "mixed", "axis").score == 1
 
 
@@ -542,6 +549,6 @@ def test_calculated_value_does_not_restore_subtracted_ancestry():
     def compare(term):
         return match_terms(terms, term, 1, "axis", resolve=lambda _: (delta, None))
 
-    assert compare("parent").score == 0
+    assert compare("parent").score == 0.5
     assert compare("leaf").score == 0.5
     assert compare("leaf").specificity == 0.5
