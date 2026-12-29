@@ -31,7 +31,7 @@ REQUEST = Composition({"object"}).modified("field", "value")
 @pytest.mark.parametrize("request_term", [REQUEST, "named"])
 def test_unset_omits_only_the_unanswered_field_from_affinity(terms, request_term):
     missing = match_terms(terms, request_term, "object")
-    assert missing.score == 0.75
+    assert missing.score == 0.5
     assert missing.specificity == 0.75
     for target in ("open", "child", Composition({"child"})):
         fit = match_terms(terms, request_term, target)
@@ -48,7 +48,7 @@ def test_empty_override_masks_a_value_but_a_removal_opposes_it(terms):
 
     assert compare({}) == match_terms(terms, REQUEST, "open")
     assert compare({}).score == 1
-    assert compare({"value": -1}).score == 0.5
+    assert compare({"value": -1}).score == 0.25
     assert compare({"value": 1}).contribution == 1
 
 
@@ -56,7 +56,7 @@ def test_unset_only_request_has_no_positive_or_negative_evidence(terms):
     fit = match_terms(terms, REQUEST, "open", "field")
     assert fit.score == 1
     assert fit.specificity == fit.contribution == 0
-    assert match_terms(terms, REQUEST, "object", "field").score == 0
+    assert match_terms(terms, REQUEST, "object", "field").score == 0.5
 
 
 def test_unset_relation_leaves_the_referenced_description_unresolved(terms):
@@ -64,7 +64,7 @@ def test_unset_relation_leaves_the_referenced_description_unresolved(terms):
     fit = match_terms(terms, linked, "child")
     assert fit.score == 1
     assert fit.specificity == 0.5
-    assert match_terms(terms, linked, "object").score == 0.5
+    assert match_terms(terms, linked, "object").score == 0.125
 
 
 def test_memory_keeps_inherited_declaration_across_branch_updates(terms):
@@ -107,4 +107,5 @@ def test_unset_reaches_field_ownership_and_counts_each_inherited_step_once():
     assert fit.specificity == fit.contribution == 3 / 5
     assert match_terms(terms, "defined", "open", "a").specificity == 2 / 3
     missing = match_terms(terms, "defined", "absent")
-    assert missing.score == missing.specificity == 0
+    assert missing.score == 0.25
+    assert missing.specificity == 0

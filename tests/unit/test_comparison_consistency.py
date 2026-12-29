@@ -87,9 +87,9 @@ def test_negative_coordinate_does_not_reverse_another_value(heap):
     red = thing.modified("color", "red")
     not_red = thing.modified("color", "red", NEGATED)
     not_blue = thing.modified("color", "blue", NEGATED)
-    assert match_terms(p, red, not_red, "color").score == -1
-    assert match_terms(p, red, not_blue, "color").score == 0
-    assert match_terms(p, not_blue, red, "color").score == 0
+    assert match_terms(p, red, not_red, "color").score == 1 / 16
+    assert match_terms(p, red, not_blue, "color").score == 0.25
+    assert match_terms(p, not_blue, red, "color").score == 0.25
     assert match_terms(p, red, not_blue).score == match_terms(p, red, thing).score
 
 

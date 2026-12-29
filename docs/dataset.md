@@ -46,8 +46,8 @@ Use `labels` for inheritance. Put associations such as typical settings in
 industrial settings. A slot can select `typical_context` to compare just
 these values. The eight overlapping settings use a provisional scale of
 0.5 each (one bit per association). They do not form a partition.
-Disjoint settings supply zero overlap under
-the [signed comparison](scoring.md#signed-affinity).
+Disjoint settings supply zero overlap in the
+[affinity calculation](scoring.md#affinity-from-information-deficit).
 
 ### Classification and attributes
 
@@ -98,8 +98,8 @@ Numeric link values remain activations.
 The bundled values are hypotheses. For example, spatial-world uses 0.5 for
 broad physical categories and 0.001 for the diverse children of person
 and artifact. These values are provisional and do not estimate frequencies.
-The same artifact scale increases the relative importance of cup when
-comparing cups of different colors.
+A shared cup refinement contributes equally to requested and matched
+information, so it cannot dilute a difference between colors.
 
 ## From definitions to operations
 

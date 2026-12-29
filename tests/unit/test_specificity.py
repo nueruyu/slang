@@ -48,6 +48,6 @@ def test_implicit_identity_distinguishes_siblings_without_changing_projection() 
     )
     terms = TurnProjections(space)
     assert match_terms(terms, "a", "a").score == 1
-    assert match_terms(terms, "a", "b").contribution == 0
+    assert match_terms(terms, "a", "b").contribution == 2**-2
     assert match_terms(terms, "a", "a").contribution == 1
     assert space.project_concept("a", 1).coordinates == {"parent": 1}

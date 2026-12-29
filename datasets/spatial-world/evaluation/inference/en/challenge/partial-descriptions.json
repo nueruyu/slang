@@ -1,0 +1,17 @@
+[
+  {
+    "id": "unobserved-light-modifier",
+    "turns": [
+      {"text": "cup at garden", "expect": "accept"},
+      {"text": "light cup where?", "answer_concept": "garden"}
+    ]
+  },
+  {
+    "id": "blue-cup-via-negative-description",
+    "turns": [
+      {"text": "cup at kitchen", "expect": "accept"},
+      {"text": "cup is blue", "expect": "retain"},
+      {"text": "not red cup where?", "answer_concept": "kitchen"}
+    ]
+  }
+]

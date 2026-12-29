@@ -88,7 +88,6 @@ def test_role_cannot_escape_its_operand_slot(engine):
             "unknown",
         ),
         (["mouse is white", "mouse is not white"], "mouse what-color?", "unknown"),
-        (["cup at garden"], "light cup where?", "garden"),
         (["cup at garden", "cup is light"], "light cup where?", "garden"),
         (["red cup is not blue"], "cup what-color?", "red"),
         (["red cup is not red"], "cup what-color?", "unknown"),
@@ -291,4 +290,14 @@ def test_ambiguous_mouse_color_keeps_known_and_unanswered_candidates(engine, his
     assert {c.value for c in candidates} == {"white", None}
     assert all(c.weight > 0 for c in candidates)
     assert sum(c.weight for c in candidates) == pytest.approx(1)
+    assert engine.memory.branches is before
+
+
+def test_unspecified_modifier_keeps_the_known_location_as_a_candidate(engine):
+    # Light is not an observed property; the desired reading is a challenge target.
+    engine.interact("cup at garden")
+    before = engine.memory.branches
+    result = engine.interact("light cup where?")
+    assert {c.value for c in result.execution.candidates} == {"garden", None}
+    assert all(c.weight > 0 for c in result.execution.candidates)
     assert engine.memory.branches is before

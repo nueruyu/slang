@@ -96,9 +96,9 @@ def test_property_edits_affect_only_relevant_comparisons(engine):
     projections = TurnProjections(engine.knowledge.space)
     blue = Composition({"cup"}).modified("color_value", "blue")
     (negative,) = engine.interpret("not red cup")
-    for target, expected in ((RED, 1), (blue, 0), (negative.expression, -1)):
+    for target, expected in ((RED, 1), (blue, 0.08), (negative.expression, 0.08**2)):
         fit = Comparison.compare(projections, "red_property", target, "color_value")
-        assert fit.affinity == expected
+        assert fit.affinity == pytest.approx(expected)
     for term in ("cup", RED, blue, negative.expression):
         (score,) = Comparison.connection(projections, "at", term, (("spatial", 1),))
         assert score.affinity > 0

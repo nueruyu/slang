@@ -1,5 +1,3 @@
-from math import log2
-
 import pytest
 from slang_core.semantic import Concept, SemanticSpace, SemanticVector, membership
 
@@ -26,7 +24,7 @@ def test_disjoint_context_features_are_orthogonal():
     axis = "typical_context"
     broad = Comparison.compare(projections, "mouse_animal", "office", axis)
     narrow = Comparison.compare(projections, "mouse_device", "office", axis)
-    assert broad.affinity == broad.contribution == 0
+    assert broad.affinity == broad.contribution == 0.5
     assert narrow.affinity == narrow.contribution == 1
     for subject in ("crane_machine", "crane_bird"):
         fit = Comparison.compare(projections, subject, "harbor", axis)
@@ -50,8 +48,8 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scale
     assert match_terms(TurnProjections(space), "a", "b", "family").score == 1
     assert match_terms(
         TurnProjections(space), "b", "a", "family"
-    ).score == pytest.approx(1 / 3)
-    assert match_terms(TurnProjections(space), "a", "b", "noise").score == 0
+    ).score == pytest.approx(2 ** -(0.5 if scales else 1))
+    assert match_terms(TurnProjections(space), "a", "b", "noise").score == 0.5
     for key, concept in space.concepts.items():
         assert space.concept_levels(key) == space.abstraction_levels(
             concept.parent_links
@@ -132,7 +130,7 @@ def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance
         reading = interpret(node, space)
         return log_score(0, reading.comparisons, 1)
 
-    shared = 1 / (1 - log2(0.2))
+    shared = 0.2
     assert score(()) == pytest.approx(shared)
     assert score((("feature", 0.25),)) == pytest.approx(0.25 * shared)
     assert score((("feature", 0.75),)) == pytest.approx(0.75 * shared)

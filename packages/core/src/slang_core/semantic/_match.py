@@ -45,12 +45,12 @@ class _Overlap:
     compared: float
     reached: float
     requested: float
-    unset: bool = False
 
     def fit(self):
-        score = self.signed / self.compared if self.compared else float(self.unset)
+        deficit = max(0.0, self.compared - self.signed)
+        score = 2.0**-deficit
         resolution = self.reached / self.requested if self.requested else 0.0
-        return SemanticFit(max(-1.0, min(1.0, score)), min(1.0, resolution))
+        return SemanticFit(score, min(1.0, resolution))
 
 
 def _compare(space, request, candidate):
@@ -75,9 +75,7 @@ def _compare(space, request, candidate):
                 part = _compare(space, child, _Profile())
             result.requested += part.requested * abs(weight)
             if key in candidate.unset:
-                result.unset = True
                 continue
-            result.unset |= part.unset
             result.compared += part.compared * abs(weight)
             result.reached += part.reached * (
                 min(abs(weight), abs(right[pairs[i]][1])) if i in pairs else 0
@@ -127,7 +125,6 @@ def _flat_fit(space, request, candidate):
         mass = _mass(a, additive)
         result.requested += mass
         if axis in fields and axis in candidate.unset:
-            result.unset = True
             continue
         result.reached += min(mass, _mass(b, additive))
         if axis in unscaled:

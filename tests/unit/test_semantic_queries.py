@@ -33,7 +33,7 @@ def ask(state, subject):
 
 
 @pytest.mark.parametrize(
-    "color,answer", [(None, None), ("red", "garden"), ("blue", "garden")]
+    "color,answer", [(None, None), ("red", "garden"), ("blue", None)]
 )
 def test_query_reuses_write_odds_without_allocating_or_requiring_a_modifier(
     color, answer
@@ -45,6 +45,8 @@ def test_query_reuses_write_odds_without_allocating_or_requiring_a_modifier(
     state.publish([attrs])
     term = Composition({"cup"}).modified("color", "red")
     result = ask(state, term)
+    # Blue leaves two requested color bits unmatched: affinity 1/4.
+    # The unchanged reference weighting consequently favors no match.
     assert result.answer == answer
     assert state.heap.instances("cup") == ()
     expected = {c.value: c.weight for c in result.candidates}

@@ -72,8 +72,8 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     for reading in readings:
         (comparison,) = (c for c in reading.comparisons if c.axis == "typical_context")
         assert (comparison.right, comparison.axis) == ("harbor", "typical_context")
-        affinity = max(base, (base + category) * expected[comparison.left]) / (
-            base + category
+        affinity = 2 ** -(
+            base + category - max(base, (base + category) * expected[comparison.left])
         )
         assert comparison.affinity == pytest.approx(affinity)
         patch = frozenset({((comparison.left, "home_relation"), "harbor")})

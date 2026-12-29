@@ -105,7 +105,7 @@ def test_numeric_result_remains_a_valid_comparison_input():
     meaning = state.heap.meaning(address)
     assert meaning.coordinates["value"] == 2
     fit = match_terms(TurnProjections(state.heap.space), "value", meaning)
-    assert -1 <= fit.score <= 1
+    assert 0 <= fit.score <= 1
 
 
 def test_inherited_coefficients_agree_between_concepts_and_memory():
@@ -165,8 +165,8 @@ def test_reference_coefficients_use_shared_magnitude_in_comparison():
     terms = TurnProjections(space)
     assert match_terms(terms, "half", "half", "link").contribution == 1
     assert match_terms(terms, "half", "full", "link").contribution == 1
-    assert match_terms(terms, "half", "negative", "link").contribution == -1
-    assert match_terms(terms, "full", "half", "link").score == 0.5
+    assert match_terms(terms, "half", "negative", "link").contribution == 2**-3
+    assert match_terms(terms, "full", "half", "link").score == 2**-1.5
 
 
 def test_zero_override_is_preserved_by_a_later_modification():
