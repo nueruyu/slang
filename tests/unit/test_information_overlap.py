@@ -411,7 +411,7 @@ def test_inherited_exclusion_can_be_reversed_by_explicit_inclusion(terms):
         SemanticSpace(
             [
                 *terms.space.concepts.values(),
-                Concept("negative", {"named"}, exclusions={("axis", "a")}),
+                Concept("negative", {"named"}, attributes={"axis": {"a": -1}}),
                 Concept("inherited", {"negative"}),
             ]
         )
@@ -475,7 +475,7 @@ def test_negation_reverses_the_entire_value_path_and_preserves_ownership():
             Concept("mid", {"axis"}, scale=0.5),
             Concept("a", {"mid"}),
             Concept("object"),
-            Concept("negative", {"object"}, exclusions={("axis", "a")}),
+            Concept("negative", {"object"}, attributes={"axis": {"a": -1}}),
         ]
     )
     terms = TurnProjections(space)
@@ -504,8 +504,7 @@ def test_opposite_values_cancel_only_the_shared_component():
             Concept(
                 "mixed",
                 {"object"},
-                attributes={"axis": {"a"}},
-                exclusions={("axis", "b")},
+                attributes={"axis": {"a": 1, "b": -1}},
             ),
         ]
     )

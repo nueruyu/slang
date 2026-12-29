@@ -3,9 +3,9 @@
 from dataclasses import replace
 from typing import NotRequired, TypedDict
 
-from .common import formula, variables
+from .common import formula
 from .relational import Operation, ResultKind, Shape
-from .semantic import Concept, SemanticVector, evaluate_field
+from .semantic import Concept, SemanticVector
 
 __all__ = ["concept_from_data", "attach_effect"]
 
@@ -15,7 +15,7 @@ class _ConceptData(TypedDict):
     labels: list[str] | dict[str, float]
     scale: NotRequired[float]
     partition: NotRequired[list[str]]
-    attributes: NotRequired[dict[str, list[str]]]
+    attributes: NotRequired[dict[str, list[str] | dict[str, float]]]
 
 
 def concept_from_data(key: str, entry: _ConceptData) -> Concept:
@@ -64,7 +64,10 @@ def concept_from_data(key: str, entry: _ConceptData) -> Concept:
         parents,
         scale=entry.get("scale"),
         partition=members,
-        attributes={axis: references(values) for axis, values in attributes.items()},
+        attributes={
+            axis: (values if isinstance(values, dict) else references(values))
+            for axis, values in attributes.items()
+        },
         description=entry.get("description", ""),
     )
 
@@ -89,7 +92,6 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
         if "effect" in rule:
             op = _operation(index, rule["effect"], indexes)
             op.validate(shape, axes)
-            _validate_field(op)
         return replace(slot, effect=op, weights=tuple(weights.items()))
 
     return replace(
@@ -98,27 +100,6 @@ def attach_effect(shape: Shape, structure: dict, axes: set[str]) -> Shape:
             compile_slot(i, slot) for i, slot in enumerate(shape.slots)
         ),
     )
-
-
-def _validate_field(op):
-    """Check all possible unit signs before a data-defined operation runs."""
-    if op.transform is not None:
-        for sign in (-1, 1):
-            unit = SemanticVector({0: sign})
-            (result,) = evaluate_field(op.transform, input=unit)
-            if not result.coordinates:
-                raise ValueError("Expected a signed predicate operand")
-    if op.action is None or not variables(op.action) & {"current", "input"}:
-        return
-    for current in (-1, 0, 1):
-        for operand in (0, 1):
-            tuple(
-                evaluate_field(
-                    op.action,
-                    current=SemanticVector({0: current}),
-                    input=SemanticVector({0: operand}),
-                )
-            )
 
 
 def _operation(index, raw, indexes):

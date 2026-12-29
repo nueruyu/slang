@@ -106,6 +106,11 @@ memory address and publishes no facts. See [named and formed concepts](conceptua
 | Evaluate a slot expression | `evaluate` | Apply the four coordinate operations and yield each alternative independently. |
 | Compare meanings | `match_terms` | Compare requested attributes and separate affinity from specificity. |
 
+The [operation equations](semantic-operations.md) define numeric results and
+branching. Field storage preserves signed coefficients; unit addresses are
+only a compact encoding. Reading positive answer candidates is separate
+from resolving the complete signed field for computation and comparison.
+
 ### Relative resolution along a path
 
 `space.relative_scale(child, parent, ancestor)` multiplies fractions along

@@ -22,6 +22,9 @@ class SemanticVector:
                 raise ValueError(f"Invalid semantic coordinate: {axis}={value}")
         object.__setattr__(self, "coordinates", MappingProxyType(coordinates))
 
+    def __hash__(self):
+        return hash(frozenset(self.coordinates.items()))
+
     def sparse(self) -> "SemanticVector":
         """Canonical concept coordinates. A request may still specify a zero target."""
         if 0.0 not in self.coordinates.values():

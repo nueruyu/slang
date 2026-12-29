@@ -67,18 +67,20 @@ def test_conditional_addresses_cannot_be_used_outside_their_branch(action):
     apply(state, CREATE, OTHER)
     (ref,) = state.heap.instances("item")
     apply(state, Interpretation.of(Effect(action, "other", "color", ref)))
-    from slang_core.memory import NegativeValues
-
-    key = ("other", NegativeValues("color") if action == NEGATED else "color")
+    key = ("other", "color")
     exists = (ref, Presence())
-    outcomes = {(dict(p)[exists], dict(p)[key]) for p in state.snapshots({key, exists})}
-    assert outcomes == {(ref, ref), (ref, None), (None, None)}
+    sign = -1 if action == NEGATED else 1
+    outcomes = {
+        (dict(p)[exists], state.heap.field(*key, dict(p)).coordinates.get(ref, 0))
+        for p in state.snapshots({key, exists})
+    }
+    assert outcomes == {(ref, sign), (ref, 0), (None, 0)}
     # A visible reference can itself be the selected target, never a sibling.
     for local, _ in state.worlds():
         destinations = {
             s
             for s in ("other", ref)
-            if state.heap.matches(state.heap.read(s, key[1], local), ref)
+            if state.heap.field(s, "color", local).coordinates.get(ref, 0) == sign
         }
         assert len(destinations) == int(local.get(exists) == ref)
 
@@ -104,7 +106,8 @@ def test_non_writing_interpretation_preserves_prior_world():
     apply(state, OTHER, Interpretation.of())
     key = ("other", "link")
     assert {
-        dict(p)[key]: s.weight for p, s in state.weighted_snapshots({key})
+        state.heap.read(*key, dict(p)): s.weight
+        for p, s in state.weighted_snapshots({key})
     } == pytest.approx({"y": 0.5, None: 0.5})
 
 

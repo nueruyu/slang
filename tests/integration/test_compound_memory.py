@@ -153,7 +153,7 @@ def test_modifier_order_and_selective_negation(engine):
     old, new = heap.instances("cup")
     keys = {(s, "color_value") for s in (old, new)}
     assert {
-        (dict(p)[old, "color_value"], dict(p)[new, "color_value"])
+        (heap.read(old, "color_value", dict(p)), heap.read(new, "color_value", dict(p)))
         for p in engine.memory.snapshots(keys)
     } == {
         ("blue", None),
@@ -190,10 +190,10 @@ def test_negation_applies_only_to_selected_subject(engine):
     keys = {key, (fresh, "location"), ("cup", "location"), (fresh, "color_value")}
     assert {
         (
-            dict(p)[key],
+            state.heap.read(*key, dict(p)),
             dict(p)["cup", "location"],
             dict(p)[fresh, "location"],
-            dict(p)[fresh, "color_value"],
+            state.heap.read(fresh, "color_value", dict(p)),
         )
         for p in state.snapshots(keys)
     } == {

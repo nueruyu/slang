@@ -54,20 +54,32 @@ def test_axes_fork_independently():
     )
 
 
-def test_retired_names_and_non_unit_address_updates_are_rejected():
+def test_retired_operator_names_are_rejected():
     import pytest
     from slang_core.common import formula
-    from slang_core.semantic import evaluate_field
 
     for name in ("assign", "include", "remove", "clear", "subtract"):
         with pytest.raises(ValueError, match="semantic expression"):
             formula(name)
-    unit = SemanticVector({"component": 1})
-    with pytest.raises(ValueError, match="left/right"):
-        tuple(evaluate_field(("add", "current", "input"), current=unit, input=unit))
 
 
 def test_slot_formula_is_independent_of_union_operand_order():
     from slang_core.common import UNION, formula
 
     assert formula(["union", "input", "current"]) == UNION
+
+
+def test_reused_intermediate_keeps_one_choice_within_a_world():
+    fork = ("union", 1, -1)
+    assert _values(("add", fork, fork)) == [-2, 2]
+    other = tuple(["union", 1, -1])
+    assert sorted(_values(("add", fork, other))) == [-2, 0, 0, 2]
+
+
+def test_selected_intermediate_is_not_reopened_by_an_outer_union():
+    from slang_core.common import formula, substitute
+
+    fork = ("union", 1, -1)
+    expression = ("add", fork, ("union", fork, 0))
+    for prepared in (expression, formula(expression), substitute(expression, input=0)):
+        assert _values(prepared) == [-2, 2]

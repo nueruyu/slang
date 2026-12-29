@@ -98,7 +98,8 @@ flowchart TD
 ```
 
 Slots select operands and [expressions](dataset.md#slot-expressions).
-Each coordinate has one signed value in each possibility. Zero separates
+Each coordinate has one finite signed numeric value in each possibility.
+The same value is retained through formation, memory and comparison. Zero separates
 the two directions. An omitted coordinate supplies zero to arithmetic.
 
 | Operation | Result on one coordinate |
@@ -111,7 +112,9 @@ the two directions. An omitted coordinate supplies zero to arithmetic.
 A connected UNION expression makes one choice per conflicting coordinate.
 For example, both groupings of `0.5, 1, -1` yield `1` and `-1`. Adding
 `2` to those results yields `3` and `1`. No sign restriction survives
-the expression. Neither operator assigns probabilities or merges paths.
+the expression. These operators assign no probabilities and never merge paths.
+The [equations and worked examples](semantic-operations.md) specify the
+coordinate calculation separately from the weights of possibilities.
 A modifier and a predicate use the same field operation. In `red cup is
 not red`, the operand changes sign, the color field stays in place, and
 the two possible signs of red remain separate.

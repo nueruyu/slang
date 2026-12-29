@@ -72,7 +72,9 @@ def test_conflicting_signs_leave_both_answers_open():
     engine.interact("cup is red")
     engine.interact("cup is not red")
     key = ("cup", "color_value")
-    assert {dict(p)[key] for p in engine.memory.snapshots({key})} == {None, "red"}
+    assert {
+        engine.memory.heap.read(*key, dict(p)) for p in engine.memory.snapshots({key})
+    } == {None, "red"}
     assert engine.interact("cup what-color?").output == "unknown"
     engine.interact("cup is blue")
     result = engine.interact("cup what-color?")

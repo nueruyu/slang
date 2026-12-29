@@ -135,7 +135,7 @@ def test_inherit_attribute_sets_through_multiple_labels(tmp_path):
     heap = ConceptHeap(world.concepts)
     expected = {"first", "second", "third"}
     assert heap.read("both", "feature") == expected
-    assert world.concepts["one"].attributes["feature"] == {"second"}
+    assert world.concepts["one"].attributes["feature"] == {"second": 1}
     assert world.concepts["both"].parent_links.coordinates == {"one": 1, "two": 1}
     with heap.temporary():
         subject = heap.compose(Composition(frozenset({"two", "one"})))

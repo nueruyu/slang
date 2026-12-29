@@ -59,24 +59,29 @@ def _compare(space, request, candidate):
         right = candidate.children.get(key, ())
         comparisons = [[_compare(space, a, b) for b, _ in right] for a, _ in left]
         scores = [
-            [pair.signed * left[i][1] * right[j][1] for j, pair in enumerate(row)]
+            [
+                pair.signed * _shared(left[i][1], right[j][1])
+                for j, pair in enumerate(row)
+            ]
             for i, row in enumerate(comparisons)
         ]
         pairs = dict(best_pairs(scores))
-        for i, (child, _) in enumerate(left):
+        for i, (child, weight) in enumerate(left):
             if i in pairs:
                 j = pairs[i]
                 part = comparisons[i][j]
                 result.signed += scores[i][j]
             else:
                 part = _compare(space, child, _Profile())
-            result.requested += part.requested
+            result.requested += part.requested * abs(weight)
             if key in candidate.unset:
                 result.unset = True
                 continue
             result.unset |= part.unset
-            result.compared += part.compared
-            result.reached += part.reached
+            result.compared += part.compared * abs(weight)
+            result.reached += part.reached * (
+                min(abs(weight), abs(right[pairs[i]][1])) if i in pairs else 0
+            )
     return result
 
 

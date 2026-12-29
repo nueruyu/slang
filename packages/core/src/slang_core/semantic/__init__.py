@@ -1,4 +1,4 @@
-from ._arithmetic import evaluate, evaluate_field
+from ._arithmetic import evaluate
 from ._composition import Composition, Effect
 from ._concept import Concept
 from ._fit import SemanticFit
@@ -14,7 +14,6 @@ from ._vector import SemanticVector
 
 __all__ = [
     "evaluate",
-    "evaluate_field",
     "match_terms",
     "membership",
     "membership_levels",

@@ -9,7 +9,6 @@ from math import exp, isclose, isfinite, log
 from slang_core.common import UNION, log_sum_exp
 from slang_core.memory import (
     Memory,
-    NegativeValues,
     Patch,
     Values,
 )
@@ -179,7 +178,7 @@ def _update(state, readings, viable, confidence):
     changes = state.advance(children, subjects=subjects)
     return Execution(
         readings,
-        frozenset((k, v) for k, v in changes if not isinstance(k[1], NegativeValues)),
+        frozenset(changes),
         unresolved=len({edit for _, edit, _ in children}) > 1,
         published=True,
     )

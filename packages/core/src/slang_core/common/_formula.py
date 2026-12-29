@@ -9,17 +9,26 @@ NEGATED = ("union", "current", ("multiply", "input", -1))
 
 
 def formula(raw) -> Formula:
-    if isinstance(raw, (list, tuple)) and len(raw) == 3:
-        op, left, right = raw
-        if op in ("union", "intersect", "multiply", "add"):
-            if op == "union" and right == "current":
-                left, right = right, left
-            return op, formula(left), formula(right)
-    if type(raw) in (float, int) and isfinite(raw):
-        return raw
-    if raw in ("current", "input", "left", "right"):
-        return raw
-    raise ValueError(f"Invalid semantic expression: {raw!r}")
+    cache = {}
+
+    def parse(value):
+        if isinstance(value, (list, tuple)) and len(value) == 3:
+            key = id(value)
+            if key in cache:
+                return cache[key]
+            op, left, right = value
+            if op in ("union", "intersect", "multiply", "add"):
+                if op == "union" and right == "current":
+                    left, right = right, left
+                cache[key] = op, parse(left), parse(right)
+                return cache[key]
+        if type(value) in (float, int) and isfinite(value):
+            return value
+        if value in ("current", "input", "left", "right"):
+            return value
+        raise ValueError(f"Invalid semantic expression: {value!r}")
+
+    return parse(raw)
 
 
 def variables(expr: Formula) -> set[str]:
@@ -30,7 +39,15 @@ def variables(expr: Formula) -> set[str]:
 
 def substitute(expr: Formula, **values: Formula) -> Formula:
     """Replace variables without changing evaluation order."""
-    if not isinstance(expr, tuple):
-        return values.get(expr, expr)
-    op, a, b = expr
-    return op, substitute(a, **values), substitute(b, **values)
+    cache = {}
+
+    def replace(node):
+        if not isinstance(node, tuple):
+            return values.get(node, node)
+        key = id(node)
+        if key not in cache:
+            op, a, b = node
+            cache[key] = op, replace(a), replace(b)
+        return cache[key]
+
+    return replace(expr)

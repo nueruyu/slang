@@ -45,7 +45,9 @@ def additional_bits(space, term, parent):
 
 def _derived(space, term, parent, active):
     edge = term.id, parent
-    if edge in active or term.exclusions:
+    if edge in active or any(
+        v < 0 for values in term.attributes.values() for v in values.values()
+    ):
         return None
     active = active | {edge}
     # Already inherited constraints and the subject's implicit ID add no factor.

@@ -1,6 +1,7 @@
 """Compile each complete interpretation independently, without writing memory."""
 
 from dataclasses import dataclass, field, replace
+from itertools import product
 
 from slang_core.common import substitute, variables
 from slang_core.memory import Address
@@ -54,27 +55,39 @@ class Interpretation:
 
 
 def _compose(edge, operations):
-    """Fold operand transforms before applying the surrounding slot expression."""
-    action = edge.kind
-    operand = "input"
-    scope = action
+    """Evaluate a composed operand expression and retain every outcome."""
+    if not operations:
+        yield edge.kind
+        return
+    operand = substitute(edge.kind, current=0) if edge.kind != "read" else "input"
+    initial = (
+        tuple(evaluate(operand, input=SemanticVector({edge.attribute: 1})))
+        if edge.kind != "read" and not edge.calculated
+        else ()
+    )
+    scope = edge.kind
+    transformed_scope = None
     for op in operations:
         if op.action is None:
             continue
-        if action == "read" or edge.value is None:
-            return None
+        if edge.kind == "read":
+            return
         if op.transform is None:
             scope = op.action
-            action = substitute(scope, input=operand)
-            continue
-        # A predicate describes a signed address. Evaluate its transform
-        # on the selected component, without touching the owning field.
-        expr = substitute(op.transform, input=operand)
-        (value,) = evaluate(expr, input=SemanticVector({edge.attribute: 1}))
-        factor = value.coordinates.get(edge.attribute, 0)
-        operand = "input" if factor == 1 else ("multiply", "input", factor)
-        action = scope if operand == "input" else substitute(op.action, input=operand)
-    return action
+        else:
+            operand = substitute(op.transform, input=operand)
+            transformed_scope = op.action
+    if transformed_scope is None:
+        yield scope
+        return
+    for result in evaluate(operand, input=SemanticVector({edge.attribute: 1})):
+        coefficient = result.coordinates.get(edge.attribute, 0)
+        expression = "input" if coefficient == 1 else ("multiply", "input", coefficient)
+        yield (
+            scope
+            if len(initial) == 1 and result == initial[0]
+            else substitute(transformed_scope, input=expression)
+        )
 
 
 @dataclass(frozen=True)
@@ -89,21 +102,20 @@ class _Predicate:
             return self
         return _Predicate(self.source, (*self.operations, op))
 
-    @property
-    def effects(self) -> tuple[Effect, ...]:
-        if not self.operations:
-            return self.source
-        edges = []
+    def alternatives(self):
+        choices = []
         for edge in self.source:
-            kind = _compose(edge, self.operations)
-            if kind is None:
-                return ()
             axis = next(
                 (op.attribute for op in reversed(self.operations) if op.attribute),
                 edge.attribute,
             )
-            edges.append(replace(edge, kind=kind, attribute=axis))
-        return tuple(edges)
+            choices.append(
+                tuple(
+                    replace(edge, kind=kind, attribute=axis)
+                    for kind in _compose(edge, self.operations)
+                )
+            )
+        yield from product(*choices)
 
 
 def _modifier(
@@ -111,8 +123,17 @@ def _modifier(
 ) -> _Predicate:
     return _Predicate(
         tuple(
-            Effect(op.action, target, axis, value)
-            for axis, value in space.properties(node.source.concept.id)
+            Effect(
+                substitute(op.action, input=("multiply", "input", weight))
+                if weight != 1
+                else op.action,
+                target,
+                axis,
+                value,
+            )
+            for (axis, value), weight in node.source.concept.signed_properties(
+                space.concepts
+            ).items()
         )
     )
 
@@ -133,11 +154,9 @@ def _open_predicate(node: Formation, space: SemanticSpace) -> _Predicate:
     return _open_predicate(child, space).apply(op) if child else _Predicate(())
 
 
-def _properties(node: Formation, space: SemanticSpace) -> frozenset[Effect]:
-    edges = _open_predicate(node, space).effects
-    if any(not e.modifies_field for e in edges):
-        return frozenset()
-    return frozenset(replace(e, target=None) for e in edges)
+def _properties(node, space):
+    for edges in _open_predicate(node, space).alternatives():
+        yield frozenset(replace(e, target=None) for e in edges)
 
 
 def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
@@ -146,8 +165,12 @@ def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
     for item in items:
         if item.complete:
             results.extend(compile_formation(item, projections))
-        elif value := _properties(item, space):
-            results.append(Interpretation(item, (), frozenset(), expression=value))
+        else:
+            for value in _properties(item, space):
+                if value:
+                    results.append(
+                        Interpretation(item, (), frozenset(), expression=value)
+                    )
     return tuple(results)
 
 
@@ -196,6 +219,7 @@ class _Compiler:
         choices,
     ):
         self.choices = choices
+        self.regions = {}
         self.alternatives = []
         self.projections = projections
         self.space = projections.space
@@ -210,7 +234,11 @@ class _Compiler:
     def compile(self, item: Formation) -> Interpretation:
         self.visit(item)
         result = _compatible_effects(
-            tuple(edge for group in self.effects.values() for edge in group.effects),
+            tuple(
+                edge
+                for node, group in self.effects.items()
+                for edge in self.resolve(node, group)
+            ),
             self.conflicts,
         )
         return Interpretation(
@@ -302,7 +330,7 @@ class _Compiler:
             operand = self.effects.pop(children[op.predicate], _Predicate(()))
             group = operand.apply(op)
             if op.compare_on:
-                for edge in operand.effects:
+                for edge in operand.source:
                     self._compare(edge, op.compare_on)
         elif op.result_kind is ResultKind.EXPRESSION:
             target = children[op.target]
@@ -375,7 +403,10 @@ class _Compiler:
         forwarded: Formation | None,
         predicate: bool,
     ) -> None:
-        edges = group.effects
+        if predicate:
+            self.effects[node] = group
+            return
+        edges = self.resolve(node, group)
         if op.compare_on and op.predicate is None:
             for edge in edges:
                 self._compare(edge, op.compare_on)
@@ -392,8 +423,8 @@ class _Compiler:
                 if (
                     not accepts_target(node)
                     or forwarded in self.statements
-                    or not isinstance(edge.value, str)
-                    or not edge.modifies_field
+                    or (edge.value is not None and not isinstance(edge.value, str))
+                    or edge.calculated
                 ):
                     self.conflicts.add(edge.attribute)
                 else:
@@ -403,28 +434,40 @@ class _Compiler:
             self.effects[node] = (
                 group
                 if previous is None
-                else _Predicate((*previous.effects, *group.effects))
+                else _Predicate((*self.resolve(node, previous), *edges))
             )
         return
 
-    def _modify(self, node, edge):
-        # Replay the formation for each choice so comparisons, queries and
-        # subsequent predicates all see the same construction.
-        term = self.terms[node]
-        key = node.head, edge.attribute, edge.value
-        outcomes = tuple(
-            term.modifications(
-                edge.attribute, edge.value, edge.kind, concepts=self.space.concepts
-            )
-        )
+    def choose(self, key, outcomes):
+        outcomes = tuple(outcomes)
         if len(outcomes) > 1 and key not in self.choices:
             self.alternatives.extend(
                 self.choices | {key: i} for i in range(1, len(outcomes))
             )
             self.choices[key] = 0
-        self.terms[node] = (
-            outcomes[0] if len(outcomes) == 1 else outcomes[self.choices[key]]
+        return outcomes[0] if len(outcomes) == 1 else outcomes[self.choices[key]]
+
+    def resolve(self, node, group):
+        outcomes = tuple(group.alternatives())
+        if not outcomes:
+            self.conflicts.add(node.source.concept.id)
+            return ()
+        return self.choose((node, "operand", group), outcomes)
+
+    def _modify(self, node, edge):
+        # Replay the formation for each choice so comparisons, queries and
+        # subsequent predicates all see the same construction.
+        term = self.terms[node]
+        region = node.head, edge.attribute
+        if not edge.is_union:
+            self.regions[region] = self.regions.get(region, 0) + 1
+        key = node.head, edge.attribute, edge.value, self.regions.get(region, 0)
+        outcomes = tuple(
+            term.modifications(
+                edge.attribute, edge.value, edge.kind, concepts=self.space.concepts
+            )
         )
+        self.terms[node] = self.choose(key, outcomes)
 
     def _compare(self, edge: Effect, axis: str) -> None:
         if isinstance(edge.target, (str, Composition)) and isinstance(

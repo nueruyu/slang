@@ -185,7 +185,6 @@ def test_negative_description_is_applied_to_existing_and_new_subjects():
 
 
 def _signs(state, new):
-    from slang_core.memory import NegativeValues
 
     for_target = set()
     for local, _ in state.worlds():
@@ -194,19 +193,18 @@ def _signs(state, new):
             (
                 target,
                 state.heap.read(target, "color", local),
-                state.heap.read(target, NegativeValues("color"), local),
+                negative(state.heap, target, "color", local),
             )
         )
     return for_target
 
 
 def test_positive_input_does_not_erase_the_negative_path():
-    from slang_core.memory import NegativeValues
 
     state = memory()
-    removed = ("item", NegativeValues("color"))
+    removed = ("item", "color")
     execute(state, (Interpretation.of(Effect(NEGATED, "item", "color", "red")),))
-    assert state.heap.read(*removed) == "red"
+    assert negative(state.heap, *removed) == "red"
     execute(state, (write(RED, "a"),))
     (new,) = state.heap.instances("item")
     assert _signs(state, new) == {
@@ -216,7 +214,7 @@ def test_positive_input_does_not_erase_the_negative_path():
     }
     for local, _ in state.worlds():
         if local.get((new, Presence())) == new:
-            assert state.heap.read(*removed, local) == "red"
+            assert negative(state.heap, *removed, local) == "red"
 
 
 def test_cleared_color_is_neither_inherited_nor_negative():
@@ -277,3 +275,11 @@ def test_memory_expectation_compares_the_stored_values_current_attributes():
     )
     assert 0 < delta < 1
     assert exp(scores["red"] - scores["blue"]) == pytest.approx(exp(delta))
+
+
+def negative(heap, subject, axis, local=None):
+    from slang_core.memory import pack
+
+    return pack(
+        k for k, v in heap.field(subject, axis, local).coordinates.items() if v < 0
+    )

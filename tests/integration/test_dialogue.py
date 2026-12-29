@@ -116,7 +116,11 @@ def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
     for location, prior in before.items():
-        paths = sorted(s.weight for p, s in state.branches if dict(p)[key] == location)
+        paths = sorted(
+            s.weight
+            for p, s in state.branches
+            if state.heap.read(*key, dict(p)) == location
+        )
         assert paths == pytest.approx([prior * 0.05, prior * 0.95])
 
 

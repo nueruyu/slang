@@ -11,7 +11,6 @@ from slang_core.memory import (
     Attribute,
     Calculation,
     ConceptHeap,
-    NegativeValues,
     Presence,
     Values,
     members,
@@ -20,7 +19,7 @@ from slang_core.semantic import (
     Composition,
     SemanticVector,
     TurnProjections,
-    evaluate_field,
+    evaluate,
     match_terms,
 )
 
@@ -43,13 +42,21 @@ def _verification_subjects(
 def condition_for(subject, axis, action, value):
     if variables(action) & {"left", "right"}:
         return (subject, axis), Calculation(action, value)
-    unit = SemanticVector({axis: 1})
-    (result,) = evaluate_field(action, current=SemanticVector({}), input=unit)
-    sign = result.coordinates.get(axis, 0)
-    return (
-        subject,
-        NegativeValues(axis) if sign < 0 else axis,
-    ), value if sign else None
+    # Conditions can carry any weighted components, not a sign-only category.
+    results = tuple(
+        evaluate(
+            action,
+            current=SemanticVector({}),
+            input=SemanticVector({value: 1})
+            if value is not None
+            else SemanticVector({}),
+        )
+    )
+    if value is not None:
+        results = tuple(
+            SemanticVector({value: 0} | dict(row.coordinates)) for row in results
+        )
+    return (subject, axis), results
 
 
 _Term = Address | Composition

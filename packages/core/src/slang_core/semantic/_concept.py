@@ -14,8 +14,9 @@ class Concept:
     id: str | int
     labels: frozenset[str] = frozenset()
     description: str = ""
-    attributes: Mapping[str, frozenset[str]] = field(default_factory=dict, hash=False)
-    exclusions: frozenset[tuple[str, str]] = frozenset()
+    attributes: Mapping[str, Mapping[str, float]] = field(
+        default_factory=dict, hash=False
+    )
     scale: float | None = None
     partition: frozenset[str] = frozenset()
     _weights: tuple[tuple[str, float], ...] = field(init=False, default=(), repr=False)
@@ -38,13 +39,19 @@ class Concept:
         if isinstance(labels, str):
             raise ValueError("Expected a set of labels")
         object.__setattr__(self, "labels", frozenset(labels))
-        object.__setattr__(self, "exclusions", frozenset(self.exclusions))
         if any(isinstance(v, str) for v in self.attributes.values()):
             raise ValueError("Expected a set of attribute values")
         object.__setattr__(
             self,
             "attributes",
-            MappingProxyType({k: frozenset(v) for k, v in self.attributes.items()}),
+            MappingProxyType(
+                {
+                    k: SemanticVector(
+                        v if isinstance(v, Mapping) else dict.fromkeys(v, 1)
+                    ).coordinates
+                    for k, v in self.attributes.items()
+                }
+            ),
         )
         if self.scale is not None:
             if type(self.scale) not in (int, float) or not 0 < self.scale <= 1:
@@ -88,11 +95,16 @@ class Concept:
             pairs = {}
             for parent in node.labels:
                 for pair, direction in resolved[parent].items():
-                    pairs[pair] = max(pairs.get(pair, -1), direction)
+                    pairs[pair] = max(
+                        pairs.get(pair, 0), direction, key=lambda v: (abs(v), v)
+                    )
             for axis, values in node.attributes.items():
-                for value in values:
-                    pairs[axis, value] = 1
-            pairs.update(dict.fromkeys(node.exclusions, -1))
+                # Explicit coordinates override their inherited values.
+                for value, weight in values.items():
+                    if weight:
+                        pairs[axis, value] = weight
+                    else:
+                        pairs.pop((axis, value), None)
             resolved[key] = pairs
         return resolved[self.id]
 

@@ -39,12 +39,10 @@ class Operation:
                 names <= {"left", "right"} or names <= {"current", "input"}
             ):
                 raise ValueError("Expected a single vector space per expression")
-            if self.result_kind is ResultKind.EXPRESSION and "input" not in names:
-                raise ValueError("Composition requires an input")
         if self.transform is not None:
             if (
                 self.predicate is None
-                or variables(self.transform) != {"input"}
+                or not variables(self.transform) <= {"input"}
                 or self.action is None
             ):
                 raise ValueError("Expected a predicate operand transform")

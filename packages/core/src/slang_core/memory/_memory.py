@@ -12,7 +12,6 @@ from ._heap import (
     Attribute,
     ConceptHeap,
     Expected,
-    NegativeValues,
     Presence,
     Values,
     members,
@@ -27,7 +26,7 @@ def _references(patch: Patch):
     for (subject, axis), value in patch:
         yield subject
         if not isinstance(axis, Presence):
-            yield axis.axis if isinstance(axis, NegativeValues) else axis
+            yield axis
         yield from members(value)
 
 

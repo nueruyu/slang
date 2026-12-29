@@ -8,7 +8,7 @@ def test_operation_result_is_independent_of_lexical_names():
     op = Operation(ResultKind.EXPRESSION, 0, action=UNION)
     op.validate(shape, {"axis"})
     assert op.result_kind is ResultKind.EXPRESSION
-    with pytest.raises(ValueError, match="input"):
+    with pytest.raises(ValueError, match="shared predicate"):
         Operation(ResultKind.EXPRESSION, predicate=0, action="current").validate(
             shape, {"axis"}
         )

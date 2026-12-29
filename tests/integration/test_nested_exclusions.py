@@ -29,7 +29,6 @@ def test_negative_query_can_locate_a_blue_cup_without_explicit_negation(engine):
 
 
 def test_conflict_is_local_to_each_matching_target(engine):
-    from slang_core.memory import NegativeValues
 
     engine.interact("cup is red")
     engine.interact("red cup at kitchen")
@@ -37,14 +36,18 @@ def test_conflict_is_local_to_each_matching_target(engine):
     state = engine.memory
     assert result.execution.unresolved
     targets = ("cup", *state.heap.instances("cup"))
-    removed = NegativeValues("color_value")
+    removed = "color_value"
     keys = {(s, a) for s in targets for a in ("color_value", removed)}
     selected = set()
     for patch in state.snapshots(keys):
         local = dict(patch)
-        negatives = [s for s in targets if local[s, removed] == "red"]
+        negatives = [
+            s for s in targets if negative(state.heap, s, removed, local) == "red"
+        ]
         if not negatives:
-            assert any(local[s, "color_value"] == "red" for s in targets)
+            assert any(
+                state.heap.read(s, "color_value", local) == "red" for s in targets
+            )
             continue
         (target,) = negatives
         selected.add(target)
@@ -126,24 +129,23 @@ def test_both_signs_preserve_the_inherited_empty_axis(engine):
     (subject,) = heap.instances("cup")
     assert heap.has_attribute(subject, "color_value")
     engine.interact("red cup is not red")
-    from slang_core.memory import NegativeValues
 
     worlds = engine.memory.snapshots(
-        {(subject, "color_value"), (subject, NegativeValues("color_value"))}
+        {(subject, "color_value"), (subject, "color_value")}
     )
     assert len(worlds) == 4
     for patch in worlds:
         local = dict(patch)
-        removed = local[subject, NegativeValues("color_value")] == "red"
+        removed = negative(heap, subject, "color_value", local) == "red"
         assert heap.has_attribute(subject, "color_value", local)
         assert heap.read(subject, "color_value", local) == (None if removed else "red")
     assert heap.read(subject, "location") == "garden"
 
 
-def test_restored_assignment_cannot_be_used_as_a_set_modifier(engine):
+def test_restored_assignment_uses_the_same_expression_during_formation(engine):
     (reading,) = engine.interpret("not not at kitchen dog")
-    assert not reading.viable
-    assert reading.expression is None
+    assert reading.viable
+    assert reading.expression.coordinates == {"location": {"kitchen": 1}}
 
 
 def test_negative_evidence_remains_queryable_after_conflicting_input(engine):
@@ -171,18 +173,23 @@ def test_negative_filter_keeps_branch_specific_targets(engine):
 
 
 def test_direct_input_supplies_the_whole_field(engine):
-    from slang_core.memory import NegativeValues
 
     heap = engine.memory.heap
     engine.interact("cup at kitchen")
     engine.interact("cup is not at garden")
-    removed = NegativeValues("location")
+    removed = "location"
 
     def pairs():
         subjects = ("cup", *heap.instances("cup"))
         keys = {(s, k) for s in subjects for k in ("location", removed)}
         return [
-            {s: (dict(p)[s, "location"], dict(p)[s, removed]) for s in subjects}
+            {
+                s: (
+                    heap.read(s, "location", dict(p)),
+                    negative(heap, s, removed, dict(p)),
+                )
+                for s in subjects
+            }
             for p in engine.memory.snapshots(keys)
         ]
 
@@ -198,7 +205,7 @@ def test_inherited_conflict_forks_once_before_memory_binding(tmp_path):
     import json
     import shutil
 
-    from slang_core.memory import NegativeValues, Presence
+    from slang_core.memory import Presence
 
     world = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", world)
@@ -218,7 +225,15 @@ def test_inherited_conflict_forks_once_before_memory_binding(tmp_path):
         signs.add(
             (
                 heap.read(subject, "color_value", local),
-                heap.read(subject, NegativeValues("color_value"), local),
+                negative(heap, subject, "color_value", local),
             )
         )
     assert signs == {("red", None), (None, "red")}
+
+
+def negative(heap, subject, axis, local=None):
+    from slang_core.memory import pack
+
+    return pack(
+        k for k, v in heap.field(subject, axis, local).coordinates.items() if v < 0
+    )

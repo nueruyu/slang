@@ -8,10 +8,10 @@ from slang_core.common import Formula
 from ._vector import SemanticVector, coordinate_order
 
 
-def _union_terms(expr):
-    if isinstance(expr, tuple) and expr[0] == "union":
-        yield from _union_terms(expr[1])
-        yield from _union_terms(expr[2])
+def _union_terms(expr, selected):
+    if isinstance(expr, tuple) and expr[0] == "union" and id(expr) not in selected:
+        yield from _union_terms(expr[1], selected)
+        yield from _union_terms(expr[2], selected)
     else:
         yield expr
 
@@ -20,25 +20,41 @@ def _intersect(a, b):
     return max(min(a, b), 0) + min(max(a, b), 0)
 
 
-def _scalar(expr, values):
+def _operands(terms, values, selected):
+    if not terms:
+        yield (), selected
+        return
+    first, *rest = terms
+    for value, branch in _scalar(first, values, selected):
+        for remaining, after in _operands(rest, values, branch):
+            yield (value, *remaining), after
+
+
+def _scalar(expr, values, selected):
     if isinstance(expr, str):
-        yield values[expr]
-    elif not isinstance(expr, tuple):
-        yield expr
-    elif expr[0] == "union":
-        # Each sign sees only its own side of zero in this UNION tree.
-        # Do not flatten through another operator or across existing worlds.
-        for row in product(*(_scalar(term, values) for term in _union_terms(expr))):
+        yield values[expr], selected
+        return
+    if not isinstance(expr, tuple):
+        yield expr, selected
+        return
+    key = id(expr)
+    if key in selected:
+        yield selected[key], selected
+        return
+    if expr[0] == "union":
+        operands = list(_union_terms(expr, selected))
+        for row, branch in _operands(operands, values, selected):
             low, high = min(row), max(row)
             if low < 0:
-                yield low
+                yield low, branch | {key: low}
             if high > 0 or low == high == 0:
-                yield high
+                yield high, branch | {key: high}
     else:
         op, left, right = expr
         combine = {"intersect": _intersect, "add": add, "multiply": mul}[op]
-        for a, b in product(_scalar(left, values), _scalar(right, values)):
-            yield combine(a, b)
+        for (a, b), branch in _operands([left, right], values, selected):
+            result = combine(a, b)
+            yield result, branch | {key: result}
 
 
 def evaluate(expr: Formula, **bindings: SemanticVector):
@@ -48,17 +64,12 @@ def evaluate(expr: Formula, **bindings: SemanticVector):
     )
     choices = [
         tuple(
-            _scalar(expr, {k: v.coordinates.get(axis, 0) for k, v in bindings.items()})
+            value
+            for value, _ in _scalar(
+                expr, {k: v.coordinates.get(axis, 0) for k, v in bindings.items()}, {}
+            )
         )
         for axis in axes
     ]
     for row in product(*choices):
         yield SemanticVector(dict(zip(axes, row, strict=True))).sparse()
-
-
-def evaluate_field(expr: Formula, **bindings: SemanticVector):
-    """Signed references store no magnitudes. Never silently truncate one."""
-    for result in evaluate(expr, **bindings):
-        if any(abs(v) != 1 for v in result.coordinates.values()):
-            raise ValueError("Use left/right for numerical meaning arithmetic")
-        yield result

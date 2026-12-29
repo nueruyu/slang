@@ -30,7 +30,7 @@ def test_typical_settings_are_attributes_independent_of_classification():
     contexts = {c.id for c in space.concepts.values() if "typical_context" in c.labels}
     for concept in space.concepts.values():
         assert concept.labels.isdisjoint(contexts), concept.id
-        assert concept.attributes.get("typical_context", set()) <= contexts
+        assert set(concept.attributes.get("typical_context", {})) <= contexts
     projections = TurnProjections(space)
     # Spatial overlap and one shared setting are the only common evidence.
     fit = match_terms(projections, "cup", "kitchen")

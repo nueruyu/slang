@@ -28,10 +28,17 @@ The `attributes` mapping gives simultaneous values by axis. For example,
 `{"labels":["cup"],"attributes":{"color_value":["blue","red"]}}` describes
 one two-colored cup. All IDs must exist. A spelling comes from the lexicon.
 
-An empty list such as `"color_value": []` declares an attribute whose value
-is unknown. Inherited values still apply. Omit the key throughout the
-ancestry to leave the attribute undeclared. An explicit exclusion is
-evidence against a particular value.
+Lists are shorthand for coordinates of value 1. A mapping preserves numeric
+values, for example `"color_value": {"red": 0.5, "blue": -2}`. These are
+signed meaning values, not probabilities. Values are finite and are not
+clipped to [-1, 1]. A zero entry masks that inherited coordinate.
+
+An empty list or mapping declares an attribute with no specified local values;
+inherited values still apply. A computed empty field in memory masks earlier
+values for that subject.
+Omit the key throughout the ancestry to leave the attribute undeclared.
+Negative coordinates express opposing evidence on the same field; they
+are not stored in a separate exclusion structure.
 
 Use `labels` for inheritance. Put associations such as typical settings in
 `attributes`. In spatial-world, cup and kitchen both have
@@ -179,13 +186,18 @@ Choose the operands according to what the slot returns.
 | `["intersect", "left", "right"]` | A new vector containing the common signed components of two resolved meanings |
 | `["add", "left", ["multiply", "right", -1]]` | The difference of those meanings |
 
-`current` and `input` represent addresses with unit signs. Use `left` and
-`right` for numerical coordinates of the referenced concepts. Scalar
+`current` contains the field's signed numeric coordinates; `input` supplies
+the selected address with coefficient 1. Expressions can scale it to any
+finite value. `left` and `right` resolve the referenced concepts into their
+meaning coordinates, preserving field coefficients. Scalar
 literals broadcast across the participating coordinates. The two spaces
 cannot be mixed in one expression. A wrapper with `predicate: true` forwards
 its predicate. A wrapper with `transform: ["multiply", "input", -1]`
-transforms the selected address before its field expression runs. Nested
-transforms that compose to identity preserve the original slot binding.
+transforms the selected operand before its field expression runs. Each
+result continues independently, including in nested transforms. Reusing an
+intermediate result within one expression reuses its selected outcome.
+See [the operation equations](semantic-operations.md) for branching, zero,
+and grouping rules.
 
 ## Values and modifiers
 

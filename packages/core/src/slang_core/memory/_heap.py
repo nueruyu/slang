@@ -14,13 +14,6 @@ Address: TypeAlias = str | int
 
 
 @dataclass(frozen=True)
-class NegativeValues:
-    """Negative coordinates of a field in one memory branch."""
-
-    axis: str
-
-
-@dataclass(frozen=True)
 class Calculation:
     """The operation and operand that produced a derived value."""
 
@@ -28,7 +21,7 @@ class Calculation:
     operand: Address | None
 
 
-Expected: TypeAlias = Address | Calculation | None
+Expected: TypeAlias = Address | Calculation | tuple[SemanticVector, ...] | None
 
 
 @dataclass(frozen=True)
@@ -36,21 +29,34 @@ class Presence:
     """Existence of a retained address is branch-local."""
 
 
-Axis: TypeAlias = Address | NegativeValues | Presence
+Axis: TypeAlias = Address | Presence
 Attribute: TypeAlias = tuple[Address, Axis]
 
 
-Values: TypeAlias = Address | frozenset[Address] | None
+Values: TypeAlias = Address | frozenset[Address] | SemanticVector | None
 
 
 def members(value: Values) -> frozenset[Address]:
+    if isinstance(value, SemanticVector):
+        return frozenset(value.coordinates)
     if isinstance(value, frozenset):
         return value
     return frozenset() if value is None else frozenset({value})
 
 
-def pack(values: Iterable[Address]) -> Values:
-    """Use the existing scalar representation for singleton patch entries."""
+def _vector(value: Values) -> SemanticVector:
+    if isinstance(value, SemanticVector):
+        return value
+    return SemanticVector(dict.fromkeys(members(value), 1))
+
+
+def pack(values: Iterable[Address] | SemanticVector) -> Values:
+    """Compact unit coordinates without changing signed magnitudes."""
+    if isinstance(values, SemanticVector):
+        values = values.sparse()
+        if any(v != 1 for v in values.coordinates.values()):
+            return values
+        values = values.coordinates
     values = frozenset(values)
     if len(values) == 1:
         return next(iter(values))
@@ -62,7 +68,7 @@ class ConceptHeap:
         self._static = vocabulary
         self._meanings: dict[str, SemanticVector] = {}
         self._dynamic: dict[int, SemanticVector] = {}
-        self._edges: dict[Address, dict[Axis, frozenset[Address]]] = {}
+        self._edges: dict[Address, dict[Axis, Values]] = {}
         self._static_refs: Counter[int] = Counter()
         self._roots: frozenset[int] = frozenset()
         self._calculations: dict[int, Calculation] = {}
@@ -96,46 +102,55 @@ class ConceptHeap:
         return frozenset()
 
     def local(self, subject: Address, attribute: Axis) -> Values:
-        values = self._edges.get(subject, {}).get(attribute)
-        return pack(values) if values else values
+        return self._edges.get(subject, {}).get(attribute)
 
     def _bindings(
         self,
         subject: Address,
         attribute: Axis,
         overrides: Mapping[Attribute, Values] | None,
-    ) -> Iterator[frozenset[Address]]:
+    ) -> Iterator[Mapping[Address, float]]:
         """Yield present bindings, including empty declarations, through labels."""
-        pending = [subject]
-        seen = set()
-        while pending:
-            source = pending.pop()
-            if source in seen:
-                continue
-            seen.add(source)
+        resolved = {}
+
+        def visit(source):
+            if source in resolved:
+                return resolved[source]
             key = source, attribute
-            # A retained instance inherits vocabulary declarations. A dialogue
-            # update to a different subject is not a change to its definition.
             local = (
                 overrides[key] if overrides and key in overrides else self.local(*key)
             )
             if source != subject and subject in self._origins:
                 local = None
             if local is not None:
-                yield members(local)
-                continue
-            if isinstance(attribute, (NegativeValues, Presence)):
-                continue
-            if isinstance(source, str):
-                declared = self._static[source].attributes
+                result = dict(_vector(local).coordinates)
+            elif isinstance(attribute, Presence):
+                result = None
+            else:
+                result = None
+                for parent in sorted(self.labels(source)):
+                    inherited = visit(parent)
+                    if inherited is not None:
+                        if result is None:
+                            result = {}
+                        for k, value in inherited.items():
+                            result[k] = max(
+                                result.get(k, 0), value, key=lambda v: (abs(v), v)
+                            )
+                declared = (
+                    self._static[source].attributes if isinstance(source, str) else {}
+                )
                 if attribute in declared:
-                    yield declared[attribute]
-            pending.extend(self.labels(source))
+                    result = (result or {}) | dict(declared[attribute])
+            resolved[source] = result
+            return result
+
+        result = visit(subject)
+        if result is not None:
+            yield result
 
     def declares(self, subject: Address, axis: Axis) -> bool:
         """A static declaration stays present under any local override."""
-        if isinstance(axis, NegativeValues):
-            return False
         todo = [subject]
         seen = set()
         while todo:
@@ -163,13 +178,11 @@ class ConceptHeap:
     def references(self, subject: Address) -> Iterator[Address]:
         """Follow stored and declared links when finding snapshot dependencies."""
         for values in self._edges.get(subject, {}).values():
-            yield from values
+            yield from members(values)
         if isinstance(subject, str):
             definition = self._static[subject]
             for values in definition.attributes.values():
                 yield from values
-            for _, value in definition.exclusions:
-                yield value
         elif subject not in self._origins and subject in self._dynamic:
             for coordinate in self._dynamic[subject].coordinates:
                 if isinstance(coordinate, tuple):
@@ -182,26 +195,26 @@ class ConceptHeap:
             sources.update(self._static[subject].identities(self._static))
         axes = {k for s in sources for k in self._edges.get(s, ())}
         axes.update(k for (s, k), v in local.items() if s in sources and v is not None)
-        fields = {k.axis if isinstance(k, NegativeValues) else k for k in axes}
         result = {}
-        for axis in fields:
-            if not isinstance(axis, str):
-                continue
-            positive = members(self.read(subject, axis, local))
-            negative = members(self.read(subject, NegativeValues(axis), local))
-            result[axis] = {value: value in positive for value in positive | negative}
+        for axis in axes:
+            if isinstance(axis, str):
+                result[axis] = dict(self.field(subject, axis, local).coordinates)
         return result
 
-    def read(
-        self,
-        subject: Address,
-        attribute: Axis,
-        overrides: Mapping[Attribute, Values] | None = None,
-    ) -> Values:
+    def field(self, subject, attribute, overrides=None) -> SemanticVector:
+        # Local overrides are already complete results. Inherited paths share
+        # each coordinate, retaining its existing strongest occurrence.
+        result = {}
+        for binding in self._bindings(subject, attribute, overrides):
+            for key, value in binding.items():
+                if abs(value) > abs(result.get(key, 0)):
+                    result[key] = value
+        return SemanticVector(result).sparse()
+
+    def read(self, subject, attribute, overrides=None) -> Values:
+        field = self.field(subject, attribute, overrides)
         return pack(
-            value
-            for binding in self._bindings(subject, attribute, overrides)
-            for value in binding
+            SemanticVector({k: v for k, v in field.coordinates.items() if v > 0})
         )
 
     def is_temporary(self, address: Address) -> bool:
@@ -267,7 +280,7 @@ class ConceptHeap:
             self.meaning(key)
             self.meaning(value)
         address = self.allocate(meaning)
-        self._edges[address] = {k: members(v) for k, v in edges.items()}
+        self._edges[address] = dict(edges)
         return address
 
     def materialize(self, value: Address | Composition) -> Address:
@@ -276,6 +289,16 @@ class ConceptHeap:
     def matches(self, actual: Values, expected: Expected) -> bool:
         if isinstance(expected, Calculation):
             return any(self._calculations.get(v) == expected for v in members(actual))
+        if isinstance(expected, tuple):
+            coords = _vector(actual).coordinates
+            return any(
+                (
+                    all(coords.get(k, 0) == v for k, v in row.coordinates.items())
+                    if row.coordinates
+                    else not coords
+                )
+                for row in expected
+            )
         return not members(actual) if expected is None else expected in members(actual)
 
     def matches_all(
@@ -284,7 +307,12 @@ class ConceptHeap:
         local: Mapping[Attribute, Values],
     ) -> bool:
         return all(
-            self.matches(self.read(*key, local), expected)
+            self.matches(
+                pack(self.field(*key, local))
+                if isinstance(expected, tuple)
+                else self.read(*key, local),
+                expected,
+            )
             for key, expected in conditions
         )
 
@@ -328,7 +356,7 @@ class ConceptHeap:
             self.meaning(root)
         for (subject, key), value in changes.items():
             self.meaning(subject)
-            self.meaning(key.axis if isinstance(key, NegativeValues) else key)
+            self.meaning(key)
             for ref in members(value):
                 self.meaning(ref)
         external = frozenset(root for root in roots if isinstance(root, int))
@@ -338,8 +366,8 @@ class ConceptHeap:
             old = self._edges.get(subject, {}).get(key)
             clear = value is None
             previous = members(old)
-            value = members(value)
-            if previous == value and (old is None) == clear:
+            refs = members(value)
+            if old == value and (old is None) == clear:
                 continue
             edges = self._edges.setdefault(subject, {})
             if isinstance(subject, str):
@@ -347,12 +375,12 @@ class ConceptHeap:
                 if isinstance(key, int) and (old is None or clear):
                     self._adjust(key, 1 if old is None else -1)
                     dirty = True
-                for ref in previous ^ value:
+                for ref in previous ^ refs:
                     if isinstance(ref, int):
-                        self._adjust(ref, 1 if ref in value else -1)
+                        self._adjust(ref, 1 if ref in refs else -1)
                         dirty = True
             elif isinstance(key, int) or any(
-                isinstance(ref, int) for ref in previous ^ value
+                isinstance(ref, int) for ref in previous ^ refs
             ):
                 dirty = True
             if clear:

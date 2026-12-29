@@ -3,8 +3,8 @@
 from itertools import product
 
 from slang_core.common import substitute, variables
-from slang_core.memory import Calculation, NegativeValues, Presence, members, pack
-from slang_core.semantic import SemanticVector, evaluate, evaluate_field
+from slang_core.memory import Calculation, Presence, pack
+from slang_core.semantic import SemanticVector, evaluate
 
 
 def apply_plan(state, plan, local):
@@ -38,17 +38,13 @@ def _construction_fields(heap, present, initial):
         concept = origin.materialize(subject)
         signs = concept.signed_properties(heap.space.concepts)
         for axis in fields:
-            positives = pack(
-                v for (a, v), sign in signs.items() if a == axis and sign > 0
+            field = SemanticVector(
+                {v: weight for (a, v), weight in signs.items() if a == axis}
             )
-            negatives = pack(
-                v for (a, v), sign in signs.items() if a == axis and sign < 0
-            )
-            if positives is None and heap.read(subject, axis) is not None:
-                positives = frozenset()
-            seed[subject, axis] = positives
-            if negatives is not None:
-                seed[subject, NegativeValues(axis)] = negatives
+            value = pack(field)
+            if value is None and heap.read(subject, axis) is not None:
+                value = frozenset()
+            seed[subject, axis] = value
     return seed
 
 
@@ -63,25 +59,36 @@ def _evaluate(heap, local, effects):
 def _field(heap, local, group):
     effect = group[0]
     key = effect.key
-    current = heap.read(*key, local)
-    negative = effect.target, NegativeValues(effect.attribute)
-    previous = heap.read(*negative, local)
+    current = heap.field(*key, local)
     if effect.calculated:
-        operands = {"left": current, "right": effect.value}
+        operands = {
+            "left": current,
+            "right": SemanticVector(
+                {effect.value: 1} if effect.value is not None else {}
+            ),
+        }
         values = {}
         for name in variables(effect.kind):
-            ref = operands[name]
-            if ref is None or isinstance(ref, frozenset):
+            refs = operands[name]
+            if (
+                not refs.coordinates
+                and name == "left"
+                and not heap.has_attribute(*key, local)
+            ):
                 return
-            values[name] = heap.meaning(ref)
+            coordinates = {}
+            for ref, weight in refs.coordinates.items():
+                for coordinate, value in heap.meaning(ref).coordinates.items():
+                    coordinates[coordinate] = (
+                        coordinates.get(coordinate, 0) + weight * value
+                    )
+            values[name] = SemanticVector(coordinates)
         for result in evaluate(effect.kind, **values):
             row = {
                 key: heap.allocate(
                     result, calculation=Calculation(effect.kind, effect.value)
                 )
             }
-            if previous:
-                row[negative] = None
             yield row
         return
     if effect.kind == "input" and any(
@@ -89,8 +96,7 @@ def _field(heap, local, group):
         for ref in (effect.target, effect.value)
     ):
         return
-    coords = dict.fromkeys(members(current), 1) | dict.fromkeys(members(previous), -1)
-    bindings = {"current": SemanticVector(coords)}
+    bindings = {"current": current}
     expr = "current"
     for i, edge in enumerate(group):
         name = f"value{i}"
@@ -98,14 +104,11 @@ def _field(heap, local, group):
             {edge.value: 1} if edge.value is not None else {}
         )
         expr = substitute(edge.kind, current=expr, input=name)
-    for result in evaluate_field(expr, **bindings):
+    for result in evaluate(expr, **bindings):
         row = {}
-        pos = pack(k for k, v in result.coordinates.items() if v > 0)
-        neg = pack(k for k, v in result.coordinates.items() if v < 0)
-        if neg != previous:
-            row[negative] = neg
-        if pos != current or effect.kind == "input":
-            if pos is None and heap.read(*key, local | {key: None}) is not None:
-                pos = frozenset()
-            row[key] = pos
+        if result != current or effect.kind == "input":
+            value = pack(result)
+            if value is None and heap.read(*key, local | {key: None}) is not None:
+                value = frozenset()
+            row[key] = value
         yield row
