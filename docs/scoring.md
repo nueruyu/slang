@@ -278,3 +278,28 @@ For reference coefficients a and b, multiply signed overlap by
 `sign(a*b) * min(abs(a), abs(b))`, requested and compared information by
 `abs(a)`, and reached information by `min(abs(a), abs(b))`. This preserves
 the same shared-magnitude rule for numeric references.
+
+## Parent hypotheses for a new description
+
+For observed axes A, the eligible set is
+
+`E = {p | A is a subset of resolved_attributes(p)}`.
+
+Keep `p` only if no strict ancestor of `p` is also in E. This is an ancestry
+ordering, not a minimum-depth heuristic. Empty A generates no parent inference.
+Keep a separate hypothesis with no existing parent.
+
+For each newly proposed parent p, compare the explicit attributes of each
+updated example with p using `match_terms`. Add
+
+`input_confidence * sum(contribution for each distinct comparison)`
+
+to that child's log weight through the existing `log_score` function, just as
+for other semantic evidence. Identical comparisons are counted once. The unmatched
+hypothesis compares against an empty description. Normalize whole-world weights
+through the existing memory update; do not pool worlds sharing a parent or an
+answer. New attribute ownership triggers inference, while repeated ownership
+alone does not create another set of identical parent forks.
+
+Specificity is subsequently derived from the selected inheritance paths with
+the existing formula. No specificity constant is assigned to unknown words.

@@ -148,6 +148,9 @@ def remembered_fit(projections, heap, request, address, local):
             term = ref
         return term, heap.observed_attributes(ref, local)
 
+    space = heap.space_for(local)
+    if projections.space is not space:
+        projections = TurnProjections(space)
     return match_terms(
         projections,
         request,

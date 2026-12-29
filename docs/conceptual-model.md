@@ -185,8 +185,8 @@ attribute: assigning a location does not describe the location's own location.
 
 The language adapter registers an empty description for an unrecognized word
 and offers the atomic roles requested by its existing grammar. Grammar still
-has to connect the complete input. No operator meaning, attribute axis or
-parent is invented. A registry entry associates a spelling with a description;
+has to connect the complete input. No operator meaning or attribute axis is invented. Parent hypotheses use
+existing concepts and remain separate possibilities. A registry entry associates a spelling with a description;
 it does not publish an individual or any observed attributes.
 
 A statement such as `x move to kitchen` can introduce the existing `location`
@@ -196,7 +196,31 @@ individual identity. `x where?` considers the remembered location and the
 unanswered alternative without writing either one to memory.
 
 Semantic comparison, input confidence and reference weights are unchanged.
-An empty description without relative-scale information has zero measured
-specificity, so its existing referent need not rank above the new/unanswered
-alternative. This implementation retains the candidates; it does not claim to
-learn calibrated resolution or grammatical operations.
+An empty description without a parent still has zero measured specificity.
+A parent hypothesis supplies inherited attributes and the existing relative
+scales; it does not copy individual observed values into the definition.
+
+### Inferring parents from examples
+
+Collect the explicitly observed attribute axes for a new description in one
+world. A parent candidate must own every axis, including inherited declarations.
+Discard a candidate if one of its ancestors already owns them all. This leaves
+the most abstract sufficient concepts, which can be incomparable.
+
+For example, the current data supplies `physical_object` and `location` as
+candidates after `unseen move to kitchen`. Adding `unseen is red` leaves
+`physical_object`. The possibility with no existing parent remains alongside
+the inferred parents. An added axis triggers a fresh candidate search; values
+in an existing field do not repeatedly fork the same parent choices.
+
+Examples about different individuals stay separate. Their attribute ownership
+can support the shared description, but their values are neither merged into
+one individual nor promoted into universal properties. Parent inference uses
+only observations in the selected world. Attributes inherited from a guessed
+parent never count as further observations supporting that guess.
+
+Each parent candidate is evaluated with the ordinary directional comparison
+against the updated examples. The contribution, weighted by input confidence,
+enters the existing log-weight calculation. There is no parent-specific bonus
+or calibrated probability. Existing semantic comparison then uses the selected
+inheritance for reference, field evaluation and connection scoring.

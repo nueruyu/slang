@@ -8,6 +8,7 @@ from slang_core.semantic import TurnProjections
 
 from ._apply import apply_plan
 from ._operations import Interpretation
+from ._parents import infer_parents
 from ._plans import plans
 from ._references import SubjectChoices, remembered_fit
 
@@ -51,7 +52,16 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
                     support = replace(
                         support, log_weight=support.log_weight + confidence * gain
                     )
-                children.append((before, frozenset(patch.items()), support))
+                for inferred, gain in infer_parents(
+                    state.heap, local, patch, confidence
+                ):
+                    children.append(
+                        (
+                            before,
+                            frozenset(inferred.items()),
+                            replace(support, log_weight=support.log_weight + gain),
+                        )
+                    )
         if len(children) == start:
             children.append((before, frozenset(), prior))
     if not applicable:

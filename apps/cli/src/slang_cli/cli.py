@@ -26,7 +26,7 @@ def _trace_value(value):
     if isinstance(value, frozenset):
         return sorted(value, key=repr)
     if is_dataclass(value):
-        return asdict(value)
+        return asdict(value) or {"kind": type(value).__name__.lower()}
     raise TypeError(type(value).__name__)
 
 

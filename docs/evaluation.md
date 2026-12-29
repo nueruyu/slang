@@ -169,3 +169,23 @@ No semantic score, reference prior or data definition was tuned for these cases.
 The new empty-description cases assert that known and unanswered candidates
 survive, not that an uncalibrated description uniquely identifies an individual.
 See [unknown concepts](conceptual-model.md#unknown-concepts) for this limit.
+
+## Parent inference and reuse
+
+The parent-inference tests start with an unrecognized word. After
+`unseen move to kitchen`, its branch-local parent is either `physical_object`,
+`location`, or unmatched. `unseen where` returns kitchen. After
+`unseen is red`, the eligible existing parent is `physical_object`; the
+unmatched possibility and separate-individual interpretation remain.
+Both `unseen where` and `unseen what-color` retrieve the acquired values.
+
+Unit tests independently cover inherited ownership, incomparable broadest
+parents, value agreement through the existing comparison, separation of parent
+hypotheses and observed facts, cache equivalence, and world-local scoring when
+a question has multiple possible axes. CLI traces distinguish parent metadata
+from attribute and presence entries.
+
+Against #122, the 141-record evaluation keeps the same acceptance, answer,
+rejection and rank outcomes. The first unknown-token statement now reports
+multiple possibilities because it retains parent hypotheses. No dataset
+expectations or scales were changed for this experiment.

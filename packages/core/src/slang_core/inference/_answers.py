@@ -1,13 +1,16 @@
 """Keep competing answers separate across worlds."""
 
-from dataclasses import dataclass
-from math import exp
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from math import exp, log
 
 from slang_core.common import UNION, log_sum_exp
 from slang_core.memory import Address, Memory, Values, members
+from slang_core.scoring import log_score
 from slang_core.semantic import Composition
 
 from ._bound_operation import BoundOperation
+from ._comparison import world_comparisons
 from ._references import SubjectChoices, condition_for
 
 _Request = tuple[BoundOperation, tuple[BoundOperation, ...]]
@@ -89,27 +92,70 @@ def _world(choices, weighted_requests, local):
             yield value, prior + score
 
 
-def answer_candidates(
-    state: Memory, weighted_requests: list[tuple[_Request, float]]
-) -> tuple[AnswerCandidate, ...]:
-    candidates = []
-    choices = SubjectChoices(state)
-    for local, weight in state.worlds():
-        matches = {}
-        for value, score in _world(choices, weighted_requests, local):
-            matches[value] = max(matches.get(value, score), score)
-        if not matches:
-            candidates.append(AnswerCandidate(None, weight))
-            continue
-        # A world does not lose rank merely because it has more referents.
-        peak = max(matches.values())
-        for value, score in matches.items():
-            candidates.append(AnswerCandidate(value, weight + score - peak))
+def _world_candidates(choices, requests, local, weight):
+    matches = {}
+    for value, score in _world(choices, requests, local):
+        matches[value] = max(matches.get(value, score), score)
+    if not matches:
+        return [AnswerCandidate(None, weight)]
+    peak = max(matches.values())
+    return [
+        AnswerCandidate(value, weight + score - peak)
+        for value, score in matches.items()
+    ]
+
+
+def _normalize(candidates):
     scale = log_sum_exp(c.log_weight for c in candidates)
-    candidates = [AnswerCandidate(c.value, c.log_weight - scale) for c in candidates]
     return tuple(
         sorted(
-            candidates,
+            (replace(c, log_weight=c.log_weight - scale) for c in candidates),
             key=lambda c: (-c.log_weight, sorted(map(repr, members(c.value)))),
         )
     )
+
+
+def answer_candidates(state: Memory, weighted_requests: list[tuple[_Request, float]]):
+    choices = SubjectChoices(state)
+    return _normalize(
+        [
+            candidate
+            for local, weight in state.worlds()
+            for candidate in _world_candidates(
+                choices, weighted_requests, local, weight
+            )
+        ]
+    )
+
+
+def query_candidates(state, readings, confidence):
+    """Keep the reading, requested axis and inheritance in the same world."""
+    if not readings:
+        return ()
+    choices = SubjectChoices(state)
+    candidates = []
+    for local, prior in state.worlds():
+        by_axis = defaultdict(list)
+        for reading in readings:
+            reads = tuple(
+                dict.fromkeys(e for e in reading.operations if e.kind == "read")
+            )
+            conditions = tuple(e for e in reading.operations if e.kind != "read")
+            comparisons = world_comparisons(state.heap, reading.comparisons, local)
+            weight = log_score(reading.log_prior, comparisons, confidence) - log(
+                len(reads)
+            )
+            for read in reads:
+                by_axis[read.attribute].append(((read, conditions), weight))
+        masses = {
+            axis: log_sum_exp(w for _, w in rows) for axis, rows in by_axis.items()
+        }
+        scale = log_sum_exp(masses.values())
+        for axis, requests in by_axis.items():
+            candidates.extend(
+                replace(c, attribute=axis)
+                for c in _world_candidates(
+                    choices, requests, local, prior + masses[axis] - scale
+                )
+            )
+    return _normalize(candidates) if candidates else ()

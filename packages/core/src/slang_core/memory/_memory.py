@@ -12,6 +12,7 @@ from ._heap import (
     Attribute,
     ConceptHeap,
     Expected,
+    Parents,
     Presence,
     Values,
     members,
@@ -25,7 +26,7 @@ Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
 def _references(patch: Patch):
     for (subject, axis), value in patch:
         yield subject
-        if not isinstance(axis, Presence):
+        if not isinstance(axis, (Presence, Parents)):
             yield axis
         yield from members(value)
 

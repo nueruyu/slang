@@ -165,3 +165,18 @@ noun categories or token spelling. Preparation is shared by `compose`,
 `interpret` and `infer`; both chart strategies receive the extended knowledge.
 To resume the extended vocabulary with another engine, pass the current
 engine's `knowledge` together with its `memory`.
+
+### Branch-local inferred inheritance
+
+The memory patch can hold `Parents` metadata for a session-introduced description.
+This stores an ordinary inheritance choice separately from attribute values;
+it is not a semantic axis. `heap.space_for(local)` supplies an immutable view
+of the definitions in one world. Static definitions and lexical entries are
+unchanged. Empty parent metadata represents the unmatched hypothesis.
+
+The semantic parent selector searches attribute ownership and ancestry. Inference
+uses explicit observations to propose and score alternatives. Field resolution,
+reference comparison, arithmetic operands and connection comparison consume the
+selected world's definitions. Reference-cache dependencies include the parent
+metadata, so equal observed values with different inferred parents cannot share
+an incorrect comparison result.

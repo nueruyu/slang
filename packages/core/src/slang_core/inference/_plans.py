@@ -9,6 +9,7 @@ from slang_core.scoring import log_score
 from slang_core.semantic import SemanticVector
 
 from ._bound_operation import BoundOperation
+from ._comparison import world_comparisons
 from ._operations import Interpretation
 from ._references import SubjectChoices, bind_writes
 
@@ -31,12 +32,13 @@ def plans(
 ) -> Iterator[_Plan]:
     for r in viable:
         bindings = bind_writes(state, r.operations, choices, local)
-        affinities = tuple(c.affinity for c in dict.fromkeys(r.comparisons))
+        comparisons = world_comparisons(state.heap, r.comparisons, local)
+        affinities = tuple(c.affinity for c in dict.fromkeys(comparisons))
         for operations, targets, initial, fresh, log_mass in bindings:
             base = r.log_prior + log_mass
-            weight = log_score(base, r.comparisons, confidence)
+            weight = log_score(base, comparisons, confidence)
             gains = defaultdict(list)
-            for comparison in r.comparisons:
+            for comparison in comparisons:
                 if comparison.left in targets:
                     gains[targets[comparison.left]].append(comparison)
             evidence = Evidence(
