@@ -1,0 +1,186 @@
+"""Additional examples distinguish ownership hypotheses without tuning scores."""
+
+from dataclasses import replace
+
+import pytest
+from slang_core.memory import ConceptHeap, Memory, Parents, new_memory
+from slang_core.semantic import Concept, SemanticSpace
+from slang_language import Engine, load_knowledge
+from slang_language.language import LexicalSense, Lexicon
+
+
+@pytest.fixture
+def knowledge():
+    base = load_knowledge("datasets/spatial-world")
+    # These test-only categories give the third example known possible parents.
+    # Each distractor differs in one relevant way: missing color, missing location,
+    # or unnecessary specialization despite an exact observed weight value.
+    concepts = (
+        Concept("weighable_object", {"physical_object"}, attributes={"weight": set()}),
+        Concept(
+            "luminous_object", {"physical_object"}, attributes={"brightness": set()}
+        ),
+        Concept("weighable_location", {"location"}, attributes={"weight": set()}),
+        Concept(
+            "colored_weight",
+            {"entity"},
+            attributes={"color_value": set(), "weight": set()},
+        ),
+        Concept(
+            "specific_weighable",
+            {"weighable_object"},
+            attributes={"weight": {"light_weight"}},
+        ),
+    )
+    return replace(
+        base,
+        space=SemanticSpace((*base.concepts.values(), *concepts)),
+        # Disambiguate only the controlled example; the light test retains all senses.
+        lexicon=Lexicon(
+            dict(base.lexicon.entries)
+            | {
+                "lightweight": (LexicalSense("light_weight_property", 1),),
+            }
+        ),
+    )
+
+
+def _parents(engine, name):
+    return {
+        frozenset(dict(patch)[name, Parents()]) for patch, _ in engine.memory.parents()
+    }
+
+
+def _observed_axes(engine, name, local):
+    heap = engine.memory.heap
+    return {
+        axis
+        for subject in {name, *heap.instances(name)}
+        for axis in heap.observations(subject, local)
+    }
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_three_examples_eliminate_partial_owners_and_overly_specific_matches(
+    knowledge, cached
+):
+    heap = ConceptHeap(knowledge.concepts)
+    memory = new_memory(heap) if cached else Memory(heap)
+    engine = Engine(knowledge, memory)
+    engine.infer("unseen move to kitchen")
+    name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
+    assert _parents(engine, name) == {
+        frozenset({"physical_object"}),
+        frozenset({"location"}),
+        frozenset(),
+    }
+
+    engine.infer("unseen is red")
+    assert _parents(engine, name) == {frozenset({"physical_object"}), frozenset()}
+
+    engine.infer("unseen is lightweight")
+    assert _parents(engine, name) == {frozenset({"weighable_object"}), frozenset()}
+    for patch, _ in memory.parents():
+        assert _observed_axes(engine, name, dict(patch)) == {
+            "location",
+            "color_value",
+            "weight",
+        }
+    before = memory.branches
+    assert engine.interact("unseen where").output == "kitchen"
+    assert engine.interact("unseen what-color").output == "red"
+    assert memory.branches is before
+    assert not engine.knowledge.concepts[name].attributes
+    assert not engine.knowledge.concepts[name].labels
+
+
+def test_ambiguous_example_keeps_weight_and_brightness_in_separate_worlds(knowledge):
+    engine = Engine(knowledge)
+    engine.infer("unseen move to kitchen")
+    engine.infer("unseen is red")
+    name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
+    engine.infer("unseen is light")
+    assert _parents(engine, name) == {
+        frozenset({"weighable_object"}),
+        frozenset({"luminous_object"}),
+        frozenset(),
+    }
+    alternatives = set()
+    for patch, _ in engine.memory.parents():
+        local = dict(patch)
+        axes = _observed_axes(engine, name, local)
+        assert axes in (
+            {"location", "color_value", "weight"},
+            {"location", "color_value", "brightness"},
+        )
+        expected = "weighable_object" if "weight" in axes else "luminous_object"
+        assert local[name, Parents()] in (frozenset({expected}), frozenset())
+        alternatives.add(expected)
+    assert alternatives == {"weighable_object", "luminous_object"}
+    assert engine.interact("unseen where").output == "kitchen"
+    assert engine.interact("unseen what-color").output == "red"
+
+
+def test_no_sufficient_parent_keeps_the_observed_attributes_without_a_false_match():
+    base = load_knowledge("datasets/spatial-world")
+    engine = Engine(
+        replace(
+            base,
+            lexicon=Lexicon(
+                dict(base.lexicon.entries)
+                | {
+                    "lightweight": (LexicalSense("light_weight_property", 1),),
+                }
+            ),
+        )
+    )
+    for text in ("unseen move to kitchen", "unseen is red", "unseen is lightweight"):
+        assert engine.infer(text).execution.published
+    name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
+    assert _parents(engine, name) == {frozenset()}
+    for patch, _ in engine.memory.parents():
+        assert _observed_axes(engine, name, dict(patch)) == {
+            "location",
+            "color_value",
+            "weight",
+        }
+    # The data has no owner of all three axes. Retention is not a ranking claim.
+    for question, value in [("unseen where", "kitchen"), ("unseen what-color", "red")]:
+        result = engine.interact(question)
+        assert any(c.value == value for c in result.execution.candidates)
+        assert any(c.value is None for c in result.execution.candidates)
+
+
+@pytest.mark.parametrize(
+    "examples",
+    [
+        ("unseen is red", "unseen is lightweight", "unseen move to kitchen"),
+        ("unseen is lightweight", "unseen move to kitchen", "unseen is red"),
+    ],
+)
+def test_different_example_orders_reach_the_same_parent_and_retrieve_values(
+    knowledge, examples
+):
+    engine = Engine(knowledge)
+    for text in examples:
+        assert engine.infer(text).execution.published
+    name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
+    assert _parents(engine, name) == {frozenset({"weighable_object"}), frozenset()}
+    assert engine.interact("unseen where").output == "kitchen"
+    assert engine.interact("unseen what-color").output == "red"
+
+
+def test_another_color_example_does_not_claim_an_additional_attribute(knowledge):
+    engine = Engine(knowledge)
+    engine.infer("unseen move to kitchen")
+    engine.infer("unseen is red")
+    name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
+    expected = _parents(engine, name)
+    engine.infer("unseen is blue")
+    assert (
+        _parents(engine, name)
+        == expected
+        == {frozenset({"physical_object"}), frozenset()}
+    )
+    for patch, _ in engine.memory.parents():
+        assert _observed_axes(engine, name, dict(patch)) == {"location", "color_value"}

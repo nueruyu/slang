@@ -189,3 +189,32 @@ Against #122, the 141-record evaluation keeps the same acceptance, answer,
 rejection and rank outcomes. The first unknown-token statement now reports
 multiple possibilities because it retains parent hypotheses. No dataset
 expectations or scales were changed for this experiment.
+
+### Additional examples and distractor parents
+
+`tests/integration/test_parent_learning.py` extends the test vocabulary with
+categories owning weight or brightness, plus partial owners and a more specific
+child whose weight value exactly matches the observation. Production definitions,
+relative scales and scoring are unchanged.
+
+| Examples | Eligible existing parents |
+| --- | --- |
+| `unseen move to kitchen` | physical_object, location |
+| Then `unseen is red` | physical_object |
+| Then `unseen is lightweight` | weighable_object |
+| Alternatively, `unseen is light` | weighable_object in the weight reading; luminous_object in the brightness reading |
+
+Every stage also retains the unmatched hypothesis. The location-plus-weight
+and color-plus-weight distractors each lack a required axis and are excluded.
+The exact-valued specific child is excluded because its ancestor already owns
+all required axes. Reference and cached execution agree. Three orders of the
+unambiguous examples end with the same eligible parent and retrieve kitchen
+and red; branch weights are not asserted to be order-independent. Another
+color example alone does not imply ownership of another attribute.
+
+A separate case uses the original dataset, which has no parent owning location,
+color and weight together. It retains the observed values and the unmatched
+hypothesis instead of selecting a partial owner. Answer candidates survive;
+this case does not establish successful answer selection without a suitable
+parent. The ambiguous light example additionally checks that weight and
+brightness observations never combine across incompatible readings.
