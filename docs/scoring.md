@@ -315,17 +315,33 @@ an ancestry ordering, not a minimum-depth heuristic. Empty A generates no parent
 inference. Keep a separate hypothesis with no existing parent. Observations not
 explained by a parent stay on the individual; they are never discarded.
 
-For each newly proposed parent p, compare the explicit attributes of each
-updated example with p using `match_terms`. Add
+For each candidate p, compare the explicit attributes of every visible example
+of this description in the current world with p, using `match_terms`. Keep each
+individual's fields separate. Identical comparisons are counted once through
+`log_score`; an additional identical example adds no parent evidence.
 
-`input_confidence * sum(contribution for each distinct comparison)`
+Let E be those examples and S(E,p) the sum of their distinct comparison
+contributions. The unmatched parent is compared as an empty description.
+For previous examples E_old and selected parent p_old, and updated examples
+E_new and proposed parent p_new, the parent contribution to the update is
 
-to that child's log weight through the existing `log_score` function, just as
-for other semantic evidence. Identical comparisons are counted once. The unmatched
-hypothesis compares against an empty description. Normalize whole-world weights
-through the existing memory update; do not pool worlds sharing a parent or an
-answer. New attribute ownership triggers inference, while repeated ownership
-alone does not create another set of identical parent forks.
+$$
+\Delta L_{parent}=c\,[S(E_{new},p_{new})-S(E_{old},p_{old})].
+$$
+
+Here c is the current input confidence. It scales the change, not a fresh
+recounting of the old observations. At constant confidence these changes
+telescope: a fixed final individual/parent assignment has the same total parent
+contribution regardless of attribute insertion order. Other parts of the world
+weight, including reference choices, still depend on the interpretation path.
+No claim of order-independent dialogue interpretation follows from this invariant.
+
+New attribute ownership searches the parent candidates again. Changed values on
+existing axes update the selected parent's evaluation without duplicating parent
+forks. Unchanged explicit observations add nothing. Parent replacement compares
+the new evaluation with the old parent's evaluation, not only with the new
+parent's latest example. Normalization and the rest of world scoring are unchanged;
+never pool worlds sharing a parent or answer.
 
 Subsequent comparisons use the selected inheritance paths and the common
 unknown-scale rule. There is no unknown-word-specific comparison or bonus.

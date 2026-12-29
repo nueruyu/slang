@@ -224,7 +224,10 @@ only observations in the selected world. Attributes inherited from a guessed
 parent never count as further observations supporting that guess.
 
 Each parent candidate is evaluated with the ordinary directional comparison
-against the updated examples. The contribution, weighted by input confidence,
-enters the existing log-weight calculation. There is no parent-specific bonus
+against all explicitly observed examples in its world, with individual values
+kept separate. Only the change from the previous parent evaluation enters the
+world's log weight, scaled by input confidence. Changing a value on an existing
+axis updates this evaluation without generating another set of parent forks.
+There is no parent-specific bonus
 or calibrated probability. Existing semantic comparison then uses the selected
 inheritance for reference, field evaluation and connection scoring.

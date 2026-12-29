@@ -29,39 +29,46 @@ def _axes(examples):
     return {axis for fields in examples.values() for axis in fields}
 
 
+def _score(projections, examples, parent):
+    comparisons = tuple(
+        comparison
+        for values in examples.values()
+        for comparison in Comparison.connection(
+            projections,
+            Composition(frozenset(), attributes=values),
+            parent or Composition(frozenset()),
+        )
+    )
+    return log_score(0.0, comparisons, 1.0)
+
+
 def infer_parents(heap, before, patch, confidence):
     local = before | patch
     choices = []
+    projections = TurnProjections(heap.space)
     for name in sorted(heap.introduced):
         fields = _observed(heap, name, local)
         previous = _observed(heap, name, before)
-        if _axes(fields) == _axes(previous):
+        if fields == previous:
             continue
-        candidates = parent_candidates(
-            heap.space, _axes(fields), exclude=heap.introduced
-        )
-        projections = TurnProjections(heap.space)
-        requests = tuple(
-            Composition(frozenset(), attributes=values)
-            for subject, values in fields.items()
-            if any(s == subject for s, _ in patch)
-        )
-        options = []
-        for parent in (*candidates, None):
-            comparisons = tuple(
-                comparison
-                for request in requests
-                for comparison in Comparison.connection(
-                    projections, request, parent or Composition(frozenset())
-                )
+        current = next(iter(heap.field(name, Parents(), before).coordinates), None)
+        if _axes(fields) != _axes(previous):
+            candidates = (
+                *parent_candidates(heap.space, _axes(fields), exclude=heap.introduced),
+                None,
             )
-            options.append(
-                (
-                    (name, Parents()),
-                    frozenset({parent}) if parent else frozenset(),
-                    log_score(0.0, comparisons, confidence),
-                )
+        else:
+            # New values update the existing explanation without duplicating forks.
+            candidates = (current,)
+        previous_score = _score(projections, previous, current)
+        options = [
+            (
+                (name, Parents()),
+                frozenset({parent}) if parent else frozenset(),
+                confidence * (_score(projections, fields, parent) - previous_score),
             )
+            for parent in candidates
+        ]
         choices.append(options)
     for selected in product(*choices):
         yield (
