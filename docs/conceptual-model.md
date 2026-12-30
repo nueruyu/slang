@@ -160,9 +160,11 @@ world, including subjects with different direct labels. A read can also
 retrieve an explicitly requested vocabulary fact. A query treats the
 fresh alternative as an unanswered request and allocates nothing. Exact
 verification of a stated proposition remains distinct from retrieval.
-For replacement operations the input description and the selected subject
-must both support the destination attribute. Otherwise an unrelated
-remembered subject could make an invalid statement executable.
+An operation can introduce its destination attribute on the selected subject.
+An absent field supplies an empty vector to the same expression used for a
+declared field. The result, including an empty field, belongs only to the
+executing possibility. An operand reference does not have to own the target's
+attribute: assigning a location does not describe the location's own location.
 
 ## Updating and reading
 
@@ -178,3 +180,23 @@ remembered subject could make an invalid statement executable.
   leading unknown leave the question unanswered. Selection preserves
   all alternatives. The language adapter needs a lexical form to render
   the selected value.
+
+## Unknown concepts
+
+The language adapter registers an empty description for an unrecognized word
+and offers the atomic roles requested by its existing grammar. Grammar still
+has to connect the complete input. No operator meaning, attribute axis or
+parent is invented. A registry entry associates a spelling with a description;
+it does not publish an individual or any observed attributes.
+
+A statement such as `x move to kitchen` can introduce the existing `location`
+attribute on a possible subject. Later occurrences reuse the description and
+use the ordinary existing-versus-new reference alternatives. They do not force
+individual identity. `x where?` considers the remembered location and the
+unanswered alternative without writing either one to memory.
+
+Semantic comparison, input confidence and reference weights are unchanged.
+An empty description without relative-scale information has zero measured
+specificity, so its existing referent need not rank above the new/unanswered
+alternative. This implementation retains the candidates; it does not claim to
+learn calibrated resolution or grammatical operations.

@@ -105,13 +105,13 @@ def test_conditions_and_updates_share_the_same_history(
     assert state.branches is pending
 
 
-def test_unrelated_negation_preserves_both_candidates_and_their_support(engine):
+def test_unrelated_negation_preserves_candidates_and_their_support(engine):
     engine.interact("cup at bank")
     state = engine.memory
 
     key = ("cup", "location")
     before = {dict(p)[key]: s.weight for p, s in state.branches}
-    assert len(before) == 2
+    assert set(before) == {"bank_building", "bank_riverside", "bank_institution"}
     result = engine.interact("cup is not at garden")
     assert not result.execution.committed
     for location, prior in before.items():

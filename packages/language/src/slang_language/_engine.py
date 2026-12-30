@@ -8,7 +8,7 @@ from slang_core.memory import ConceptHeap, Memory, members, new_memory
 from ._knowledge import Knowledge
 from ._optimization._index import ShapeIndex
 from ._optimization._packing import execute_turn
-from .language import is_question, tokenize
+from .language import LexicalSense, Lexicon, is_question, tokenize
 from .slots import SlotChart
 
 
@@ -36,10 +36,49 @@ class Engine:
         if not self.memory.heap.uses(knowledge.concepts):
             raise ValueError("Cannot mix vocabularies within a dialogue")
 
+    def _recognize(self, words: tuple[str, ...]) -> None:
+        unknown = tuple(
+            dict.fromkeys(
+                word for word in words if not self.knowledge.lexicon.lookup(word)
+            )
+        )
+        if not unknown:
+            return
+        # Offer the atomic roles requested by this grammar, without inventing
+        # an operation or assigning a category in the core.
+        requested = {
+            slot.shape
+            for shape in self.knowledge.bindings.values()
+            for slot in shape.slots
+        }
+        shapes = {shape.id: shape for shape in self.knowledge.bindings.values()}
+        shapes.update(self.knowledge.shapes)
+        roles = tuple(
+            shape
+            for name, shape in shapes.items()
+            if name in requested and not shape.slots
+        )
+        if not roles:
+            return
+        entries = dict(self.knowledge.lexicon.entries)
+        identifiers = []
+        for word in unknown:
+            key = f"unknown:{word}"
+            while key in self.memory.heap.space.concepts or key in identifiers:
+                key = f"unknown:{key}"
+            identifiers.append(key)
+            entries[word] = tuple(LexicalSense(key, 1.0, role) for role in roles)
+        self.memory.heap.introduce(identifiers)
+        self.knowledge = replace(
+            self.knowledge, space=self.memory.heap.space, lexicon=Lexicon(entries)
+        )
+
     def compose(self, text: str) -> frozenset[Formation]:
+        words = tokenize(text, self.knowledge.question_marks)
+        self._recognize(words)
         chart = SlotChart(self.knowledge, ShapeIndex)
         results = frozenset()
-        for word in tokenize(text, self.knowledge.question_marks):
+        for word in words:
             results = chart.add(word)
         return results
 
@@ -67,6 +106,7 @@ class Engine:
         self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
     ) -> TurnResult:
         words = tokenize(text, self.knowledge.question_marks)
+        self._recognize(words)
         unknown = tuple(
             word for word in words if not self.knowledge.lexicon.lookup(word)
         )

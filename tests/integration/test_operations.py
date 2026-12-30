@@ -103,6 +103,7 @@ def test_consensus_is_read_without_promoting_branch_local_facts():
     assert {dict(branch)[subject, "location"] for branch, _ in state.branches} == {
         "bank_building",
         "bank_riverside",
+        "bank_institution",
     }
     assert engine.interact("cup where?").output == "unknown"
     engine.interact("red cup at garden")
@@ -111,7 +112,12 @@ def test_consensus_is_read_without_promoting_branch_local_facts():
     assert {
         (dict(p)[subject, "location"], dict(p)[fresh, "location"])
         for p in state.snapshots(keys)
-    } == {("garden", None), ("bank_building", "garden"), ("bank_riverside", "garden")}
+    } == {
+        ("garden", None),
+        ("bank_building", "garden"),
+        ("bank_riverside", "garden"),
+        ("bank_institution", "garden"),
+    }
     assert engine.interact("cup where?").output == "garden"
 
 

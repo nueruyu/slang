@@ -65,7 +65,8 @@ def pack(values: Iterable[Address] | SemanticVector) -> Values:
 
 class ConceptHeap:
     def __init__(self, vocabulary: Mapping[str, Concept]):
-        self._static = vocabulary
+        self._vocabulary = vocabulary
+        self._definitions = vocabulary
         self._meanings: dict[str, SemanticVector] = {}
         self._dynamic: dict[int, SemanticVector] = {}
         self._edges: dict[Address, dict[Axis, Values]] = {}
@@ -82,21 +83,34 @@ class ConceptHeap:
 
     @cached_property
     def space(self):
-        return SemanticSpace(tuple(self._static.values()))
+        return SemanticSpace(tuple(self._definitions.values()))
 
     def uses(self, concepts: Mapping[str, Concept]) -> bool:
-        return concepts is self._static
+        return concepts is self._vocabulary or concepts is self._definitions
+
+    def introduce(self, identifiers: Iterable[str]) -> None:
+        """Register empty descriptions; their observed attributes remain branch-local."""
+        additions = {
+            key: Concept(key) for key in identifiers if key not in self._definitions
+        }
+        if not additions:
+            return
+        space = SemanticSpace((*self._definitions.values(), *additions.values()))
+        self._definitions = space.concepts
+        self.space = space
 
     def meaning(self, address: Address) -> SemanticVector:
         if isinstance(address, str):
             if address not in self._meanings:
-                self._meanings[address] = self._static[address].meaning(self._static)
+                self._meanings[address] = self._definitions[address].meaning(
+                    self._definitions
+                )
             return self._meanings[address]
         return self._dynamic[address]
 
     def labels(self, subject: Address) -> frozenset[str]:
         if isinstance(subject, str):
-            return self._static[subject].labels
+            return self._definitions[subject].labels
         if subject in self._origins:
             return self._origins[subject].labels
         return frozenset()
@@ -106,7 +120,7 @@ class ConceptHeap:
 
     def _definition(self, subject):
         if isinstance(subject, str):
-            return self._static[subject]
+            return self._definitions[subject]
         origin = self._origins.get(subject)
         return (
             Concept(subject, origin.labels) if origin is not None else Concept(subject)
@@ -115,7 +129,9 @@ class ConceptHeap:
     def resolved_attributes(self, subject, overrides=None):
         concept = self._definition(subject)
         sources = (
-            concept.identities(self._static) if isinstance(subject, str) else {subject}
+            concept.identities(self._definitions)
+            if isinstance(subject, str)
+            else {subject}
         )
         edits = {}
         for source in sources:
@@ -132,10 +148,10 @@ class ConceptHeap:
                 for axis, value in fields.items()
                 if isinstance(axis, (str, int)) and value is not None
             }
-        return concept.resolved_attributes(self._static, edits)
+        return concept.resolved_attributes(self._definitions, edits)
 
     def declares(self, subject, axis):
-        return axis in self._definition(subject).resolved_attributes(self._static)
+        return axis in self._definition(subject).resolved_attributes(self._definitions)
 
     def has_attribute(self, subject, attribute, overrides=None):
         if isinstance(attribute, Presence):
@@ -155,7 +171,7 @@ class ConceptHeap:
         for values in self._edges.get(subject, {}).values():
             yield from members(values)
         if isinstance(subject, str):
-            definition = self._static[subject]
+            definition = self._definitions[subject]
             for values in definition.attributes.values():
                 yield from values
         elif subject not in self._origins and subject in self._dynamic:
@@ -167,7 +183,7 @@ class ConceptHeap:
         """Current overrides of the construction, including cleared fields."""
         sources = {subject}
         if isinstance(subject, str):
-            sources.update(self._static[subject].identities(self._static))
+            sources.update(self._definitions[subject].identities(self._definitions))
         axes = {k for s in sources for k in self._edges.get(s, ())}
         axes.update(k for (s, k), v in local.items() if s in sources and v is not None)
         result = {}
@@ -225,7 +241,7 @@ class ConceptHeap:
     def create(self, expression: Composition) -> int:
         """Allocate a distinct subject even for an already known description."""
         concept = expression.materialize(self._next)
-        address = self.allocate(concept.meaning(self._static))
+        address = self.allocate(concept.meaning(self._definitions))
         self._origins[address] = expression
         self._by_origin.setdefault(expression, {})[address] = None
         for label in expression.labels:

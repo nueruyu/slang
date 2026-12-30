@@ -224,27 +224,11 @@ class SubjectChoices:
         )
 
 
-def _accepts_replacement(heap, operation, local):
-    """Rebinding must not repair an invalid operation on the input description."""
-    target = operation.target
-    if isinstance(target, Composition):
-        return operation.attribute in target.attributes or any(
-            heap.has_attribute(label, operation.attribute, local)
-            for label in target.labels
-        )
-    return heap.has_attribute(target, operation.attribute, local)
-
-
 def bind_writes(state, operations, choices, local):
     """Inherit the parent weight for every compatible binding."""
     heap = state.heap
     if any(
         e.value in heap.conditional and local.get((e.value, Presence())) is None
-        for e in operations
-    ):
-        return
-    if any(
-        e.kind == "input" and not _accepts_replacement(heap, e, local)
         for e in operations
     ):
         return

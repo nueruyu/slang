@@ -23,9 +23,7 @@ def apply_plan(state, plan, local):
                 .materialize(subject)
                 .resolved_attributes(heap.space.concepts)
             )
-            seed[subject, axis] = _stored_field(
-                heap, (subject, axis), values.field(axis), local
-            )
+            seed[subject, axis] = _stored_field(values.field(axis))
     updates = [row for row in plan.initial if row[0] not in present]
     joined = {e.key for e in plan.operations if e.is_union}
     initial = [row for row in updates if row[:2] not in joined]
@@ -55,31 +53,14 @@ def _resolve_values(heap, refs):
     return SemanticVector(coordinates)
 
 
-def _stored_field(heap, key, result, local):
+def _stored_field(result):
     value = pack(result)
-    if value is None and heap.field(*key, local | {key: None}).coordinates:
-        return frozenset()
-    return value
+    return frozenset() if value is None else value
 
 
 def _field(heap, local, key, initial, operations):
     current = heap.field(*key, local)
     calculated = bool(operations and operations[0].calculated)
-    if (
-        any("left" in variables(op.kind) for op in operations)
-        and not current.coordinates
-        and not heap.has_attribute(*key, local)
-    ):
-        return
-    if any(
-        op.kind == "input"
-        and any(
-            ref is not None and not heap.has_attribute(ref, op.attribute, local)
-            for ref in (op.target, op.value)
-        )
-        for op in operations
-    ):
-        return
     expression, bindings = _operands(heap, current, initial, operations, calculated)
     for result in evaluate(expression, **bindings):
         if calculated:
@@ -87,8 +68,12 @@ def _field(heap, local, key, initial, operations):
             yield {
                 key: heap.allocate(result, calculation=Calculation(op.kind, op.value))
             }
-        elif result != current or any(op.kind == "input" for op in operations):
-            yield {key: _stored_field(heap, key, result, local)}
+        elif (
+            result != current
+            or not heap.has_attribute(*key, local)
+            or any(op.kind == "input" for op in operations)
+        ):
+            yield {key: _stored_field(result)}
         else:
             yield {}
 
