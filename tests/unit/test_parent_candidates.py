@@ -28,6 +28,11 @@ def test_broadest_owners_include_inherited_attributes_and_keep_incomparable_pare
 
 
 def test_value_agreement_uses_the_existing_semantic_comparison():
+    from dataclasses import replace
+
+    from slang_core.scoring import Comparison
+    from slang_core.semantic import Composition, TurnProjections
+
     concepts = [
         Concept("color", scale=0.5),
         Concept("red", {"color"}),
@@ -37,7 +42,15 @@ def test_value_agreement_uses_the_existing_semantic_comparison():
     heap = ConceptHeap({c.id: c for c in concepts})
     heap.introduce(["x"])
     state = new_memory(heap)
-    execute(state, (Interpretation.of(BoundOperation("input", "x", "color", "red")),))
+    reading = replace(
+        Interpretation.of(BoundOperation("input", "x", "color", "red")),
+        comparisons=Comparison.connection(
+            TurnProjections(heap.space),
+            Composition(set(), attributes={"color": {"red": 1}}),
+            "x",
+        ),
+    )
+    execute(state, (reading,))
     weights = {tuple(dict(p)["x", Parents()]): s.weight for p, s in state.parents()}
     assert weights["red_parent",] > weights["negative_parent",] > weights[()]
     assert heap.space.concepts["x"].labels == set()

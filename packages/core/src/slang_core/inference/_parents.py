@@ -1,15 +1,9 @@
 """Extend each world with independent explanations of newly observed fields."""
 
 from itertools import product
-from math import fsum
 
 from slang_core.memory import Parents, Presence
-from slang_core.scoring import Comparison, log_score
-from slang_core.semantic import (
-    Composition,
-    TurnProjections,
-    parent_candidates,
-)
+from slang_core.semantic import parent_candidates
 
 
 def _observed(heap, name, local):
@@ -29,23 +23,9 @@ def _axes(examples):
     return {axis for fields in examples.values() for axis in fields}
 
 
-def _score(projections, examples, parent):
-    comparisons = tuple(
-        comparison
-        for values in examples.values()
-        for comparison in Comparison.connection(
-            projections,
-            Composition(frozenset(), attributes=values),
-            parent or Composition(frozenset()),
-        )
-    )
-    return log_score(0.0, comparisons, 1.0)
-
-
-def infer_parents(heap, before, patch, confidence):
+def infer_parents(heap, before, patch):
     local = before | patch
     choices = []
-    projections = TurnProjections(heap.space)
     for name in sorted(heap.introduced):
         fields = _observed(heap, name, local)
         previous = _observed(heap, name, before)
@@ -60,18 +40,13 @@ def infer_parents(heap, before, patch, confidence):
         else:
             # New values update the existing explanation without duplicating forks.
             candidates = (current,)
-        previous_score = _score(projections, previous, current)
         options = [
             (
                 (name, Parents()),
                 frozenset({parent}) if parent else frozenset(),
-                confidence * (_score(projections, fields, parent) - previous_score),
             )
             for parent in candidates
         ]
         choices.append(options)
     for selected in product(*choices):
-        yield (
-            patch | {key: value for key, value, _ in selected},
-            fsum(w for _, _, w in selected),
-        )
+        yield patch | dict(selected)

@@ -177,8 +177,30 @@ unchanged. Empty parent metadata represents the unmatched hypothesis.
 The semantic parent selector finds broadest explanations of nonempty observed
 attribute subsets. Unknown-scale alignment is centralized in semantic comparison,
 including recursive reference fields; callers and caches use the same rule. Inference
-uses explicit observations to propose and score alternatives. Field resolution,
+uses explicit observations to propose alternatives. Each input's ordinary
+comparison and reference factors score the resulting world. Field resolution,
 reference comparison, arithmetic operands and connection comparison consume the
 selected world's definitions. Reference-cache dependencies include the parent
 metadata, so equal observed values with different inferred parents cannot share
 an incorrect comparison result.
+
+### Input evidence and reevaluation
+
+Inference records the comparisons, selected targets, eligible candidates and
+pre-input facts behind each input factor. A private evidence implementation
+extends the numeric `Evidence` supplied by possibility. Its occurrence number
+keeps distinct accepted inputs distinct; explicit observation IDs still provide
+idempotency. The common prefix retains its evidence even before the first fork.
+
+Parent inference only enumerates candidate patches. Input evaluation computes
+one factor per input and replaces changed factors when inheritance changes.
+A read-only heap view supplies the recorded prefix together with branch-local
+pre-input facts. Future subjects never enter past candidate sets. No writes are
+replayed. Evidence retains dynamic references only when mutable parent dependencies can
+require reevaluation. Immutable comparisons keep numeric factors without pinning
+obsolete values. CLI
+traces expose numeric factors without serializing the internal replay inputs.
+
+Turn-local evaluation reuse shares computation only, never facts or world
+weights. Retaining comparison inputs costs memory; automatic pruning and
+compaction of these records have not been implemented.

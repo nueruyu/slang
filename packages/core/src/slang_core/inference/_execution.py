@@ -155,8 +155,6 @@ def _update(state, readings, viable, confidence):
     if result is None:
         return Execution(readings, unresolved=True)
     children, subjects = result
-    if not children:
-        return Execution(readings)
     changes = state.advance(children, subjects=subjects)
     return Execution(
         readings,

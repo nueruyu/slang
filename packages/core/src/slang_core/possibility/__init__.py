@@ -15,6 +15,11 @@ class Evidence:
     gains: frozenset[tuple[str | int, float]] = frozenset()
     log_prior: float = 0.0
 
+    @property
+    def references(self) -> frozenset[int]:
+        """Addresses retained by replayable evidence, if any."""
+        return frozenset()
+
 
 @dataclass(frozen=True)
 class Support:

@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from copy import copy
 from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import TypeAlias
@@ -164,6 +165,22 @@ class ConceptHeap:
 
     def local(self, subject: Address, attribute: Axis) -> Values:
         return self._edges.get(subject, {}).get(attribute)
+
+    def facts(self):
+        """Freeze the published prefix for later evaluation of an input."""
+        return frozenset(
+            ((subject, axis), value)
+            for subject, fields in self._edges.items()
+            for axis, value in fields.items()
+        )
+
+    def with_facts(self, facts):
+        """Read-only evaluation view with an earlier prefix and shared addresses."""
+        view = copy(self)
+        view._edges = {}
+        for (subject, axis), value in facts:
+            view._edges.setdefault(subject, {})[axis] = value
+        return view
 
     def _definition(self, subject, concepts=None):
         if isinstance(subject, str):

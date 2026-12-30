@@ -193,49 +193,46 @@ The specific_weighable child is excluded because its ancestor explains the same
 observed axes. Ambiguous light readings keep observed weight and brightness apart.
 No production definition or evaluation target is changed.
 
-The unique-answer targets are preserved. Four integration assertions currently
-fail: position → color → weight (reference and cached memory), position → color
-→ ambiguous light, and color → weight → position. The last was previously
-answered and is a new ranking regression after correcting parent evidence.
-Weight → position → color still retrieves kitchen and red. Observations and
-answer candidates remain on their own worlds; no target was changed.
+The unique-answer targets are preserved. At baseline 9ac3999, four assertions
+failed: position → color → weight (reference and cached memory), position → color
+→ ambiguous light, and color → weight → position. Input-factor scoring restores
+kitchen and red in these cases. Weight → position → color also retrieves both.
+All five same/different-individual assignments remain, including a location-only
+individual alongside a red lightweight individual, and three separate individuals.
 
 | Example order (test vocabulary) | Maximum kitchen weight | Maximum unanswered weight | Output |
 | --- | ---: | ---: | --- |
-| Position, color, weight | 0.002792190 | 0.002792190 | unknown |
-| Color, weight, position | 0.000340100 | 0.000340100 | unknown |
-| Weight, position, color | 0.002507892 | 0.001439825 | kitchen |
+| Position, color, weight | 0.002367999 | 0.000943693 | kitchen |
+| Color, weight, position | 0.000434712 | 0.000069040 | kitchen |
+| Weight, position, color | 0.002894229 | 0.001153405 | kitchen |
 
 Weights are normalized within each run, not comparable in magnitude across rows.
-In the tied cases an individual with the requested property and another without
-it both match the description. The unanswered result is therefore not just the
-small explicit no-match alternative. Partial parents and the unmatched possibility
-remain available. The production dataset has no owner of all three fields; its
-retention test keeps both known and unanswered candidates without asserting a
-unique result.
+These examples do not establish a uniquely correct parent or individual identity.
+The production dataset has no owner of all three fields; its retention test keeps
+known and unanswered candidates without asserting a unique result.
 
-### Parent-evidence update regression
+### Joint input-factor regression
 
-Revision 943daf7 evaluated only the individual updated in the current input and
-added its complete comparison again. The corrected implementation evaluates every
-visible example separately and applies only the confidence-weighted difference
-from the previous parent's evaluation (see scoring.md).
+The earlier parent score compared each individual's accumulated fields and summed
+the contributions. For weighable_object, one individual contributed 0.555556,
+whereas a position/color individual plus a weight individual contributed
+0.608891 + 0.582975 = 1.191866. This rewarded splitting the same observations.
+That score and its delta-update variant are removed.
 
-With a fixed individual and parent, two attributes a and b gave total parent
-gains 0.833333 for a→b and 0.583333 for b→a. Both now give 0.333333. Unit tests
-also cover parent replacement, an unchanged individual's observations, repeated
-unchanged input, changed values without new parent forks, and input confidence.
+The new world score uses each input once. Parent replacement reevaluates these
+factors under the proposed inheritance, retaining the original confidence,
+preceding facts and eligible references. Past factors are replaced, not added
+again. Unit tests verify the five exact-match assignment weights 361:19:19:19:1,
+confidence preservation, reference/cached parity, duplicate observation IDs,
+no-op inputs, frozen pre-input facts, dynamic-address lifetime, and an axis that
+becomes comparable after inheritance changes. A bare write without semantic
+comparisons does not invent parent evidence.
 
-The remaining ranking limitation is distinct from recounting old evidence.
-For the test parent weighable_object, a single individual with position, color
-and weight contributes 0.555556. Two separate examples contribute 0.608891
-(position/color) + 0.582975 (weight) = 1.191866. The current sum of distinct
-whole-example comparisons therefore favors that split in parent evaluation.
-This aggregation is unchanged; do not silently replace it with an average,
-per-field comparison or pooled individual values to recover the desired answer.
-The corrected parent contribution alone is order-independent for a fixed final
-assignment at constant confidence. Full interpretation weights also include
-comparisons under intermediate parent hypotheses and reference choices.
+A changed parent cannot add later individuals or attributes to an earlier input.
+Known immutable comparisons retain their numeric factors without keeping dead
+addresses alive. The static vocabulary and 141-record evaluation targets were
+not edited. Formula details and the conditional-product example are in
+[world weights](scoring.md#world-weights).
 
 ### Unknown-scale comparison checks
 
@@ -248,4 +245,4 @@ ancestor is charged once rather than again for each repeated path component.
 The 141-record evaluation retains the previous acceptance, answer, rejection and
 ranking outcomes (56/56 accepted, 18/18 retained, 36/42 answered, 46/53 uniquely
 first-ranked targets). This existing evaluation does not include the third-example
-ranking regressions described above.
+learning examples described above.

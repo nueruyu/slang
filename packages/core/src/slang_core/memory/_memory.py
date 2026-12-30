@@ -38,6 +38,7 @@ class Memory:
         self.reference_prior = reference_prior
         self.heap = heap
         self._branches: tuple[tuple[Patch, Support], ...] = ()
+        self._support = Support()
         self.observation_ids: set[str] = set()
 
     @property
@@ -45,7 +46,7 @@ class Memory:
         return self._branches
 
     def parents(self):
-        return self.branches or ((frozenset(), Support()),)
+        return self.branches or ((frozenset(), self._support),)
 
     def publish(
         self,
@@ -87,9 +88,11 @@ class Memory:
         if not rows:
             raise ValueError("Missing interpretations")
         if not self.branches and len(rows) == 1:
-            _, edit, _ = rows[0]
+            _, edit, support = rows[0]
             changes = {k: v for k, v in edit if not isinstance(k[1], Presence)}
-            self.heap.commit(changes, subjects=subjects)
+            roots = {ref for e in support.evidence for ref in e.references}
+            self.heap.commit(changes, roots, subjects=subjects)
+            self._support = replace(support, log_weight=0.0)
             return frozenset(changes.items())
 
         scale = log_sum_exp(s.log_weight for _, _, s in rows)
@@ -101,6 +104,12 @@ class Memory:
             for parent, edit, s in rows
         )
         roots = {ref for patch, _ in branches for ref in _references(patch)}
+        roots.update(
+            ref
+            for _, support in branches
+            for e in support.evidence
+            for ref in e.references
+        )
         self.heap.commit({}, roots)
         self.heap.conditional.update(
             subject

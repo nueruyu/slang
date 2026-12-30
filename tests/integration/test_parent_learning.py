@@ -92,12 +92,25 @@ def test_three_examples_retain_partial_owners_and_exclude_redundant_descendants(
         frozenset(),
     } <= _parents(engine, name)
     assert frozenset({"specific_weighable"}) not in _parents(engine, name)
-    for patch, _ in memory.parents():
+    assignments = set()
+    for patch, support in memory.parents():
         assert _observed_axes(engine, name, dict(patch)) == {
             "location",
             "color_value",
             "weight",
         }
+        owners = tuple(
+            next(
+                subject
+                for subject in {name, *heap.instances(name)}
+                if axis in heap.observations(subject, dict(patch))
+            )
+            for axis in ("location", "color_value", "weight")
+        )
+        individuals = list(dict.fromkeys(owners))
+        assignments.add(tuple(individuals.index(subject) for subject in owners))
+        assert len(support.evidence) == 3
+    assert assignments == {(0, 0, 0), (0, 0, 1), (0, 1, 0), (0, 1, 1), (0, 1, 2)}
     before = memory.branches
     assert engine.interact("unseen where").output == "kitchen"
     assert engine.interact("unseen what-color").output == "red"

@@ -147,7 +147,8 @@ there too gives both branches the same facts. A and B still have separate
 memories and weights. Each can branch again on the next observation.
 
 Only the prefix preceding a fork can be shared. Memory stores the current
-consequences of observations without recording a replayable timeline.
+consequences of observations. It also retains comparison inputs for reevaluating
+world weights when an inferred parent changes; operations are not replayed.
 Replacing memory starts a fresh session. Identical constructions can occupy distinct
 addresses. A write can refer to a previous subject or establish another
 one with the same description. The [reference prior](scoring.md#choosing-a-subject-for-a-read-or-write)
@@ -223,11 +224,15 @@ one individual nor promoted into universal properties. Parent inference uses
 only observations in the selected world. Attributes inherited from a guessed
 parent never count as further observations supporting that guess.
 
-Each parent candidate is evaluated with the ordinary directional comparison
-against all explicitly observed examples in its world, with individual values
-kept separate. Only the change from the previous parent evaluation enters the
-world's log weight, scaled by input confidence. Changing a value on an existing
-axis updates this evaluation without generating another set of parent forks.
-There is no parent-specific bonus
-or calibrated probability. Existing semantic comparison then uses the selected
-inheritance for reference, field evaluation and connection scoring.
+Parent hypotheses condition the ordinary semantic comparisons for each input.
+The world weight is the product of the input factors, including the choices of
+which individual each input describes. There is no separate parent score and no
+sum of per-individual scores. The same three inputs provide three factors for
+all five assignments: one individual, any of the three two-individual patterns,
+or three distinct individuals.
+
+Changing a parent replaces the affected input evaluations. Each input keeps
+its original confidence and preceding facts; later observations cannot leak
+into earlier comparisons. Scores are uncalibrated relative weights. Existing
+semantic comparison uses the selected inheritance for reference, field evaluation
+and connection scoring.

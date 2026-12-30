@@ -3,7 +3,6 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from itertools import product
-from math import fsum
 
 from slang_core.common import variables
 from slang_core.memory import (
@@ -101,7 +100,7 @@ def verification_requests(
 @dataclass(frozen=True)
 class _Binding:
     subject: Address
-    log_mass: float = 0.0
+    candidates: tuple[Address, ...] = ()
     fresh: bool = False
 
 
@@ -219,11 +218,10 @@ class SubjectChoices:
             return (_Binding(term),) if self.available(term, local) else ()
         options = dict(self.contributions(term, local))
         existing = tuple(options)
-        first, *weights = self.prior.log_weights(tuple(options.values()))
         new = self._new(term, existing)
         return (
-            _Binding(new, first, fresh=isinstance(new, int)),
-            *(_Binding(s, w) for s, w in zip(existing, weights, strict=True)),
+            _Binding(new, existing, fresh=isinstance(new, int)),
+            *(_Binding(s, existing) for s in existing),
         )
 
 
@@ -255,7 +253,7 @@ def bind_writes(state, operations, choices, local):
                 targets,
                 setup,
                 fresh,
-                fsum(option.log_mass for option in selected),
+                tuple(option.candidates for option in selected),
             )
 
 

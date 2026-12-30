@@ -12,14 +12,10 @@ def world_comparisons(heap, comparisons, local):
     return tuple(
         actual
         for comparison in comparisons
-        if (
-            actual := Comparison.compare(
-                projections,
-                comparison.left,
-                comparison.right,
-                comparison.axis,
-                comparison.importance,
-            )
+        for actual in Comparison.connection(
+            projections,
+            comparison.left,
+            comparison.right,
+            ((comparison.axis, comparison.importance),),
         )
-        is not None
     )
