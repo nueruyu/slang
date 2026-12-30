@@ -4,18 +4,17 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import cached_property
-from math import exp, isclose, isfinite, log
+from math import exp, isclose, isfinite
 
-from slang_core.common import UNION, log_sum_exp
+from slang_core.common import UNION
 from slang_core.memory import (
     Memory,
     Patch,
     Values,
 )
 from slang_core.relational import ResultKind
-from slang_core.scoring import log_score
 
-from ._answers import AnswerCandidate, answer_candidates
+from ._answers import AnswerCandidate, query_candidates
 from ._bound_operation import BoundOperation
 from ._operations import Interpretation
 from ._references import verification_requests
@@ -134,30 +133,12 @@ def _query(
     readings: list[Interpretation],
     confidence: float,
 ) -> Execution:
-    by_axis = defaultdict(list)
-    multiple = False
-    for reading in readings:
-        reads = tuple(dict.fromkeys(e for e in reading.operations if e.kind == "read"))
-        conditions = tuple(e for e in reading.operations if e.kind != "read")
-        weight = log_score(reading.log_prior, reading.comparisons, confidence) - log(
-            len(reads)
-        )
-        multiple |= len(reads) > 1
-        for read in reads:
-            by_axis[read.attribute].append(((read, conditions), weight))
-    if not by_axis:
-        return Execution(all_readings, query=True)
-    masses = {axis: log_sum_exp(w for _, w in rows) for axis, rows in by_axis.items()}
-    scale = log_sum_exp(masses.values())
-    candidates = []
+    candidates = query_candidates(state, readings, confidence)
+    multiple = any(
+        len({e for e in r.operations if e.kind == "read"}) > 1 for r in readings
+    )
     answer = None
-    for axis, weighted in by_axis.items():
-        options = answer_candidates(state, weighted)
-        candidates.extend(
-            replace(c, attribute=axis, log_weight=c.log_weight + masses[axis] - scale)
-            for c in options
-        )
-    if not multiple and len(by_axis) == 1:
+    if candidates and not multiple and len({c.attribute for c in candidates}) == 1:
         first = candidates[0]
         if all(
             c.value == first.value or not isclose(first.weight, c.weight)
@@ -174,8 +155,6 @@ def _update(state, readings, viable, confidence):
     if result is None:
         return Execution(readings, unresolved=True)
     children, subjects = result
-    if not children:
-        return Execution(readings)
     changes = state.advance(children, subjects=subjects)
     return Execution(
         readings,

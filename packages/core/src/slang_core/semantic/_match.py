@@ -45,11 +45,18 @@ class _Overlap:
     compared: float
     reached: float
     requested: float
+    unscaled: bool = False
 
     def fit(self):
         deficit = max(0.0, self.compared - self.signed)
         score = 2.0**-deficit
-        resolution = self.reached / self.requested if self.requested else 0.0
+        resolution = (
+            1.0
+            if self.unscaled
+            else self.reached / self.requested
+            if self.requested
+            else 0.0
+        )
         return SemanticFit(score, min(1.0, resolution))
 
 
@@ -76,6 +83,7 @@ def _compare(space, request, candidate):
             result.requested += part.requested * abs(weight)
             if key in candidate.unset:
                 continue
+            result.unscaled |= part.unscaled
             result.compared += part.compared * abs(weight)
             result.reached += part.reached * (
                 min(abs(weight), abs(right[pairs[i]][1])) if i in pairs else 0
@@ -112,13 +120,12 @@ def _flat_fit(space, request, candidate):
     provided = ownership(space, owned & available)
     result = _Overlap(0, 0, fsum(provided.values()), fsum(required.values()))
 
-    # Keep structural matches on uncalibrated axes out of measured resolution.
-    unscaled = request.unscaled_fields(space, fields)
-    if not requested:
-        unscaled.update(request.scopes)
-    constraints = _groups(request.constraints(space)) if unscaled else {}
-    evidence = _groups(candidate.coordinates) if unscaled else {}
-    for axis in sorted(requested.keys() | unscaled, key=repr):
+    unscaled_request = request.unscaled_scopes(space)
+    unscaled_candidate = candidate.unscaled_scopes(space)
+    coordinates = _groups(request.coordinates)
+    constraints = _groups(request.constraints(space))
+    evidence = _groups(candidate.coordinates)
+    for axis in sorted(requested.keys() | constraints.keys(), key=repr):
         a = requested.get(axis, {})
         b = supplied.get(axis, {})
         additive = axis in fields
@@ -127,13 +134,47 @@ def _flat_fit(space, request, candidate):
         if axis in fields and axis in candidate.unset:
             continue
         result.reached += min(mass, _mass(b, additive))
-        if axis in unscaled:
-            a = constraints.get(axis, {})
-            b = evidence.get(axis, {})
-            additive = True
+        left_unknown = axis in unscaled_request
+        right_unknown = axis in unscaled_candidate
+        if left_unknown or right_unknown:
+            a, b = _align_scale(
+                a,
+                b,
+                coordinates.get(axis, {}),
+                evidence.get(axis, {}),
+                left_unknown,
+                right_unknown,
+                additive,
+            )
+            if left_unknown:
+                a = {k: v for k, v in a.items() if k in constraints.get(axis, {})}
+            result.unscaled = True
         shared = [_shared(v, b.get(k, 0)) for k, v in a.items()]
         result.compared += _mass(a, additive)
         # Subject paths are alternative resolutions of one request. Values
         # on a field carry independent, prefix-deduplicated increments.
         result.signed += fsum(shared) if additive else max(shared, key=abs, default=0.0)
     return result
+
+
+def _align_scale(a, b, left, right, left_unknown, right_unknown, additive):
+    """Borrow calibration within this scope; never add absent coordinates."""
+    known, coordinates = (b, right) if left_unknown else (a, left)
+    weights = {
+        key: abs(bits / coordinates[key])
+        for key, bits in known.items()
+        if coordinates.get(key)
+    }
+    unit = (
+        _mass(weights, additive)
+        if weights
+        else float((left_unknown and right_unknown) or not coordinates)
+    )
+    if left_unknown:
+        a = {key: value * weights.get(key, unit) for key, value in left.items()}
+        # An uncalibrated ancestor can be requested even when it contributes
+        # no independent bits to the candidate's calibrated refinement.
+        b = {key: value * weights.get(key, unit) for key, value in right.items()}
+    elif right_unknown:
+        b = {key: value * weights.get(key, unit) for key, value in right.items()}
+    return a, b

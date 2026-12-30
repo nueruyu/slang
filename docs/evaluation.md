@@ -166,6 +166,83 @@ change from 37/42 to 36/42; rejection targets from 8/12 to 4/12. The targets
 remain intact to show the change from the earlier closed-vocabulary rules.
 No semantic score, reference prior or data definition was tuned for these cases.
 
-The new empty-description cases assert that known and unanswered candidates
-survive, not that an uncalibrated description uniquely identifies an individual.
-See [unknown concepts](conceptual-model.md#unknown-concepts) for this limit.
+The empty-description cases preserve known and unanswered alternatives. The
+unknown-scale tests below additionally verify successful reuse; they do not
+establish unique individual identity. See [unknown concepts](conceptual-model.md#unknown-concepts).
+
+## Parent inference and reuse
+
+The tests start with an unrecognized word. Position and then color can be learned
+and retrieved with both reference and cached memory. A core-only example also
+learns and reuses two attributes with no possible parent in the vocabulary. The
+static description stays empty, and fresh-individual alternatives remain.
+
+Parent eligibility now retains partial explanations. Unit tests distinguish a
+position-only ancestor, a position-and-color child, incomparable owners, a
+redundant descendant, and a concept owning none of the observed axes. Integration
+tests verify that observed fields stay in their own worlds, guessed attributes
+do not count as new observations, and reference caches use local parent choices.
+
+### Additional examples and distractor parents
+
+The test-only vocabulary adds weight/brightness owners and an unnecessarily
+specific exact-valued child. Position → color → weight retains physical_object,
+location, weighable_object, weighable_location and colored_weight as separate
+possibilities, alongside other partial owners and the unmatched hypothesis.
+The specific_weighable child is excluded because its ancestor explains the same
+observed axes. Ambiguous light readings keep observed weight and brightness apart.
+No production definition or evaluation target is changed.
+
+The unique-answer targets are preserved. At baseline 9ac3999, four assertions
+failed: position → color → weight (reference and cached memory), position → color
+→ ambiguous light, and color → weight → position. Input-factor scoring restores
+kitchen and red in these cases. Weight → position → color also retrieves both.
+All five same/different-individual assignments remain, including a location-only
+individual alongside a red lightweight individual, and three separate individuals.
+
+| Example order (test vocabulary) | Maximum kitchen weight | Maximum unanswered weight | Output |
+| --- | ---: | ---: | --- |
+| Position, color, weight | 0.002367999 | 0.000943693 | kitchen |
+| Color, weight, position | 0.000434712 | 0.000069040 | kitchen |
+| Weight, position, color | 0.002894229 | 0.001153405 | kitchen |
+
+Weights are normalized within each run, not comparable in magnitude across rows.
+These examples do not establish a uniquely correct parent or individual identity.
+The production dataset has no owner of all three fields; its retention test keeps
+known and unanswered candidates without asserting a unique result.
+
+### Joint input-factor regression
+
+The earlier parent score compared each individual's accumulated fields and summed
+the contributions. For weighable_object, one individual contributed 0.555556,
+whereas a position/color individual plus a weight individual contributed
+0.608891 + 0.582975 = 1.191866. This rewarded splitting the same observations.
+That score and its delta-update variant are removed.
+
+The new world score uses each input once. Parent replacement reevaluates these
+factors under the proposed inheritance, retaining the original confidence,
+preceding facts and eligible references. Past factors are replaced, not added
+again. Unit tests verify the five exact-match assignment weights 361:19:19:19:1,
+confidence preservation, reference/cached parity, duplicate observation IDs,
+no-op inputs, frozen pre-input facts, dynamic-address lifetime, and an axis that
+becomes comparable after inheritance changes. A bare write without semantic
+comparisons does not invent parent evidence.
+
+A changed parent cannot add later individuals or attributes to an earlier input.
+Known immutable comparisons retain their numeric factors without keeping dead
+addresses alive. The static vocabulary and 141-record evaluation targets were
+not edited. Formula details and the conditional-product example are in
+[world weights](scoring.md#world-weights).
+
+### Unknown-scale comparison checks
+
+Unit tests cover root self-comparison, borrowing one- and multi-bit information
+in both directions, signed and fractional values, known unit scales, absent and
+unset values, irrelevant fields, formed/vector equivalence and read-only scale
+resolution. Known-scale comparison expectations are retained. An uncalibrated
+ancestor is charged once rather than again for each repeated path component.
+
+The 141-record evaluation retains the previous acceptance, answer, rejection and
+ranking outcomes (56/56 accepted, 18/18 retained, 36/42 answered, 46/53 uniquely
+first-ranked targets). This existing evaluation does not include the third-example
+learning examples described above.

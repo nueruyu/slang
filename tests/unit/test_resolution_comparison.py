@@ -117,7 +117,7 @@ def test_unscaled_edge_keeps_agreement_without_inventing_resolution():
     assert match_terms(terms, "item", "root").score == 0.4
     assert match_terms(terms, "item", "branch").score == 0.4
     assert match_terms(terms, "item", "item").contribution == 1
-    assert match_terms(terms, "branch", "item").contribution == 0
+    assert match_terms(terms, "branch", "item").contribution == 1
     assert match_terms(terms, "branch", "item").score == 1
     assert match_terms(terms, "item", "item").score == 1
 

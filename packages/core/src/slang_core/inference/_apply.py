@@ -21,7 +21,7 @@ def apply_plan(state, plan, local):
             values = (
                 heap.origin(subject)
                 .materialize(subject)
-                .resolved_attributes(heap.space.concepts)
+                .resolved_attributes(heap.space_for(local).concepts)
             )
             seed[subject, axis] = _stored_field(values.field(axis))
     updates = [row for row in plan.initial if row[0] not in present]
@@ -45,10 +45,10 @@ def _evaluate(heap, local, operations, initial):
         yield {k: v for row in rows for k, v in row.items()}
 
 
-def _resolve_values(heap, refs):
+def _resolve_values(heap, refs, local):
     coordinates = {}
     for ref, weight in refs.coordinates.items():
-        for coordinate, value in heap.meaning(ref).coordinates.items():
+        for coordinate, value in heap.meaning(ref, local).coordinates.items():
             coordinates[coordinate] = coordinates.get(coordinate, 0) + weight * value
     return SemanticVector(coordinates)
 
@@ -61,7 +61,9 @@ def _stored_field(result):
 def _field(heap, local, key, initial, operations):
     current = heap.field(*key, local)
     calculated = bool(operations and operations[0].calculated)
-    expression, bindings = _operands(heap, current, initial, operations, calculated)
+    expression, bindings = _operands(
+        heap, current, initial, operations, calculated, local
+    )
     for result in evaluate(expression, **bindings):
         if calculated:
             op = operations[0]
@@ -78,7 +80,7 @@ def _field(heap, local, key, initial, operations):
             yield {}
 
 
-def _operands(heap, current, initial, operations, calculated):
+def _operands(heap, current, initial, operations, calculated, local):
     """Choose the operand space before calling the common evaluator."""
     bindings = {"current": current}
     expression = "current"
@@ -95,7 +97,7 @@ def _operands(heap, current, initial, operations, calculated):
         )
     if calculated:
         bindings = {
-            name: _resolve_values(heap, bindings[name])
+            name: _resolve_values(heap, bindings[name], local)
             for name in variables(expression)
         }
     return expression, bindings

@@ -19,12 +19,11 @@ class Comparison:
 
     @classmethod
     def connection(cls, projections, left, right, weights=()):
-        """Each selected axis uses the same directional comparison."""
+        """Retain requested axes, including those not yet supplied by a parent."""
         return tuple(
-            comparison
+            cls.compare(projections, left, right, axis, weight)
+            or cls(left, right, axis, 0.0, weight, 0.0)
             for axis, weight in weights or ((None, 1.0),)
-            if (comparison := cls.compare(projections, left, right, axis, weight))
-            is not None
         )
 
     @classmethod

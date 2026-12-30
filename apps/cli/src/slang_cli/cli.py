@@ -4,6 +4,7 @@ import sys
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
+from slang_core.possibility import Evidence
 from slang_language import Engine, load_knowledge
 
 
@@ -25,8 +26,13 @@ def _build(arguments: list[str]) -> None:
 def _trace_value(value):
     if isinstance(value, frozenset):
         return sorted(value, key=repr)
+    if isinstance(value, Evidence):
+        # Replay inputs remain internal; expose the numeric factor used for scoring.
+        return {
+            key: item for key, item in vars(value).items() if not key.startswith("_")
+        }
     if is_dataclass(value):
-        return asdict(value)
+        return asdict(value) or {"kind": type(value).__name__.lower()}
     raise TypeError(type(value).__name__)
 
 

@@ -3,7 +3,8 @@
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from copy import copy
+from dataclasses import dataclass, replace
 from functools import cached_property
 from typing import TypeAlias
 
@@ -29,7 +30,12 @@ class Presence:
     """Existence of a retained address is branch-local."""
 
 
-Axis: TypeAlias = Address | Presence
+@dataclass(frozen=True)
+class Parents:
+    """A branch's inferred inheritance links, separate from observed fields."""
+
+
+Axis: TypeAlias = Address | Presence | Parents
 Attribute: TypeAlias = tuple[Address, Axis]
 
 
@@ -65,6 +71,8 @@ def pack(values: Iterable[Address] | SemanticVector) -> Values:
 
 class ConceptHeap:
     def __init__(self, vocabulary: Mapping[str, Concept]):
+        self.introduced: set[str] = set()
+        self._spaces = {}
         self._vocabulary = vocabulary
         self._definitions = vocabulary
         self._meanings: dict[str, SemanticVector] = {}
@@ -96,10 +104,50 @@ class ConceptHeap:
         if not additions:
             return
         space = SemanticSpace((*self._definitions.values(), *additions.values()))
+        self.introduced.update(additions)
+        self._spaces.clear()
         self._definitions = space.concepts
         self.space = space
 
-    def meaning(self, address: Address) -> SemanticVector:
+    def space_for(self, local=None):
+        links = []
+        for key in sorted(self.introduced):
+            parents = (local or {}).get((key, Parents()), self.local(key, Parents()))
+            links.append((key, tuple(sorted(members(parents)))))
+        links = tuple(links)
+        if not any(parents for _, parents in links):
+            return self.space
+        if links not in self._spaces:
+            parents = dict(links)
+            self._spaces[links] = SemanticSpace(
+                tuple(
+                    replace(c, labels=frozenset(parents[c.id]))
+                    if c.id in parents
+                    else c
+                    for c in self.space.concepts.values()
+                )
+            )
+        return self._spaces[links]
+
+    def observations(self, subject, local=None):
+        """Explicit fields only; inferred parents must not become new evidence."""
+        fields = dict(self._edges.get(subject, {}))
+        fields.update({a: v for (s, a), v in (local or {}).items() if s == subject})
+        return {
+            a: _vector(v).coordinates
+            for a, v in fields.items()
+            if isinstance(a, (str, int)) and v is not None
+        }
+
+    def meaning(self, address: Address, overrides=None) -> SemanticVector:
+        space = self.space_for(overrides)
+        if space is not self.space:
+            if isinstance(address, str):
+                return space.concepts[address].meaning(space.concepts)
+            if address in self._origins:
+                return (
+                    self._origins[address].materialize(address).meaning(space.concepts)
+                )
         if isinstance(address, str):
             if address not in self._meanings:
                 self._meanings[address] = self._definitions[address].meaning(
@@ -118,20 +166,35 @@ class ConceptHeap:
     def local(self, subject: Address, attribute: Axis) -> Values:
         return self._edges.get(subject, {}).get(attribute)
 
-    def _definition(self, subject):
+    def facts(self):
+        """Freeze the published prefix for later evaluation of an input."""
+        return frozenset(
+            ((subject, axis), value)
+            for subject, fields in self._edges.items()
+            for axis, value in fields.items()
+        )
+
+    def with_facts(self, facts):
+        """Read-only evaluation view with an earlier prefix and shared addresses."""
+        view = copy(self)
+        view._edges = {}
+        for (subject, axis), value in facts:
+            view._edges.setdefault(subject, {})[axis] = value
+        return view
+
+    def _definition(self, subject, concepts=None):
         if isinstance(subject, str):
-            return self._definitions[subject]
+            return (concepts or self._definitions)[subject]
         origin = self._origins.get(subject)
         return (
             Concept(subject, origin.labels) if origin is not None else Concept(subject)
         )
 
     def resolved_attributes(self, subject, overrides=None):
-        concept = self._definition(subject)
+        concepts = self.space_for(overrides).concepts
+        concept = self._definition(subject, concepts)
         sources = (
-            concept.identities(self._definitions)
-            if isinstance(subject, str)
-            else {subject}
+            concept.identities(concepts) if isinstance(subject, str) else {subject}
         )
         edits = {}
         for source in sources:
@@ -148,19 +211,15 @@ class ConceptHeap:
                 for axis, value in fields.items()
                 if isinstance(axis, (str, int)) and value is not None
             }
-        return concept.resolved_attributes(self._definitions, edits)
+        return concept.resolved_attributes(concepts, edits)
 
     def declares(self, subject, axis):
         return axis in self._definition(subject).resolved_attributes(self._definitions)
 
     def has_attribute(self, subject, attribute, overrides=None):
-        if isinstance(attribute, Presence):
-            return self._presence(subject, overrides) is not None
+        if isinstance(attribute, (Presence, Parents)):
+            return self.field(subject, attribute, overrides).coordinates != {}
         return attribute in self.resolved_attributes(subject, overrides)
-
-    def _presence(self, subject, overrides):
-        key = subject, Presence()
-        return overrides[key] if overrides and key in overrides else self.local(*key)
 
     def stored_subjects(self) -> set[Address]:
         """Addresses with published facts, excluding calculated vectors."""
@@ -193,8 +252,9 @@ class ConceptHeap:
         return result
 
     def field(self, subject, attribute, overrides=None) -> SemanticVector:
-        if isinstance(attribute, Presence):
-            return _vector(self._presence(subject, overrides))
+        if isinstance(attribute, (Presence, Parents)):
+            key = subject, attribute
+            return _vector((overrides or {}).get(key, self.local(*key)))
         return self.resolved_attributes(subject, overrides).field(attribute)
 
     def read(self, subject, attribute, overrides=None) -> Values:
@@ -342,7 +402,8 @@ class ConceptHeap:
             self.meaning(root)
         for (subject, key), value in changes.items():
             self.meaning(subject)
-            self.meaning(key)
+            if isinstance(key, (str, int)):
+                self.meaning(key)
             for ref in members(value):
                 self.meaning(ref)
         external = frozenset(root for root in roots if isinstance(root, int))

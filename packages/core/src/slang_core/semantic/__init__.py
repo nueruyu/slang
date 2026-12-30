@@ -9,11 +9,13 @@ from ._optimization._matrix import (
     LocalSemanticSpace,
     project_vectors,
 )
+from ._parents import parent_candidates
 from ._space import SemanticSpace, TurnProjections
 from ._statistics import AxisStatistics, axis_statistics
 from ._vector import SemanticVector
 
 __all__ = [
+    "parent_candidates",
     "evaluate",
     "match_terms",
     "membership",

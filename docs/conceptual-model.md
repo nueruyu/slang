@@ -147,7 +147,8 @@ there too gives both branches the same facts. A and B still have separate
 memories and weights. Each can branch again on the next observation.
 
 Only the prefix preceding a fork can be shared. Memory stores the current
-consequences of observations without recording a replayable timeline.
+consequences of observations. It also retains comparison inputs for reevaluating
+world weights when an inferred parent changes; operations are not replayed.
 Replacing memory starts a fresh session. Identical constructions can occupy distinct
 addresses. A write can refer to a previous subject or establish another
 one with the same description. The [reference prior](scoring.md#choosing-a-subject-for-a-read-or-write)
@@ -185,8 +186,8 @@ attribute: assigning a location does not describe the location's own location.
 
 The language adapter registers an empty description for an unrecognized word
 and offers the atomic roles requested by its existing grammar. Grammar still
-has to connect the complete input. No operator meaning, attribute axis or
-parent is invented. A registry entry associates a spelling with a description;
+has to connect the complete input. No operator meaning or attribute axis is invented. Parent hypotheses use
+existing concepts and remain separate possibilities. A registry entry associates a spelling with a description;
 it does not publish an individual or any observed attributes.
 
 A statement such as `x move to kitchen` can introduce the existing `location`
@@ -195,8 +196,43 @@ use the ordinary existing-versus-new reference alternatives. They do not force
 individual identity. `x where?` considers the remembered location and the
 unanswered alternative without writing either one to memory.
 
-Semantic comparison, input confidence and reference weights are unchanged.
-An empty description without relative-scale information has zero measured
-specificity, so its existing referent need not rank above the new/unanswered
-alternative. This implementation retains the candidates; it does not claim to
-learn calibrated resolution or grammatical operations.
+Input confidence and reference weights are unchanged. A description without a
+parent uses the common unknown-scale rule: borrow calibration from the comparison
+partner and do not penalize specificity when calibration is unavailable.
+A parent hypothesis supplies inherited attributes and the existing relative
+scales; it does not copy individual observed values into the definition.
+
+### Inferring parents from examples
+
+Collect the explicitly observed attribute axes for a new description in one
+world. A parent candidate can explain any nonempty subset of those axes,
+including inherited declarations. Discard a candidate only if an ancestor
+already explains its entire subset. Partial ancestors and more complete children
+can both remain; an exact-valued child adding no observed axis is redundant.
+
+For example, the current data supplies `physical_object` and `location` as
+candidates after `unseen move to kitchen`. Adding `unseen is red` keeps both:
+`physical_object` explains position and color, while `location` explains position.
+Color-owning concepts can also explain the color subset. Ordinary semantic
+comparison weighs these candidates. The possibility with no existing parent remains alongside
+the inferred parents. An added axis triggers a fresh candidate search; values
+in an existing field do not repeatedly fork the same parent choices.
+
+Examples about different individuals stay separate. Their attribute ownership
+can support the shared description, but their values are neither merged into
+one individual nor promoted into universal properties. Parent inference uses
+only observations in the selected world. Attributes inherited from a guessed
+parent never count as further observations supporting that guess.
+
+Parent hypotheses condition the ordinary semantic comparisons for each input.
+The world weight is the product of the input factors, including the choices of
+which individual each input describes. There is no separate parent score and no
+sum of per-individual scores. The same three inputs provide three factors for
+all five assignments: one individual, any of the three two-individual patterns,
+or three distinct individuals.
+
+Changing a parent replaces the affected input evaluations. Each input keeps
+its original confidence and preceding facts; later observations cannot leak
+into earlier comparisons. Scores are uncalibrated relative weights. Existing
+semantic comparison uses the selected inheritance for reference, field evaluation
+and connection scoring.

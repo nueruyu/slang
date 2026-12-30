@@ -57,7 +57,10 @@ def test_unknown_word_uses_grammar_and_publishes_inferred_attribute(knowledge):
     assert result.execution.published
     (operation,) = result.execution.readings[0].operations
     assert not engine.knowledge.concepts[operation.target].attributes
-    assert engine.memory.heap.read(operation.target, "location") == "kitchen"
+    assert all(
+        engine.memory.heap.read(operation.target, "location", dict(p)) == "kitchen"
+        for p, _ in engine.memory.parents()
+    )
     assert not knowledge.lexicon.lookup("x")
     assert not Engine(knowledge).memory.heap.stored_subjects()
     assert engine.infer("x move to kitchen", observation_id="one").execution.duplicate
