@@ -214,3 +214,13 @@ traces expose numeric factors without serializing the internal replay inputs.
 Turn-local evaluation reuse shares computation only, never facts or world
 weights. Retaining comparison inputs costs memory; automatic pruning and
 compaction of these records have not been implemented.
+
+## Partial evaluation results
+
+Relation evaluation projects attribute ownership and inferred parents from
+stored memory choices. Projection shares computations only; it does not combine
+worldlines or their evidence. Semantic evaluation visits selected readings and
+memory worlds lazily and retains completed raw-weight outcomes. Only a complete
+observation is published. Partial results carry a detached heap snapshot and
+remain inspectable after cancellation. See [possibility evaluation](possibility-evaluation.md)
+for budgets, conditional normalization and result limits.

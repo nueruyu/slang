@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from math import fsum, log
 
+from slang_core.memory import OwnershipContext, ownership_patch
 from slang_core.possibility import Novelty, ranked_combinations
 from slang_core.semantic import Composition
 
@@ -31,9 +32,9 @@ class OperandRequirement:
             if isinstance(meaning, Composition):
                 for name in concept.identities(space.concepts):
                     if name != concept.id:
-                        fields |= frozenset(heap.observed_attributes(name, local or {}))
+                        fields |= frozenset(heap.observed_axes(name, local or {}))
             else:
-                fields |= frozenset(heap.observed_attributes(meaning, local or {}))
+                fields |= frozenset(heap.observed_axes(meaning, local or {}))
         return float(self.attributes <= fields)
 
     def in_world(self, heap, local, targets=None):
@@ -161,9 +162,9 @@ def prepare_interpretations(readings, state, *, local=None):
     results = list(fixed)
     seen = set()
     contexts = (
-        (frozenset(local.items()),)
+        (ownership_patch(local.items()),)
         if local is not None
-        else (patch for patch, _ in state.parents())
+        else state.ownership_contexts()
     )
     for patch in contexts:
         if patch in seen:
@@ -186,6 +187,6 @@ def prepare_interpretations(readings, state, *, local=None):
             local=local,
         ):
             results.append(
-                replace(reading, relation_evaluated=True, relation_world=patch)
+                replace(reading, relation_evaluated=True, relation_world=OwnershipContext(patch))
             )
     return tuple(results)

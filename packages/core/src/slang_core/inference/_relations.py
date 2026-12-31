@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from slang_core.memory import OwnershipContext, ownership_patch
 from slang_core.relational import ResultKind
 
 from ._operands import OperandWeights
@@ -33,22 +34,25 @@ class Relation:
     requirements: tuple[_Operand, ...]
     operand_log_weight: float = 0.0
     inferred_attributes: frozenset[_Operand] = frozenset()
-    world: frozenset | None = None
+    world: OwnershipContext | None = None
 
     @property
     def log_weight(self):
         return self.formation.log_prior + self.operand_log_weight
 
 
-
 class RelationEvaluation:
     """Reuse ownership of shared formations, never their semantic values."""
 
-    def __init__(self, space, *, heap=None, local=None):
+    def __init__(self, space, *, heap=None, local=None, subjects=None):
         self.space = space
         self.heap = heap
         self.local = local
-        self.world = frozenset(local.items()) if local is not None else None
+        self.world = (
+            OwnershipContext(ownership_patch(local.items(), subjects), subjects)
+            if local is not None
+            else None
+        )
         self._owned = {}
         self._axes = {}
 
@@ -85,7 +89,7 @@ class RelationEvaluation:
         )
         if self.heap is not None:
             owned |= frozenset(
-                self.heap.observed_attributes(node.head.concept.id, self.local)
+                self.heap.observed_axes(node.head.concept.id, self.local)
             )
         # Arithmetic can change values, but cannot erase a declared field.
         if any(op.result_kind is ResultKind.EXPRESSION for op in node.shape.operations):
@@ -159,7 +163,6 @@ class RelationEvaluation:
 
     def weights(self, relations):
         return OperandWeights(relations, self.space)
-
 
 
 def apply_relation(reading, relation):

@@ -1,8 +1,8 @@
 # Possibility evaluation: agreed execution design
 
 Status: **partially implemented; PR remains a draft**. Relation-only preparation,
-demand-driven combinations and cooperative budgets are implemented. Existing-world
-scans and exact final allocation still limit scaling; see implementation status
+demand-driven combinations, ownership projection and partial evaluated worlds
+are implemented. Structural exploration and exact final allocation still limit scaling; see implementation status
 below. Earlier measurements are in [incremental understanding](incremental-understanding.md).
 This change concerns possibility storage and evaluation scheduling. It does not
 change semantic concepts, the four semantic operators, or semantic comparison.
@@ -142,10 +142,10 @@ from slang_language import Engine, load_knowledge
 
 engine = Engine(load_knowledge("datasets/spatial-world"))
 task = engine.evaluate("red cup at kitchen")
-result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1))
+result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1), limit=5)
 # This is an example budget, not a model constant or a calibrated default.
 if not result.meaning_complete:
-    result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1))
+    result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1), limit=5)
 # Resume again when needed. close() explicitly abandons unfinished work.
 task.close()
 ```
@@ -154,7 +154,22 @@ task.close()
 observation have been prepared. Their products need not be enumerated: independent
 operand choices retain separate factors. `readings` exposes meanings computed so
 far in exploration order, not globally ranked or normalized worldline results.
+`worlds` contains completed meaning outcomes in descending raw log-weight order;
+`answers` contains completed query-world candidates, also before global
+normalization. `limit` restricts returned candidates, not exploration or retained
+work. These are the best **evaluated** candidates, not certified global top-k.
+`WorldCandidate.before`, `changes` and `support` preserve the selected world;
+`facts` overlays the change on its own preceding facts. `heap` is a detached
+address snapshot, so the result can still be inspected after cancellation or
+later memory updates. Snapshot creation and sorting are output costs outside the
+cooperative evaluation budgets.
+
 `execution` is available only when that observation's execution is complete.
+Partial statement outcomes are proposals: the existing API's query/verification
+precedence is settled after all readings are known. If a query takes precedence,
+statement proposals are discarded without publishing them. Query allocation
+requires its competing readings before evaluating each memory world; the
+computed answer worlds can then be returned before all memory worlds finish.
 No partial statement is published. Punctuation separates observations; preceding
 complete observations can be published while a following observation is pending.
 
@@ -166,15 +181,15 @@ resume it: a revision/fact check rejects stale execution.
 
 | Area | Implemented | Remaining scope |
 | --- | --- | --- |
-| Relation/meaning boundary | Ownership comes from declarations, operation metadata and the selected world's ownership; no value arithmetic or meaning comparison during preparation | Preparation still visits existing memory worlds; metadata projection over a factored memory is not implemented |
+| Relation/meaning boundary | Project only relevant ownership and parent metadata directly from stored layers; retain correlated ownership alternatives without the value-world product | Many distinct parent/ownership alternatives still require distinct work |
 | Relational alternatives | Closed lexical choices are packed; operand factors are prepared locally; independent choices are expanded on demand | Open and overlapping formed structures are not all packed; a genuinely joint operand can still require many local combinations |
-| Meaning computation | No numeric compiler during token addition; compile selected combinations on demand, retaining pending numeric outcomes | Memory execution begins after interpretations for the observation are compiled, rather than executing only a requested set of final world candidates |
+| Meaning computation | Compile a selected reading and evaluate its memory/operation outcomes before requesting the next reading; return complete raw-weight outcomes while other readings remain pending | A plan's conditional allocation still needs all of that plan's numeric/parent outcomes; query allocation needs its competing readings |
 | Memory storage | Independent published changes are retained as layers; selected worlds use persistent parent/difference records; equal worlds stay distinct | Inference still collects children for exact conditional allocation and final publication |
-| Budgets and results | Separate resumable stage budgets, completed readings, explicit incomplete execution, cancellation cleanup | Partial globally ranked world results and an output-count API are not yet supplied |
+| Budgets and results | Separate resumable stage budgets, partial world/answer results, output limit, detached result addresses and cancellation cleanup | No global top-k guarantee or global probability before exhaustive completion |
 
 The available relation frontier is ordered by its computed weights. Unvisited
 combinations are not asserted to be lower. Identical ownership calculations may
-be reused across equal memory patches; their worldlines, facts and weights are
+be reused across different values with the same owned fields and parent choices; their worldlines, facts and weights are
 never merged. Direct core callers supplying interpretations also complete ownership factors
 before selecting remembered concepts. Completed relation factors are retained
 so the meaning stage cannot recompute them from semantic values.
@@ -194,16 +209,23 @@ It does not present a timeout as a successful exhaustive inference. The full
 integration suite still contains closed-vocabulary assumptions predating the
 new-concept alternatives; the PR is not claimed to be ready to merge.
 
-Current validation: `uv run pytest tests/unit tests/research
---ignore=tests/unit/test_evaluation.py -q` passed 492 cases; the subsequently
-added numeric-outcome laziness regression also passed. `uv run pytest -q
---maxfail=4` stopped on the same four closed-vocabulary/first-reading assertions
-in `test_compound_memory.py`. Ruff and diff checks pass. These results do not
-claim that the remaining integration/evaluation cases pass.
+Current validation: the unit/research suite excluding `test_evaluation.py`
+passes **499 cases**. `uv run pytest -q --maxfail=4` still stops at the four existing
+closed-vocabulary/first-reading assertions in `test_compound_memory.py`.
+These results do not claim that remaining integration/evaluation cases pass.
 
-A single container run with 0.1 seconds per stage measured 0.088 seconds for
-`red cup is light` (complete), 0.097 seconds for `light light light light cup`
-(complete), and 0.102 seconds for `blue cup moved to kitchen` after a fully
-evaluated `dog moves red cup to garden` (relation stage incomplete, zero computed
-readings, no publication). This demonstrates bounded interruption, not a solved
-long-input inference problem or a hard real-time guarantee.
+New regressions verify that twenty independent binary value updates produce
+one ownership context without calling `Memory.parents`; absent fields and
+correlated parent choices remain distinct. Partial world results are available
+before all readings are compiled, survive cancellation, and do not publish any
+memory. Output limits leave retained weights and completed execution unchanged.
+Query results expose completed worlds before the remaining worlds are evaluated.
+
+A single container run with 0.1 seconds per stage measured 0.113 seconds for
+`red cup is light` (complete, 62 world outcomes), 0.134 seconds for
+`light light light light cup` (incomplete, 62 readings and 61 provisional world
+outcomes), and 0.133 seconds for `blue cup moved to kitchen` after a fully
+evaluated `dog moves red cup to garden` (relation stage incomplete, no computed
+meaning). These are scheduling measurements, not a throughput improvement claim
+or a hard real-time guarantee. Structural and inferred-parent alternatives still
+matter even when numeric values no longer multiply ownership work.

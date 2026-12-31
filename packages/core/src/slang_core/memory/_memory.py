@@ -1,7 +1,7 @@
 """An immutable common prefix and independent post-fork memories."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import TypeAlias
 
@@ -32,6 +32,26 @@ def _references(patch: Patch):
         if not isinstance(axis, (Presence, Parents)):
             yield axis
         yield from members(value)
+
+
+def ownership_patch(patch, subjects=None):
+    """Forget numeric values, retaining field existence and exact parent choices."""
+    return frozenset(
+        (key, value if value is None or isinstance(key[1], Parents) else frozenset())
+        for key, value in patch
+        if subjects is None or key[0] in subjects
+    )
+
+
+@dataclass(frozen=True)
+class OwnershipContext:
+    """A relation-calculation key, never a worldline or probability."""
+
+    patch: frozenset
+    subjects: frozenset | None = None
+
+    def matches(self, local):
+        return self.patch == ownership_patch(local.items(), self.subjects)
 
 
 class Memory:
@@ -72,6 +92,53 @@ class Memory:
             return
         for world in self._worlds():
             yield world.patch, world.support
+
+    def ownership_subjects(self, names):
+        """Declared/inferred ancestors that can affect these operands' fields."""
+        parents = {}
+        for patch in self.possible_changes():
+            for (subject, axis), value in patch:
+                if isinstance(axis, Parents):
+                    parents.setdefault(subject, set()).update(members(value))
+        pending = list(names)
+        seen = set()
+        while pending:
+            subject = pending.pop()
+            if subject in seen:
+                continue
+            seen.add(subject)
+            concept = self.heap.space.concepts.get(subject)
+            if concept is not None:
+                pending.extend(concept.labels)
+            pending.extend(members(self.heap.local(subject, Parents())))
+            pending.extend(parents.get(subject, ()))
+        return frozenset(seen)
+
+    def ownership_contexts(self, subjects=None):
+        """Distinct metadata contexts, without enumerating value combinations.
+
+        This shares relation calculations only. No world or support is combined.
+        Each layer still selects a complete, correlated patch.
+        """
+        contexts = {
+            ownership_patch(node.patch, subjects) for node in self._worldlines
+        } or {frozenset()}
+        for layer in self._layers:
+            choices = {ownership_patch(patch, subjects) for patch, _ in layer}
+            contexts = {
+                frozenset((dict(before) | dict(change)).items())
+                for before in contexts
+                for change in choices
+            }
+        yield from contexts
+
+    def possible_changes(self):
+        """Stored edits for conservative dependency discovery, without a product."""
+        for node in self._worldlines:
+            yield node.patch
+        for layer in self._layers:
+            for patch, _ in layer:
+                yield patch
 
     def publish(
         self,

@@ -131,19 +131,20 @@ def answer_candidates(state: Memory, weighted_requests: list[tuple[_Request, flo
     )
 
 
-def query_candidate_steps(state, readings, confidence):
+def query_candidate_steps(state, readings, confidence, *, completed=None):
     """Keep the reading, requested axis and inheritance in the same world."""
     if not readings:
         return ()
     readings = prepare_interpretations(readings, state)
     choices = ConceptLookup(state)
-    candidates = []
+    candidates = [] if completed is None else completed
     for local, prior in state.worlds():
         yield
         by_axis = defaultdict(list)
         local_readings = (
-            r for r in readings
-            if r.relation_world is None or r.relation_world == frozenset(local.items())
+            r
+            for r in readings
+            if r.relation_world is None or r.relation_world.matches(local)
         )
         for reading in local_readings:
             yield
@@ -168,6 +169,7 @@ def query_candidate_steps(state, readings, confidence):
                     choices, requests, local, prior + masses[axis] - scale
                 )
             )
+        yield
     return _normalize(candidates) if candidates else ()
 
 

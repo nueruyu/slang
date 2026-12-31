@@ -167,3 +167,91 @@ def test_ownership_alternatives_do_not_mix_worlds(engine):
         )
         ownership.append(relation.ownership(node))
     assert set(ownership) == {frozenset({"location"}), frozenset({"color_value"})}
+
+
+def test_partial_world_is_evaluated_before_all_readings_and_survives_close(engine):
+    task = engine.evaluate("red cup at kitchen")
+    task.run(EvaluationBudget(meaning_seconds=0))
+    ticks = iter(range(100000))
+    for _ in range(1000):
+        result = task.run(EvaluationBudget(0, 3), clock=lambda: next(ticks))
+        world = next(
+            (
+                world
+                for world in result.worlds
+                if any(isinstance(subject, int) for (subject, _), _ in world.facts)
+            ),
+            None,
+        )
+        if world is not None:
+            break
+    else:
+        pytest.fail("No completed world returned")
+    assert not result.meaning_complete
+    assert result.execution is None
+    assert not task.understanding._relations.complete
+    assert result.worlds
+    assert not engine.memory.heap.facts()
+    dynamic = [subject for (subject, _), _ in world.facts if isinstance(subject, int)]
+    assert dynamic
+    values = [result.heap.meaning(subject) for subject in dynamic]
+    task.close()
+    assert [result.heap.meaning(subject) for subject in dynamic] == values
+    assert not engine.memory.heap.facts()
+
+
+def test_output_limit_does_not_change_retained_worlds_or_weights(engine):
+    task = engine.evaluate("cup at kitchen")
+    result = task.run(limit=1)
+    full = task.run()
+    assert result.meaning_complete
+    assert len(result.worlds) == 1
+    assert len(full.worlds) > 1
+    assert result.worlds == full.worlds[:1]
+    assert result.execution == full.execution
+    assert all(
+        a.log_weight >= b.log_weight for a, b in zip(full.worlds, full.worlds[1:])
+    )
+    assert task.run(limit=0).worlds == ()
+
+
+def test_owned_fields_do_not_resolve_values_in_relation_stage(engine, monkeypatch):
+    engine.infer("unseen at kitchen")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Semantic field calculation during relation stage")
+
+    monkeypatch.setattr(engine.memory.heap, "field", forbidden)
+    monkeypatch.setattr(engine.memory, "parents", forbidden)
+    task = engine.evaluate("unseen is red")
+    result = task.run(EvaluationBudget(meaning_seconds=0))
+    assert result.relation_complete
+    assert not result.readings
+    task.close()
+
+
+def test_query_returns_completed_world_answers_before_finishing(engine):
+    engine.memory.publish(
+        [
+            {("cup", "location"): "kitchen"},
+            {("cup", "location"): "garden"},
+        ]
+    )
+    task = engine.evaluate("cup where?")
+    task.run(EvaluationBudget(meaning_seconds=0))
+    ticks = iter(range(100000))
+    partial = None
+    for _ in range(1000):
+        result = task.run(EvaluationBudget(0, 3), clock=lambda: next(ticks))
+        if result.answers and not result.meaning_complete:
+            partial = result
+            break
+        if result.meaning_complete:
+            break
+    assert partial is not None
+    assert partial.execution is None
+    assert partial.heap is not None
+    completed = task.run()
+    assert completed.execution.query
+    assert len(completed.answers) > len(partial.answers)
+    assert all(answer in completed.answers for answer in partial.answers)

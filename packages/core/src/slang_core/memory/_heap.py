@@ -93,6 +93,32 @@ class ConceptHeap:
     def space(self):
         return SemanticSpace(tuple(self._definitions.values()))
 
+    def snapshot(self):
+        """Detach mutable addresses so a partial result survives task cancellation."""
+        result = copy(self)
+        # Semantic values, definitions and spaces are immutable. Detach mutable
+        # address indexes and fact tables, which cancellation/collection mutate.
+        for name in (
+            "_spaces",
+            "_meanings",
+            "_dynamic",
+            "_calculations",
+            "_origins",
+            "_static_refs",
+        ):
+            setattr(result, name, getattr(self, name).copy())
+        for name in ("_edges", "_instances", "_by_origin"):
+            setattr(
+                result,
+                name,
+                {key: value.copy() for key, value in getattr(self, name).items()},
+            )
+        result.introduced = self.introduced.copy()
+        result.conditional = self.conditional.copy()
+        result._subjects = self._subjects.copy()
+        result._temporary = None
+        return result
+
     def uses(self, concepts: Mapping[str, Concept]) -> bool:
         return concepts is self._vocabulary or concepts is self._definitions
 
@@ -238,18 +264,21 @@ class ConceptHeap:
                 if isinstance(coordinate, tuple):
                     yield coordinate[1]
 
-    def observed_attributes(self, subject: Address, local: Mapping[Attribute, Values]):
-        """Current overrides of the construction, including cleared fields."""
+    def observed_axes(self, subject: Address, local: Mapping[Attribute, Values]):
+        """Owned fields, without resolving or calculating their values."""
         sources = {subject}
         if isinstance(subject, str):
             sources.update(self._definitions[subject].identities(self._definitions))
         axes = {k for s in sources for k in self._edges.get(s, ())}
         axes.update(k for (s, k), v in local.items() if s in sources and v is not None)
-        result = {}
-        for axis in axes:
-            if isinstance(axis, str):
-                result[axis] = dict(self.field(subject, axis, local).coordinates)
-        return result
+        return frozenset(axis for axis in axes if isinstance(axis, str))
+
+    def observed_attributes(self, subject: Address, local: Mapping[Attribute, Values]):
+        """Current overrides of the construction, including cleared fields."""
+        return {
+            axis: dict(self.field(subject, axis, local).coordinates)
+            for axis in self.observed_axes(subject, local)
+        }
 
     def field(self, subject, attribute, overrides=None) -> SemanticVector:
         if isinstance(attribute, (Presence, Parents)):

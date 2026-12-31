@@ -31,9 +31,7 @@ def plans(
     sequence,
 ) -> Iterator[_Plan]:
     for reading in prepare_interpretations(viable, state, local=local):
-        if reading.relation_world is not None and reading.relation_world != frozenset(
-            local.items()
-        ):
+        if reading.relation_world is not None and not reading.relation_world.matches(local):
             continue
         for binding in select_concepts(state, reading.operations, choices, local):
             yield _plan(state, reading, binding, prefix, local, confidence, sequence)

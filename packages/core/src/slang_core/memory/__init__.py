@@ -12,7 +12,7 @@ from ._heap import (
     members,
     pack,
 )
-from ._memory import Memory, Patch
+from ._memory import Memory, OwnershipContext, Patch, ownership_patch
 from ._optimization import CachedMemory
 
 __all__ = [
@@ -30,6 +30,8 @@ __all__ = [
     "Attribute",
     "ConceptHeap",
     "Memory",
+    "ownership_patch",
+    "OwnershipContext",
 ]
 
 

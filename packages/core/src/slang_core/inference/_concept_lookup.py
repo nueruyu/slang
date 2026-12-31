@@ -106,10 +106,8 @@ class _Selection:
 
 def attribute_inputs(state, subjects):
     """Include branch-local overrides for every candidate being compared."""
-    if not state.branches:
-        return set()
     possible = {}
-    for patch, _ in state.branches:
+    for patch in state.possible_changes():
         for key, value in patch:
             possible.setdefault(key[0], {}).setdefault(key, set()).update(
                 members(value)

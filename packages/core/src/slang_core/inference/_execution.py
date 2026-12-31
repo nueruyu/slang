@@ -74,9 +74,7 @@ def observe(state: Memory, observation: Observation) -> Execution:
     return work.result
 
 
-def observe_steps(state: Memory, observation: Observation):
-    """Yield between semantic work units; publish only a complete observation."""
-    readings = observation.interpretations
+def _introduce(state, readings):
     # Formations carry newly introduced definitions across the public handoff.
     # Register vocabulary only; this must not publish branch-local facts.
     pending = [r.formation for r in readings if r.formation is not None]
@@ -91,6 +89,12 @@ def observe_steps(state: Memory, observation: Observation):
             introduced.add(node.source.concept.id)
         pending.extend(c for c in node.arguments if c is not None)
     state.heap.introduce(introduced)
+
+
+def observe_steps(state: Memory, observation: Observation, *, answers=None):
+    """Yield between semantic work units; publish only a complete observation."""
+    readings = observation.interpretations
+    _introduce(state, readings)
     confidence = observation.confidence
     observation_id = observation.id
     readings = prepare_interpretations(readings, state)
@@ -105,7 +109,9 @@ def observe_steps(state: Memory, observation: Observation):
     checks = groups[ResultKind.VERIFY]
     statements = groups[ResultKind.STATEMENT]
     if queries or checks:
-        result = yield from _query_steps(state, readings, queries, confidence)
+        result = yield from _query_steps(
+            state, readings, queries, confidence, completed=answers
+        )
         if checks or statements:
             verification = []
             for reading in checks:
@@ -126,6 +132,63 @@ def observe_steps(state: Memory, observation: Observation):
     if observation_id is not None and (not result.unresolved or result.published):
         state.observation_ids.add(observation_id)
     return result
+
+
+def observe_stream_steps(
+    state,
+    readings,
+    *,
+    confidence=1.0,
+    observation_id=None,
+    completed=None,
+    answers=None,
+):
+    """Evaluate selected readings through their resulting worlds before the next.
+
+    Publication and result-kind precedence still wait for the complete input.
+    Completed rows have raw weights, not a globally normalized probability.
+    """
+    Observation((), confidence, observation_id)
+    retained = []
+    rows = [] if completed is None else completed
+    query = False
+    statement = False
+
+    def selected():
+        nonlocal query, statement
+        for reading in readings:
+            if not reading.relation_evaluated:
+                raise ValueError(
+                    "Streaming meanings require completed relation factors"
+                )
+            _introduce(state, (reading,))
+            retained.append(reading)
+            if not reading.viable:
+                yield reading
+                continue
+            if reading.result_kind in {ResultKind.QUERY, ResultKind.VERIFY}:
+                query = True
+            statement |= reading.result_kind is ResultKind.STATEMENT
+            yield reading
+
+    duplicate = observation_id is not None and observation_id in state.observation_ids
+    with state.heap.temporary():
+        result = yield from update_steps(state, selected(), confidence, completed=rows)
+        if statement and not query and not duplicate and result is not None:
+            execution = _publish_updates(state, tuple(retained), result)
+            if observation_id is not None:
+                state.observation_ids.add(observation_id)
+            return execution
+    # Query/verification interpretations take precedence as in observe_steps.
+    # Discard temporary statement meanings before reading the original memory.
+    rows.clear()
+    return (
+        yield from observe_steps(
+            state,
+            Observation(tuple(retained), confidence, observation_id),
+            answers=answers,
+        )
+    )
 
 
 def _verify_steps(state: Memory, reading: Interpretation):
@@ -161,8 +224,12 @@ def _query_steps(
     all_readings: tuple[Interpretation, ...],
     readings: list[Interpretation],
     confidence: float,
+    *,
+    completed=None,
 ) -> Execution:
-    candidates = yield from query_candidate_steps(state, readings, confidence)
+    candidates = yield from query_candidate_steps(
+        state, readings, confidence, completed=completed
+    )
     multiple = any(
         len({e for e in r.operations if e.kind == "read"}) > 1 for r in readings
     )
@@ -183,6 +250,10 @@ def _update_steps(state, readings, viable, confidence):
     result = yield from update_steps(state, viable, confidence)
     if result is None:
         return Execution(readings, unresolved=True)
+    return _publish_updates(state, readings, result)
+
+
+def _publish_updates(state, readings, result):
     children, subjects = result
     changes = state.advance(children, subjects=subjects)
     return Execution(

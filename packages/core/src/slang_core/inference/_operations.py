@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 from itertools import islice
 
 from slang_core.common import substitute, variables
-from slang_core.memory import Address
+from slang_core.memory import Address, OwnershipContext
 from slang_core.possibility import combinations
 from slang_core.relational import Operation, ResultKind
 from slang_core.scoring import Comparison
@@ -35,7 +35,7 @@ class Interpretation:
     requirements: tuple[OperandRequirement, ...] = field(default=(), kw_only=True)
     operand_log_weight: float = field(default=0.0, kw_only=True)
     relation_evaluated: bool = field(default=False, kw_only=True)
-    relation_world: frozenset | None = field(default=None, kw_only=True)
+    relation_world: OwnershipContext | None = field(default=None, kw_only=True)
     inferred_attributes: frozenset[OperandRequirement] = field(
         default=frozenset(), kw_only=True
     )

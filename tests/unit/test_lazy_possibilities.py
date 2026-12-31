@@ -135,3 +135,56 @@ def test_numeric_outcomes_are_not_exhausted_to_compile_first_meaning():
     # A later use with one outcome is not an alternative at this occurrence.
     compiler.choices["choice"] = 1
     assert compiler.choose("choice", iter((42,))) == 42
+
+
+def test_ownership_projection_does_not_enumerate_value_worlds(monkeypatch):
+    from slang_core.memory import ConceptHeap, Memory
+    from slang_core.semantic import Concept
+
+    concepts = {name: Concept(name) for name in ("object", "left", "right")}
+    concepts.update({f"axis{i}": Concept(f"axis{i}") for i in range(20)})
+    memory = Memory(ConceptHeap(concepts))
+    for i in range(20):
+        memory.publish(
+            [
+                {("object", f"axis{i}"): "left"},
+                {("object", f"axis{i}"): "right"},
+            ]
+        )
+
+    def forbidden():
+        raise AssertionError("Full world product requested")
+
+    monkeypatch.setattr(memory, "parents", forbidden)
+    contexts = tuple(memory.ownership_contexts())
+    assert len(contexts) == 1
+    assert dict(contexts[0]) == {("object", f"axis{i}"): frozenset() for i in range(20)}
+    assert len(tuple(memory.possible_changes())) == 40
+    assert memory._branches is None
+
+
+def test_ownership_projection_preserves_correlations_absence_and_parent_choices():
+    from slang_core.memory import ConceptHeap, Memory, Parents, ownership_patch
+    from slang_core.semantic import Concept
+
+    names = ("object", "a", "b", "parent_a", "parent_b", "left", "right")
+    memory = Memory(ConceptHeap({name: Concept(name) for name in names}))
+    memory.publish(
+        [
+            {
+                ("object", "a"): "left",
+                ("object", "b"): None,
+                ("object", Parents()): "parent_a",
+            },
+            {
+                ("object", "a"): None,
+                ("object", "b"): "right",
+                ("object", Parents()): "parent_b",
+            },
+        ]
+    )
+    memory.publish([{("object", "a"): frozenset()}, {("object", "b"): "left"}])
+    assert set(memory.ownership_contexts()) == {
+        ownership_patch(patch) for patch, _ in memory.parents()
+    }
+    assert len(tuple(memory.parents())) == 4

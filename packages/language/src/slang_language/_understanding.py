@@ -118,16 +118,28 @@ class Understanding:
         if self._relations is not None:
             return
         streams = []
+        pending = list(self.formations)
         seen = set()
-        for patch, _ in self.engine.memory.parents():
-            if patch in seen:
+        names = set()
+        while pending:
+            node = pending.pop()
+            if node in seen:
                 continue
-            seen.add(patch)
+            seen.add(node)
+            variants = alternatives(node)
+            if variants:
+                pending.extend(variants)
+            else:
+                names.add(node.source.concept.id)
+                pending.extend(child for child in node.arguments if child is not None)
+        subjects = self.engine.memory.ownership_subjects(names)
+        for patch in self.engine.memory.ownership_contexts(subjects):
             local = dict(patch)
             evaluator = RelationEvaluation(
                 self.engine.memory.heap.space_for(local),
                 heap=self.engine.memory.heap,
                 local=local,
+                subjects=subjects,
             )
             catalogs = []
             for packed in self.formations:

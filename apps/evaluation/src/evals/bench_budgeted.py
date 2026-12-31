@@ -36,6 +36,7 @@ def main():
                         "relation_complete": result.relation_complete,
                         "meaning_complete": result.meaning_complete,
                         "computed_readings": len(result.readings),
+                        "completed_worlds": len(result.worlds),
                         "published": bool(
                             result.execution and result.execution.published
                         ),

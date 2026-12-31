@@ -1,6 +1,13 @@
 from ._answers import AnswerCandidate
 from ._bound_operation import BoundOperation
-from ._execution import Execution, Observation, execute, observe, observe_steps
+from ._execution import (
+    Execution,
+    Observation,
+    execute,
+    observe,
+    observe_steps,
+    observe_stream_steps,
+)
 from ._operands import OperandRequirement, weigh_interpretations
 from ._operations import (
     Interpretation,
@@ -23,6 +30,7 @@ __all__ = [
     "Observation",
     "observe",
     "observe_steps",
+    "observe_stream_steps",
     "BoundOperation",
     "Interpretation",
     "compile_formation",
