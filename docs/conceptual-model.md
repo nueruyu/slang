@@ -1,5 +1,9 @@
 # Conceptual model
 
+See [agreed terminology](terminology.md) and the [planned possibility-evaluation
+boundary](possibility-evaluation.md). The latter is not yet implemented; current
+execution behavior described here must not be mistaken for that target.
+
 An observation can have several interpretations before anything changes
 in memory. Three spaces describe different aspects of the same input.
 

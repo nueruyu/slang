@@ -4,6 +4,9 @@
 
 - Read the [conceptual model](docs/conceptual-model.md), [research direction](docs/research-direction.md)
   and [architecture](docs/architecture.md). Follow the [research method](docs/research-method.md).
+- Use the [agreed terminology](docs/terminology.md). Keep the
+  [agreed execution design](docs/possibility-evaluation.md) distinct from current
+  behavior; align implementation names with domain meanings, not the reverse.
 - Preserve agreed principles. Fix implementation mismatches directly. Surface
   changes to a principle or a genuinely unresolved tradeoff before adopting it.
   Keep experimental formulas and implementation conveniences out of the domain model.

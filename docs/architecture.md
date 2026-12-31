@@ -1,5 +1,9 @@
 # Architecture
 
+See [agreed terminology](terminology.md) and the [planned possibility-evaluation
+boundary](possibility-evaluation.md). The latter is not yet implemented; current
+execution behavior described here must not be mistaken for that target.
+
 The current branch contains an incomplete [incremental understanding
 experiment](incremental-understanding.md). That report identifies the changed
 Engine path, formulas, measured growth and remaining integration blockers.

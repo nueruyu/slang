@@ -27,6 +27,9 @@ A question needs an agreed answer. Use `--trace` to inspect alternatives.
 
 - [Conceptual model](docs/conceptual-model.md) explains what an observation
   means and which facts can be shared across interpretations.
+- [Terminology](docs/terminology.md) records agreed domain terms.
+- [Possibility evaluation](docs/possibility-evaluation.md) specifies the agreed,
+  not-yet-implemented relation/meaning separation and lazy weight equations.
 - [Architecture](docs/architecture.md) shows package dependencies, the
   non-text API and the boundary between rules and optimizations.
 - [Dataset](docs/dataset.md) follows a word from the lexicon to a memory update.

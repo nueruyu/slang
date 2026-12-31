@@ -4,6 +4,9 @@ Status: **draft implementation; not ready to merge**. This document describes
 the experiment on `inference/incremental-concepts`, not a completed replacement
 of the possibility model. The baseline is main at `aa194fb`.
 
+The agreed replacement is specified in [possibility evaluation](possibility-evaluation.md),
+with [shared terminology](terminology.md). It is not implemented by this draft.
+
 ## Intended rule and current implementation
 
 Keep possible meanings of words and contiguous groups of words while reading
@@ -287,7 +290,8 @@ alternatives are semantically wrong.
    operation depends on multiple choices, evaluate the relevant combinations
    together, preserving their correlations.
 3. Apply the same sharing to overlapping formed concepts: retain alternatives
-   within a concept node and let enclosing operations reference that node. Do
+   in possibility-space records referencing concepts and let enclosing operations
+   reference those records. Semantic concepts do not own possibilities. Do
    not expand a complete interpretation tree just to reuse a subexpression.
 4. Materialize complete worlds only for the requested observations/results.
    An output limit can cap returned worlds, but cannot alone guarantee fast exact

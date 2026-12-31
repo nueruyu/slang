@@ -1,5 +1,9 @@
 # Scoring
 
+See [agreed terminology](terminology.md) and the [planned possibility-evaluation
+boundary](possibility-evaluation.md). The latter is not yet implemented; current
+execution behavior described here must not be mistaken for that target.
+
 Scores compare interpretations that can execute. A high score cannot
 repair a missing required operand or authorize an incompatible update.
 
@@ -216,19 +220,22 @@ Only the current world supplies referenced values. A vocabulary entry alone is
 not evidence of an earlier observation. An explicit heap address already
 selects its subject.
 
-For contributions `s_i` and uncertainty `e` (default 0.05), compute
+For contributions $s_i$ and uncertainty $e$ (default 0.05), let
+$b=\max(0,\max_i s_i)$. The current `ReferencePrior` computes
 
-- `existing = e + (1 - 2e) * max(0, max_i s_i)`
-- `fresh = 1 - existing`
-- `peak = max(existing, fresh)`
-- `fresh multiplier = fresh / peak`
-- `existing multiplier_i = existing / peak * exp(s_i - max_j s_j)`
+$$
+u_E=e+(1-2e)b,\qquad u_N=e+(1-2e)(1-b),
+$$
+$$
+q_N=\frac{u_N}{u_E+u_N},\qquad
+q_i=\frac{u_E}{u_E+u_N}\frac{\exp(s_i)}{\sum_j\exp(s_j)}.
+$$
 
-With no existing candidate, the fresh multiplier is one. For an exact
-match the fresh-to-best odds are 1:19 regardless of candidate count.
-Additional worlds change normalized shares but never those odds.
-The semantic matcher now supplies nonnegative contributions. The existing
-reference conversion above is unchanged by the affinity formula. Configure uncertainty with
+With no existing candidate, the new-concept weight is one. At an exact
+best match the new-to-existing-group odds are 1:19, independent of candidate
+count. The existing group divides its weight among candidates; the odds against
+one particular candidate therefore depend on that division. Peak normalization
+was removed in the incremental experiment. Configure uncertainty with
 `ReferencePrior(uncertainty=...)` when creating memory.
 
 Select once for all effects on the same term. Apply the description's
@@ -243,35 +250,33 @@ A world W fixes the interpretation and target of every input, together with
 its current parent hypotheses. Its unnormalized weight is
 
 $$
-w(W)=\prod_t \lambda_t(W)\,R_t(W)\,\exp\!\left(c_t C_t(W)\right),
+w(W)=\prod_t \lambda_t(W)\,Q_t(W)\,\exp\!\left(c_t C_t(W)\right),
 \qquad P(W)=\frac{w(W)}{\sum_{W'}w(W')}.
 $$
 
-Here lambda_t is the existing lexical reading weight, R_t is the product of
-reference multipliers for that input's distinct targets, c_t is its original
+Here lambda_t includes lexical and operand-selection weights in the current
+draft; Q_t is the product of existing/new concept-selection weights for that
+input's distinct targets, c_t is its original
 confidence, and C_t is the sum of its distinct semantic comparison contributions
-and memory expectations. Reference choices use the preceding facts of that
+and memory expectations. Concept selections use the preceding facts of that
 world. This is a conditional product over inputs, not a sum of independently
 scored individuals. Three inputs contribute three factors whether assigned to
 one, two or three individuals. These are relative, uncalibrated weights.
 
-In log space, each factor is `log(lambda_t) + log(R_t) + c_t * C_t`.
-Normalization preserves pairwise odds; do not divide a world's weight by its
-number of children. If a weight-0.6 world has two equally supported neutral
-continuations and a weight-0.4 world has one, their normalized weights are
-0.375, 0.375 and 0.25.
+In log space, each factor is `log(lambda_t) + log(Q_t) + c_t * C_t`.
+The product above describes input factors before conditional outcome allocation.
+In the current draft, operation and inferred-parent outcomes of one plan divide
+that plan's incoming mass $U$ according to revised log weights $\ell_h$:
 
-With identical semantic factors and exact reference matches, three mentions
-have the five assignments below. A fresh individual has multiplier 1/19 and
-each exact existing match has multiplier 1.
+$$
+W_h=U\frac{\exp(\ell_h)}{\sum_g\exp(\ell_g)}.
+$$
 
-| Assignment | Relative weight | Normalized weight |
-| --- | ---: | ---: |
-| A, A, A | 1 | 361/419 |
-| A, A, B | 1/19 | 19/419 |
-| A, B, A | 1/19 | 19/419 |
-| A, B, B | 1/19 | 19/419 |
-| A, B, C | 1/361 | 1/419 |
+This allocation is recorded in the generating input factor so reevaluation
+preserves it. It is not an extra comparison or a merge of worlds. For a plan of
+mass 0.6 with two equally weighted outcomes, each receives 0.3; a separate plan
+of mass 0.4 with one outcome retains 0.4. The earlier peak-normalized five-assignment
+example no longer describes this implementation and has been removed.
 
 Equal facts do not combine path weights. If three paths with weights
 0.3, 0.3 and 0.4 acquire identical facts, all three weights remain.
