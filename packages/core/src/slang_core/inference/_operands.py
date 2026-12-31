@@ -1,10 +1,9 @@
 """Inspect operand ownership before inference and retain alternative meanings."""
 
 from dataclasses import dataclass, replace
-from itertools import product
 from math import fsum, log
 
-from slang_core.possibility import Novelty
+from slang_core.possibility import Novelty, ranked_combinations
 from slang_core.semantic import Composition
 
 
@@ -19,25 +18,23 @@ class OperandRequirement:
 
     def fitness(self, space, *, heap=None, local=None):
         meaning = self.meaning if self.bound is None else self.bound
-        if heap is not None and not isinstance(meaning, Composition):
-            fields = heap.resolved_attributes(meaning, local)
-            return float(self.attributes <= fields.keys())
-        concept = (
-            meaning.materialize(-1)
-            if isinstance(meaning, Composition)
-            else space.concepts[meaning]
-        )
-        overrides = (
-            {
-                name: heap.observed_attributes(name, local or {})
-                for name in concept.identities(space.concepts)
-                if name != concept.id
-            }
-            if heap is not None
-            else None
-        )
-        fields = concept.resolved_attributes(space.concepts, overrides)
-        return float(self.attributes <= fields.keys())
+        if heap is not None:
+            space = heap.space_for(local or {})
+        if isinstance(meaning, Composition):
+            concept = meaning.materialize(-1)
+        elif heap is not None and isinstance(meaning, int):
+            concept = heap.origin(meaning).materialize(meaning)
+        else:
+            concept = space.concepts[meaning]
+        fields = concept.attribute_axes(space.concepts)
+        if heap is not None:
+            if isinstance(meaning, Composition):
+                for name in concept.identities(space.concepts):
+                    if name != concept.id:
+                        fields |= frozenset(heap.observed_attributes(name, local or {}))
+            else:
+                fields |= frozenset(heap.observed_attributes(meaning, local or {}))
+        return float(self.attributes <= fields)
 
     def in_world(self, heap, local, targets=None):
         meaning = (targets or {}).get(self.meaning, self.meaning)
@@ -56,6 +53,9 @@ def unweighted_interpretations(readings):
     result = []
     previews = set()
     for r in readings:
+        if getattr(r, "relation_evaluated", False):
+            result.append(r)
+            continue
         base = replace(r, operand_log_weight=0.0, inferred_attributes=frozenset())
         # Only undo alternatives introduced by preview operand allocation.
         # Independent caller-supplied interpretations remain independent.
@@ -76,6 +76,8 @@ class OperandWeights:
         self.fitness = {}
         missing = set()
         for reading in readings:
+            if getattr(reading, "relation_evaluated", False):
+                continue
             for r in reading.requirements:
                 score = r.fitness(space, heap=heap, local=local)
                 self.fitness[r] = score
@@ -113,6 +115,9 @@ class OperandWeights:
                     )
 
     def weigh(self, reading):
+        if getattr(reading, "relation_evaluated", False):
+            yield reading
+            return
         requirements = tuple(dict.fromkeys(reading.requirements))
         options = []
         for r in requirements:
@@ -128,7 +133,7 @@ class OperandWeights:
                     if not new or r.novel or score == 0
                 )
             )
-        for selected in product(*options):
+        for selected in ranked_combinations(options, weight=lambda choice: choice[1]):
             score = fsum(log(weight) for _, weight in selected)
             if reading.formation and reading.formation.source.novel:
                 score += log(self.novelty.floor)
@@ -145,3 +150,42 @@ def weigh_interpretations(readings, space, novelty=Novelty(), *, heap=None, loca
     readings = unweighted_interpretations(readings)
     weights = OperandWeights(readings, space, novelty, heap=heap, local=local)
     return tuple(result for reading in readings for result in weights.weigh(reading))
+
+
+def prepare_interpretations(readings, state, *, local=None):
+    """Complete direct core callers' relation factors before semantic execution."""
+    fixed = tuple(r for r in readings if r.relation_evaluated)
+    pending = tuple(r for r in readings if not r.relation_evaluated)
+    if not pending:
+        return fixed
+    results = list(fixed)
+    seen = set()
+    contexts = (
+        (frozenset(local.items()),)
+        if local is not None
+        else (patch for patch, _ in state.parents())
+    )
+    for patch in contexts:
+        if patch in seen:
+            continue
+        seen.add(patch)
+        local = dict(patch)
+        bases = tuple(
+            replace(
+                r,
+                requirements=tuple(
+                    req.in_world(state.heap, local) for req in r.requirements
+                ),
+            )
+            for r in unweighted_interpretations(pending)
+        )
+        for reading in weigh_interpretations(
+            bases,
+            state.heap.space_for(local),
+            heap=state.heap,
+            local=local,
+        ):
+            results.append(
+                replace(reading, relation_evaluated=True, relation_world=patch)
+            )
+    return tuple(results)

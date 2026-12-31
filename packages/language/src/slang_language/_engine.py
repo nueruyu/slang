@@ -7,7 +7,7 @@ from slang_core.memory import ConceptHeap, Memory, members, new_memory
 
 from ._knowledge import Knowledge
 from ._understanding import Understanding
-from .language import LexicalSense, Lexicon, is_question, tokenize
+from .language import LexicalSense, Lexicon, tokenize
 
 
 @dataclass(frozen=True)
@@ -75,6 +75,13 @@ class Engine:
         self._introduced[words] = senses
         return senses
 
+    def evaluate(self, text, *, confidence=1.0, observation_id=None):
+        from ._evaluation import Evaluation
+
+        return Evaluation(
+            self, text, confidence=confidence, observation_id=observation_id
+        )
+
     def begin(self, *, confidence=1.0, observation_id=None):
         return Understanding(self, confidence=confidence, observation_id=observation_id)
 
@@ -87,7 +94,13 @@ class Engine:
         understanding = self.begin()
         for word in words:
             understanding.add(word)
-        return understanding.formations
+        from ._choices import expand_choices
+
+        return frozenset(
+            item
+            for packed in understanding.formations
+            for item in expand_choices(packed)
+        )
 
     def interpret(self, text: str) -> tuple[Interpretation, ...]:
         understanding = self.begin()
@@ -115,10 +128,10 @@ class Engine:
     def infer(
         self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
     ) -> TurnResult:
-        understanding = self.begin(confidence=confidence, observation_id=observation_id)
-        understanding.feed(text)
-        result = understanding.finish(
-            question=is_question(text, self.knowledge.question_marks)
+        result = (
+            self.evaluate(text, confidence=confidence, observation_id=observation_id)
+            .run()
+            .execution
         )
         output = ()
         if result.query:

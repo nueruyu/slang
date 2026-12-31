@@ -1,4 +1,4 @@
-"""Score reference choices relative to the strongest option."""
+"""Allocate existing/new concept weights using the strongest semantic match."""
 
 from dataclasses import dataclass
 from math import log
@@ -7,12 +7,12 @@ from slang_core.common import log_sum_exp
 
 
 @dataclass(frozen=True)
-class ReferencePrior:
+class ConceptSelectionWeights:
     uncertainty: float = 0.05
 
     def __post_init__(self):
         if not 0 < self.uncertainty <= 0.5:
-            raise ValueError("Reference uncertainty must be in (0, 0.5]")
+            raise ValueError("Concept-selection uncertainty must be in (0, 0.5]")
 
     def log_weights(self, contributions: tuple[float, ...]) -> tuple[float, ...]:
         """Return the fresh path first, followed by the existing paths in order."""

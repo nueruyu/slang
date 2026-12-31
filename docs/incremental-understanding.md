@@ -5,9 +5,14 @@ the experiment on `inference/incremental-concepts`, not a completed replacement
 of the possibility model. The baseline is main at `aa194fb`.
 
 The agreed replacement is specified in [possibility evaluation](possibility-evaluation.md),
-with [shared terminology](terminology.md). It is not implemented by this draft.
+with [shared terminology](terminology.md). Its implemented and remaining portions are listed there.
 
-## Intended rule and current implementation
+## Initial draft behavior
+
+The paragraphs below describe the initial draft. The current branch instead
+prepares relations without numeric compilation and uses the resumable API
+in [possibility evaluation](possibility-evaluation.md#implementation-and-api).
+
 
 Keep possible meanings of words and contiguous groups of words while reading
 an observation. When operands become available, form the resulting meaning.
@@ -20,9 +25,8 @@ at token boundaries; it is not a character-stream tokenizer. `finish()` or
 sentence punctuation executes the retained interpretations independently.
 Calling `finish()` again does not publish another observation.
 
-The current implementation forms expression results incrementally, but still
-defers statement execution to those explicit boundaries. It therefore does not
-yet implement the full intended unification of expression and statement results.
+The initial draft formed expression results incrementally, but deferred statement execution to those explicit boundaries. It therefore did not
+implement the full intended unification of expression and statement results.
 The core remains independent of words and punctuation.
 
 Known words also retain a new-concept interpretation. Contiguous multiword
@@ -218,10 +222,10 @@ Statement execution still happens at explicit boundaries. Existing
 expression/statement restrictions and target-sharing flags remain; this repair
 is not a claim that the whole possibility model has been replaced.
 
-The former private `_optimization/_packing.py` path is no longer used by
-`Engine`. It remains temporarily for its existing reference tests while the
-replacement is incomplete. Remove or migrate it before promoting this draft to
-the completed replacement. The PR remains a draft pending broader integration
+The former private `_optimization/_packing.py` path and its numeric shared
+compiler have now been removed. Packing tests compare the new relation-only
+representation with explicit combinations; numeric meanings and world evidence
+are still checked. The PR remains a draft pending broader integration
 validation and the remaining model work, not because retaining more possibilities
 is itself a defect.
 

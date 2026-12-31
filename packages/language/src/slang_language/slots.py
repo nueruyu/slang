@@ -8,6 +8,7 @@ from typing import Protocol
 from slang_core.inference.slots import Formation, Occurrence
 from slang_core.relational import Shape, Slot
 
+from ._choices import child_choices
 from ._knowledge import Knowledge
 
 
@@ -80,9 +81,13 @@ class _Cell:
         self,
         items: set[Formation],
         search: Callable[[frozenset[Formation]], CandidateSearch],
+        *,
+        pack=True,
     ):
         self.items = frozenset(items)
-        self.search = search(self.items)
+        self.search = search(
+            frozenset(child_choices(self.items)) if pack else self.items
+        )
 
     def join(
         self, other: _Cell, side: str
@@ -106,7 +111,10 @@ class SlotChart:
 
     formation_type = _TextFormation
 
-    def __init__(self, knowledge: Knowledge, search=ExhaustiveSearch, *, concepts=None):
+    def __init__(
+        self, knowledge: Knowledge, search=ExhaustiveSearch, *, concepts=None, pack=True
+    ):
+        self._pack = pack
         self._search = search
         self._knowledge = knowledge
         self._cells: dict[tuple[int, int], _Cell] = {}
@@ -148,12 +156,23 @@ class SlotChart:
                     if result is not None and result not in items:
                         items.add(result)
                         pending.append((result, used | {key}))
-        return _Cell(self._compact(items), self._search)
+        return _Cell(self._compact(items), self._search, pack=self._pack)
 
     def _compact(self, items: set[Formation]) -> set[Formation]:
         return items
 
     def add(self, word: str) -> frozenset[Formation]:
+        for _ in self.add_steps(word):
+            pass
+        return self.formations
+
+    @property
+    def formations(self):
+        cell = self._cells.get((0, self._end))
+        return cell.items if cell else frozenset()
+
+    def add_steps(self, word: str):
+        """Retain chart work across budget boundaries without semantic evaluation."""
         self._words.append(word)
         end = self._end = self._end + 1
         seeds = {
@@ -171,6 +190,7 @@ class SlotChart:
                     continue
                 for results in (left.join(right, "after"), right.join(left, "before")):
                     for result, parent, child in results:
+                        yield
                         paths = partitions[result]
                         paths.update(parent.partitions)
                         paths.update(child.partitions)
@@ -183,7 +203,7 @@ class SlotChart:
             if self._concepts is not None:
                 items.update(self._concepts(tuple(self._words[start:end]), start, end))
             self._cells[start, end] = self._close(items)
-        return self._cells[0, end].items
+        yield
 
     @property
     def spans(self):

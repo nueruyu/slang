@@ -1,6 +1,6 @@
 from ._answers import AnswerCandidate
 from ._bound_operation import BoundOperation
-from ._execution import Execution, Observation, execute, observe
+from ._execution import Execution, Observation, execute, observe, observe_steps
 from ._operands import OperandRequirement, weigh_interpretations
 from ._operations import (
     Interpretation,
@@ -8,19 +8,24 @@ from ._operations import (
     compile_formation,
     interpret,
     interpret_all,
+    iter_formation,
 )
-from ._optimization import compile_shared
+from ._relations import Relation, RelationEvaluation, apply_relation
 
 __all__ = [
+    "Relation",
+    "RelationEvaluation",
+    "apply_relation",
+    "iter_formation",
     "AnswerCandidate",
     "Execution",
     "execute",
     "Observation",
     "observe",
+    "observe_steps",
     "BoundOperation",
     "Interpretation",
     "compile_formation",
-    "compile_shared",
     "accepts_target",
     "interpret",
     "interpret_all",

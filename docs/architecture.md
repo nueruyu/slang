@@ -1,8 +1,7 @@
 # Architecture
 
 See [agreed terminology](terminology.md) and the [planned possibility-evaluation
-boundary](possibility-evaluation.md). The latter is not yet implemented; current
-execution behavior described here must not be mistaken for that target.
+boundary](possibility-evaluation.md). Its implementation-status table separates working paths from remaining scope.
 
 The current branch contains an incomplete [incremental understanding
 experiment](incremental-understanding.md). That report identifies the changed
@@ -88,8 +87,10 @@ and unanswered mass, even when the rendered output stays the same.
 
 Before the first fork, the heap holds the common facts. After the fork,
 each entry in `Memory.branches` contains one path's overrides and support.
-Every child copies its parent's overrides and applies its own edits. Equal
-entries retain their multiplicity. The CLI trace lists one entry per path.
+Independent updates retain their choices without constructing their Cartesian
+product. Selected worlds retain parent/difference records. `Memory.branches`
+materializes an exhaustive diagnostic snapshot on demand. Inference still gathers
+children before exact publication. Equal entries retain their multiplicity. The CLI trace lists one entry per path.
 `Memory.snapshots(keys)` preserves that order and multiplicity, and
 `weighted_snapshots(keys)` pairs each projection with its support.
 
@@ -152,8 +153,9 @@ Inference prepares operands, calls the shared semantic `evaluate`, then stores
 each result in its own possibility. Field expressions store signed attribute
 coordinates; resolved-meaning expressions store the calculated vector and its
 operation provenance. Reading either value does not execute its producing
-operation. Formation uses the same evaluator and stores its result directly in
-`Composition.attributes`.
+operation. When a meaning is requested, formation uses the same evaluator and stores its
+result directly in `Composition.attributes`. Token addition prepares relations
+and ownership only; it does not run that evaluator.
 
 The `effect` key in the dataset and `Slot.effect` remain the declaration of an
 operation. The former runtime `Effect` type and `Composition.changes` operation

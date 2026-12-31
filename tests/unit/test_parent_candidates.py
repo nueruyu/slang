@@ -167,7 +167,7 @@ def test_parent_hypotheses_change_resolution_without_changing_the_formula():
 
 
 def test_reference_cache_distinguishes_parent_hypotheses_with_identical_facts():
-    from slang_core.inference._references import SubjectChoices
+    from slang_core.inference._concept_lookup import ConceptLookup
 
     knowledge = load_knowledge("datasets/spatial-world")
     results = []
@@ -177,7 +177,7 @@ def test_reference_cache_distinguishes_parent_hypotheses_with_identical_facts():
         engine = Engine(knowledge, state)
         engine.infer("unseen move to kitchen")
         name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
-        choices = SubjectChoices(state)
+        choices = ConceptLookup(state)
         worlds = [dict(p) for p, _ in state.parents()]
         results.append(
             [dict(choices.contributions("cup", local)).get(name) for local in worlds]

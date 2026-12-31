@@ -3,10 +3,22 @@
 from dataclasses import dataclass
 from math import exp
 
+from ._alternatives import Alternatives, combinations, ranked_combinations
+from ._budget import EvaluationBudget, Work
 from ._novelty import Novelty
-from ._reference import ReferencePrior
+from ._selection import ConceptSelectionWeights
 
-__all__ = ["ReferencePrior", "Novelty", "Evidence", "Support"]
+__all__ = [
+    "ranked_combinations",
+    "Alternatives",
+    "combinations",
+    "EvaluationBudget",
+    "Work",
+    "ConceptSelectionWeights",
+    "Novelty",
+    "Evidence",
+    "Support",
+]
 
 
 @dataclass(frozen=True)

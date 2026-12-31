@@ -1,10 +1,11 @@
 """Compile each complete interpretation independently, without writing memory."""
 
 from dataclasses import dataclass, field, replace
-from itertools import product
+from itertools import islice
 
 from slang_core.common import substitute, variables
 from slang_core.memory import Address
+from slang_core.possibility import combinations
 from slang_core.relational import Operation, ResultKind
 from slang_core.scoring import Comparison
 from slang_core.semantic import (
@@ -33,6 +34,8 @@ class Interpretation:
     verifying: bool = field(default=False, kw_only=True)
     requirements: tuple[OperandRequirement, ...] = field(default=(), kw_only=True)
     operand_log_weight: float = field(default=0.0, kw_only=True)
+    relation_evaluated: bool = field(default=False, kw_only=True)
+    relation_world: frozenset | None = field(default=None, kw_only=True)
     inferred_attributes: frozenset[OperandRequirement] = field(
         default=frozenset(), kw_only=True
     )
@@ -123,7 +126,7 @@ class _Predicate:
                     for kind in _compose(edge, self.operations)
                 )
             )
-        yield from product(*choices)
+        yield from combinations(choices)
 
 
 def _modifier(
@@ -194,13 +197,22 @@ def compile_formation(
 ) -> tuple[Interpretation, ...]:
     if not item.complete:
         raise ValueError("Incomplete formation")
-    paths = [{}]
-    results = []
+    return tuple(iter_formation(item, projections))
+
+
+def iter_formation(item, projections):
+    """Compute a selected formation's semantic alternatives only on demand."""
+    if not item.complete:
+        raise ValueError("Incomplete formation")
+    paths = [iter(({},))]
     while paths:
-        compiler = _Compiler(projections, choices=paths.pop())
-        results.append(compiler.compile(item))
+        selected = next(paths[-1], None)
+        if selected is None:
+            paths.pop()
+            continue
+        compiler = _Compiler(projections, choices=selected)
+        yield compiler.compile(item)
         paths.extend(compiler.alternatives)
-    return tuple(results)
 
 
 def accepts_target(item: Formation) -> bool:
@@ -487,20 +499,33 @@ class _Compiler:
         self.requirements.append(requirement)
 
     def choose(self, key, outcomes):
-        outcomes = tuple(outcomes)
-        if len(outcomes) > 1 and key not in self.choices:
-            self.alternatives.extend(
-                self.choices | {key: i} for i in range(1, len(outcomes))
-            )
-            self.choices[key] = 0
-        return outcomes[0] if len(outcomes) == 1 else outcomes[self.choices[key]]
+        source = iter(outcomes)
+        first = next(source, None)
+        second = next(source, None)
+        if second is None:
+            return first
+        if key in self.choices:
+            index = self.choices[key]
+            if index < 2:
+                return (first, second)[index]
+            return next(islice(source, index - 2, None), None)
+        prior = dict(self.choices)
+
+        def remaining():
+            yield prior | {key: 1}
+            for index, _ in enumerate(source, 2):
+                yield prior | {key: index}
+
+        self.alternatives.append(remaining())
+        self.choices[key] = 0
+        return first
 
     def resolve(self, node, group):
-        outcomes = tuple(group.alternatives())
-        if not outcomes:
+        selected = self.choose((node, "operand", group), group.alternatives())
+        if selected is None:
             self.conflicts.add(node.source.concept.id)
             return ()
-        return self.choose((node, "operand", group), outcomes)
+        return selected
 
     def _modify(self, node, edge):
         # Replay the formation for each choice so comparisons, queries and
@@ -510,10 +535,8 @@ class _Compiler:
         if not edge.is_union:
             self.regions[region] = self.regions.get(region, 0) + 1
         key = node.head, edge.attribute, edge.value, self.regions.get(region, 0)
-        outcomes = tuple(
-            term.modifications(
-                edge.attribute, edge.value, edge.kind, concepts=self.space.concepts
-            )
+        outcomes = term.modifications(
+            edge.attribute, edge.value, edge.kind, concepts=self.space.concepts
         )
         self.terms[node] = self.choose(key, outcomes)
 

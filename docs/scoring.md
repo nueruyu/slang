@@ -1,8 +1,7 @@
 # Scoring
 
 See [agreed terminology](terminology.md) and the [planned possibility-evaluation
-boundary](possibility-evaluation.md). The latter is not yet implemented; current
-execution behavior described here must not be mistaken for that target.
+boundary](possibility-evaluation.md). Its implementation-status table separates working paths from remaining scope.
 
 Scores compare interpretations that can execute. A high score cannot
 repair a missing required operand or authorize an incompatible update.
@@ -221,7 +220,7 @@ not evidence of an earlier observation. An explicit heap address already
 selects its subject.
 
 For contributions $s_i$ and uncertainty $e$ (default 0.05), let
-$b=\max(0,\max_i s_i)$. The current `ReferencePrior` computes
+$b=\max(0,\max_i s_i)$. The current `ConceptSelectionWeights` computes
 
 $$
 u_E=e+(1-2e)b,\qquad u_N=e+(1-2e)(1-b),
@@ -236,7 +235,7 @@ best match the new-to-existing-group odds are 1:19, independent of candidate
 count. The existing group divides its weight among candidates; the odds against
 one particular candidate therefore depend on that division. Peak normalization
 was removed in the incremental experiment. Configure uncertainty with
-`ReferencePrior(uncertainty=...)` when creating memory.
+`ConceptSelectionWeights(uncertainty=...)` when creating memory.
 
 Select once for all effects on the same term. Apply the description's
 modifiers to the selected subject before the predicate, whether the

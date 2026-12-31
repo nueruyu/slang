@@ -1,11 +1,11 @@
 from math import exp, fsum
 
 import pytest
-from slang_core.possibility import ReferencePrior
+from slang_core.possibility import ConceptSelectionWeights
 
 
 def weights(*scores):
-    return tuple(map(exp, ReferencePrior().log_weights(scores)))
+    return tuple(map(exp, ConceptSelectionWeights().log_weights(scores)))
 
 
 @pytest.mark.parametrize("best, fresh", [(1, 0.05), (0.5, 0.5), (0, 0.95), (-1, 0.95)])
@@ -24,11 +24,11 @@ def test_competition_preserves_signed_order_and_does_not_invent_candidates():
 
 
 def test_uncertainty_is_configurable():
-    fresh, existing = map(exp, ReferencePrior(0.1).log_weights((1,)))
+    fresh, existing = map(exp, ConceptSelectionWeights(0.1).log_weights((1,)))
     assert fresh / (fresh + existing) == pytest.approx(0.1)
     for invalid in (0, -0.1, 0.51):
         with pytest.raises(ValueError):
-            ReferencePrior(invalid)
+            ConceptSelectionWeights(invalid)
 
 
 def test_neutral_split_preserves_total_parent_weight():

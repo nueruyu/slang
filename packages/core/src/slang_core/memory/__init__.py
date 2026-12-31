@@ -1,4 +1,4 @@
-from slang_core.possibility import Evidence, ReferencePrior, Support
+from slang_core.possibility import ConceptSelectionWeights, Evidence, Support
 
 from ._heap import (
     Address,
@@ -34,9 +34,11 @@ __all__ = [
 
 
 def new_memory(
-    heap: ConceptHeap, *, reference_prior: ReferencePrior = ReferencePrior()
+    heap: ConceptHeap,
+    *,
+    selection_weights: ConceptSelectionWeights = ConceptSelectionWeights(),
 ) -> Memory:
-    return CachedMemory(heap, reference_prior=reference_prior)
+    return CachedMemory(heap, selection_weights=selection_weights)
 
 
 __all__.append("new_memory")

@@ -67,6 +67,20 @@ class Concept:
             )
         return result
 
+    def attribute_axes(self, concepts):
+        """Inherited ownership declarations, independent of coordinate values."""
+        pending = [self]
+        seen = set()
+        axes = set()
+        while pending:
+            concept = pending.pop()
+            if concept.id in seen:
+                continue
+            seen.add(concept.id)
+            axes.update(concept.attributes)
+            pending.extend(concepts[name] for name in concept.labels)
+        return frozenset(axes)
+
     def resolved_attributes(self, concepts, overrides=None):
         return _resolve_attributes(self, concepts, overrides)
 

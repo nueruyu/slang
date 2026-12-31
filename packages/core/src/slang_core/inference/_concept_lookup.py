@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from itertools import product
 
 from slang_core.common import variables
 from slang_core.memory import (
@@ -14,6 +13,7 @@ from slang_core.memory import (
     Values,
     members,
 )
+from slang_core.possibility import combinations
 from slang_core.semantic import (
     Composition,
     SemanticVector,
@@ -98,7 +98,7 @@ def verification_requests(
 
 
 @dataclass(frozen=True)
-class _Binding:
+class _Selection:
     subject: Address
     candidates: tuple[Address, ...] = ()
     fresh: bool = False
@@ -161,12 +161,12 @@ def remembered_fit(projections, heap, request, address, local):
     )
 
 
-class SubjectChoices:
+class ConceptLookup:
     """Look up candidates from the common prefix and the current path only."""
 
     def __init__(self, state):
         self.heap = state.heap
-        self.prior = state.reference_prior
+        self.weights = state.selection_weights
         self.prefix = self.heap.stored_subjects()
         self.fresh: dict[_Term, int] = {}
         self.projections = TurnProjections(self.heap.space)
@@ -213,19 +213,19 @@ class SubjectChoices:
     def available(self, address, local):
         return address not in self.heap.conditional or self._visible(address, local)
 
-    def bindings(self, term, local):
+    def selections(self, term, local):
         if isinstance(term, int):
-            return (_Binding(term),) if self.available(term, local) else ()
+            return (_Selection(term),) if self.available(term, local) else ()
         options = dict(self.contributions(term, local))
         existing = tuple(options)
         new = self._new(term, existing)
         return (
-            _Binding(new, existing, fresh=isinstance(new, int)),
-            *(_Binding(s, existing) for s in existing),
+            _Selection(new, existing, fresh=isinstance(new, int)),
+            *(_Selection(s, existing) for s in existing),
         )
 
 
-def bind_writes(state, operations, choices, local):
+def select_concepts(state, operations, choices, local):
     """Inherit the parent weight for every compatible binding."""
     heap = state.heap
     if any(
@@ -234,7 +234,7 @@ def bind_writes(state, operations, choices, local):
     ):
         return
     terms = tuple(dict.fromkeys(e.target for e in operations))
-    for selected in product(*(choices.bindings(t, local) for t in terms)):
+    for selected in combinations(choices.selections(t, local) for t in terms):
         targets = {t: option.subject for t, option in zip(terms, selected, strict=True)}
         fresh = frozenset(option.subject for option in selected if option.fresh)
         bound, initial = _bind(heap, operations, targets, local)

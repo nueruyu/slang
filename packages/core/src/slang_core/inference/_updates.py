@@ -4,16 +4,16 @@ from slang_core.common import log_sum_exp
 from slang_core.memory import Memory
 
 from ._apply import apply_plan
+from ._concept_lookup import ConceptLookup
 from ._evidence import _InputEvaluation, _InputEvidence, distribute_support
 from ._operations import Interpretation
 from ._parents import infer_parents
 from ._plans import plans
-from ._references import SubjectChoices
 
 
-def updates(state: Memory, viable: list[Interpretation], confidence: float):
+def update_steps(state: Memory, viable: list[Interpretation], confidence: float):
     """Compute correlated, atomic edits without publishing partial plans."""
-    choices = SubjectChoices(state)
+    choices = ConceptLookup(state)
     evaluation = _InputEvaluation(state.heap)
     prefix = state.heap.facts()
     parent_search = state.parent_search()
@@ -28,6 +28,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
             default=0,
         )
         for plan in plans(state, viable, confidence, choices, local, prefix, sequence):
+            yield
             outcomes = []
             support = prior.combine(plan.support)
             for patch in apply_plan(state, plan, local):
@@ -36,6 +37,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
                 for inferred in infer_parents(
                     state.heap, local, patch, search=parent_search
                 ):
+                    yield
                     revised = evaluation.revise(support, local | inferred)
                     outcomes.append((frozenset(inferred.items()), revised))
             # These are alternatives of this plan, not independent evidence.
@@ -57,3 +59,11 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
     if not applicable:
         return None
     return children, subjects
+
+
+def updates(state, viable, confidence):
+    from slang_core.possibility import Work
+
+    work = Work(update_steps(state, viable, confidence))
+    work.run()
+    return work.result

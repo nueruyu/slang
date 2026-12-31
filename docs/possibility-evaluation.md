@@ -1,7 +1,9 @@
 # Possibility evaluation: agreed execution design
 
-Status: **agreed design, not yet implemented**. The current eager executor and
-its measurements are described in [incremental understanding](incremental-understanding.md).
+Status: **partially implemented; PR remains a draft**. Relation-only preparation,
+demand-driven combinations and cooperative budgets are implemented. Existing-world
+scans and exact final allocation still limit scaling; see implementation status
+below. Earlier measurements are in [incremental understanding](incremental-understanding.md).
 This change concerns possibility storage and evaluation scheduling. It does not
 change semantic concepts, the four semantic operators, or semantic comparison.
 Use the [terminology](terminology.md) consistently in discussions and code.
@@ -126,3 +128,82 @@ ranking/normalization is not promised by an output limit or by these budgets.
 
 Share immutable pre-fork memory and identical pure calculations. Never merge
 post-fork memories or add the weights of worlds because their results coincide.
+
+## Implementation and API
+
+`Engine.evaluate(text)` retains one resumable evaluation. `run` accepts separate
+relation and meaning time budgets. Neither budget changes a semantic coefficient
+or supplies a default weight for an uncomputed factor. Omitting a budget requests
+complete evaluation; `Engine.infer` uses this same path without a budget.
+
+```python
+from slang_core.possibility import EvaluationBudget
+from slang_language import Engine, load_knowledge
+
+engine = Engine(load_knowledge("datasets/spatial-world"))
+task = engine.evaluate("red cup at kitchen")
+result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1))
+# This is an example budget, not a model constant or a calibrated default.
+if not result.meaning_complete:
+    result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1))
+# Resume again when needed. close() explicitly abandons unfinished work.
+task.close()
+```
+
+`relation_complete` means the connections, ownership and operand factors for the
+observation have been prepared. Their products need not be enumerated: independent
+operand choices retain separate factors. `readings` exposes meanings computed so
+far in exploration order, not globally ranked or normalized worldline results.
+`execution` is available only when that observation's execution is complete.
+No partial statement is published. Punctuation separates observations; preceding
+complete observations can be published while a following observation is pending.
+
+Time limits are cooperative. Checks occur between chart joins, relation
+preparations, semantic alternatives, memory plans/outcomes and query worlds.
+One work unit can overrun a deadline. Pending work remains in the task; closing
+it releases temporary allocations. Do not modify its memory externally and then
+resume it: a revision/fact check rejects stale execution.
+
+| Area | Implemented | Remaining scope |
+| --- | --- | --- |
+| Relation/meaning boundary | Ownership comes from declarations, operation metadata and the selected world's ownership; no value arithmetic or meaning comparison during preparation | Preparation still visits existing memory worlds; metadata projection over a factored memory is not implemented |
+| Relational alternatives | Closed lexical choices are packed; operand factors are prepared locally; independent choices are expanded on demand | Open and overlapping formed structures are not all packed; a genuinely joint operand can still require many local combinations |
+| Meaning computation | No numeric compiler during token addition; compile selected combinations on demand, retaining pending numeric outcomes | Memory execution begins after interpretations for the observation are compiled, rather than executing only a requested set of final world candidates |
+| Memory storage | Independent published changes are retained as layers; selected worlds use persistent parent/difference records; equal worlds stay distinct | Inference still collects children for exact conditional allocation and final publication |
+| Budgets and results | Separate resumable stage budgets, completed readings, explicit incomplete execution, cancellation cleanup | Partial globally ranked world results and an output-count API are not yet supplied |
+
+The available relation frontier is ordered by its computed weights. Unvisited
+combinations are not asserted to be lower. Identical ownership calculations may
+be reused across equal memory patches; their worldlines, facts and weights are
+never merged. Direct core callers supplying interpretations also complete ownership factors
+before selecting remembered concepts. Completed relation factors are retained
+so the meaning stage cannot recompute them from semantic values.
+
+## Verification
+
+Tests compare packed versus explicit relational combinations, resumed versus
+unlimited execution (including weights and memory), and independent changes
+versus explicitly enumerated small worlds. Twenty independent binary operands
+produce forty local factor entries; twenty independent binary memory changes
+can be retained without materializing a world. A test replaces semantic arithmetic
+and comparison entry points with failures during relation preparation.
+
+Run `uv run python apps/evaluation/src/evals/bench_budgeted.py` for bounded timing.
+The script reports incomplete exploration explicitly and closes unfinished work.
+It does not present a timeout as a successful exhaustive inference. The full
+integration suite still contains closed-vocabulary assumptions predating the
+new-concept alternatives; the PR is not claimed to be ready to merge.
+
+Current validation: `uv run pytest tests/unit tests/research
+--ignore=tests/unit/test_evaluation.py -q` passed 492 cases; the subsequently
+added numeric-outcome laziness regression also passed. `uv run pytest -q
+--maxfail=4` stopped on the same four closed-vocabulary/first-reading assertions
+in `test_compound_memory.py`. Ruff and diff checks pass. These results do not
+claim that the remaining integration/evaluation cases pass.
+
+A single container run with 0.1 seconds per stage measured 0.088 seconds for
+`red cup is light` (complete), 0.097 seconds for `light light light light cup`
+(complete), and 0.102 seconds for `blue cup moved to kitchen` after a fully
+evaluated `dog moves red cup to garden` (relation stage incomplete, zero computed
+readings, no publication). This demonstrates bounded interruption, not a solved
+long-input inference problem or a hard real-time guarantee.

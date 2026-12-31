@@ -26,12 +26,10 @@ Avoid “assignment” when it leaves unclear whether a concept is being selecte
 or an operand is being placed in a slot. “Evaluation” names a computation;
 “possibility” names an alternative, not a second kind of meaning.
 
-Existing names such as `ReferencePrior`, `SubjectChoices` and `bind_writes`
-are implementation names, not additional domain concepts. Their naming and
-responsibility alignment belongs to the pending possibility-execution refactor;
-this documentation change does not rename APIs. Use the terms above when
-explaining what those implementations do, and split mixed responsibilities
-rather than introducing a mechanical synonym everywhere.
+The implementation uses `ConceptLookup`, `ConceptSelectionWeights` and
+`select_concepts` for lookup and existing/new selection. Address-reference
+tracking remains a storage concern and is not a third kind of possibility
+weight. Do not mechanically rename address references as concept selections.
 
 See [possibility evaluation](possibility-evaluation.md) for the agreed stage
 boundary and equations, [scoring](scoring.md) for current numeric comparison,

@@ -11,8 +11,8 @@ from slang_core.semantic import Composition
 
 from ._bound_operation import BoundOperation
 from ._comparison import world_comparisons
-from ._operands import unweighted_interpretations, weigh_interpretations
-from ._references import SubjectChoices, condition_for
+from ._concept_lookup import ConceptLookup, condition_for
+from ._operands import prepare_interpretations
 
 _Request = tuple[BoundOperation, tuple[BoundOperation, ...]]
 
@@ -87,7 +87,9 @@ def _world(choices, weighted_requests, local):
                         (heap.read(subject, read.attribute, local), prior, score)
                     )
     if proposals:
-        missing, *weights = choices.prior.log_weights(tuple(s for _, _, s in proposals))
+        missing, *weights = choices.weights.log_weights(
+            tuple(s for _, _, s in proposals)
+        )
         yield None, max(p for _, p, _ in proposals) + missing
         for (value, prior, _), score in zip(proposals, weights, strict=True):
             yield value, prior + score
@@ -117,7 +119,7 @@ def _normalize(candidates):
 
 
 def answer_candidates(state: Memory, weighted_requests: list[tuple[_Request, float]]):
-    choices = SubjectChoices(state)
+    choices = ConceptLookup(state)
     return _normalize(
         [
             candidate
@@ -129,26 +131,22 @@ def answer_candidates(state: Memory, weighted_requests: list[tuple[_Request, flo
     )
 
 
-def query_candidates(state, readings, confidence):
+def query_candidate_steps(state, readings, confidence):
     """Keep the reading, requested axis and inheritance in the same world."""
     if not readings:
         return ()
-    choices = SubjectChoices(state)
+    readings = prepare_interpretations(readings, state)
+    choices = ConceptLookup(state)
     candidates = []
     for local, prior in state.worlds():
+        yield
         by_axis = defaultdict(list)
         local_readings = (
-            replace(
-                r,
-                requirements=tuple(
-                    req.in_world(state.heap, local) for req in r.requirements
-                ),
-            )
-            for r in unweighted_interpretations(readings)
+            r for r in readings
+            if r.relation_world is None or r.relation_world == frozenset(local.items())
         )
-        for reading in weigh_interpretations(
-            local_readings, state.heap.space_for(local), heap=state.heap, local=local
-        ):
+        for reading in local_readings:
+            yield
             reads = tuple(
                 dict.fromkeys(e for e in reading.operations if e.kind == "read")
             )
@@ -171,3 +169,11 @@ def query_candidates(state, readings, confidence):
                 )
             )
     return _normalize(candidates) if candidates else ()
+
+
+def query_candidates(state, readings, confidence):
+    from slang_core.possibility import Work
+
+    work = Work(query_candidate_steps(state, readings, confidence))
+    work.run()
+    return work.result

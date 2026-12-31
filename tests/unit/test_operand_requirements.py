@@ -76,8 +76,8 @@ def test_execution_reweighs_preview_against_the_bound_world(space):
     from dataclasses import replace
 
     from slang_core.inference import BoundOperation
+    from slang_core.inference._concept_lookup import ConceptLookup
     from slang_core.inference._plans import plans
-    from slang_core.inference._references import SubjectChoices
     from slang_core.memory import ConceptHeap, Memory
 
     state = Memory(ConceptHeap(space.concepts))
@@ -100,7 +100,7 @@ def test_execution_reweighs_preview_against_the_bound_world(space):
             preview = weigh_interpretations([reading], space, heap=state.heap, local={})
             assert len(preview) == 2
             rows = list(
-                plans(state, preview, 1, SubjectChoices(state), local, frozenset(), 1)
+                plans(state, preview, 1, ConceptLookup(state), local, frozenset(), 1)
             )
             assert len(rows) == expected_count
             assert fsum(p.support.weight for p in rows) == pytest.approx(1)

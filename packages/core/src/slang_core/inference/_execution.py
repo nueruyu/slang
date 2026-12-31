@@ -14,11 +14,12 @@ from slang_core.memory import (
 )
 from slang_core.relational import ResultKind
 
-from ._answers import AnswerCandidate, query_candidates
+from ._answers import AnswerCandidate, query_candidate_steps
 from ._bound_operation import BoundOperation
+from ._concept_lookup import verification_requests
+from ._operands import prepare_interpretations
 from ._operations import Interpretation
-from ._references import verification_requests
-from ._updates import updates
+from ._updates import update_steps
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,15 @@ def execute(
 
 
 def observe(state: Memory, observation: Observation) -> Execution:
+    from slang_core.possibility import Work
+
+    work = Work(observe_steps(state, observation))
+    work.run()
+    return work.result
+
+
+def observe_steps(state: Memory, observation: Observation):
+    """Yield between semantic work units; publish only a complete observation."""
     readings = observation.interpretations
     # Formations carry newly introduced definitions across the public handoff.
     # Register vocabulary only; this must not publish branch-local facts.
@@ -83,6 +93,7 @@ def observe(state: Memory, observation: Observation) -> Execution:
     state.heap.introduce(introduced)
     confidence = observation.confidence
     observation_id = observation.id
+    readings = prepare_interpretations(readings, state)
     viable = [r for r in readings if r.viable]
     if not viable:
         return Execution(readings, unresolved=True)
@@ -94,13 +105,16 @@ def observe(state: Memory, observation: Observation) -> Execution:
     checks = groups[ResultKind.VERIFY]
     statements = groups[ResultKind.STATEMENT]
     if queries or checks:
-        result = _query(state, readings, queries, confidence)
+        result = yield from _query_steps(state, readings, queries, confidence)
         if checks or statements:
+            verification = []
+            for reading in checks:
+                verification.append((yield from _verify_steps(state, reading)))
             return replace(
                 result,
                 proposed=tuple(r.operations for r in checks + statements),
                 answer=None,
-                verification=tuple(_verify(state, r) for r in checks),
+                verification=tuple(verification),
             )
         return result
     if not statements:
@@ -108,13 +122,13 @@ def observe(state: Memory, observation: Observation) -> Execution:
     if observation_id is not None and observation_id in state.observation_ids:
         return Execution(readings, duplicate=True)
     with state.heap.temporary():
-        result = _update(state, readings, viable, confidence)
+        result = yield from _update_steps(state, readings, viable, confidence)
     if observation_id is not None and (not result.unresolved or result.published):
         state.observation_ids.add(observation_id)
     return result
 
 
-def _verify(state: Memory, reading: Interpretation) -> float:
+def _verify_steps(state: Memory, reading: Interpretation):
     """Strongest history witnessing every requested predicate, without writing."""
     # A verification measures support for the entire proposition in the
     # current memory. No past event is inferred from a matching result.
@@ -133,6 +147,7 @@ def _verify(state: Memory, reading: Interpretation) -> float:
         groups.append(options)
     strongest = 0.0
     for local, log_weight in state.worlds():
+        yield
         if all(
             any(state.heap.matches_all(filters, local) for filters in options)
             for options in groups
@@ -141,13 +156,13 @@ def _verify(state: Memory, reading: Interpretation) -> float:
     return strongest
 
 
-def _query(
+def _query_steps(
     state: Memory,
     all_readings: tuple[Interpretation, ...],
     readings: list[Interpretation],
     confidence: float,
 ) -> Execution:
-    candidates = query_candidates(state, readings, confidence)
+    candidates = yield from query_candidate_steps(state, readings, confidence)
     multiple = any(
         len({e for e in r.operations if e.kind == "read"}) > 1 for r in readings
     )
@@ -164,8 +179,8 @@ def _query(
     )
 
 
-def _update(state, readings, viable, confidence):
-    result = updates(state, viable, confidence)
+def _update_steps(state, readings, viable, confidence):
+    result = yield from update_steps(state, viable, confidence)
     if result is None:
         return Execution(readings, unresolved=True)
     children, subjects = result

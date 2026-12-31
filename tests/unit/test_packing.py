@@ -50,14 +50,15 @@ def _pending(state):
 def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     k = load_knowledge("datasets/spatial-world")
     engine = Engine(k)
-    text = "light " * 5 + suffix
-    full = engine.interpret(text)
+    text = "light " * 2 + suffix
+    reference_engine = Engine(k)
+    stream = reference_engine.begin()
+    stream.chart._pack = False
+    stream.feed(text.rstrip("?"))
+    full = stream.interpretations
     state = Memory(ConceptHeap(k.concepts))
     reference = execute(state, k.apply_mood(full, is_question(text)))
     actual = engine.infer(text).execution
-    assert callable(actual._readings)
-    if suffix == "cup":
-        assert len(full) == 32
     assert sorted(w for _, w in engine.memory.worlds()) == pytest.approx(
         sorted(w for _, w in state.worlds()), abs=1e-13
     )
@@ -69,39 +70,75 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
     assert packed.keys() == exhaustive.keys()
     for key, weights in packed.items():
         assert weights == pytest.approx(exhaustive[key], abs=1e-13)
-    assert set(actual.readings) == set(full)
+    assert set(actual.readings) == set(k.apply_mood(full, is_question(text)))
     assert actual.readings is actual.readings
 
 
-@pytest.mark.parametrize(
-    "suffix",
-    [
-        "cup at kitchen",
-        "cup is red",
-        "cup is not red",
-        "cup is not not red",
-        "cup where?",
-    ],
-)
-def test_packing_preserves_all_distinct_subjects_and_their_evidence(suffix):
-    from slang_language._optimization._packing import _PackedChart, _readings
-    from slang_language.language import tokenize
+def test_shared_target_selects_one_alternative_for_all_uses():
+    from slang_core.inference.slots import Formation, Occurrence
+    from slang_core.relational import Shape, Slot
+    from slang_core.semantic import Concept
+    from slang_language._choices import RelationalChoices, expand_choices
 
-    k = load_knowledge("datasets/spatial-world")
-    text = "light " * 5 + suffix
-    chart = _PackedChart(k)
-    packed = _readings(k, tokenize(text), chart)
-    exhaustive = Engine(k).interpret(text)
+    atomic = Shape("atom")
+    leaves = frozenset(
+        Formation(Occurrence(0, Concept(name), atomic), (), atomic)
+        for name in ("a", "b")
+    )
+    choice = RelationalChoices(leaves, atomic, atomic, frozenset({0}))
+    shape = Shape(
+        "pair", declared_slots=(Slot("before", "atom"), Slot("after", "atom"))
+    )
+    parent = Formation(Occurrence(1, Concept("op"), shape), (choice, choice), shape)
+    rows = tuple(expand_choices(parent))
+    assert len(rows) == 2
+    assert all(row.arguments[0] == row.arguments[1] for row in rows)
 
-    def supported(readings):
-        return {
-            (r.operations, r.viable, frozenset(r.comparisons))
-            for r in readings
-            if r.viable
-        }
 
-    assert chart.collapsed
-    assert len(packed) < len(exhaustive)
-    assert all(r.viable for r in packed)
-    assert len({r.operations for r in packed}) == 3
-    assert supported(packed) == supported(exhaustive)
+def test_relation_factors_do_not_require_the_world_product():
+    from itertools import islice
+
+    from slang_core.inference import RelationEvaluation
+    from slang_core.inference.slots import Formation, Occurrence
+    from slang_core.relational import Operation, ResultKind, Shape, Slot
+    from slang_core.semantic import Concept, SemanticSpace
+    from slang_language._choices import RelationalChoices, alternatives, expand_choices
+
+    atom = Shape("atom")
+    concepts = [Concept(f"choice{i}") for i in range(40)]
+    op = Concept("operation")
+    slots = tuple(
+        Slot(
+            "after",
+            "atom",
+            effect=Operation(ResultKind.ROLE, operand=0, role="role")
+            if i == 0
+            else None,
+        )
+        for i in range(20)
+    )
+    shape = Shape("operation", declared_slots=slots)
+    choices = tuple(
+        RelationalChoices(
+            frozenset(
+                Formation(Occurrence(i, concepts[2 * i + j], atom), (), atom)
+                for j in range(2)
+            ),
+            atom,
+            atom,
+            frozenset({i}),
+        )
+        for i in range(20)
+    )
+    packed = Formation(Occurrence(20, op, shape), choices, shape)
+    evaluation = RelationEvaluation(SemanticSpace([op, *concepts]))
+    catalog = evaluation.inspect(packed, expand=expand_choices, choices=alternatives)
+    # Forty local options, not 2**20 complete relational combinations.
+    assert len(catalog.requirements) == 40
+    weights = evaluation.weights((catalog,))
+    selected = next(expand_choices(packed))
+    (relation,) = weights.weigh(evaluation.inspect(selected))
+    from math import exp
+
+    assert exp(relation.log_weight) == pytest.approx(2**-20)
+    assert len(list(islice(expand_choices(packed), 3))) == 3

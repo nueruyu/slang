@@ -65,13 +65,13 @@ def test_answer_count_does_not_increase_a_worlds_mass():
     from math import log
 
     from slang_core.inference._answers import _world_candidates
-    from slang_core.inference._references import SubjectChoices
+    from slang_core.inference._concept_lookup import ConceptLookup
 
     heap = ConceptHeap({k: Concept(k) for k in ("x", "y", "field", "a", "b")})
     state = Memory(heap)
     requests = [((BoundOperation("read", "x", "field"), ()), 0.0)]
     for local in [{("x", "field"): "a"}, {("x", "field"): "a", ("y", "field"): "b"}]:
-        rows = _world_candidates(SubjectChoices(state), requests, local, log(0.4))
+        rows = _world_candidates(ConceptLookup(state), requests, local, log(0.4))
         assert fsum(row.weight for row in rows) == pytest.approx(0.4)
         assert any(row.value == "a" for row in rows)
 

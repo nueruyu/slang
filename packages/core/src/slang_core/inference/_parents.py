@@ -1,8 +1,7 @@
 """Extend each world with independent explanations of newly observed fields."""
 
-from itertools import product
-
 from slang_core.memory import Parents, Presence
+from slang_core.possibility import combinations
 from slang_core.semantic import parent_candidates
 
 
@@ -54,5 +53,5 @@ def infer_parents(heap, before, patch, *, search=None):
             for parent in candidates
         ]
         choices.append(options)
-    for selected in product(*choices):
+    for selected in combinations(choices):
         yield patch | dict(selected)

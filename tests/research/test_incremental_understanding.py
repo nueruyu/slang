@@ -101,11 +101,24 @@ def test_punctuation_closes_composition_but_preserves_memory(knowledge):
     ],
 )
 def test_incremental_reuse_matches_uncached_compilation(knowledge, text):
-    from slang_core.inference import interpret_all
+    from slang_core.inference import apply_relation, compile_formation, interpret_all
+    from slang_core.semantic import TurnProjections
 
     stream = Engine(knowledge).begin()
     stream.feed(text)
-    reference = interpret_all(stream.formations, stream.engine.knowledge.space)
+    # Compare cached and uncached meanings with the same relation factors.
+    # The old compiler derived those factors from already-evaluated values.
+    reference = tuple(
+        apply_relation(reading, relation)
+        for relation in stream.relations
+        for reading in (
+            compile_formation(
+                relation.formation, TurnProjections(stream.engine.knowledge.space)
+            )
+            if relation.formation.complete
+            else interpret_all((relation.formation,), stream.engine.knowledge.space)
+        )
+    )
     assert signatures(stream.interpretations) == signatures(reference)
 
 

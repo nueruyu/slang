@@ -3,7 +3,7 @@
 import pytest
 from slang_core.common import NEGATED
 from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.inference._references import SubjectChoices, remembered_fit
+from slang_core.inference._concept_lookup import ConceptLookup, remembered_fit
 from slang_core.memory import ConceptHeap, Memory, new_memory
 from slang_core.semantic import Composition, Concept, TurnProjections, match_terms
 
@@ -41,7 +41,7 @@ def test_nested_request_isolated_in_both_orders(heap):
     assert execute(indexed, (query,)).candidates == expected.candidates
     worlds = list(indexed.worlds())
     for order in (worlds, worlds[::-1]):
-        choices = SubjectChoices(indexed)
+        choices = ConceptLookup(indexed)
         scores = {}
         for local, _ in order:
             color = local["left", "color"]
@@ -75,7 +75,7 @@ def test_finer_endpoint_satisfies_the_requested_resolution(heap):
 def test_unrequested_attribute_independent_of_caller(heap):
     heap.commit({("thing", "color"): "red"})
     state = new_memory(heap)
-    choices = SubjectChoices(state)
+    choices = ConceptLookup(state)
     reference = dict(choices.contributions("thing", {}))["thing"]
     normal = remembered_fit(choices.projections, heap, "thing", "thing", {})
     assert normal.contribution == reference == 1
