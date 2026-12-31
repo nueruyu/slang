@@ -17,8 +17,10 @@ class EvaluationWork:
         self.complete = False
         self.result = None
 
-    def run(self, remaining, *, clock):
+    def run(self, remaining, *, clock, deadline=None):
         while not self.complete:
+            if deadline is not None and clock() >= deadline:
+                return
             phase = self.phase
             if remaining[phase] is not None and remaining[phase] <= 0:
                 return

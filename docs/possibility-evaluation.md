@@ -25,7 +25,9 @@ operation. Semantic evaluation later computes the location value and comparisons
 with remembered concepts. No language-specific exception belongs in core.
 
 Relation preparation and possibility search share a work budget. Semantic
-evaluation has its own work budget. After preparation, search and semantic
+evaluation has its own optional work budget. An optional total budget caps their
+combined work in a call without imposing a fixed allocation between stages.
+After preparation, search and semantic
 evaluation alternate, visiting retained combinations on demand. Unevaluated alternatives
 remain available; they are not false or assigned zero weight. A relation-only
 ranking is an exploration order, not a guarantee of the final ranking.
@@ -129,9 +131,9 @@ post-fork memories or add the weights of worlds because their results coincide.
 ## Implementation and API
 
 `Engine.evaluate(text)` creates the core `Evaluation` over text sources.
-`observe` and incremental text use that same evaluator. `run` accepts separate
-relation and meaning time budgets. Neither budget changes a semantic coefficient
-or supplies a default weight for an uncomputed factor. Omitting a budget requests
+`observe` and incremental text use that same evaluator. `run` accepts optional
+relation, meaning and total time budgets. These limits do not change semantic
+coefficients or supply default weights for uncomputed factors. Omitting a budget requests
 complete evaluation; `Engine.infer` uses this same path without a budget.
 
 ```python
@@ -140,13 +142,17 @@ from slang_language import Engine, load_knowledge
 
 engine = Engine(load_knowledge("datasets/spatial-world"))
 task = engine.evaluate("red cup at kitchen")
-result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1), limit=5)
+result = task.run(EvaluationBudget(total_seconds=0.3), limit=5)
 # This is an example budget, not a model constant or a calibrated default.
 if not result.meaning_complete:
-    result = task.run(EvaluationBudget(relation_seconds=0.1, meaning_seconds=0.1), limit=5)
+    result = task.run(EvaluationBudget(total_seconds=0.3), limit=5)
 # Resume again when needed. close() explicitly abandons unfinished work.
 task.close()
 ```
+
+Each call receives a fresh allowance. Stage limits can be combined with the total
+limit; the first exhausted applicable limit pauses execution. No duration is a
+model constant or a required maximum.
 
 `relation_complete` means the initial input preparation has finished: connections
 and world-local ownership contexts are available for search. Operand projections
@@ -188,7 +194,7 @@ resume it: a revision/fact check rejects stale execution.
 | Relational alternatives | Closed lexical and composed alternatives are shared; projections and operand factors are computed on demand with resumable work boundaries; combinations are selected on demand | Open structures are not all packed; an exact operand allocation still inspects all candidates in that comparison, so distinct descriptions and genuinely joint predicates can require many local combinations |
 | Meaning computation | Compile a selected reading and evaluate its memory/operation outcomes before requesting the next reading; return complete raw-weight outcomes while other readings remain pending | A plan's conditional allocation still needs all of that plan's numeric/parent outcomes; query allocation needs its competing readings |
 | Memory storage | Independent published changes are retained as layers; selected worlds use persistent parent/difference records; equal worlds stay distinct | Inference still collects children for exact conditional allocation and final publication |
-| Budgets and results | Separate resumable stage budgets, partial world/answer results, output limit, detached result addresses and cancellation cleanup | No global top-k guarantee or global probability before exhaustive completion |
+| Budgets and results | Resumable total and stage budgets, partial world/answer results, output limit, detached result addresses and cancellation cleanup | No global top-k guarantee or global probability before exhaustive completion |
 
 The search orders unvisited formations by their largest operand extent, then by
 the number of declared operand requirements. These are structural estimates of
@@ -212,28 +218,45 @@ does not remove the worst-case cost of exhaustively evaluating a large scope.
 
 ## Verification
 
-Measure user-visible speed as time to the same completed response. Include input
-preparation, relation search, semantic evaluation, memory publication, query
-evaluation and rendering. Verify the final response and the complete answer
-candidate multiset and weights before reporting a latency reduction. Preparation
-time, deadline overrun and time to a relation candidate are separate diagnostic
-metrics; none establishes how quickly an answer of equal quality is available.
+Measure returned candidate quality over elapsed time and time to plausible top
+answers. Low-ranked alternatives may remain unexplored; exhaustive completion
+and equality of the complete candidate set are not the performance criterion.
+Include input preparation, relation search, semantic evaluation, result retrieval
+and rendering. Relation-only candidates and empty statement changes do not count
+as answers. Record missing answers, unknown leaders and later rank reversals.
 
-For example, run the same complete response against the current checkout and an
-older checkout, in sequential fresh processes:
+For example, compare the same input in sequential fresh processes:
 
 ```sh
 uv run python apps/evaluation/src/evals/bench_answer_latency.py \
   --baseline /path/to/baseline \
   --text 'unseen move to kitchen. unseen is red. unseen where?' \
-  --repeats 5 --timeout 20
+  --expected kitchen --seconds 0.1 0.3 1 2 5 --repeats 5
 ```
 
-Vocabulary loading is outside the timer. Candidate multiplicity is preserved;
-weights must agree within an absolute log-weight tolerance of 1e-12. A timeout
-reports an unfinished measurement, not a low-quality answer or a speedup. An
-unchanged unknown response does not establish successful interpretation. State
-the actual input and response when reporting results.
+The benchmark resumes with short total allowances and records the actual time
+each ranked result is returned. Snapshots returned after a checkpoint do not
+count as available at that checkpoint. Vocabulary loading and optional initial
+facts are outside the timer. Initial facts use JSON worlds of `[subject, axis,
+value]` rows supplied with `--facts`; state this fixture when reporting results.
+Neither the expected answer nor the reporting checkpoints affect search order.
+The default polling interval is 10 ms; measured
+latency includes polling and snapshot costs, and a work unit may overrun it.
+
+Report both the first appearance of the expected top answer and when it becomes
+top and stays there for the rest of the observed run. The latter is retrospective
+benchmark evidence, not a production stopping condition or a global guarantee.
+Also inspect the returned candidate contents and weights. A later rank reversal
+must not be hidden by reporting only first appearance. An unknown response or
+zero returned answers is not a successful speedup. Candidate multiplicity is
+preserved; worlds with equal answers never pool their weights.
+
+Both revisions must support the same budget interface. For revisions before
+`total_seconds`, apply only the shared deadline plumbing to an isolated baseline
+checkout and disclose that instrumentation. Preserve its exploration and scoring
+rules. Separate small exhaustive comparisons still verify that implementation
+changes preserve results and weights; that correctness check is not a prerequisite
+for returning a useful partial result at runtime.
 
 Tests compare packed versus explicit relational combinations, resumed versus
 unlimited execution (including weights and memory), and independent changes

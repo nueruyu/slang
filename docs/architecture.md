@@ -81,7 +81,7 @@ the weights nor the retained alternatives and does not guarantee global top-k.
 | Entry point | Use of the shared lifecycle |
 | --- | --- |
 | `Engine.infer(text)` | Run text sources to completion. |
-| `Engine.evaluate(text).run(budget)` | Resume the same source with separate relation and semantic time budgets. |
+| `Engine.evaluate(text).run(budget)` | Resume the same source with optional total, relation and semantic time budgets. |
 | `Engine.begin().feed(...).finish()` | Retain chart spans as words arrive; execute completed observations through the same evaluator. |
 | `observe(memory, observation)` | Prepare supplied interpretations through `ReadingSource`, then run the same evaluator. |
 

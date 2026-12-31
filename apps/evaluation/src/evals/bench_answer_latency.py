@@ -1,8 +1,9 @@
-"""Measure complete response latency, verifying answer candidates across revisions.
+"""Measure returned answer quality over elapsed time, without exhaustive completion.
 
-Run sequential fresh processes for each revision to avoid CPU contention. The
-timer includes all input preparation, relation/semantic work, publication, query
-evaluation and rendering. Vocabulary loading and verification are outside it.
+Run revisions sequentially in fresh processes. Loading vocabulary and optional
+initial facts is outside the timer. Input preparation, relation/semantic work,
+result retrieval and lexical rendering are inside it. Expected values score the
+benchmark only; they never affect exploration or stop it early.
 """
 
 import argparse
@@ -11,72 +12,143 @@ import json
 import os
 import subprocess
 import sys
-from math import isclose
+from math import isclose, isfinite
 from pathlib import Path
 from statistics import median
 from time import perf_counter
 
 
-def measure(dataset, text):
+def measure(args):
+    from slang_core.inference import EvaluationBudget
+    from slang_core.memory import members
     from slang_language import Engine, load_knowledge
 
-    engine = Engine(load_knowledge(dataset))
+    engine = Engine(load_knowledge(args.dataset))
+    if args.facts:
+        worlds = json.loads(args.facts.read_text())
+        engine.memory.publish(
+            [{(subject, axis): value for subject, axis, value in rows} for rows in worlds]
+        )
     gc.collect()
     started = perf_counter()
-    result = engine.interact(text)
-    seconds = perf_counter() - started
-    candidates = sorted(
-        (
-            (repr(row.attribute), repr(row.value), row.log_weight)
-            for row in result.execution.candidates
-        )
-    )
+    task = engine.evaluate(args.text)
+    changes = []
+    previous = None
+    first_top = None
+    stable_top = None
+    complete = False
+    result = None
+    ceiling = max(args.seconds)
+    try:
+        while (remaining := ceiling - (perf_counter() - started)) > 0:
+            result = task.run(
+                EvaluationBudget(total_seconds=min(args.poll_seconds, remaining)),
+                limit=args.limit,
+            )
+            answers = [
+                {
+                    "value": sorted(map(str, members(row.value))),
+                    "output": (
+                        " ".join(
+                            engine.knowledge.lexicon.realize(value)
+                            for value in sorted(members(row.value), key=str)
+                        )
+                        or None
+                    )
+                    if members(row.value) <= engine.knowledge.lexicon.concept_ids
+                    else None,
+                    "attribute": str(row.attribute),
+                    "log_weight": row.log_weight,
+                }
+                for row in result.answers
+            ]
+            elapsed = perf_counter() - started
+            complete = result.meaning_complete
+            leaders = (
+                [
+                    a
+                    for a in answers
+                    if isclose(
+                        a["log_weight"], answers[0]["log_weight"], rel_tol=0, abs_tol=1e-12
+                    )
+                ]
+                if answers
+                else []
+            )
+            expected_top = bool(leaders) and all(
+                a["value"] == [args.expected] for a in leaders
+            )
+            if elapsed <= ceiling:
+                if expected_top and first_top is None:
+                    first_top = elapsed
+                if expected_top:
+                    if stable_top is None:
+                        stable_top = elapsed
+                else:
+                    stable_top = None
+            snapshot = {
+                "answers": answers,
+                "expected_top": expected_top,
+                "complete": complete,
+            }
+            if snapshot != previous:
+                changes.append({"seconds": elapsed, **snapshot})
+                previous = snapshot
+            if complete:
+                break
+        elapsed = perf_counter() - started
+    finally:
+        task.close()
     return {
-        "seconds": seconds,
-        "output": result.output,
-        "termination": result.termination,
-        "query": result.execution.query,
-        "readings": len(result.execution.readings),
-        "candidates": candidates,
+        "first_expected_top_seconds": first_top,
+        "retained_expected_top_seconds": stable_top,
+        "return_seconds": elapsed,
+        "complete": complete,
+        "completed_observations": len(task.executions),
+        "current_readings": len(result.readings) if result else 0,
+        "checkpoints": [
+            {
+                "seconds": seconds,
+                "result": next(
+                    (s for s in reversed(changes) if s["seconds"] <= seconds), None
+                ),
+            }
+            for seconds in args.seconds
+        ],
+        "changes": changes,
     }
-
-
-def equal_answers(before, after):
-    if any(
-        before[key] != after[key]
-        for key in ("output", "termination", "query", "readings")
-    ):
-        return False
-    old, new = before["candidates"], after["candidates"]
-    return len(old) == len(new) and all(
-        a[:2] == b[:2] and isclose(a[2], b[2], rel_tol=0, abs_tol=1e-12)
-        for a, b in zip(old, new, strict=True)
-    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--text", required=True)
+    parser.add_argument("--expected", required=True, help="Expected answer concept ID")
     parser.add_argument("--dataset", default="datasets/spatial-world")
+    parser.add_argument("--facts", type=Path, help="JSON worlds of [subject, axis, value]")
+    parser.add_argument("--seconds", type=float, nargs="+", default=[0.1, 0.3, 1, 3])
+    parser.add_argument("--poll-seconds", type=float, default=0.01)
+    parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--repeats", type=int, default=3)
-    parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--child", action="store_true")
     args = parser.parse_args()
+    if (
+        any(not isfinite(t) or t <= 0 for t in [*args.seconds, args.poll_seconds])
+        or args.limit <= 0
+        or args.repeats <= 0
+    ):
+        parser.error("Times, limit and repeats must be positive")
     if args.child:
-        print(json.dumps(measure(args.dataset, args.text)))
+        print(json.dumps(measure(args)))
         return
     if args.baseline is None:
-        parser.error("--baseline is required for a matched response comparison")
-    if args.repeats <= 0 or args.timeout <= 0:
-        parser.error("--repeats and --timeout must be positive")
+        parser.error("--baseline is required for a matched comparison")
     current = Path(__file__).resolve().parents[4]
     revisions = {"before": args.baseline.resolve(), "after": current}
     for root in revisions.values():
         if not (root / "packages/core/src/slang_core").is_dir():
             parser.error(f"Missing core source under {root}")
     samples = {name: [] for name in revisions}
-    incomplete = []
     command = [
         sys.executable,
         __file__,
@@ -85,7 +157,17 @@ def main():
         str(Path(args.dataset).resolve()),
         "--text",
         args.text,
+        "--expected",
+        args.expected,
+        "--seconds",
+        *map(str, args.seconds),
+        "--poll-seconds",
+        str(args.poll_seconds),
+        "--limit",
+        str(args.limit),
     ]
+    if args.facts:
+        command += ["--facts", str(args.facts.resolve())]
     for _ in range(args.repeats):
         for name, root in revisions.items():
             env = os.environ | {
@@ -101,53 +183,39 @@ def main():
                     env=env,
                     text=True,
                     capture_output=True,
-                    timeout=args.timeout,
+                    timeout=max(args.seconds) + 10,
                     check=True,
                 )
             except subprocess.TimeoutExpired:
-                incomplete.append(name)
-                print(
-                    json.dumps({"revision": name, "timeout": args.timeout}), flush=True
-                )
+                print(json.dumps({"revision": name, "unresponsive": True}), flush=True)
                 continue
+            except subprocess.CalledProcessError as error:
+                sys.stderr.write(error.stderr)
+                raise
             sample = json.loads(process.stdout)
             samples[name].append(sample)
-            print(
-                json.dumps(
-                    {
-                        "revision": name,
-                        **{k: v for k, v in sample.items() if k != "candidates"},
-                        "candidate_count": len(sample["candidates"]),
-                    }
-                ),
-                flush=True,
-            )
-        if incomplete:
-            print(json.dumps({"text": args.text, "incomplete_revisions": incomplete}))
-            return
-    first = samples["before"][0]
-    matched = all(
-        equal_answers(first, sample) for group in samples.values() for sample in group
-    )
-    times = {
-        name: median(s["seconds"] for s in group) for name, group in samples.items()
-    }
+            print(json.dumps({"revision": name, **sample}), flush=True)
+    summary = {}
+    for metric in ("first_expected_top_seconds", "retained_expected_top_seconds"):
+        summary[metric] = {}
+        for name, group in samples.items():
+            times = [
+                s[metric]
+                for s in group
+                if s[metric] is not None and s[metric] <= max(args.seconds)
+            ]
+            summary[metric][name] = {
+                "reached": len(times),
+                "trials": args.repeats,
+                "median": median(times) if times else None,
+                "range": [min(times), max(times)] if times else None,
+            }
     print(
         json.dumps(
             {
                 "text": args.text,
-                "matched_answers_and_weights": matched,
-                "median_seconds": times,
-                "range_seconds": {
-                    name: [
-                        min(s["seconds"] for s in group),
-                        max(s["seconds"] for s in group),
-                    ]
-                    for name, group in samples.items()
-                },
-                "reduction_percent": 100 * (1 - times["after"] / times["before"])
-                if matched
-                else None,
+                "expected": args.expected,
+                **summary,
             }
         ),
         flush=True,

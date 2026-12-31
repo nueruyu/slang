@@ -91,6 +91,9 @@ class Evaluation:
         )
 
     def run(self, budget=EvaluationBudget(), *, limit=None, clock=monotonic):
+        deadline = (
+            None if budget.total_seconds is None else clock() + budget.total_seconds
+        )
         if limit is not None and (
             isinstance(limit, bool) or not isinstance(limit, int) or limit < 0
         ):
@@ -106,12 +109,16 @@ class Evaluation:
         while not self._finished:
             if not self._relations.complete:
                 started = clock() if remaining[0] is not None else None
-                self._relations.run(remaining[0], clock=clock)
+                seconds = remaining[0]
+                if deadline is not None:
+                    available = max(0, deadline - clock())
+                    seconds = available if seconds is None else min(seconds, available)
+                self._relations.run(seconds, clock=clock)
                 if started is not None:
                     remaining[0] = max(0, remaining[0] - (clock() - started))
                 if not self._relations.complete:
                     return self._result(limit)
-            self._meanings.run(remaining, clock=clock)
+            self._meanings.run(remaining, clock=clock, deadline=deadline)
             if not self._meanings.complete:
                 return self._result(limit)
             self.executions.append(self._meanings.result)

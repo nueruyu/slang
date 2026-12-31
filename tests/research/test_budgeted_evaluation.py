@@ -33,9 +33,12 @@ def test_relation_stage_never_evaluates_semantic_values(engine, monkeypatch):
     task.close()
 
 
-def test_zero_relation_budget_defers_all_work(engine):
+@pytest.mark.parametrize(
+    "budget", [EvaluationBudget(relation_seconds=0), EvaluationBudget(total_seconds=0)]
+)
+def test_zero_budget_defers_all_work(engine, budget):
     task = engine.evaluate("unseen move to kitchen")
-    result = task.run(EvaluationBudget(relation_seconds=0))
+    result = task.run(budget)
     assert not result.relation_complete
     assert not result.meaning_complete
     assert not result.readings
@@ -52,7 +55,10 @@ def signature(execution):
     )
 
 
-def test_paused_and_unlimited_evaluation_agree(engine):
+@pytest.mark.parametrize(
+    "budget", [EvaluationBudget(3, 3), EvaluationBudget(total_seconds=6)]
+)
+def test_paused_and_unlimited_evaluation_agree(engine, budget):
     task = engine.evaluate("red cup at kitchen")
     ticks = iter(range(100000))
 
@@ -61,7 +67,7 @@ def test_paused_and_unlimited_evaluation_agree(engine):
 
     results = []
     while not (
-        result := task.run(EvaluationBudget(3, 3), clock=clock)
+        result := task.run(budget, clock=clock)
     ).meaning_complete:
         results.append(result)
         assert result.execution is None
@@ -73,6 +79,49 @@ def test_paused_and_unlimited_evaluation_agree(engine):
     assert signature(result.execution) == signature(expected.execution)
     assert engine.memory.branches == expected_engine.memory.branches
     assert result.execution == task.run().execution
+
+
+def test_total_budget_is_shared_by_preparation_and_meaning(engine):
+    from slang_core.inference import Evaluation, ObservationSource
+
+    elapsed = 0
+    work = []
+
+    class Source(ObservationSource):
+        def prepare(self):
+            nonlocal elapsed
+            for _ in range(3):
+                elapsed += 1
+                work.append("prepare")
+                yield
+
+        def interpretation_steps(self):
+            nonlocal elapsed
+            from slang_core.inference._progress import EvaluationPhase
+
+            for _ in range(5):
+                elapsed += 1
+                work.append("meaning")
+                yield EvaluationPhase.SEMANTIC
+
+        def interpretations(self):
+            return iter(())
+
+    task = Evaluation(engine.memory, (Source(),))
+    result = task.run(EvaluationBudget(total_seconds=5), clock=lambda: elapsed)
+    assert result.relation_complete and not result.meaning_complete
+    assert work == ["prepare"] * 3 + ["meaning"] * 2
+    task.run(EvaluationBudget(total_seconds=2), clock=lambda: elapsed)
+    assert work == ["prepare"] * 3 + ["meaning"] * 4
+    assert task.run().meaning_complete
+    assert work == ["prepare"] * 3 + ["meaning"] * 5
+    task.close()
+
+
+@pytest.mark.parametrize("seconds", [-1, float("nan"), float("inf")])
+def test_total_budget_rejects_invalid_duration(seconds):
+    with pytest.raises(ValueError, match="finite and nonnegative"):
+        EvaluationBudget(total_seconds=seconds)
 
 
 def test_semantics_are_unchanged_by_relation_weights(engine):
