@@ -180,8 +180,8 @@ parsing. At larger scale, explicit products of referent choices and independent
 worlds remain the fundamental growth term. Persistent common-prefix storage and
 lazy enumeration could avoid repeated copying/materialization, but require
 exact equivalence tests. They must not merge post-fork facts or change weights.
-The cache improvements above are the lower-risk first step; they have not yet
-been implemented in this repair.
+The cache improvements above are the lower-risk first step. The parent-search
+cache described below is implemented; the other optimizations remain proposals.
 
 The longer transfer case is a clear scaling counterexample: after
 `dog moves red cup to garden` the repaired engine retained 168 worlds in about
@@ -221,3 +221,87 @@ replacement is incomplete. Remove or migrate it before promoting this draft to
 the completed replacement. The PR remains a draft pending broader integration
 validation and the remaining model work, not because retaining more possibilities
 is itself a defect.
+
+
+## Parent-search cache and expansion cost
+
+The update executor now reuses parent-search results for identical owned-axis
+sets during one observation. The vocabulary and excluded introduced IDs are
+fixed for that cache's lifetime. The cache lives in `_optimization`; the
+uncached semantic rule is unchanged. Tests compare candidate sets and the full
+world patches and weights for a two-input learning sequence. After this change,
+the unit subset passes 454 tests; the full run still stops on the same four
+closed-vocabulary integration assertions. Ruff and boundary checks pass.
+
+A fresh three-run before/after comparison on this container measured:
+
+| Case | Before cache | After cache |
+| --- | ---: | ---: |
+| `red cup is light` | 0.108 s | 0.092 s |
+| Three-input learning/reuse case | 1.258 s | 0.894 s |
+
+These are paired measurements, not directly comparable to the earlier timing
+session. World counts and weights remain unchanged. The transfer case still
+exceeds its 20-second measurement budget on the second statement.
+
+There is no single polynomial bound in input length for the current explicit
+representation. Relevant costs are:
+
+- For `n` tokens, the chart has `O(n^2)` spans and `O(n^3)` span/split triples.
+  If `A(i,j)` is the number of stored formations for span `(i,j)`, joins visit
+  candidate pairs roughly proportional to
+  `sum(i<k<j) A(i,k) * A(k,j)`, multiplied by slot checking and binding cost.
+  Shape indexing reduces the pairs visited. The `A` values are not constants:
+  distinct complete interpretations are stored explicitly, and can grow
+  exponentially. Calling the whole algorithm simply cubic would be incorrect.
+- There can also be quadratically many new contiguous-span descriptions. Each
+  introduction currently rebuilds and validates the growing semantic space and
+  lexicon. This adds work beyond chart joining even when few parses survive.
+- Let `B` be incoming worlds, `R` viable interpretations, `k` distinct operation
+  targets, `C` possible existing referents per target, `m` newly inferred parent
+  choices, `P` alternatives per such choice, and `A` operation outcomes. Under
+  uniform bounds, one update can create `O(B * R * (C+1)^k * P^m * A)` children.
+  The `+1` includes the new referent. Actual counts vary by world and interpretation;
+  incompatibility checks remove some combinations. Reference search/comparison
+  also costs work before the product is constructed.
+- Each child then incurs semantic comparisons/evidence revision and copying of
+  its inherited branch facts. With `H` retained facts/evidence per world, fully
+  materialized world storage is roughly `O(B_next * H)`. `plans` buffers bindings,
+  `updates` buffers children, and `Memory.advance` constructs full resulting
+  patches. Switching one loop to a generator does not remove these consumers.
+- Queries visit worlds and their eligible remembered subjects. Even a short
+  query can therefore be expensive after a long sequence of observations.
+
+With an independent binary choice at each of `t` steps, eager enumeration alone
+creates `2^t` worlds. That is a representation cost, not evidence that the
+alternatives are semantically wrong.
+
+### Recommended replacement of eager expansion
+
+1. Store the common prefix once and each world's subsequent changes as an
+   immutable difference. Keep post-fork identity distinct. This removes repeated
+   history copying but does not by itself reduce the number of evaluated worlds.
+2. Keep independent choices as separate alternatives referenced by operations,
+   rather than constructing their Cartesian product immediately. Retain the
+   weight expression and the choices on which each calculation depends. When an
+   operation depends on multiple choices, evaluate the relevant combinations
+   together, preserving their correlations.
+3. Apply the same sharing to overlapping formed concepts: retain alternatives
+   within a concept node and let enclosing operations reference that node. Do
+   not expand a complete interpretation tree just to reuse a subexpression.
+4. Materialize complete worlds only for the requested observations/results.
+   An output limit can cap returned worlds, but cannot alone guarantee fast exact
+   ranking or normalization. Such guarantees need reusable factorizations or
+   valid score bounds; a generator or arbitrary beam cutoff is insufficient.
+
+For twenty independent binary choices, the choice representation can retain
+forty alternatives plus their operations instead of materializing over one
+million combinations. If a later operation genuinely depends jointly on all
+choices, exact evaluation may still require exponential work. No general
+polynomial-time guarantee is claimed.
+
+These are changes to storage and execution, not new meanings or probability
+rules. Never combine facts from incompatible worlds. Share only immutable
+prefixes and pure calculations with identical inputs. The existing explicit
+executor should serve as the small-case correctness reference while its eager
+representation is replaced, not as a second competing production model.

@@ -2,10 +2,12 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
+from functools import partial
 from typing import TypeAlias
 
 from slang_core.common import log_sum_exp
 from slang_core.possibility import Evidence, ReferencePrior, Support
+from slang_core.semantic import parent_candidates
 
 from ._heap import (
     Address,
@@ -121,6 +123,12 @@ class Memory:
         # Report unanimous writes without putting them into the shared prefix.
         agreed = frozenset.intersection(*(edit for _, edit, _ in rows))
         return frozenset((k, v) for k, v in agreed if not isinstance(k[1], Presence))
+
+    def parent_search(self):
+        """Provide a parent lookup for the current immutable vocabulary."""
+        return partial(
+            parent_candidates, self.heap.space, exclude=frozenset(self.heap.introduced)
+        )
 
     def reference_comparison(self, dependencies, compare):
         return compare

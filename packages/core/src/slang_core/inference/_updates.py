@@ -16,6 +16,7 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
     choices = SubjectChoices(state)
     evaluation = _InputEvaluation(state.heap)
     prefix = state.heap.facts()
+    parent_search = state.parent_search()
     children = []
     subjects = set()
     applicable = False
@@ -32,7 +33,9 @@ def updates(state: Memory, viable: list[Interpretation], confidence: float):
             for patch in apply_plan(state, plan, local):
                 applicable = True
                 subjects.update(e.target for e in plan.operations)
-                for inferred in infer_parents(state.heap, local, patch):
+                for inferred in infer_parents(
+                    state.heap, local, patch, search=parent_search
+                ):
                     revised = evaluation.revise(support, local | inferred)
                     outcomes.append((frozenset(inferred.items()), revised))
             # These are alternatives of this plan, not independent evidence.
