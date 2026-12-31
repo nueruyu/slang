@@ -75,10 +75,10 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
 
 
 def test_shared_target_selects_one_alternative_for_all_uses():
+    from slang_core.inference import RelationalChoices, expand_choices
     from slang_core.inference.slots import Formation, Occurrence
     from slang_core.relational import Shape, Slot
     from slang_core.semantic import Concept
-    from slang_language._choices import RelationalChoices, expand_choices
 
     atomic = Shape("atom")
     leaves = frozenset(
@@ -98,11 +98,15 @@ def test_shared_target_selects_one_alternative_for_all_uses():
 def test_relation_factors_do_not_require_the_world_product():
     from itertools import islice
 
-    from slang_core.inference import RelationEvaluation
+    from slang_core.inference import (
+        RelationalChoices,
+        RelationEvaluation,
+        alternatives,
+        expand_choices,
+    )
     from slang_core.inference.slots import Formation, Occurrence
     from slang_core.relational import Operation, ResultKind, Shape, Slot
     from slang_core.semantic import Concept, SemanticSpace
-    from slang_language._choices import RelationalChoices, alternatives, expand_choices
 
     atom = Shape("atom")
     concepts = [Concept(f"choice{i}") for i in range(40)]

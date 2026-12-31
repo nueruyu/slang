@@ -9,10 +9,10 @@ from slang_core.common import log_sum_exp
 from slang_core.possibility import ConceptSelectionWeights, Evidence, Support
 from slang_core.semantic import parent_candidates
 
-from ._heap import (
+from ._heap import ConceptHeap
+from ._values import (
     Address,
     Attribute,
-    ConceptHeap,
     Expected,
     Parents,
     Presence,

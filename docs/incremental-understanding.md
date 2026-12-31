@@ -4,7 +4,7 @@ Status: **draft implementation; not ready to merge**. This document describes
 the experiment on `inference/incremental-concepts`, not a completed replacement
 of the possibility model. The baseline is main at `aa194fb`.
 
-The agreed replacement is specified in [possibility evaluation](possibility-evaluation.md),
+The evaluation architecture is specified in [possibility evaluation](possibility-evaluation.md),
 with [shared terminology](terminology.md). Its implemented and remaining portions are listed there.
 
 ## Initial draft behavior

@@ -1,10 +1,12 @@
 from slang_core.possibility import ConceptSelectionWeights, Evidence, Support
 
-from ._heap import (
+from ._heap import ConceptHeap
+from ._memory import Memory, OwnershipContext, Patch, ownership_patch
+from ._optimization import CachedMemory
+from ._values import (
     Address,
     Attribute,
     Calculation,
-    ConceptHeap,
     Expected,
     Parents,
     Presence,
@@ -12,8 +14,6 @@ from ._heap import (
     members,
     pack,
 )
-from ._memory import Memory, OwnershipContext, Patch, ownership_patch
-from ._optimization import CachedMemory
 
 __all__ = [
     "Calculation",

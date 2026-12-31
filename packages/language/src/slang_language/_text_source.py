@@ -1,0 +1,80 @@
+"""Text and grammar adapter for the core observation-source boundary."""
+
+from slang_core.inference import FormationSource, ObservationSource
+from slang_core.inference.slots import Occurrence
+
+from .language._tokenization import _TERMINATORS, scan
+from .slots import _TextFormation
+
+
+class TextSource(ObservationSource):
+    def __init__(self, engine, words=(), *, question=False):
+        self.engine = engine
+        self.question = question
+        self.chart = engine.create_chart(concepts=self._concepts)
+        self.words = []
+        self._pending = tuple(words)
+        self._source = None
+
+    def _concepts(self, words, start, end):
+        if len(words) == 1:
+            return
+        self.engine.introduce(words)
+        self.chart.update_knowledge(self.engine.knowledge)
+        for sense in self.engine.knowledge.lexicon.lookup(" ".join(words)):
+            yield _TextFormation(
+                Occurrence(
+                    (start, end),
+                    self.engine.knowledge.concepts[sense.concept_id],
+                    sense.shape,
+                    extent=frozenset(range(start, end)),
+                    novel=sense.novel,
+                ),
+                (),
+                sense.shape,
+            )
+
+    def add_steps(self, word):
+        self.engine.recognize((word,))
+        self.chart.update_knowledge(self.engine.knowledge)
+        yield from self.chart.add_steps(word)
+        self.words.append(word)
+        self._source = None
+
+    def add(self, word):
+        for _ in self.add_steps(word):
+            pass
+        return self.chart.formations
+
+    def prepare(self):
+        for word in self._pending:
+            yield from self.add_steps(word)
+        self._pending = ()
+        yield from self.formation_source.prepare()
+
+    @property
+    def formation_source(self):
+        if self._source is None:
+            self._source = FormationSource(self.engine.memory, self.chart.formations)
+        return self._source
+
+    def interpretations(self):
+        for reading in self.formation_source.interpretations():
+            yield from self.engine.knowledge.apply_mood((reading,), self.question)
+
+
+def text_sources(engine, text):
+    words = []
+    emitted = False
+    for token in scan(text, engine.knowledge.question_marks):
+        if token in _TERMINATORS + engine.knowledge.question_marks:
+            if words:
+                yield TextSource(
+                    engine, words, question=token in engine.knowledge.question_marks
+                )
+                emitted = True
+                words = []
+        else:
+            words.append(token)
+    if words or not emitted:
+        yield TextSource(engine, words)

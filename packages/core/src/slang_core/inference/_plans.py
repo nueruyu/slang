@@ -9,8 +9,7 @@ from slang_core.semantic import SemanticVector
 from ._bound_operation import BoundOperation
 from ._concept_lookup import ConceptLookup, select_concepts
 from ._evidence import _Input
-from ._operands import prepare_interpretations
-from ._operations import Interpretation
+from ._interpretation import PreparedInterpretation
 
 
 @dataclass(frozen=True)
@@ -23,15 +22,18 @@ class _Plan:
 
 def plans(
     state: Memory,
-    viable: list[Interpretation],
+    viable: list[PreparedInterpretation],
     confidence: float,
     choices: ConceptLookup,
     local,
     prefix,
     sequence,
 ) -> Iterator[_Plan]:
-    for reading in prepare_interpretations(viable, state, local=local):
-        if reading.relation_world is not None and not reading.relation_world.matches(local):
+    for reading in viable:
+        if (
+            reading.ownership_context is not None
+            and not reading.ownership_context.matches(local)
+        ):
             continue
         for binding in select_concepts(state, reading.operations, choices, local):
             yield _plan(state, reading, binding, prefix, local, confidence, sequence)

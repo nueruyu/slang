@@ -4,18 +4,18 @@ from dataclasses import dataclass
 from heapq import nlargest
 from time import monotonic
 
-from slang_core.inference import (
+from slang_core.common import Work
+from slang_core.memory import ConceptHeap, Patch, Support
+
+from ._budget import EvaluationBudget
+from ._execution import (
     AnswerCandidate,
     Execution,
-    Interpretation,
     Observation,
-    observe_stream_steps,
+    evaluate_steps,
 )
-from slang_core.memory import ConceptHeap, Patch, Support
-from slang_core.possibility import EvaluationBudget, Work
-
-from ._understanding import Understanding
-from .language._tokenization import _TERMINATORS, scan
+from ._interpretation import Interpretation
+from ._source import ObservationSource
 
 
 @dataclass(frozen=True)
@@ -47,75 +47,42 @@ class EvaluationResult:
 class Evaluation:
     """One pending observation. A paused evaluation retains all unfinished work."""
 
-    def __init__(self, engine, text, *, confidence=1.0, observation_id=None):
-        # Validate before allocating vocabulary or preparing any work.
+    def __init__(self, memory, sources, *, confidence=1.0, observation_id=None):
         Observation((), confidence, observation_id)
-        self.engine = engine
+        self.memory = memory
         self._confidence = confidence
         self._observation_id = observation_id
-        segments = []
-        words = []
-        for token in scan(text, engine.knowledge.question_marks):
-            if token in _TERMINATORS + engine.knowledge.question_marks:
-                if words:
-                    segments.append(
-                        (tuple(words), token in engine.knowledge.question_marks)
-                    )
-                    words = []
-            else:
-                words.append(token)
-        if words or not segments:
-            segments.append((tuple(words), False))
-        self._segments = iter(segments)
+        self._sources = iter(sources)
         self.executions = []
         self._closed = False
         self._finished = False
-        self._start_segment(next(self._segments))
+        self._start_segment(next(self._sources))
 
-    def _start_segment(self, segment):
+    def _start_segment(self, source: ObservationSource):
+        self.source = source
+        self._completed_worlds = []
+        self._completed_answers = []
+        self._readings = []
+        self._relations = Work(source.prepare())
+        self._meanings = Work(self._meaning_steps())
+        self._memory_revision = self.memory.revision
+        self._memory_facts = self.memory.heap.facts()
+
+    def _meaning_steps(self):
+        def readings():
+            for reading in self.source.interpretations():
+                self._readings.append(reading)
+                yield reading
+
         identity = self._observation_id
         if identity is not None and self.executions:
             identity = f"{identity}:{len(self.executions)}"
-        self.understanding = Understanding(
-            self.engine,
-            confidence=self._confidence,
-            observation_id=identity,
-        )
-        self._tokens, self._question = segment
-        self._completed_worlds = []
-        self._completed_answers = []
-        self._relations = Work(self._relation_steps())
-        self._meanings = Work(self._meaning_steps())
-        self._memory_revision = self.engine.memory.revision
-        self._memory_facts = self.engine.memory.heap.facts()
-
-    def _relation_steps(self):
-        stream = self.understanding
-        for word in self._tokens:
-            self.engine._recognize((word,))
-            stream.chart._knowledge = self.engine.knowledge
-            yield from stream.chart.add_steps(word)
-            stream.words.append(word)
-            stream.formations = stream.chart.formations
-        # Construct ownership and fitness without evaluating semantic values.
-        # Choice combinations remain lazy; their factors are fixed here.
-        yield from stream.prepare_relation_steps()
-
-    def _meaning_steps(self):
-        stream = self.understanding
-
-        def readings():
-            for _ in stream._evaluate_meanings():
-                yield from self.engine.knowledge.apply_mood(
-                    (stream._readings[-1],), self._question
-                )
-
         return (
-            yield from observe_stream_steps(
-                self.engine.memory,
+            yield from evaluate_steps(
+                self.memory,
                 readings(),
-                confidence=stream.confidence,
-                observation_id=stream.observation_id,
+                confidence=self._confidence,
+                observation_id=identity,
                 completed=self._completed_worlds,
                 answers=self._completed_answers,
             )
@@ -129,8 +96,8 @@ class Evaluation:
         if self._closed:
             raise ValueError("Evaluation is closed")
         if not self._finished and (
-            self.engine.memory.revision != self._memory_revision
-            or self.engine.memory.heap.facts() != self._memory_facts
+            self.memory.revision != self._memory_revision
+            or self.memory.heap.facts() != self._memory_facts
         ):
             raise ValueError("Memory changed while this observation was pending")
         remaining = [budget.relation_seconds, budget.meaning_seconds]
@@ -145,7 +112,7 @@ class Evaluation:
                 if not work.complete:
                     return self._result(limit)
             self.executions.append(self._meanings.result)
-            following = next(self._segments, None)
+            following = next(self._sources, None)
             if following is None:
                 self._finished = True
             else:
@@ -164,10 +131,10 @@ class Evaluation:
         return EvaluationResult(
             self._relations.complete,
             self._finished,
-            tuple(self.understanding._readings),
+            tuple(self._readings),
             self.executions[-1] if self._finished else None,
             tuple(WorldCandidate(*row) for row in rows),
-            self.engine.memory.heap.snapshot() if rows or answers else None,
+            self.memory.heap.snapshot() if rows or answers else None,
             tuple(answers),
         )
 

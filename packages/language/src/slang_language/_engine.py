@@ -6,8 +6,10 @@ from slang_core.inference.slots import Formation
 from slang_core.memory import ConceptHeap, Memory, members, new_memory
 
 from ._knowledge import Knowledge
+from ._optimization._index import ShapeIndex
 from ._understanding import Understanding
 from .language import LexicalSense, Lexicon, tokenize
+from .slots import SlotChart
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,8 @@ class Engine:
         self,
         knowledge: Knowledge,
         memory: Memory | None = None,
+        *,
+        search=ShapeIndex,
     ) -> None:
         self.knowledge = knowledge
         self.memory = (
@@ -34,8 +38,12 @@ class Engine:
         if not self.memory.heap.uses(knowledge.concepts):
             raise ValueError("Cannot mix vocabularies within a dialogue")
         self._introduced = {}
+        self._search = search
 
-    def _introduce(self, words):
+    def create_chart(self, *, concepts=None):
+        return SlotChart(self.knowledge, self._search, concepts=concepts)
+
+    def introduce(self, words):
         words = tuple(words)
         if words in self._introduced:
             return self._introduced[words]
@@ -76,25 +84,30 @@ class Engine:
         return senses
 
     def evaluate(self, text, *, confidence=1.0, observation_id=None):
-        from ._evaluation import Evaluation
+        from slang_core.inference import Evaluation
+
+        from ._text_source import text_sources
 
         return Evaluation(
-            self, text, confidence=confidence, observation_id=observation_id
+            self.memory,
+            text_sources(self, text),
+            confidence=confidence,
+            observation_id=observation_id,
         )
 
     def begin(self, *, confidence=1.0, observation_id=None):
         return Understanding(self, confidence=confidence, observation_id=observation_id)
 
-    def _recognize(self, words: tuple[str, ...]) -> None:
+    def recognize(self, words: tuple[str, ...]) -> None:
         for word in words:
-            self._introduce((word,))
+            self.introduce((word,))
 
     def compose(self, text: str) -> frozenset[Formation]:
         words = tokenize(text, self.knowledge.question_marks)
         understanding = self.begin()
         for word in words:
             understanding.add(word)
-        from ._choices import expand_choices
+        from slang_core.inference import expand_choices
 
         return frozenset(
             item
@@ -130,7 +143,7 @@ class Engine:
     ) -> TurnResult:
         result = (
             self.evaluate(text, confidence=confidence, observation_id=observation_id)
-            .run()
+            .run(limit=0)
             .execution
         )
         output = ()

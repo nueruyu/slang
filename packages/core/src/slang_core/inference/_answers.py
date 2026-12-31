@@ -12,7 +12,6 @@ from slang_core.semantic import Composition
 from ._bound_operation import BoundOperation
 from ._comparison import world_comparisons
 from ._concept_lookup import ConceptLookup, condition_for
-from ._operands import prepare_interpretations
 
 _Request = tuple[BoundOperation, tuple[BoundOperation, ...]]
 
@@ -135,7 +134,6 @@ def query_candidate_steps(state, readings, confidence, *, completed=None):
     """Keep the reading, requested axis and inheritance in the same world."""
     if not readings:
         return ()
-    readings = prepare_interpretations(readings, state)
     choices = ConceptLookup(state)
     candidates = [] if completed is None else completed
     for local, prior in state.worlds():
@@ -144,7 +142,7 @@ def query_candidate_steps(state, readings, confidence, *, completed=None):
         local_readings = (
             r
             for r in readings
-            if r.relation_world is None or r.relation_world.matches(local)
+            if r.ownership_context is None or r.ownership_context.matches(local)
         )
         for reading in local_readings:
             yield
@@ -171,11 +169,3 @@ def query_candidate_steps(state, readings, confidence, *, completed=None):
             )
         yield
     return _normalize(candidates) if candidates else ()
-
-
-def query_candidates(state, readings, confidence):
-    from slang_core.possibility import Work
-
-    work = Work(query_candidate_steps(state, readings, confidence))
-    work.run()
-    return work.result

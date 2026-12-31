@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from math import exp
 
 from ._alternatives import Alternatives, combinations, ranked_combinations
-from ._budget import EvaluationBudget, Work
 from ._novelty import Novelty
 from ._selection import ConceptSelectionWeights
 
@@ -12,8 +11,6 @@ __all__ = [
     "ranked_combinations",
     "Alternatives",
     "combinations",
-    "EvaluationBudget",
-    "Work",
     "ConceptSelectionWeights",
     "Novelty",
     "Evidence",

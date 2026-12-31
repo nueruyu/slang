@@ -72,11 +72,12 @@ def test_shared_requirement_is_not_multiplied_twice(space):
     )
 
 
-def test_execution_reweighs_preview_against_the_bound_world(space):
+def test_relation_preparation_resolves_world_ownership_before_execution(space):
     from dataclasses import replace
 
     from slang_core.inference import BoundOperation
     from slang_core.inference._concept_lookup import ConceptLookup
+    from slang_core.inference._operands import prepare_interpretations
     from slang_core.inference._plans import plans
     from slang_core.memory import ConceptHeap, Memory
 
@@ -100,7 +101,15 @@ def test_execution_reweighs_preview_against_the_bound_world(space):
             preview = weigh_interpretations([reading], space, heap=state.heap, local={})
             assert len(preview) == 2
             rows = list(
-                plans(state, preview, 1, ConceptLookup(state), local, frozenset(), 1)
+                plans(
+                    state,
+                    prepare_interpretations(preview, state, local=local),
+                    1,
+                    ConceptLookup(state),
+                    local,
+                    frozenset(),
+                    1,
+                )
             )
             assert len(rows) == expected_count
             assert fsum(p.support.weight for p in rows) == pytest.approx(1)

@@ -1,12 +1,9 @@
-# Possibility evaluation: agreed execution design
+# Possibility evaluation
 
-Status: **partially implemented; PR remains a draft**. Relation-only preparation,
-demand-driven combinations, ownership projection and partial evaluated worlds
-are implemented. Structural exploration and exact final allocation still limit scaling; see implementation status
-below. Earlier measurements are in [incremental understanding](incremental-understanding.md).
-This change concerns possibility storage and evaluation scheduling. It does not
-change semantic concepts, the four semantic operators, or semantic comparison.
-Use the [terminology](terminology.md) consistently in discussions and code.
+Possibility storage and evaluation scheduling are independent of semantic
+concepts, numeric operators and semantic comparison. The implementation shares
+one execution lifecycle across text, incremental and direct core inputs.
+Implementation limits are listed below.
 
 ## Two evaluation stages
 
@@ -46,9 +43,9 @@ $$
 - $W_{\mathrm{prev}}$ is the weight inherited from preceding inputs, not the
   weight of a neighboring concept in relational order. It may itself be deferred.
 - $a_i$ is one distinct operand-selection factor. It includes the applicable
-  existing/new concept or inferred-attribute allocation. The current experimental
+  existing/new concept or inferred-attribute allocation. The
   [operand-fitness and novelty equations](incremental-understanding.md#operand-fitness-and-novelty)
-  document that allocation; their provisional parts remain provisional.
+  document that allocation.
 - $M$ contains the meaning-dependent factors. Relation evaluation determines
   $R$ without evaluating $M$. Meaning evaluation does not rewrite $R$.
   Both depend on the selected worldline; this is computational separation, not
@@ -77,8 +74,7 @@ $$
 Such local denominators remain dependencies of the weight expression; they
 cannot be omitted merely because evaluation becomes lazy. The [current scoring
 rules](scoring.md#relative-weights) remain distinct from this execution design.
-The schematic factorization is not a new independently calibrated probability
-model or permission to preserve implementation defects.
+These factors are relative weights, not calibrated probabilities.
 
 ## Deferred calculations
 
@@ -131,13 +127,14 @@ post-fork memories or add the weights of worlds because their results coincide.
 
 ## Implementation and API
 
-`Engine.evaluate(text)` retains one resumable evaluation. `run` accepts separate
+`Engine.evaluate(text)` creates the core `Evaluation` over text sources.
+`observe` and incremental text use that same evaluator. `run` accepts separate
 relation and meaning time budgets. Neither budget changes a semantic coefficient
 or supplies a default weight for an uncomputed factor. Omitting a budget requests
 complete evaluation; `Engine.infer` uses this same path without a budget.
 
 ```python
-from slang_core.possibility import EvaluationBudget
+from slang_core.inference import EvaluationBudget
 from slang_language import Engine, load_knowledge
 
 engine = Engine(load_knowledge("datasets/spatial-world"))
@@ -165,8 +162,8 @@ later memory updates. Snapshot creation and sorting are output costs outside the
 cooperative evaluation budgets.
 
 `execution` is available only when that observation's execution is complete.
-Partial statement outcomes are proposals: the existing API's query/verification
-precedence is settled after all readings are known. If a query takes precedence,
+Partial statement outcomes are proposals. Query/verification precedence is
+settled after all readings are known. If a query takes precedence,
 statement proposals are discarded without publishing them. Query allocation
 requires its competing readings before evaluating each memory world; the
 computed answer worlds can then be returned before all memory worlds finish.
@@ -190,9 +187,10 @@ resume it: a revision/fact check rejects stale execution.
 The available relation frontier is ordered by its computed weights. Unvisited
 combinations are not asserted to be lower. Identical ownership calculations may
 be reused across different values with the same owned fields and parent choices; their worldlines, facts and weights are
-never merged. Direct core callers supplying interpretations also complete ownership factors
-before selecting remembered concepts. Completed relation factors are retained
-so the meaning stage cannot recompute them from semantic values.
+never merged. `ReadingSource` prepares direct core input before execution;
+`FormationSource` prepares connected input. Both produce `PreparedInterpretation`.
+Update and answer processing consume this contract without calling relation
+preparation again.
 
 ## Verification
 
@@ -205,27 +203,5 @@ and comparison entry points with failures during relation preparation.
 
 Run `uv run python apps/evaluation/src/evals/bench_budgeted.py` for bounded timing.
 The script reports incomplete exploration explicitly and closes unfinished work.
-It does not present a timeout as a successful exhaustive inference. The full
-integration suite still contains closed-vocabulary assumptions predating the
-new-concept alternatives; the PR is not claimed to be ready to merge.
-
-Current validation: the unit/research suite excluding `test_evaluation.py`
-passes **499 cases**. `uv run pytest -q --maxfail=4` still stops at the four existing
-closed-vocabulary/first-reading assertions in `test_compound_memory.py`.
-These results do not claim that remaining integration/evaluation cases pass.
-
-New regressions verify that twenty independent binary value updates produce
-one ownership context without calling `Memory.parents`; absent fields and
-correlated parent choices remain distinct. Partial world results are available
-before all readings are compiled, survive cancellation, and do not publish any
-memory. Output limits leave retained weights and completed execution unchanged.
-Query results expose completed worlds before the remaining worlds are evaluated.
-
-A single container run with 0.1 seconds per stage measured 0.113 seconds for
-`red cup is light` (complete, 62 world outcomes), 0.134 seconds for
-`light light light light cup` (incomplete, 62 readings and 61 provisional world
-outcomes), and 0.133 seconds for `blue cup moved to kitchen` after a fully
-evaluated `dog moves red cup to garden` (relation stage incomplete, no computed
-meaning). These are scheduling measurements, not a throughput improvement claim
-or a hard real-time guarantee. Structural and inferred-parent alternatives still
-matter even when numeric values no longer multiply ownership work.
+Run the full suite as well as focused stage-boundary, world-isolation and
+cancellation tests when changing execution.

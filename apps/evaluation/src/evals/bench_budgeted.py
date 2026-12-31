@@ -4,7 +4,7 @@ import argparse
 import json
 from time import perf_counter
 
-from slang_core.possibility import EvaluationBudget
+from slang_core.inference import EvaluationBudget
 from slang_language import Engine, load_knowledge
 
 

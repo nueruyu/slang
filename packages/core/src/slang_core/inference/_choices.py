@@ -4,9 +4,10 @@ from collections.abc import Hashable
 from dataclasses import dataclass, replace
 from typing import ClassVar
 
-from slang_core.inference.slots import Formation
 from slang_core.possibility import combinations
 from slang_core.relational import Shape
+
+from .slots import Formation
 
 
 @dataclass(frozen=True)

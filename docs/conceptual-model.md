@@ -1,6 +1,6 @@
 # Conceptual model
 
-See [agreed terminology](terminology.md) and the [planned possibility-evaluation
+See [domain terminology](terminology.md) and the [possibility-evaluation
 boundary](possibility-evaluation.md). Its implementation-status table separates working paths from remaining scope.
 
 An observation can have several interpretations before anything changes

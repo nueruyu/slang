@@ -1,11 +1,8 @@
 # Architecture
 
-See [agreed terminology](terminology.md) and the [planned possibility-evaluation
-boundary](possibility-evaluation.md). Its implementation-status table separates working paths from remaining scope.
-
-The current branch contains an incomplete [incremental understanding
-experiment](incremental-understanding.md). That report identifies the changed
-Engine path, formulas, measured growth and remaining integration blockers.
+The [conceptual model](conceptual-model.md) defines meanings, relationships and
+worldlines. The [evaluation contract](possibility-evaluation.md) defines stage
+boundaries, weights and partial results.
 
 Run `uv sync` at the repository root. Arrows show direct dependencies
 between workspace components. Neither package imports an app.
@@ -33,10 +30,46 @@ flowchart TD
 | [cli](../apps/cli) | Interactive sessions and traces |
 | [evaluation](../apps/evaluation) | The `evals` commands, benchmarks, targets and reports |
 
-For text, `Engine` finds possible formations and uses the core to bind
-their slots and bind operations. A formation links a source occurrence
-to its arguments. The adapter interprets positions and applies question
-mode before execution. The core can also accept interpretations directly.
+## Evaluation lifecycle
+
+All execution paths use `slang_core.inference.Evaluation`. A source implements
+`ObservationSource.prepare()` and `interpretations()`. Preparation yields work
+boundaries without semantic arithmetic; interpretation production yields
+`PreparedInterpretation` values with completed relation weights. The evaluator
+owns budgets, execution, cancellation, partial results and atomic publication.
+
+```mermaid
+flowchart TD
+    Text["TextSource: tokens and grammar"] --> Source["ObservationSource"]
+    Direct["ReadingSource: supplied interpretations"] --> Source
+    Text --> Formation["FormationSource: generic relation choices"]
+    Formation --> Source
+    Source --> Run["Evaluation: one resumable lifecycle"]
+    Run --> Meaning["Meaning execution"]
+    Meaning --> Memory["World-local memory"]
+```
+
+| Entry point | Use of the shared lifecycle |
+| --- | --- |
+| `Engine.infer(text)` | Run text sources to completion. |
+| `Engine.evaluate(text).run(budget)` | Run the same sources within separate relation and meaning budgets. |
+| `Engine.begin().feed(...).finish()` | Retain chart spans as words arrive; execute each completed observation through the same evaluator. |
+| `observe(memory, observation)` | Prepare supplied interpretations through `ReadingSource`, then run the evaluator to completion. |
+
+`TextSource` handles words, lexical registration, text spans and question mode.
+`FormationSource` handles generic relation alternatives, ownership metadata and
+lazy meaning compilation. The language adapter does not choose worldlines,
+normalize their weights or manage temporary addresses. `Understanding` only
+manages incremental text and observation boundaries.
+
+`Interpretation` contains meaning and operation data. `PreparedInterpretation`
+is the execution-stage contract, not a new semantic concept. Execution consumes
+prepared interpretations; update and answer paths never repair missing relation
+evaluation. Diagnostic composition APIs can enumerate meanings without publishing
+memory, using the same formation source and compiler.
+
+`EvaluationBudget` belongs to inference execution. The generic `Work` driver is
+in `common`; probability models do not depend on clocks or execution deadlines.
 
 ## Using core without text
 
@@ -74,13 +107,15 @@ for the meaning of alternatives.
 
 | Contract | Reference | Optimized |
 | --- | --- | --- |
-| Directional inference | `Comparison.connection` | Packed charts cache the same function with ordered operands |
+| Directional inference | `Comparison.connection` | Reuse computations for identical ordered operands and world-local dependencies |
 | Reference comparison | `Memory(heap)` evaluates each request | `new_memory(heap)` caches comparisons by reachable inputs within a turn |
 | `CandidateSearch` in language | Scan the chart | Look up compatible shapes in an index |
 
-Keep indexing, batching, caching and chart packing in private
-`_optimization` modules. Compare each strategy against small reference
-cases. Preserve compatible alternatives, their [weights](scoring.md)
+Keep optional indexing, batching and vectorization in private `_optimization`
+modules. `Engine` selects the chart search strategy at construction; text sources
+use the supplied chart interface. Definition-view caches stay inside the memory
+implementation, separate from meaning rules. Compare strategies against small
+reference cases. Preserve compatible alternatives, their [weights](scoring.md)
 and unanswered mass, even when the rendered output stays the same.
 
 ## Storage and lifetime
@@ -97,6 +132,14 @@ children before exact publication. Equal entries retain their multiplicity. The 
 `Memory.worlds()` enumerates the paths for answers and verification.
 The number of stored paths can grow exponentially with repeated ambiguity.
 No automatic pruning is applied.
+
+`ConceptHeap` is the memory-facing facade. Internally, `ConceptDefinitions`
+owns session definitions and immutable inheritance views. `ConceptAddresses`
+owns address allocation, fact tables, indexes and lifetime management. The heap
+resolves meanings and validates a whole update before delegating storage changes.
+Neither storage component schedules inference or chooses interpretations.
+Snapshots detach mutable address tables and definition registries; immutable
+semantic values can be shared without sharing post-fork facts.
 
 Temporary addresses expire at scope exit. Publication traces dynamic
 references from static roots, published compound subjects and pending
@@ -158,8 +201,7 @@ result directly in `Composition.attributes`. Token addition prepares relations
 and ownership only; it does not run that evaluator.
 
 The `effect` key in the dataset and `Slot.effect` remain the declaration of an
-operation. The former runtime `Effect` type and `Composition.changes` operation
-log have been removed; callers use `BoundOperation` and numeric attributes.
+operation. Runtime evaluation uses `BoundOperation` and numeric attributes.
 
 ### Session vocabulary
 

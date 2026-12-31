@@ -41,7 +41,13 @@ def test_static_keys_values_and_external_roots_retain_independent_references(
         x = heap.allocate(vector)
         heap.commit({("a", x): x, ("b", "key"): x})
     with monkeypatch.context() as patch:
-        patch.setattr(heap, "_collect", lambda: pytest.fail("unrelated static write"))
+        from slang_core.memory._addresses import ConceptAddresses
+
+        patch.setattr(
+            ConceptAddresses,
+            "_collect",
+            lambda self: pytest.fail("unrelated static write"),
+        )
         heap.commit({("a", "key"): "b"})
     heap.commit({("a", x): "a", ("b", "key"): None})
     assert heap.meaning(x) is vector

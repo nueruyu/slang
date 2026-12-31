@@ -8,7 +8,6 @@ from slang_core.relational import ResultKind
 from ._apply import apply_plan
 from ._concept_lookup import ConceptLookup
 from ._evidence import _InputEvaluation, _InputEvidence, distribute_support
-from ._operands import prepare_interpretations
 from ._parents import infer_parents
 from ._plans import plans
 
@@ -77,11 +76,3 @@ def update_steps(state: Memory, viable, confidence: float, *, completed=None):
     order = {id(before): index for index, (before, _) in enumerate(parents.evaluated)}
     children.sort(key=lambda row: order[id(row[0])])
     return children, subjects
-
-
-def updates(state, viable, confidence):
-    from slang_core.possibility import Work
-
-    work = Work(update_steps(state, prepare_interpretations(viable, state), confidence))
-    work.run()
-    return work.result

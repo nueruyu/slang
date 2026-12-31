@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 import pytest
-from slang_core.possibility import EvaluationBudget
+from slang_core.inference import EvaluationBudget, PreparedInterpretation
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
 
@@ -87,7 +87,7 @@ def test_semantics_are_unchanged_by_relation_weights(engine):
         return {(r.operations, r.expression, r.conflicts) for r in readings}
 
     assert values(actual) == values(reference)
-    assert all(r.relation_evaluated for r in actual)
+    assert all(isinstance(r, PreparedInterpretation) for r in actual)
 
 
 def test_meaning_stage_cannot_reweight_completed_relation(engine):
@@ -111,7 +111,7 @@ def test_cancelled_execution_does_not_publish_partial_memory(engine):
 
     for _ in range(1000):
         result = task.run(EvaluationBudget(0, 3), clock=clock)
-        if engine.memory.heap._temporary is not None:
+        if engine.memory.heap.temporary_active:
             break
         assert not result.meaning_complete
     else:
@@ -119,7 +119,7 @@ def test_cancelled_execution_does_not_publish_partial_memory(engine):
     assert not engine.memory.heap.facts()
     assert not engine.memory.branches
     task.close()
-    assert engine.memory.heap._temporary is None
+    assert not engine.memory.heap.temporary_active
     assert not engine.memory.heap.facts()
     assert not engine.memory.branches
     assert engine.evaluate("cup at garden").run().execution.published
@@ -189,7 +189,7 @@ def test_partial_world_is_evaluated_before_all_readings_and_survives_close(engin
         pytest.fail("No completed world returned")
     assert not result.meaning_complete
     assert result.execution is None
-    assert not task.understanding._relations.complete
+    assert not task.source.formation_source.complete
     assert result.worlds
     assert not engine.memory.heap.facts()
     dynamic = [subject for (subject, _), _ in world.facts if isinstance(subject, int)]

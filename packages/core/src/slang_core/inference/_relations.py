@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from slang_core.memory import OwnershipContext, ownership_patch
 from slang_core.relational import ResultKind
 
+from ._interpretation import PreparedInterpretation
 from ._operands import OperandWeights
 from .slots import Formation
 
@@ -34,7 +35,7 @@ class Relation:
     requirements: tuple[_Operand, ...]
     operand_log_weight: float = 0.0
     inferred_attributes: frozenset[_Operand] = frozenset()
-    world: OwnershipContext | None = None
+    ownership_context: OwnershipContext | None = None
 
     @property
     def log_weight(self):
@@ -48,7 +49,7 @@ class RelationEvaluation:
         self.space = space
         self.heap = heap
         self.local = local
-        self.world = (
+        self.context = (
             OwnershipContext(ownership_patch(local.items(), subjects), subjects)
             if local is not None
             else None
@@ -159,7 +160,9 @@ class RelationEvaluation:
                     require(node, child, self.operation_axes(node, op))
 
         visit(formation)
-        return Relation(formation, tuple(requirements.values()), world=self.world)
+        return Relation(
+            formation, tuple(requirements.values()), ownership_context=self.context
+        )
 
     def weights(self, relations):
         return OperandWeights(relations, self.space)
@@ -167,17 +170,18 @@ class RelationEvaluation:
 
 def apply_relation(reading, relation):
     """Freeze the completed relation factor; semantic execution cannot reweight it."""
-    return replace(
-        reading,
-        operand_log_weight=relation.operand_log_weight,
-        relation_evaluated=True,
-        relation_world=relation.world,
-        inferred_attributes=frozenset(
-            requirement
-            for requirement in reading.requirements
-            if any(
-                requirement.group == inferred.group
-                for inferred in relation.inferred_attributes
-            )
+    return PreparedInterpretation.prepare(
+        replace(
+            reading,
+            operand_log_weight=relation.operand_log_weight,
+            inferred_attributes=frozenset(
+                requirement
+                for requirement in reading.requirements
+                if any(
+                    requirement.group == inferred.group
+                    for inferred in relation.inferred_attributes
+                )
+            ),
         ),
+        relation.ownership_context,
     )

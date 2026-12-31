@@ -7,6 +7,8 @@ from slang_core.memory import OwnershipContext, ownership_patch
 from slang_core.possibility import Novelty, ranked_combinations
 from slang_core.semantic import Composition
 
+from ._interpretation import PreparedInterpretation
+
 
 @dataclass(frozen=True)
 class OperandRequirement:
@@ -54,7 +56,7 @@ def unweighted_interpretations(readings):
     result = []
     previews = set()
     for r in readings:
-        if getattr(r, "relation_evaluated", False):
+        if isinstance(r, PreparedInterpretation):
             result.append(r)
             continue
         base = replace(r, operand_log_weight=0.0, inferred_attributes=frozenset())
@@ -77,7 +79,7 @@ class OperandWeights:
         self.fitness = {}
         missing = set()
         for reading in readings:
-            if getattr(reading, "relation_evaluated", False):
+            if isinstance(reading, PreparedInterpretation):
                 continue
             for r in reading.requirements:
                 score = r.fitness(space, heap=heap, local=local)
@@ -116,7 +118,7 @@ class OperandWeights:
                     )
 
     def weigh(self, reading):
-        if getattr(reading, "relation_evaluated", False):
+        if isinstance(reading, PreparedInterpretation):
             yield reading
             return
         requirements = tuple(dict.fromkeys(reading.requirements))
@@ -155,8 +157,8 @@ def weigh_interpretations(readings, space, novelty=Novelty(), *, heap=None, loca
 
 def prepare_interpretations(readings, state, *, local=None):
     """Complete direct core callers' relation factors before semantic execution."""
-    fixed = tuple(r for r in readings if r.relation_evaluated)
-    pending = tuple(r for r in readings if not r.relation_evaluated)
+    fixed = tuple(r for r in readings if isinstance(r, PreparedInterpretation))
+    pending = tuple(r for r in readings if not isinstance(r, PreparedInterpretation))
     if not pending:
         return fixed
     results = list(fixed)
@@ -187,6 +189,6 @@ def prepare_interpretations(readings, state, *, local=None):
             local=local,
         ):
             results.append(
-                replace(reading, relation_evaluated=True, relation_world=OwnershipContext(patch))
+                PreparedInterpretation.prepare(reading, OwnershipContext(patch))
             )
     return tuple(results)

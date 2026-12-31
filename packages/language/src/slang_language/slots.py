@@ -5,10 +5,10 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
+from slang_core.inference import child_choices
 from slang_core.inference.slots import Formation, Occurrence
 from slang_core.relational import Shape, Slot
 
-from ._choices import child_choices
 from ._knowledge import Knowledge
 
 
@@ -122,6 +122,10 @@ class SlotChart:
         self._implicit = knowledge.implicit_bindings
         self._concepts = concepts
         self._words = []
+
+    def update_knowledge(self, knowledge):
+        self._knowledge = knowledge
+        self._implicit = knowledge.implicit_bindings
 
     def _seed(
         self,

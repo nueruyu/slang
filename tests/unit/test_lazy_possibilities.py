@@ -2,7 +2,8 @@ from itertools import islice, product
 from math import prod
 
 import pytest
-from slang_core.possibility import Alternatives, Work, combinations, ranked_combinations
+from slang_core.common import Work
+from slang_core.possibility import Alternatives, combinations, ranked_combinations
 
 
 def test_independent_choices_do_not_expand_the_product_before_demand():
