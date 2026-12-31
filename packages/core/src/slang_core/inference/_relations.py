@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 
+from slang_core.common import Work
 from slang_core.memory import OwnershipContext, ownership_patch
 from slang_core.relational import ResultKind
 
@@ -122,35 +123,9 @@ class RelationEvaluator:
         )
         return (base, modifications) if modifications else base
 
-    def inspect(
-        self, formation, *, operands=lambda node: (node,), variants=lambda node: ()
-    ):
-        requirements = {}
+    def requests(self, formations, *, variants=lambda node: ()):
+        """Yield operand requirements without projecting or scoring candidates."""
         seen = set()
-
-        def require(node, child, attributes):
-            for selected in operands(child):
-                meaning = self.description(selected)
-                key = (
-                    node,
-                    selected.extent,
-                    meaning,
-                    self.ownership(selected),
-                    selected.source.novel,
-                )
-                old = requirements.get(key)
-                requirements[key] = _Operand(
-                    node.source.key,
-                    selected.extent,
-                    meaning,
-                    attributes | (old.attributes if old else frozenset()),
-                    self.ownership(selected),
-                    selected.source.novel
-                    and not (
-                        self.heap is not None
-                        and self.heap.has_facts(selected.head.concept.id, self.local)
-                    ),
-                )
 
         def visit(node, predicate=False):
             if (node, predicate) in seen:
@@ -159,16 +134,16 @@ class RelationEvaluator:
             options = variants(node)
             if options:
                 for variant in options:
-                    visit(variant, predicate)
+                    yield from visit(variant, predicate)
                 return
             operations = node.shape.operations
             for index, child in enumerate(node.arguments):
                 if child is None:
                     continue
                 is_predicate = any(op.predicate == index for op in operations)
-                visit(child, is_predicate)
+                yield from visit(child, is_predicate)
                 if operations and not predicate and not is_predicate:
-                    require(node, child, frozenset())
+                    yield node, child, frozenset()
             if predicate:
                 return
             for op in operations:
@@ -176,15 +151,51 @@ class RelationEvaluator:
                     continue
                 target = node.shape.result if op.predicate is not None else op.target
                 if isinstance(target, int) and (child := node.arguments[target]):
-                    require(node, child, self.operation_axes(node, op))
+                    yield node, child, self.operation_axes(node, op)
 
-        visit(formation)
-        return Relation(
-            formation, tuple(requirements.values()), ownership_context=self.context
+        for formation in formations:
+            yield from visit(formation)
+
+    def requirements(self, requests, *, operands=lambda node: (node,)):
+        """Resolve the candidates needed by the requested operand comparisons."""
+        work = Work(self.requirement_steps(requests, operands=operands))
+        work.run()
+        return work.result
+
+    def requirement_steps(self, requests, *, operands=lambda node: (node,)):
+        """Pause between projections; expose requirements only after merging them."""
+        requirements = {}
+        for node, child, attributes in requests:
+            for selected in operands(child):
+                meaning = self.description(selected)
+                owned = self.ownership(selected)
+                key = node, selected.extent, meaning, owned, selected.source.novel
+                old = requirements.get(key)
+                requirements[key] = _Operand(
+                    node.source.key,
+                    selected.extent,
+                    meaning,
+                    attributes | (old.attributes if old else frozenset()),
+                    owned,
+                    selected.source.novel
+                    and not (
+                        self.heap is not None
+                        and self.heap.has_facts(selected.head.concept.id, self.local)
+                    ),
+                )
+                yield
+        return tuple(requirements.values())
+
+    def inspect(
+        self, formation, *, operands=lambda node: (node,), variants=lambda node: ()
+    ):
+        requirements = self.requirements(
+            self.requests((formation,), variants=variants), operands=operands
         )
+        return Relation(formation, requirements, ownership_context=self.context)
 
-    def weights(self, relations):
-        return OperandWeights(relations, self.space)
+    def weights(self, relations=(), *, requirements=None):
+        return OperandWeights(relations, self.space, requirements=requirements)
 
 
 def apply_relation(reading, relation):

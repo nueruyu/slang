@@ -227,3 +227,92 @@ def test_core_packing_does_not_require_text_partitions():
     )
     (packed,) = child_choices(leaves)
     assert set(expand_choices(packed)) == set(leaves)
+
+
+def test_preparation_does_not_project_or_evaluate_operand_candidates(monkeypatch):
+    from slang_core.inference._relations import _Operand
+
+    concepts, root = nested_choices(3)
+    source = FormationSource(Memory(ConceptHeap(concepts)), (root,))
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Operand candidates were evaluated before search")
+
+    monkeypatch.setattr(source.store, "operands", forbidden)
+    monkeypatch.setattr(RelationEvaluator, "ownership", forbidden)
+    monkeypatch.setattr(_Operand, "fitness", forbidden)
+    for _ in source.prepare():
+        pass
+    assert not source.meanings
+
+
+def test_search_defers_unvisited_operand_scopes(monkeypatch):
+    from dataclasses import replace
+
+    from slang_core.inference._relations import _Operand
+
+    concepts, root = nested_choices(3)
+    head = root.arguments[0].arguments[0]
+    small = replace(root, arguments=(head,))
+    source = FormationSource(Memory(ConceptHeap(concepts)), (root, small))
+    source.store._roots = (root, small)
+    evaluated = []
+    original = _Operand.fitness
+
+    def fitness(requirement, *args, **kwargs):
+        evaluated.append(requirement)
+        return original(requirement, *args, **kwargs)
+
+    monkeypatch.setattr(_Operand, "fitness", fitness)
+    relations = iter(source.relations)
+    assert next(relations).formation == small
+    assert {r.target for r in evaluated} == {head.extent}
+    assert len(tuple(relations)) == 8
+    assert {r.target for r in evaluated} == {head.extent, root.arguments[0].extent}
+
+
+def test_pausing_inside_operand_allocation_does_not_emit_partial_weights(monkeypatch):
+    from slang_core.inference import EvaluationPhase
+    from slang_core.inference._relations import _Operand
+
+    concepts, root = nested_choices(3)
+    source = FormationSource(Memory(ConceptHeap(concepts)), (root,))
+    evaluated = []
+    original = _Operand.fitness
+
+    def fitness(requirement, *args, **kwargs):
+        evaluated.append(requirement)
+        return original(requirement, *args, **kwargs)
+
+    monkeypatch.setattr(_Operand, "fitness", fitness)
+    steps = source.relation_steps()
+    # Projection and fitness are separate resumable units, with no meaning work.
+    while not evaluated:
+        assert next(steps) is EvaluationPhase.RELATION
+    assert not source.meanings
+    remaining = [r for r in steps if not isinstance(r, EvaluationPhase)]
+    assert len(remaining) == 8
+    assert all(r.log_weight == 0 for r in remaining)
+
+
+def test_lazy_operand_weights_use_only_their_worlds_ownership():
+    concepts, root = nested_choices(0)
+    concepts["head"] = Concept("head")
+    concepts["color"] = Concept("color")
+    state = Memory(ConceptHeap(concepts))
+    state.publish(
+        [
+            {("head", "location"): frozenset()},
+            {("head", "color"): frozenset()},
+        ]
+    )
+    rows = tuple(FormationSource(state, (root,)).relations)
+    assert len(rows) == 3
+    owned = [r for r in rows if "location" in r.requirements[0].owned]
+    missing = [r for r in rows if "location" not in r.requirements[0].owned]
+    assert len(owned) == 1 and owned[0].log_weight == 0
+    assert not owned[0].inferred_attributes
+    assert sorted(exp(r.log_weight) for r in missing) == pytest.approx(
+        [1 / 21, 20 / 21]
+    )
+    assert len({r.ownership_context for r in rows}) == 2

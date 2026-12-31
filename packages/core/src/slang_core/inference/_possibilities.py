@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING
 
 from ._choices import RelationalChoices
+from ._progress import EvaluationPhase
 from .slots import Formation
 
 if TYPE_CHECKING:
@@ -33,11 +34,16 @@ class PossibilityStore(ABC):
         """Project only choices affecting operand identity and owned fields."""
         ...
 
+    @abstractmethod
+    def requirements(self, evaluator: RelationEvaluator, group) -> Iterator:
+        """Yield requirements, with None work boundaries during their projection."""
+        ...
+
 
 class PossibilitySearch(ABC):
     @abstractmethod
     def explore(
         self, evaluator: RelationEvaluator, weights: OperandWeights
-    ) -> Iterator[Relation]:
-        """Yield independently weighted relations without compiling meanings."""
+    ) -> Iterator[Relation | EvaluationPhase]:
+        """Yield weighted relations and work boundaries without compiling meanings."""
         ...

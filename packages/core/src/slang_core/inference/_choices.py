@@ -52,7 +52,7 @@ def child_choices(items):
             )
 
 
-def expand_choices(item):
+def expand_choices(item, *, order=lambda variants: variants):
     """Materialize selected relational combinations, retaining shared choices."""
 
     def resolve(node, selected):
@@ -60,7 +60,7 @@ def expand_choices(item):
             if node in selected:
                 yield from resolve(selected[node], selected)
             else:
-                for variant in node.alternatives:
+                for variant in order(node.alternatives):
                     yield from resolve(variant, selected | {node: variant})
             return
 

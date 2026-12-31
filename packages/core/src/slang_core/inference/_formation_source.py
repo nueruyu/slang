@@ -1,5 +1,7 @@
 """Prepare generic formation choices and compile selected meanings lazily."""
 
+from functools import partial
+
 from slang_core.possibility import Alternatives
 
 from ._progress import EvaluationPhase
@@ -69,43 +71,36 @@ class FormationSource(ObservationSource):
                 local=local,
                 subjects=subjects,
             )
-            catalogs = []
-            for packed in self.store.roots:
-                catalogs.append(
-                    evaluator.inspect(
-                        packed,
-                        operands=lambda node: self.store.operands(
-                            node, evaluator.operand_dependencies
-                        ),
-                        variants=self.store.variants,
-                    )
-                )
-                yield
-            weights = evaluator.weights(catalogs)
+            weights = evaluator.weights(
+                requirements=partial(self.store.requirements, evaluator)
+            )
+            yield
             streams.append(self.search.explore(evaluator, weights))
         self._relations = Alternatives(
             relation for stream in streams for relation in stream
         )
 
-    def prepare_relations(self):
-        for _ in self.prepare():
-            pass
-        return self._relations
-
     @property
     def relations(self):
-        return self.prepare_relations()
+        return (
+            row for row in self.relation_steps() if not isinstance(row, EvaluationPhase)
+        )
+
+    def relation_steps(self):
+        for _ in self.prepare():
+            pass
+        return iter(self._relations)
 
     def _interpret(self):
         # All relation factors are determined without running the compiler.
-        relations = self.relations
         self._semantics = SemanticEvaluator(self.memory.heap.space)
-        relations = iter(relations)
-        while True:
-            yield EvaluationPhase.RELATION
-            relation = next(relations, None)
+        yield EvaluationPhase.RELATION
+        for relation in self.relation_steps():
+            if isinstance(relation, EvaluationPhase):
+                yield relation
+                continue
             yield EvaluationPhase.SEMANTIC
-            if relation is None:
-                return
             for reading in self._semantics.evaluate(relation.formation):
                 yield apply_relation(reading, relation)
+            yield EvaluationPhase.RELATION
+        yield EvaluationPhase.SEMANTIC

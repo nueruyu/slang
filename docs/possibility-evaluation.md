@@ -148,8 +148,9 @@ if not result.meaning_complete:
 task.close()
 ```
 
-`relation_complete` means the connections, ownership and operand factors for the
-observation have been prepared. Their products need not be enumerated: independent
+`relation_complete` means the initial input preparation has finished: connections
+and world-local ownership contexts are available for search. Operand projections
+and factors are evaluated on demand and can still be pending. Independent
 operand choices retain separate factors. `readings` exposes meanings computed so
 far in exploration order, not globally ranked or normalized worldline results.
 `worlds` contains completed meaning outcomes in descending raw log-weight order;
@@ -175,8 +176,8 @@ complete observations can be published while a following observation is pending.
 not exhaustion of possibility search. `meaning_complete` reports completion of
 the observation, including search and publication.
 
-Time limits are cooperative. Checks occur between chart joins, relation
-preparations, semantic alternatives, memory plans/outcomes and query worlds.
+Time limits are cooperative. Checks occur between chart joins, operand projections,
+fitness calculations, semantic alternatives, memory plans/outcomes and query worlds.
 One work unit can overrun a deadline. Pending work remains in the task; closing
 it releases temporary allocations. Do not modify its memory externally and then
 resume it: a revision/fact check rejects stale execution.
@@ -184,20 +185,30 @@ resume it: a revision/fact check rejects stale execution.
 | Area | Implemented | Remaining scope |
 | --- | --- | --- |
 | Relation/meaning boundary | Project only relevant ownership and parent metadata directly from stored layers; retain correlated ownership alternatives without the value-world product | Many distinct parent/ownership alternatives still require distinct work |
-| Relational alternatives | Closed lexical and composed alternatives are shared; operand factors use dependency-scoped projections; combinations are selected on demand | Open structures are not all packed; distinct operand descriptions and genuinely joint predicates can still require many local combinations |
+| Relational alternatives | Closed lexical and composed alternatives are shared; projections and operand factors are computed on demand with resumable work boundaries; combinations are selected on demand | Open structures are not all packed; an exact operand allocation still inspects all candidates in that comparison, so distinct descriptions and genuinely joint predicates can require many local combinations |
 | Meaning computation | Compile a selected reading and evaluate its memory/operation outcomes before requesting the next reading; return complete raw-weight outcomes while other readings remain pending | A plan's conditional allocation still needs all of that plan's numeric/parent outcomes; query allocation needs its competing readings |
 | Memory storage | Independent published changes are retained as layers; selected worlds use persistent parent/difference records; equal worlds stay distinct | Inference still collects children for exact conditional allocation and final publication |
 | Budgets and results | Separate resumable stage budgets, partial world/answer results, output limit, detached result addresses and cancellation cleanup | No global top-k guarantee or global probability before exhaustive completion |
 
-The search discovers one additional root per result rather than initializing
-all roots before returning the first result. The available relation frontier is
-ordered by its computed weights. Unvisited
-combinations are not asserted to be lower. Identical ownership calculations may
+The search orders unvisited formations by their largest operand extent, then by
+the number of declared operand requirements. These are structural estimates of
+work, not meaning scores. It discovers one additional root per result rather
+than allocating every root before returning the first result. The available
+relation frontier is ordered by its computed weights. Unvisited combinations
+are not asserted to be lower. Identical ownership calculations may
 be reused across different values with the same owned fields and parent choices; their worldlines, facts and weights are
 never merged. `ReadingSource` prepares direct core input before execution;
 `FormationSource` prepares connected input. Both produce `PreparedInterpretation`.
 Update and answer processing consume this contract without calling relation
 preparation again.
+
+An operand comparison is identified by the operation occurrence, operand extent
+and required attributes. The store first indexes these requests without
+projecting their candidates. When search needs a comparison, it projects that
+operation/operand scope and applies the unchanged maximum-fitness and allocation
+formulas. Pausing preserves the unfinished allocation; it never substitutes a
+partial maximum or denominator. This reduces work before useful results but
+does not remove the worst-case cost of exhaustively evaluating a large scope.
 
 ## Verification
 
@@ -217,5 +228,14 @@ result. This does not measure exhaustive memory publication.
 
 Run `uv run python apps/evaluation/src/evals/bench_budgeted.py` for bounded timing.
 The script reports incomplete exploration explicitly and closes unfinished work.
+Run `uv run python apps/evaluation/src/evals/bench_relation_search.py --repeats 5`
+to measure preparation, deadline overrun and retrieval of the exhaustive top-five
+relations, including ties, under the same time budgets. Results completed after
+the deadline do not count toward retrieval. Each trial starts after garbage
+collection; vocabulary loading and task construction are outside the timer,
+while chart construction is inside it. This checks relation ranking, not final
+semantic correctness. In particular, an artificial repeated-word input can rank
+a whole-input new concept highest. Compare complete relation sets and weights
+as well as budgeted retrieval when changing search order.
 Run the full suite as well as focused stage-boundary, world-isolation and
 cancellation tests when changing execution.

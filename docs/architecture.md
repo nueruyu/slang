@@ -39,10 +39,10 @@ retrieval have distinct responsibilities.
 ```mermaid
 flowchart TD
     A["Input"] --> B["Possibility storage"]
-    B --> C["Relation evaluation"]
-    C --> D["Possibility search"]
+    B --> D["Possibility search"]
     D --> E{"Candidate and budget available?"}
-    E -->|Yes| F["Semantic evaluation"]
+    E -->|Yes| C["Relation evaluation"]
+    C --> F["Semantic evaluation"]
     F --> G["Result storage"]
     G --> D
     E -->|No| H["Result retrieval"]
@@ -51,9 +51,9 @@ flowchart TD
 | Responsibility | Contract or implementation |
 | --- | --- |
 | Input | `ObservationSource.prepare()` and `interpretation_steps()` supply cooperative work and prepared interpretations. `TextSource` owns token order, grammar and question mode. |
-| Possibility storage | `PossibilityStore.roots`, `variants(node)` and `operands(node, dependencies)` expose retained structures and dependency-scoped projections. |
-| Relation evaluation | `RelationEvaluator.inspect(...)` and `weights(...)` implement the common operand fitness and weight rules. The evaluator declares which operands affect identity and owned fields. |
-| Possibility search | `PossibilitySearch.explore(evaluator, weights)` yields selected, weighted relations. It never compiles semantic values. |
+| Possibility storage | `PossibilityStore.roots`, `variants(node)` and `operands(node, dependencies)` expose retained structures and demand-driven projections. `requirements(evaluator, group)` resolves candidates for a requested operand comparison. |
+| Relation evaluation | `RelationEvaluator.requests(...)` describes required operands. `requirement_steps(...)`, `inspect(...)` and `weights(...)` implement the common ownership, fitness and weight rules. The evaluator declares which operands affect identity and owned fields. |
+| Possibility search | `PossibilitySearch.explore(evaluator, weights)` yields selected, weighted relations and cooperative work boundaries. It never compiles semantic values. |
 | Semantic evaluation | `SemanticEvaluator.evaluate(operation)` produces interpretations keyed by the selected `Formation`, which already identifies the operations and operands. |
 | Result retrieval | `Evaluation.run(..., limit=...)` returns evaluated worlds and answers with completion status. Partial results do not publish memory. |
 
@@ -67,8 +67,16 @@ use their own branch-local dependencies; cached values never identify worldlines
 
 The default store retains closed composed alternatives as well as lexical
 alternatives. Its projection follows only dependencies supplied by relation
-rules. The default search discovers roots incrementally and ranks the available
-frontier by relation weights. It does not claim a global top-k ordering.
+rules and pauses between projected candidates. Operand fitness is computed
+when search first needs that comparison, not during input preparation. The
+complete allocation for that comparison is required before emitting a weight.
+Unvisited comparisons remain unevaluated.
+
+The default search visits uncomputed formations with smaller operand extents
+first, breaking ties by the number of declared operand requirements. This uses
+structural metadata only. It discovers roots incrementally and ranks the
+available frontier by computed relation weights. The ordering changes neither
+the weights nor the retained alternatives and does not guarantee global top-k.
 
 | Entry point | Use of the shared lifecycle |
 | --- | --- |
@@ -85,9 +93,11 @@ compiler does not allocate relation weights, including for incomplete modifiers.
 possibility. Searching for another relation consumes the relation budget even
 when semantic evaluation has already started. Semantic compilation and world
 updates consume the semantic budget. Budgets and clocks belong to execution;
-concepts and numeric probability rules do not depend on them. Preparation must
-finish before search starts, but complete combination enumeration is not a
-precondition for producing a semantic result.
+concepts and numeric probability rules do not depend on them. Input preparation
+retains structures and world-local ownership contexts. It does not evaluate
+all operand candidates. Search can pause within ownership projection and fitness
+allocation; unfinished allocations never emit provisional numeric weights.
+Complete combination enumeration is not a precondition for a semantic result.
 
 ## Using core without text
 

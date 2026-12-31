@@ -133,3 +133,29 @@ def test_composed_operands_include_their_worlds_learned_fields(space):
     assert req.fitness(space, heap=heap, local={}) == 0
     assert req.fitness(space, heap=heap, local={("unknown", "color"): frozenset()}) == 1
     assert req.fitness(space, heap=heap, local={}) == 0
+
+
+def test_operand_allocation_evaluates_only_the_requested_comparison(space, monkeypatch):
+    from dataclasses import replace
+
+    from slang_core.inference._operands import OperandWeights
+
+    requested = (reading("cup"), reading("unknown", novel=True))
+    unrelated = replace(
+        reading("red"), requirements=(replace(requirement("red"), operation="other"),)
+    )
+    evaluated = []
+    original = OperandRequirement.fitness
+
+    def fitness(operand, *args, **kwargs):
+        evaluated.append(operand)
+        return original(operand, *args, **kwargs)
+
+    monkeypatch.setattr(OperandRequirement, "fitness", fitness)
+    weights = OperandWeights((*requested, unrelated), space)
+    assert not evaluated
+    rows = tuple(weights.weigh(requested[0]))
+    assert set(evaluated) == {r.requirements[0] for r in requested}
+    assert len(rows) == 1
+    assert exp(rows[0].log_prior) == pytest.approx(20 / 21)
+    assert unrelated.requirements[0] not in evaluated

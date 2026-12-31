@@ -73,57 +73,80 @@ def unweighted_interpretations(readings):
 class OperandWeights:
     """One allocation shared by all interpretations of the same operand context."""
 
-    def __init__(self, readings, space, novelty=Novelty(), *, heap=None, local=None):
+    def __init__(
+        self,
+        readings,
+        space,
+        novelty=Novelty(),
+        *,
+        heap=None,
+        local=None,
+        requirements=None,
+    ):
         self.novelty = novelty
+        self.space = space
+        self.heap = heap
+        self.local = local
         groups = {}
-        self.fitness = {}
-        missing = set()
         for reading in readings:
-            if isinstance(reading, PreparedInterpretation):
-                continue
-            for r in reading.requirements:
-                score = r.fitness(space, heap=heap, local=local)
-                self.fitness[r] = score
-                candidates = groups.setdefault(r.group, {})
-                key = r.meaning, r.novel
-                candidates[key] = max(candidates.get(key, 0), score)
-                if score == 0:
-                    missing.add((r.group, *key))
+            if not isinstance(reading, PreparedInterpretation):
+                for requirement in reading.requirements:
+                    groups.setdefault(requirement.group, []).append(requirement)
+        self._requirements = requirements or groups.__getitem__
+        self.fitness = {}
         self.choices = {}
-        self.best = groups
-        for group, candidates in groups.items():
-            known = [
-                (term, score)
-                for (term, novel), score in candidates.items()
-                if not novel
-            ]
-            inferred = [
-                (term, novel)
-                for (term, novel), score in candidates.items()
-                if novel or (group, term, novel) in missing
-            ]
-            new_mass, old = novelty.weights(tuple(score for _, score in known))
-            if not inferred:
-                total = fsum(old)
-                old = tuple(w / total for w in old)
-            for (term, score), weight in zip(known, old, strict=True):
-                options = [(False, weight)]
-                if (group, term, False) in missing:
-                    options.append((True, new_mass / len(inferred)))
-                self.choices[group, term, False] = tuple(options)
-            for term, novel in inferred:
-                if novel:
-                    self.choices[group, term, True] = (
-                        (True, new_mass / len(inferred)),
-                    )
+        self.best = {}
+
+    def _prepare(self, group):
+        if group in self.best:
+            return
+        candidates = {}
+        missing = set()
+        for r in self._requirements(group):
+            if r is None:
+                yield
+                continue
+            score = r.fitness(self.space, heap=self.heap, local=self.local)
+            self.fitness[r] = score
+            key = r.meaning, r.novel
+            candidates[key] = max(candidates.get(key, 0), score)
+            if score == 0:
+                missing.add(key)
+            yield
+        known = [
+            (term, score) for (term, novel), score in candidates.items() if not novel
+        ]
+        inferred = [
+            (term, novel)
+            for (term, novel), score in candidates.items()
+            if novel or (term, novel) in missing
+        ]
+        new_mass, old = self.novelty.weights(tuple(score for _, score in known))
+        if not inferred:
+            total = fsum(old)
+            old = tuple(w / total for w in old)
+        for (term, score), weight in zip(known, old, strict=True):
+            options = [(False, weight)]
+            if (term, False) in missing:
+                options.append((True, new_mass / len(inferred)))
+            self.choices[group, term, False] = tuple(options)
+        for term, novel in inferred:
+            if novel:
+                self.choices[group, term, True] = ((True, new_mass / len(inferred)),)
+        self.best[group] = candidates
 
     def weigh(self, reading):
+        return (row for row in self.weigh_steps(reading) if row is not None)
+
+    def weigh_steps(self, reading):
+        """Retain unfinished operand allocation without emitting partial weights."""
         if isinstance(reading, PreparedInterpretation):
             yield reading
             return
         requirements = tuple(dict.fromkeys(reading.requirements))
         options = []
         for r in requirements:
+            yield from self._prepare(r.group)
             score = self.fitness[r]
             best = self.best[r.group][r.meaning, r.novel]
             scale = (self.novelty.floor + (1 - self.novelty.floor) * score) / (
