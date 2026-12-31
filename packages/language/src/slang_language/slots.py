@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
-from slang_core.inference import child_choices
+from slang_core.inference import alternatives, child_choices
 from slang_core.inference.slots import Formation, Occurrence
 from slang_core.relational import Shape, Slot
 
@@ -94,9 +94,15 @@ class _Cell:
     ) -> Iterator[tuple[Formation, Formation, Formation]]:
         for item in self.items:
             for i, slot in item.openings(side):
-                for child in other.search.candidates(slot.shape):
-                    if result := item.bind(i, child):
-                        yield result, item, child
+                for candidate in other.search.candidates(slot.shape):
+                    children = (
+                        alternatives(candidate) or (candidate,)
+                        if slot.share_target
+                        else (candidate,)
+                    )
+                    for child in children:
+                        if result := item.bind(i, child):
+                            yield result, item, child
             if not any(item.arguments):
                 continue
             for path, slot in item.shared_openings(side):

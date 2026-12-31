@@ -1,1 +1,1 @@
-"""Private execution optimizations belong here, separately from model rules."""
+"""Concrete storage and traversal strategies for inference."""

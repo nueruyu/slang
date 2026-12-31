@@ -42,7 +42,7 @@ class Relation:
         return self.formation.log_prior + self.operand_log_weight
 
 
-class RelationEvaluation:
+class RelationEvaluator:
     """Reuse ownership of shared formations, never their semantic values."""
 
     def __init__(self, space, *, heap=None, local=None, subjects=None):
@@ -56,6 +56,19 @@ class RelationEvaluation:
         )
         self._owned = {}
         self._axes = {}
+
+    @staticmethod
+    def operand_dependencies(node):
+        """Only the result operand and predicates determine identity/ownership."""
+        indices = set()
+        if isinstance(node.shape.result, int):
+            indices.add(node.shape.result)
+        indices.update(
+            op.predicate for op in node.shape.operations if op.predicate is not None
+        )
+        return tuple(
+            node.arguments[i] for i in sorted(indices) if node.arguments[i] is not None
+        )
 
     def operation_axes(self, node, operation=None):
         key = node, operation
@@ -110,15 +123,21 @@ class RelationEvaluation:
         return (base, modifications) if modifications else base
 
     def inspect(
-        self, formation, *, expand=lambda node: (node,), choices=lambda node: ()
+        self, formation, *, operands=lambda node: (node,), variants=lambda node: ()
     ):
         requirements = {}
         seen = set()
 
         def require(node, child, attributes):
-            for selected in expand(child):
+            for selected in operands(child):
                 meaning = self.description(selected)
-                key = node.source.key, selected.extent, meaning
+                key = (
+                    node,
+                    selected.extent,
+                    meaning,
+                    self.ownership(selected),
+                    selected.source.novel,
+                )
                 old = requirements.get(key)
                 requirements[key] = _Operand(
                     node.source.key,
@@ -134,12 +153,12 @@ class RelationEvaluation:
                 )
 
         def visit(node, predicate=False):
-            if node in seen:
+            if (node, predicate) in seen:
                 return
-            seen.add(node)
-            variants = choices(node)
-            if variants:
-                for variant in variants:
+            seen.add((node, predicate))
+            options = variants(node)
+            if options:
+                for variant in options:
                     visit(variant, predicate)
                 return
             operations = node.shape.operations

@@ -15,6 +15,7 @@ from ._answers import AnswerCandidate, query_candidate_steps
 from ._bound_operation import BoundOperation
 from ._concept_lookup import verification_requests
 from ._interpretation import Interpretation, PreparedInterpretation
+from ._progress import EvaluationPhase
 from ._updates import update_steps
 
 
@@ -70,6 +71,9 @@ def evaluate_steps(
     def selected():
         nonlocal query, statement
         for reading in readings:
+            if isinstance(reading, EvaluationPhase):
+                yield reading
+                continue
             if not isinstance(reading, PreparedInterpretation):
                 raise ValueError(
                     "Streaming meanings require completed relation factors"

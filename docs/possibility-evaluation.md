@@ -5,27 +5,28 @@ concepts, numeric operators and semantic comparison. The implementation shares
 one execution lifecycle across text, incremental and direct core inputs.
 Implementation limits are listed below.
 
-## Two evaluation stages
+## Relation and semantic evaluation
 
 | Stage | Inputs | Work and output | Excluded work |
 | --- | --- | --- | --- |
 | Relation evaluation | Concept definitions, slots, operation definitions and world-local attribute ownership | Explore concept selections and connections; compute operand fitness and relation weights; retain unexecuted operations | Attribute-value arithmetic and semantic comparison with remembered concepts |
-| Meaning evaluation | Selected combinations, retained operations and that world's memory | Execute required semantic operations; compare meanings; evaluate existing-concept lookup versus new-concept formation; compute meaning weights | Eager expansion of every retained combination |
+| Semantic evaluation | Selected combinations, retained operations and that world's memory | Execute required semantic operations; compare meanings; evaluate existing-concept lookup versus new-concept formation; compute meaning weights | Eager expansion of every retained combination |
 
-Relation evaluation completes without calling meaning evaluation. Attribute
+Relation evaluation completes without calling semantic evaluation. Attribute
 ownership follows from declarations and the attributes introduced or changed by
 an operation. If ownership has alternatives, retain them separately. Do not
 execute attribute-value arithmetic to choose between them. An implementation
 unable to expose this ownership information must change its metadata/interface;
-it must not introduce a fallback that runs meaning evaluation first.
+it must not introduce a fallback that runs semantic evaluation first.
 
 For `unseen move to kitchen`, relation evaluation can retain a new empty concept,
 the alternative introducing `location`, the connected slots and the pending
-operation. Meaning evaluation later computes the location value and comparisons
+operation. Semantic evaluation later computes the location value and comparisons
 with remembered concepts. No language-specific exception belongs in core.
 
-Relation exploration has a work budget. Meaning evaluation then has its own
-work budget and visits promising retained combinations. Unevaluated alternatives
+Relation preparation and possibility search share a work budget. Semantic
+evaluation has its own work budget. After preparation, search and semantic
+evaluation alternate, visiting retained combinations on demand. Unevaluated alternatives
 remain available; they are not false or assigned zero weight. A relation-only
 ranking is an exploration order, not a guarantee of the final ranking.
 
@@ -47,7 +48,7 @@ $$
   [operand-fitness and novelty equations](incremental-understanding.md#operand-fitness-and-novelty)
   document that allocation.
 - $M$ contains the meaning-dependent factors. Relation evaluation determines
-  $R$ without evaluating $M$. Meaning evaluation does not rewrite $R$.
+  $R$ without evaluating $M$. Semantic evaluation does not rewrite $R$.
   Both depend on the selected worldline; this is computational separation, not
   an assertion of statistical independence.
 
@@ -89,7 +90,7 @@ $$
 The latter product and $M$ are expressions, not numeric defaults. At the end
 of relation evaluation for a selected combination, its relation factors are
 complete. Retaining unfinished exploration elsewhere does not make that
-combination's relation evaluation dependent on meaning evaluation.
+combination's relation evaluation dependent on semantic evaluation.
 
 For $m=F(x,y)$, retain the operation and operand references instead of computing
 $m$. Requesting its meaning or a comparison involving it evaluates the required
@@ -170,6 +171,10 @@ computed answer worlds can then be returned before all memory worlds finish.
 No partial statement is published. Punctuation separates observations; preceding
 complete observations can be published while a following observation is pending.
 
+`relation_complete` reports completion of the initial relation preparation,
+not exhaustion of possibility search. `meaning_complete` reports completion of
+the observation, including search and publication.
+
 Time limits are cooperative. Checks occur between chart joins, relation
 preparations, semantic alternatives, memory plans/outcomes and query worlds.
 One work unit can overrun a deadline. Pending work remains in the task; closing
@@ -179,12 +184,14 @@ resume it: a revision/fact check rejects stale execution.
 | Area | Implemented | Remaining scope |
 | --- | --- | --- |
 | Relation/meaning boundary | Project only relevant ownership and parent metadata directly from stored layers; retain correlated ownership alternatives without the value-world product | Many distinct parent/ownership alternatives still require distinct work |
-| Relational alternatives | Closed lexical choices are packed; operand factors are prepared locally; independent choices are expanded on demand | Open and overlapping formed structures are not all packed; a genuinely joint operand can still require many local combinations |
+| Relational alternatives | Closed lexical and composed alternatives are shared; operand factors use dependency-scoped projections; combinations are selected on demand | Open structures are not all packed; distinct operand descriptions and genuinely joint predicates can still require many local combinations |
 | Meaning computation | Compile a selected reading and evaluate its memory/operation outcomes before requesting the next reading; return complete raw-weight outcomes while other readings remain pending | A plan's conditional allocation still needs all of that plan's numeric/parent outcomes; query allocation needs its competing readings |
 | Memory storage | Independent published changes are retained as layers; selected worlds use persistent parent/difference records; equal worlds stay distinct | Inference still collects children for exact conditional allocation and final publication |
 | Budgets and results | Separate resumable stage budgets, partial world/answer results, output limit, detached result addresses and cancellation cleanup | No global top-k guarantee or global probability before exhaustive completion |
 
-The available relation frontier is ordered by its computed weights. Unvisited
+The search discovers one additional root per result rather than initializing
+all roots before returning the first result. The available relation frontier is
+ordered by its computed weights. Unvisited
 combinations are not asserted to be lower. Identical ownership calculations may
 be reused across different values with the same owned fields and parent choices; their worldlines, facts and weights are
 never merged. `ReadingSource` prepares direct core input before execution;
@@ -197,9 +204,16 @@ preparation again.
 Tests compare packed versus explicit relational combinations, resumed versus
 unlimited execution (including weights and memory), and independent changes
 versus explicitly enumerated small worlds. Twenty independent binary operands
-produce forty local factor entries; twenty independent binary memory changes
+produce forty local factor entries. A single operand containing twenty independent
+binary role choices can be projected without expanding their million combinations;
+three selections can then be retrieved without exhausting the rest. Twenty
+independent binary memory changes
 can be retained without materializing a world. A test replaces semantic arithmetic
 and comparison entry points with failures during relation preparation.
+
+Run `uv run python apps/evaluation/src/evals/bench_possibilities.py` to measure
+retained chart structures, relation preparation and time to the first semantic
+result. This does not measure exhaustive memory publication.
 
 Run `uv run python apps/evaluation/src/evals/bench_budgeted.py` for bounded timing.
 The script reports incomplete exploration explicitly and closes unfinished work.

@@ -128,18 +128,19 @@ def _properties(node, space):
         yield frozenset(replace(e, target=None) for e in edges)
 
 
-def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
-    results = []
-    projections = TurnProjections(space)
+def iter_interpretations(items, projections):
+    """Evaluate semantic operations without allocating relation weights."""
     for item in items:
         if item.complete:
-            results.extend(compile_formation(item, projections))
+            yield from iter_formation(item, projections)
         else:
-            for value in _properties(item, space):
+            for value in _properties(item, projections.space):
                 if value:
-                    results.append(
-                        Interpretation(item, (), frozenset(), expression=value)
-                    )
+                    yield Interpretation(item, (), frozenset(), expression=value)
+
+
+def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
+    results = tuple(iter_interpretations(items, TurnProjections(space)))
     return weigh_interpretations(results, space)
 
 

@@ -18,3 +18,7 @@ class ObservationSource(ABC):
     def interpretations(self) -> Iterator[PreparedInterpretation]:
         """Compute selected meanings on demand, after relation preparation."""
         raise NotImplementedError
+
+    def interpretation_steps(self):
+        """Yield prepared interpretations and optional execution phase boundaries."""
+        yield from self.interpretations()

@@ -100,7 +100,7 @@ def test_relation_factors_do_not_require_the_world_product():
 
     from slang_core.inference import (
         RelationalChoices,
-        RelationEvaluation,
+        RelationEvaluator,
         alternatives,
         expand_choices,
     )
@@ -135,8 +135,8 @@ def test_relation_factors_do_not_require_the_world_product():
         for i in range(20)
     )
     packed = Formation(Occurrence(20, op, shape), choices, shape)
-    evaluation = RelationEvaluation(SemanticSpace([op, *concepts]))
-    catalog = evaluation.inspect(packed, expand=expand_choices, choices=alternatives)
+    evaluation = RelationEvaluator(SemanticSpace([op, *concepts]))
+    catalog = evaluation.inspect(packed, operands=expand_choices, variants=alternatives)
     # Forty local options, not 2**20 complete relational combinations.
     assert len(catalog.requirements) == 40
     weights = evaluation.weights((catalog,))

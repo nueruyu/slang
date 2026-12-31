@@ -10,6 +10,7 @@ from ._concept_lookup import ConceptLookup
 from ._evidence import _InputEvaluation, _InputEvidence, distribute_support
 from ._parents import infer_parents
 from ._plans import plans
+from ._progress import EvaluationPhase
 
 
 def update_steps(state: Memory, viable, confidence: float, *, completed=None):
@@ -24,6 +25,9 @@ def update_steps(state: Memory, viable, confidence: float, *, completed=None):
     parents = Alternatives(state.parents())
     changed = set()
     for reading in viable:
+        if isinstance(reading, EvaluationPhase):
+            yield reading
+            continue
         yield
         if not reading.viable or reading.result_kind in {
             ResultKind.QUERY,

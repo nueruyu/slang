@@ -1,33 +1,36 @@
 """Prepare generic formation choices and compile selected meanings lazily."""
 
-from heapq import heappop, heappush
-from itertools import count
-
 from slang_core.possibility import Alternatives
-from slang_core.semantic import TurnProjections
 
-from ._choices import alternatives, expand_choices
-from ._operations import interpret_all, iter_formation
-from ._relations import RelationEvaluation, apply_relation
+from ._progress import EvaluationPhase
+from ._relations import RelationEvaluator, apply_relation
+from ._semantic_evaluator import SemanticEvaluator
 from ._source import ObservationSource
 
 
 class FormationSource(ObservationSource):
-    def __init__(self, memory, formations):
+    def __init__(self, memory, formations, *, store, search):
         self.memory = memory
         self.formations = frozenset(formations)
-        self._meanings = {}
+        self.store = store(self.formations)
+        self.search = search(self.store)
+        self._semantics = None
         self._relations = None
         self._readings = Alternatives(self._interpret())
 
     def interpretations(self):
         if self._relations is None:
             raise RuntimeError("Relations must be prepared before meanings")
+        return (row for row in self._readings if not isinstance(row, EvaluationPhase))
+
+    def interpretation_steps(self):
+        if self._relations is None:
+            raise RuntimeError("Relations must be prepared before meanings")
         return iter(self._readings)
 
     @property
     def meanings(self):
-        return {key: value.evaluated for key, value in self._meanings.items()}
+        return self._semantics.results if self._semantics else {}
 
     @property
     def complete(self):
@@ -46,7 +49,7 @@ class FormationSource(ObservationSource):
             if node in seen:
                 continue
             seen.add(node)
-            variants = alternatives(node)
+            variants = self.store.variants(node)
             if variants:
                 pending.extend(variants)
             else:
@@ -60,52 +63,29 @@ class FormationSource(ObservationSource):
         subjects = self.memory.ownership_subjects(names)
         for patch in self.memory.ownership_contexts(subjects):
             local = dict(patch)
-            evaluator = RelationEvaluation(
+            evaluator = RelationEvaluator(
                 self.memory.heap.space_for(local),
                 heap=self.memory.heap,
                 local=local,
                 subjects=subjects,
             )
             catalogs = []
-            for packed in self.formations:
+            for packed in self.store.roots:
                 catalogs.append(
                     evaluator.inspect(
                         packed,
-                        expand=expand_choices,
-                        choices=alternatives,
+                        operands=lambda node: self.store.operands(
+                            node, evaluator.operand_dependencies
+                        ),
+                        variants=self.store.variants,
                     )
                 )
                 yield
             weights = evaluator.weights(catalogs)
-            for packed in self.formations:
-                streams.append(self._relation_choices(packed, evaluator, weights))
-        self._relations = Alternatives(self._relation_frontier(streams))
-
-    @staticmethod
-    def _relation_choices(packed, evaluator, weights):
-        for selected in expand_choices(packed):
-            yield from weights.weigh(evaluator.inspect(selected))
-
-    @staticmethod
-    def _relation_frontier(streams):
-        # Order the available frontier by completed relation factors. Unvisited
-        # combinations are not claimed to be lower than every evaluated one.
-        sequence = count()
-        pending = []
-        for stream in streams:
-            candidate = next(stream, None)
-            if candidate is not None:
-                heappush(
-                    pending, (-candidate.log_weight, next(sequence), candidate, stream)
-                )
-        while pending:
-            _, _, candidate, stream = heappop(pending)
-            yield candidate
-            following = next(stream, None)
-            if following is not None:
-                heappush(
-                    pending, (-following.log_weight, next(sequence), following, stream)
-                )
+            streams.append(self.search.explore(evaluator, weights))
+        self._relations = Alternatives(
+            relation for stream in streams for relation in stream
+        )
 
     def prepare_relations(self):
         for _ in self.prepare():
@@ -119,14 +99,13 @@ class FormationSource(ObservationSource):
     def _interpret(self):
         # All relation factors are determined without running the compiler.
         relations = self.relations
-        projections = TurnProjections(self.memory.heap.space)
-        for relation in relations:
-            item = relation.formation
-            if item not in self._meanings:
-                self._meanings[item] = Alternatives(
-                    iter_formation(item, projections)
-                    if item.complete
-                    else interpret_all((item,), projections.space)
-                )
-            for reading in self._meanings[item]:
+        self._semantics = SemanticEvaluator(self.memory.heap.space)
+        relations = iter(relations)
+        while True:
+            yield EvaluationPhase.RELATION
+            relation = next(relations, None)
+            yield EvaluationPhase.SEMANTIC
+            if relation is None:
+                return
+            for reading in self._semantics.evaluate(relation.formation):
                 yield apply_relation(reading, relation)

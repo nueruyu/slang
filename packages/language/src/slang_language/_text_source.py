@@ -1,6 +1,6 @@
 """Text and grammar adapter for the core observation-source boundary."""
 
-from slang_core.inference import FormationSource, ObservationSource
+from slang_core.inference import EvaluationPhase, FormationSource, ObservationSource
 from slang_core.inference.slots import Occurrence
 
 from .language._tokenization import _TERMINATORS, scan
@@ -59,8 +59,18 @@ class TextSource(ObservationSource):
         return self._source
 
     def interpretations(self):
-        for reading in self.formation_source.interpretations():
-            yield from self.engine.knowledge.apply_mood((reading,), self.question)
+        return (
+            row
+            for row in self.interpretation_steps()
+            if not isinstance(row, EvaluationPhase)
+        )
+
+    def interpretation_steps(self):
+        for row in self.formation_source.interpretation_steps():
+            if isinstance(row, EvaluationPhase):
+                yield row
+            else:
+                yield from self.engine.knowledge.apply_mood((row,), self.question)
 
 
 def text_sources(engine, text):

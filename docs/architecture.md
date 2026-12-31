@@ -32,44 +32,62 @@ flowchart TD
 
 ## Evaluation lifecycle
 
-All execution paths use `slang_core.inference.Evaluation`. A source implements
-`ObservationSource.prepare()` and `interpretations()`. Preparation yields work
-boundaries without semantic arithmetic; interpretation production yields
-`PreparedInterpretation` values with completed relation weights. The evaluator
-owns budgets, execution, cancellation, partial results and atomic publication.
+All execution paths use `slang_core.inference.Evaluation`. Input, possibility
+storage, relation evaluation, possibility search, semantic evaluation and result
+retrieval have distinct responsibilities.
 
 ```mermaid
 flowchart TD
-    Text["TextSource: tokens and grammar"] --> Source["ObservationSource"]
-    Direct["ReadingSource: supplied interpretations"] --> Source
-    Text --> Formation["FormationSource: generic relation choices"]
-    Formation --> Source
-    Source --> Run["Evaluation: one resumable lifecycle"]
-    Run --> Meaning["Meaning execution"]
-    Meaning --> Memory["World-local memory"]
+    A["Input"] --> B["Possibility storage"]
+    B --> C["Relation evaluation"]
+    C --> D["Possibility search"]
+    D --> E{"Candidate and budget available?"}
+    E -->|Yes| F["Semantic evaluation"]
+    F --> G["Result storage"]
+    G --> D
+    E -->|No| H["Result retrieval"]
 ```
+
+| Responsibility | Contract or implementation |
+| --- | --- |
+| Input | `ObservationSource.prepare()` and `interpretation_steps()` supply cooperative work and prepared interpretations. `TextSource` owns token order, grammar and question mode. |
+| Possibility storage | `PossibilityStore.roots`, `variants(node)` and `operands(node, dependencies)` expose retained structures and dependency-scoped projections. |
+| Relation evaluation | `RelationEvaluator.inspect(...)` and `weights(...)` implement the common operand fitness and weight rules. The evaluator declares which operands affect identity and owned fields. |
+| Possibility search | `PossibilitySearch.explore(evaluator, weights)` yields selected, weighted relations. It never compiles semantic values. |
+| Semantic evaluation | `SemanticEvaluator.evaluate(operation)` produces interpretations keyed by the selected `Formation`, which already identifies the operations and operands. |
+| Result retrieval | `Evaluation.run(..., limit=...)` returns evaluated worlds and answers with completion status. Partial results do not publish memory. |
+
+The public inference facade composes `FormationSource` with `FormationStore`
+and `FormationSearch` from `_optimization`. The source coordinates the abstract
+flow without implementing forest traversal or priority queues. Relation rules
+and semantic arithmetic are common implementations, not alternative strategies.
+There is no separate computation ID: selected formations are immutable operation
+keys within the evaluator's fixed semantic space. Memory comparisons subsequently
+use their own branch-local dependencies; cached values never identify worldlines.
+
+The default store retains closed composed alternatives as well as lexical
+alternatives. Its projection follows only dependencies supplied by relation
+rules. The default search discovers roots incrementally and ranks the available
+frontier by relation weights. It does not claim a global top-k ordering.
 
 | Entry point | Use of the shared lifecycle |
 | --- | --- |
 | `Engine.infer(text)` | Run text sources to completion. |
-| `Engine.evaluate(text).run(budget)` | Run the same sources within separate relation and meaning budgets. |
-| `Engine.begin().feed(...).finish()` | Retain chart spans as words arrive; execute each completed observation through the same evaluator. |
-| `observe(memory, observation)` | Prepare supplied interpretations through `ReadingSource`, then run the evaluator to completion. |
+| `Engine.evaluate(text).run(budget)` | Resume the same source with separate relation and semantic time budgets. |
+| `Engine.begin().feed(...).finish()` | Retain chart spans as words arrive; execute completed observations through the same evaluator. |
+| `observe(memory, observation)` | Prepare supplied interpretations through `ReadingSource`, then run the same evaluator. |
 
-`TextSource` handles words, lexical registration, text spans and question mode.
-`FormationSource` handles generic relation alternatives, ownership metadata and
-lazy meaning compilation. The language adapter does not choose worldlines,
-normalize their weights or manage temporary addresses. `Understanding` only
-manages incremental text and observation boundaries.
+`PreparedInterpretation` carries completed relation weights into execution.
+Update and answer processing do not repair or recompute them. The semantic
+compiler does not allocate relation weights, including for incomplete modifiers.
 
-`Interpretation` contains meaning and operation data. `PreparedInterpretation`
-is the execution-stage contract, not a new semantic concept. Execution consumes
-prepared interpretations; update and answer paths never repair missing relation
-evaluation. Diagnostic composition APIs can enumerate meanings without publishing
-memory, using the same formation source and compiler.
-
-`EvaluationBudget` belongs to inference execution. The generic `Work` driver is
-in `common`; probability models do not depend on clocks or execution deadlines.
+`EvaluationPhase` is an internal scheduling boundary, not a semantic value or
+possibility. Searching for another relation consumes the relation budget even
+when semantic evaluation has already started. Semantic compilation and world
+updates consume the semantic budget. Budgets and clocks belong to execution;
+concepts and numeric probability rules do not depend on them. Preparation must
+finish before search starts, but complete combination enumeration is not a
+precondition for producing a semantic result.
 
 ## Using core without text
 

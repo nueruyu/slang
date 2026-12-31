@@ -4,7 +4,6 @@ from collections.abc import Hashable
 from dataclasses import dataclass, replace
 from typing import ClassVar
 
-from slang_core.possibility import combinations
 from slang_core.relational import Shape
 
 from .slots import Formation
@@ -18,7 +17,7 @@ class RelationalChoices:
     extent: frozenset[Hashable]
     complete: ClassVar[bool] = True
     arguments: ClassVar[tuple] = ()
-    partitions: ClassVar[frozenset] = frozenset()
+    partitions: frozenset = frozenset()
 
     @property
     def vacancies(self):
@@ -29,49 +28,61 @@ class RelationalChoices:
 
 
 def child_choices(items):
-    """Pack interchangeable closed leaves while retaining open connection sites."""
+    """Pack closed formations while retaining open connection sites."""
     groups = {}
     for item in items:
-        if item.shape.slots:
+        if not item.complete or any(item.vacancies):
             yield item
         else:
-            groups.setdefault((item.shape, item.exposed, item.extent), set()).add(item)
-    for (shape, exposed, extent), alternatives in groups.items():
+            groups.setdefault(
+                (
+                    item.shape,
+                    item.exposed,
+                    item.extent,
+                    getattr(item, "partitions", frozenset()),
+                ),
+                set(),
+            ).add(item)
+    for (shape, exposed, extent, partitions), alternatives in groups.items():
         if len(alternatives) == 1:
             yield next(iter(alternatives))
         else:
-            yield RelationalChoices(frozenset(alternatives), shape, exposed, extent)
+            yield RelationalChoices(
+                frozenset(alternatives), shape, exposed, extent, partitions
+            )
 
 
 def expand_choices(item):
     """Materialize selected relational combinations, retaining shared choices."""
-    # A shared target must select the same leaf everywhere it occurs.
-    choices = {}
 
-    def collect(node):
+    def resolve(node, selected):
         if isinstance(node, RelationalChoices):
-            choices.setdefault(node, node.alternatives)
-        else:
-            for child in node.arguments:
-                if child is not None:
-                    collect(child)
+            if node in selected:
+                yield from resolve(selected[node], selected)
+            else:
+                for variant in node.alternatives:
+                    yield from resolve(variant, selected | {node: variant})
+            return
 
-    collect(item)
-    keys = tuple(choices)
+        def arguments(index, values, current):
+            if index == len(node.arguments):
+                args = tuple(values)
+                yield (
+                    node if args == node.arguments else replace(node, arguments=args),
+                    current,
+                )
+                return
+            child = node.arguments[index]
+            if child is None:
+                yield from arguments(index + 1, [*values, None], current)
+            else:
+                for value, next_selected in resolve(child, current):
+                    yield from arguments(index + 1, [*values, value], next_selected)
 
-    def select(node, selected):
-        if isinstance(node, RelationalChoices):
-            return selected[node]
-        arguments = tuple(
-            select(child, selected) if child is not None else None
-            for child in node.arguments
-        )
-        return (
-            node if arguments == node.arguments else replace(node, arguments=arguments)
-        )
+        yield from arguments(0, [], selected)
 
-    for values in combinations(choices.values()):
-        yield select(item, dict(zip(keys, values, strict=True)))
+    for resolved, _ in resolve(item, {}):
+        yield resolved
 
 
 def alternatives(node):

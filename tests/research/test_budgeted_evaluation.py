@@ -110,7 +110,7 @@ def test_cancelled_execution_does_not_publish_partial_memory(engine):
         return next(ticks)
 
     for _ in range(1000):
-        result = task.run(EvaluationBudget(0, 3), clock=clock)
+        result = task.run(EvaluationBudget(3, 3), clock=clock)
         if engine.memory.heap.temporary_active:
             break
         assert not result.meaning_complete
@@ -137,7 +137,7 @@ def test_multiple_observations_preserve_boundaries_and_learning(engine):
 
 
 def test_ownership_alternatives_do_not_mix_worlds(engine):
-    from slang_core.inference import RelationEvaluation
+    from slang_core.inference import RelationEvaluator
 
     engine.memory.publish(
         [
@@ -162,7 +162,7 @@ def test_ownership_alternatives_do_not_mix_worlds(engine):
     ownership = []
     for patch, _ in engine.memory.parents():
         local = dict(patch)
-        relation = RelationEvaluation(
+        relation = RelationEvaluator(
             engine.memory.heap.space_for(local), heap=engine.memory.heap, local=local
         )
         ownership.append(relation.ownership(node))
@@ -174,7 +174,7 @@ def test_partial_world_is_evaluated_before_all_readings_and_survives_close(engin
     task.run(EvaluationBudget(meaning_seconds=0))
     ticks = iter(range(100000))
     for _ in range(1000):
-        result = task.run(EvaluationBudget(0, 3), clock=lambda: next(ticks))
+        result = task.run(EvaluationBudget(3, 3), clock=lambda: next(ticks))
         world = next(
             (
                 world
@@ -242,7 +242,7 @@ def test_query_returns_completed_world_answers_before_finishing(engine):
     ticks = iter(range(100000))
     partial = None
     for _ in range(1000):
-        result = task.run(EvaluationBudget(0, 3), clock=lambda: next(ticks))
+        result = task.run(EvaluationBudget(3, 3), clock=lambda: next(ticks))
         if result.answers and not result.meaning_complete:
             partial = result
             break

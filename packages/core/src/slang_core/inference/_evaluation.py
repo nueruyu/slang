@@ -15,6 +15,7 @@ from ._execution import (
     evaluate_steps,
 )
 from ._interpretation import Interpretation
+from ._progress import EvaluationPhase, EvaluationWork
 from ._source import ObservationSource
 
 
@@ -64,14 +65,15 @@ class Evaluation:
         self._completed_answers = []
         self._readings = []
         self._relations = Work(source.prepare())
-        self._meanings = Work(self._meaning_steps())
+        self._meanings = EvaluationWork(self._meaning_steps())
         self._memory_revision = self.memory.revision
         self._memory_facts = self.memory.heap.facts()
 
     def _meaning_steps(self):
         def readings():
-            for reading in self.source.interpretations():
-                self._readings.append(reading)
+            for reading in self.source.interpretation_steps():
+                if not isinstance(reading, EvaluationPhase):
+                    self._readings.append(reading)
                 yield reading
 
         identity = self._observation_id
@@ -102,15 +104,16 @@ class Evaluation:
             raise ValueError("Memory changed while this observation was pending")
         remaining = [budget.relation_seconds, budget.meaning_seconds]
         while not self._finished:
-            for index, work in enumerate((self._relations, self._meanings)):
-                if work.complete:
-                    continue
-                started = clock() if remaining[index] is not None else None
-                work.run(remaining[index], clock=clock)
+            if not self._relations.complete:
+                started = clock() if remaining[0] is not None else None
+                self._relations.run(remaining[0], clock=clock)
                 if started is not None:
-                    remaining[index] = max(0, remaining[index] - (clock() - started))
-                if not work.complete:
+                    remaining[0] = max(0, remaining[0] - (clock() - started))
+                if not self._relations.complete:
                     return self._result(limit)
+            self._meanings.run(remaining, clock=clock)
+            if not self._meanings.complete:
+                return self._result(limit)
             self.executions.append(self._meanings.result)
             following = next(self._sources, None)
             if following is None:
