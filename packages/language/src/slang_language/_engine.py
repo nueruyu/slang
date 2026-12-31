@@ -1,15 +1,13 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from slang_core.inference import Execution, Interpretation, interpret_all
+from slang_core.inference import Execution, Interpretation
 from slang_core.inference.slots import Formation
 from slang_core.memory import ConceptHeap, Memory, members, new_memory
 
 from ._knowledge import Knowledge
-from ._optimization._index import ShapeIndex
-from ._optimization._packing import execute_turn
+from ._understanding import Understanding
 from .language import LexicalSense, Lexicon, is_question, tokenize
-from .slots import SlotChart
 
 
 @dataclass(frozen=True)
@@ -35,17 +33,12 @@ class Engine:
         )
         if not self.memory.heap.uses(knowledge.concepts):
             raise ValueError("Cannot mix vocabularies within a dialogue")
+        self._introduced = {}
 
-    def _recognize(self, words: tuple[str, ...]) -> None:
-        unknown = tuple(
-            dict.fromkeys(
-                word for word in words if not self.knowledge.lexicon.lookup(word)
-            )
-        )
-        if not unknown:
-            return
-        # Offer the atomic roles requested by this grammar, without inventing
-        # an operation or assigning a category in the core.
+    def _introduce(self, words):
+        words = tuple(words)
+        if words in self._introduced:
+            return self._introduced[words]
         requested = {
             slot.shape
             for shape in self.knowledge.bindings.values()
@@ -58,32 +51,49 @@ class Engine:
             for name, shape in shapes.items()
             if name in requested and not shape.slots
         )
-        if not roles:
-            return
+        spelling = " ".join(words)
+        old = self.knowledge.lexicon.lookup(spelling)
+        introduced = tuple(
+            s for s in old if s.concept_id in self.memory.heap.introduced
+        )
+        if introduced:
+            self._introduced[words] = introduced
+            return introduced
+        key = f"unknown:{spelling}"
+        while key in self.memory.heap.space.concepts:
+            key = f"unknown:{key}"
+        self.memory.heap.introduce((key,))
+        senses = tuple(LexicalSense(key, 1.0, role, novel=True) for role in roles)
         entries = dict(self.knowledge.lexicon.entries)
-        identifiers = []
-        for word in unknown:
-            key = f"unknown:{word}"
-            while key in self.memory.heap.space.concepts or key in identifiers:
-                key = f"unknown:{key}"
-            identifiers.append(key)
-            entries[word] = tuple(LexicalSense(key, 1.0, role) for role in roles)
-        self.memory.heap.introduce(identifiers)
+        # Retain lexical readings and the newly named interpretation together.
+        # Realization may contain several words.
+        if senses:
+            entries[spelling] = (*old, *senses)
         self.knowledge = replace(
             self.knowledge, space=self.memory.heap.space, lexicon=Lexicon(entries)
         )
+        self._introduced[words] = senses
+        return senses
+
+    def begin(self, *, confidence=1.0, observation_id=None):
+        return Understanding(self, confidence=confidence, observation_id=observation_id)
+
+    def _recognize(self, words: tuple[str, ...]) -> None:
+        for word in words:
+            self._introduce((word,))
 
     def compose(self, text: str) -> frozenset[Formation]:
         words = tokenize(text, self.knowledge.question_marks)
-        self._recognize(words)
-        chart = SlotChart(self.knowledge, ShapeIndex)
-        results = frozenset()
+        understanding = self.begin()
         for word in words:
-            results = chart.add(word)
-        return results
+            understanding.add(word)
+        return understanding.formations
 
     def interpret(self, text: str) -> tuple[Interpretation, ...]:
-        return interpret_all(self.compose(text), self.knowledge.space)
+        understanding = self.begin()
+        for word in tokenize(text, self.knowledge.question_marks):
+            understanding.add(word)
+        return understanding.interpretations
 
     def render(self, result: TurnResult, *, fallback: str | None = None) -> str | None:
         """Realize the chosen concepts or supply presentation text for abstention."""
@@ -105,20 +115,10 @@ class Engine:
     def infer(
         self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
     ) -> TurnResult:
-        words = tokenize(text, self.knowledge.question_marks)
-        self._recognize(words)
-        unknown = tuple(
-            word for word in words if not self.knowledge.lexicon.lookup(word)
-        )
-        if unknown:
-            return TurnResult(None, (), "unknown_input", unknown)
-        result = execute_turn(
-            self.memory,
-            self.knowledge,
-            words,
-            question=is_question(text, self.knowledge.question_marks),
-            confidence=confidence,
-            observation_id=observation_id,
+        understanding = self.begin(confidence=confidence, observation_id=observation_id)
+        understanding.feed(text)
+        result = understanding.finish(
+            question=is_question(text, self.knowledge.question_marks)
         )
         output = ()
         if result.query:

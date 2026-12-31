@@ -16,6 +16,7 @@ from slang_core.semantic import (
 )
 
 from ._bound_operation import BoundOperation
+from ._operands import OperandRequirement, weigh_interpretations
 from ._writes import _compatible_writes
 from .slots import Formation
 
@@ -30,6 +31,11 @@ class Interpretation:
     expectations: tuple[BoundOperation, ...] = ()
 
     verifying: bool = field(default=False, kw_only=True)
+    requirements: tuple[OperandRequirement, ...] = field(default=(), kw_only=True)
+    operand_log_weight: float = field(default=0.0, kw_only=True)
+    inferred_attributes: frozenset[OperandRequirement] = field(
+        default=frozenset(), kw_only=True
+    )
 
     @classmethod
     def of(cls, *operations: BoundOperation) -> "Interpretation":
@@ -39,7 +45,9 @@ class Interpretation:
 
     @property
     def log_prior(self) -> float:
-        return self.formation.log_prior if self.formation else 0.0
+        return (
+            self.formation.log_prior if self.formation else 0.0
+        ) + self.operand_log_weight
 
     @property
     def result_kind(self) -> ResultKind:
@@ -171,7 +179,7 @@ def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
                     results.append(
                         Interpretation(item, (), frozenset(), expression=value)
                     )
-    return tuple(results)
+    return weigh_interpretations(results, space)
 
 
 def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
@@ -226,6 +234,7 @@ class _Compiler:
         self.connection = connection
         self.comparisons: list[Comparison] = []
         self.expectations = []
+        self.requirements = []
         self.conflicts: set[str] = set()
         self.operations: dict[Formation, _Predicate] = {}
         self.terms: dict[Formation, Composition] = {}
@@ -250,6 +259,7 @@ class _Compiler:
             if not result and item not in self.statements and not self.conflicts
             else None,
             tuple(self.expectations),
+            requirements=tuple(self.requirements),
         )
 
     def reference(self, node: Formation) -> str | Composition:
@@ -274,11 +284,21 @@ class _Compiler:
             for index, child in enumerate(children)
         ]
         result = node.shape.result
+        if operations and not predicate:
+            for index, child in enumerate(children):
+                if child is not None and not any(
+                    op.predicate == index for op in operations
+                ):
+                    self._require_operand(node, child, frozenset())
         for index, (slot, child) in enumerate(
             zip(node.shape.slots, children, strict=True)
         ):
             # Forwarding an operand unchanged supplies no additional evidence.
-            if child is not None and (operations or slot.weights or index != result):
+            if (
+                child is not None
+                and not operations
+                and (slot.weights or index != result)
+            ):
                 self.comparisons.extend(
                     self.connection(
                         self.projections,
@@ -407,6 +427,15 @@ class _Compiler:
             self.operations[node] = group
             return
         edges = self.resolve(node, group)
+        if edges:
+            target_slot = node.shape.result if op.predicate is not None else op.target
+            target = (
+                node.arguments[target_slot] if isinstance(target_slot, int) else None
+            )
+            if target is not None:
+                self._require_operand(
+                    node, target, frozenset(edge.attribute for edge in edges)
+                )
         if op.compare_on and op.predicate is None:
             for edge in edges:
                 self._compare(edge, op.compare_on)
@@ -437,6 +466,25 @@ class _Compiler:
                 else _Predicate((*self.resolve(node, previous), *edges))
             )
         return
+
+    def _require_operand(self, node, target, attributes):
+        requirement = OperandRequirement(
+            node.source.key,
+            target.extent,
+            self.reference(target),
+            attributes,
+            target.source.novel,
+        )
+        for index, previous in enumerate(self.requirements):
+            if (previous.operation, previous.target) == (
+                requirement.operation,
+                requirement.target,
+            ):
+                self.requirements[index] = replace(
+                    previous, attributes=previous.attributes | attributes
+                )
+                return
+        self.requirements.append(requirement)
 
     def choose(self, key, outcomes):
         outcomes = tuple(outcomes)

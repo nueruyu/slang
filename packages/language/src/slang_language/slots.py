@@ -106,12 +106,14 @@ class SlotChart:
 
     formation_type = _TextFormation
 
-    def __init__(self, knowledge: Knowledge, search=ExhaustiveSearch):
+    def __init__(self, knowledge: Knowledge, search=ExhaustiveSearch, *, concepts=None):
         self._search = search
         self._knowledge = knowledge
         self._cells: dict[tuple[int, int], _Cell] = {}
         self._end = 0
         self._implicit = knowledge.implicit_bindings
+        self._concepts = concepts
+        self._words = []
 
     def _seed(
         self,
@@ -119,6 +121,7 @@ class SlotChart:
         position: int | None,
         prior: float = 1.0,
         override: Shape | None = None,
+        novel: bool = False,
     ) -> Formation:
         concept = self._knowledge.concepts[key]
         shape = override or self._knowledge.bindings.get(key, Shape("default"))
@@ -128,7 +131,7 @@ class SlotChart:
             else shape
         )
         return self.formation_type(
-            Occurrence(position, concept, shape, prior),
+            Occurrence(position, concept, shape, prior, novel=novel),
             (None,) * shape.slot_count,
             output,
         )
@@ -151,13 +154,15 @@ class SlotChart:
         return items
 
     def add(self, word: str) -> frozenset[Formation]:
+        self._words.append(word)
         end = self._end = self._end + 1
-        self._cells[end - 1, end] = self._close(
-            {
-                self._seed(sense.concept_id, end - 1, sense.prior, sense.shape)
-                for sense in self._knowledge.lexicon.lookup(word)
-            }
-        )
+        seeds = {
+            self._seed(sense.concept_id, end - 1, sense.prior, sense.shape, sense.novel)
+            for sense in self._knowledge.lexicon.lookup(word)
+        }
+        if self._concepts is not None:
+            seeds.update(self._concepts(tuple(self._words[-1:]), end - 1, end))
+        self._cells[end - 1, end] = self._close(seeds)
         for start in range(end - 2, -1, -1):
             partitions = defaultdict(set)
             for split in range(start + 1, end):
@@ -175,5 +180,11 @@ class SlotChart:
                 replace(item, partitions=frozenset(paths)) if paths else item
                 for item, paths in partitions.items()
             }
+            if self._concepts is not None:
+                items.update(self._concepts(tuple(self._words[start:end]), start, end))
             self._cells[start, end] = self._close(items)
         return self._cells[0, end].items
+
+    @property
+    def spans(self):
+        return {span: cell.items for span, cell in self._cells.items()}

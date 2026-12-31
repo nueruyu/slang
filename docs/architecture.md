@@ -1,5 +1,9 @@
 # Architecture
 
+The current branch contains an incomplete [incremental understanding
+experiment](incremental-understanding.md). That report identifies the changed
+Engine path, formulas, measured growth and remaining integration blockers.
+
 Run `uv sync` at the repository root. Arrows show direct dependencies
 between workspace components. Neither package imports an app.
 

@@ -18,6 +18,7 @@ class _SharedCompiler(_Compiler):
             assert isinstance(previous.expression, Composition)
             self.terms[node] = previous.expression
             self.comparisons.extend(previous.comparisons)
+            self.requirements.extend(previous.requirements)
             return {}
         return super().visit(node, predicate=predicate)
 

@@ -19,6 +19,8 @@ class Occurrence:
     concept: Concept = field(hash=False)
     shape: Shape = Shape("default")
     prior: float = 1.0
+    extent: frozenset[Hashable] = frozenset()
+    novel: bool = False
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,13 @@ class Formation:
 
     def __hash__(self) -> int:
         return self._hash
+
+    @cached_property
+    def extent(self):
+        positions = self.source.extent or (
+            frozenset({self.source.key}) if self.source.key is not None else frozenset()
+        )
+        return positions.union(*(c.extent for c in self.arguments if c is not None))
 
     @cached_property
     def log_prior(self) -> float:

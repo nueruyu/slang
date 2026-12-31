@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 from math import exp
 
+from ._novelty import Novelty
 from ._reference import ReferencePrior
 
-__all__ = ["ReferencePrior", "Evidence", "Support"]
+__all__ = ["ReferencePrior", "Novelty", "Evidence", "Support"]
 
 
 @dataclass(frozen=True)

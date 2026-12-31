@@ -1,6 +1,7 @@
 from ._answers import AnswerCandidate
 from ._bound_operation import BoundOperation
 from ._execution import Execution, Observation, execute, observe
+from ._operands import OperandRequirement, weigh_interpretations
 from ._operations import (
     Interpretation,
     accepts_target,
@@ -23,4 +24,6 @@ __all__ = [
     "accepts_target",
     "interpret",
     "interpret_all",
+    "OperandRequirement",
+    "weigh_interpretations",
 ]
