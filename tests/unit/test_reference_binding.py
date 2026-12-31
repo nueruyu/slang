@@ -48,18 +48,17 @@ def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
     group = state.branches
     assert len(group) == count + 1
     assert fsum(s.weight for _, s in group) == pytest.approx(1)
-    total = expected + count * (1 - expected)
     for patch, support in group:
         changes = dict(patch)
         if changes.get((new, Presence())) == new:
             assert changes[new, "link"] == "b"
             assert changes[new, "color"] == "red"
-            assert support.weight == pytest.approx(expected / total)
+            assert support.weight == pytest.approx(expected)
             assert all(heap.read(s, "link", changes) == "a" for s in old)
         else:
             assert (new, "link") not in changes
             assert sum(heap.read(s, "link", changes) == "b" for s in old) == 1
-            assert support.weight == pytest.approx((1 - expected) / total)
+            assert support.weight == pytest.approx((1 - expected) / count)
 
 
 def test_absent_candidate_does_not_take_weight_from_another_branch():
@@ -75,7 +74,7 @@ def test_absent_candidate_does_not_take_weight_from_another_branch():
         ): support.weight
         for p, support in snapshots
     } == pytest.approx(
-        {(True, False): 19 / 39, (True, True): 1 / 39, (False, True): 19 / 39}
+        {(True, False): 0.5 * 0.95, (True, True): 0.5 * 0.05, (False, True): 0.5}
     )
 
 
@@ -144,18 +143,15 @@ def test_compare_each_branch_after_replacing_the_original_color():
     worlds = state.weighted_snapshots({(old, "color"), (new, Presence())})
     # Three shared bits and one orthogonal color bit. Both colors are known.
     blue_reuse = 0.05 + 0.9 * 2**-1
-    blue_fresh_odds = (1 - blue_reuse) / blue_reuse
-    fresh_odds = 1 / 19
-    total = 2 + blue_fresh_odds + fresh_odds
     assert {
         (dict(p)[old, "color"], dict(p)[new, Presence()] is not None): s.weight
         for p, s in worlds
     } == pytest.approx(
         {
-            ("blue", True): blue_fresh_odds / total,
-            ("red", True): fresh_odds / total,
-            ("red", False): 1 / total,
-            (frozenset({"blue", "red"}), False): 1 / total,
+            ("blue", True): 0.5 * (1 - blue_reuse),
+            ("red", True): 0.5 * 0.05,
+            ("red", False): 0.5 * 0.95,
+            (frozenset({"blue", "red"}), False): 0.5 * blue_reuse,
         }
     )
 

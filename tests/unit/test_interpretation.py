@@ -27,11 +27,11 @@ def modified_space(engine, changes):
 
 
 @pytest.mark.parametrize("strength", [0, 0.25, 1e-170, 1])
-def test_label_membership_does_not_gate_a_bound_slot(engine, strength):
+def test_label_membership_does_not_gate_a_bound_slot(engine, strength, declared):
     space = modified_space(
         engine, {"cup": {"spatial": strength}, "dog": {"spatial": strength}}
     )
-    (formation,) = engine.compose("dog moves cup to kitchen")
+    (formation,) = declared(engine.compose("dog moves cup to kitchen"))
     reading = interpret(formation, space)
     assert reading.viable
     assert reading.operations == (
@@ -42,7 +42,7 @@ def test_label_membership_does_not_gate_a_bound_slot(engine, strength):
     assert state.resolve({("cup", "location")}) == "kitchen"
 
 
-def test_pending_support_stays_with_the_compared_subject(engine):
+def test_pending_support_stays_with_the_compared_subject(engine, declared):
     space = modified_space(
         engine,
         {
@@ -58,7 +58,7 @@ def test_pending_support_stays_with_the_compared_subject(engine):
     )
     readings = tuple(
         interpret(f, space)
-        for f in engine.compose("crane belongs in harbor")
+        for f in declared(engine.compose("crane belongs in harbor"))
         if f.complete
     )
     state = new_memory(ConceptHeap(space.concepts))
@@ -83,8 +83,8 @@ def test_pending_support_stays_with_the_compared_subject(engine):
         )
 
 
-def test_conflicting_roles_still_prevent_execution(engine):
-    readings = engine.interpret("cup move to garden to kitchen")
+def test_conflicting_roles_still_prevent_execution(engine, declared):
+    readings = declared(engine.interpret("cup move to garden to kitchen"))
     assert readings and all(
         "destination" in r.conflicts and not r.viable for r in readings
     )

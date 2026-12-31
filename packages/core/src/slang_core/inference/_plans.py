@@ -8,6 +8,7 @@ from slang_core.semantic import SemanticVector
 
 from ._bound_operation import BoundOperation
 from ._evidence import _Input
+from ._operands import OperandWeights, unweighted_interpretations
 from ._operations import Interpretation
 from ._references import SubjectChoices, bind_writes
 
@@ -29,9 +30,31 @@ def plans(
     prefix,
     sequence,
 ) -> Iterator[_Plan]:
-    for r in viable:
+    pending = []
+    for r in unweighted_interpretations(viable):
         bindings = bind_writes(state, r.operations, choices, local)
         for operations, targets, initial, fresh, candidates in bindings:
+            requirements = tuple(
+                req.in_world(state.heap, local, targets) for req in r.requirements
+            )
+            pending.append(
+                (
+                    replace(r, requirements=requirements),
+                    operations,
+                    targets,
+                    initial,
+                    fresh,
+                    candidates,
+                )
+            )
+    weights = OperandWeights(
+        (r for r, *_ in pending),
+        state.heap.space_for(local),
+        heap=state.heap,
+        local=local,
+    )
+    for base, operations, targets, initial, fresh, candidates in pending:
+        for r in weights.weigh(base):
             expectations = tuple(
                 replace(e, target=targets[e.target])
                 for e in r.expectations

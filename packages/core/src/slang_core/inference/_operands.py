@@ -12,77 +12,136 @@ from slang_core.semantic import Composition
 class OperandRequirement:
     operation: object
     target: object
-    meaning: str | Composition
+    meaning: str | int | Composition
     attributes: frozenset[str]
     novel: bool = False
+    bound: str | int | Composition | None = None
 
-    def fitness(self, space):
+    def fitness(self, space, *, heap=None, local=None):
+        meaning = self.meaning if self.bound is None else self.bound
+        if heap is not None and not isinstance(meaning, Composition):
+            fields = heap.resolved_attributes(meaning, local)
+            return float(self.attributes <= fields.keys())
         concept = (
-            self.meaning.materialize(-1)
-            if isinstance(self.meaning, Composition)
-            else space.concepts[self.meaning]
+            meaning.materialize(-1)
+            if isinstance(meaning, Composition)
+            else space.concepts[meaning]
         )
-        fields = concept.resolved_attributes(space.concepts)
+        overrides = (
+            {
+                name: heap.observed_attributes(name, local or {})
+                for name in concept.identities(space.concepts)
+                if name != concept.id
+            }
+            if heap is not None
+            else None
+        )
+        fields = concept.resolved_attributes(space.concepts, overrides)
         return float(self.attributes <= fields.keys())
+
+    def in_world(self, heap, local, targets=None):
+        meaning = (targets or {}).get(self.meaning, self.meaning)
+        remembered = not isinstance(meaning, Composition) and heap.has_facts(
+            meaning, local
+        )
+        return replace(self, bound=meaning, novel=self.novel and not remembered)
 
     @property
     def group(self):
         return self.operation, self.target, self.attributes
 
 
-def weigh_interpretations(readings, space, novelty=Novelty()):
-    """Weight choices in each operand context using the strongest known meaning.
+def unweighted_interpretations(readings):
+    """Discard preview weights before evaluating the same choices in a world."""
+    result = []
+    previews = set()
+    for r in readings:
+        base = replace(r, operand_log_weight=0.0, inferred_attributes=frozenset())
+        # Only undo alternatives introduced by preview operand allocation.
+        # Independent caller-supplied interpretations remain independent.
+        if r.requirements:
+            if base in previews:
+                continue
+            previews.add(base)
+        result.append(base)
+    return tuple(result)
 
-    Each target's inferred-attribute reading and newly named reading share the
-    new mass. Multiple interpretations of existing meaning share the existing
-    mass. Missing ownership is inspected before any inference is performed.
-    """
-    readings = tuple(readings)
-    groups = {}
-    for reading in readings:
-        for r in reading.requirements:
-            groups.setdefault(r.group, {})[r.meaning, r.novel] = r.fitness(space)
-    choices = {}
-    for group, candidates in groups.items():
-        known = [
-            (term, score) for (term, novel), score in candidates.items() if not novel
-        ]
-        inferred = [
-            (term, novel)
-            for (term, novel), score in candidates.items()
-            if novel or score == 0
-        ]
-        new_mass, old = novelty.weights(tuple(score for _, score in known))
-        if not inferred:
-            total = fsum(old)
-            old = tuple(w / total for w in old)
-        for (term, score), weight in zip(known, old, strict=True):
-            options = [(False, weight)]
-            if score == 0:
-                options.append((True, new_mass / len(inferred)))
-            choices[group, term, False] = tuple(options)
-        for term, novel in inferred:
-            if novel:
-                choices[group, term, True] = ((True, new_mass / len(inferred)),)
-    results = []
-    for reading in readings:
+
+class OperandWeights:
+    """One allocation shared by all interpretations of the same operand context."""
+
+    def __init__(self, readings, space, novelty=Novelty(), *, heap=None, local=None):
+        self.novelty = novelty
+        groups = {}
+        self.fitness = {}
+        missing = set()
+        for reading in readings:
+            for r in reading.requirements:
+                score = r.fitness(space, heap=heap, local=local)
+                self.fitness[r] = score
+                candidates = groups.setdefault(r.group, {})
+                key = r.meaning, r.novel
+                candidates[key] = max(candidates.get(key, 0), score)
+                if score == 0:
+                    missing.add((r.group, *key))
+        self.choices = {}
+        self.best = groups
+        for group, candidates in groups.items():
+            known = [
+                (term, score)
+                for (term, novel), score in candidates.items()
+                if not novel
+            ]
+            inferred = [
+                (term, novel)
+                for (term, novel), score in candidates.items()
+                if novel or (group, term, novel) in missing
+            ]
+            new_mass, old = novelty.weights(tuple(score for _, score in known))
+            if not inferred:
+                total = fsum(old)
+                old = tuple(w / total for w in old)
+            for (term, score), weight in zip(known, old, strict=True):
+                options = [(False, weight)]
+                if (group, term, False) in missing:
+                    options.append((True, new_mass / len(inferred)))
+                self.choices[group, term, False] = tuple(options)
+            for term, novel in inferred:
+                if novel:
+                    self.choices[group, term, True] = (
+                        (True, new_mass / len(inferred)),
+                    )
+
+    def weigh(self, reading):
         requirements = tuple(dict.fromkeys(reading.requirements))
-        options = [choices[r.group, r.meaning, r.novel] for r in requirements]
-        for selected in product(*options):
-            score = fsum(log(weight) for _, weight in selected)
-            # A whole observation may itself be a new name. With no outer
-            # operand yet, retain the novelty floor rather than a unit bonus.
-            if reading.formation and reading.formation.source.novel:
-                score += log(novelty.floor)
-            results.append(
-                replace(
-                    reading,
-                    operand_log_weight=score,
-                    inferred_attributes=frozenset(
-                        r
-                        for r, (new, _) in zip(requirements, selected, strict=True)
-                        if new
-                    ),
+        options = []
+        for r in requirements:
+            score = self.fitness[r]
+            best = self.best[r.group][r.meaning, r.novel]
+            scale = (self.novelty.floor + (1 - self.novelty.floor) * score) / (
+                self.novelty.floor + (1 - self.novelty.floor) * best
+            )
+            options.append(
+                tuple(
+                    (new, weight if new else weight * scale)
+                    for new, weight in self.choices[r.group, r.meaning, r.novel]
+                    if not new or r.novel or score == 0
                 )
             )
-    return tuple(results)
+        for selected in product(*options):
+            score = fsum(log(weight) for _, weight in selected)
+            if reading.formation and reading.formation.source.novel:
+                score += log(self.novelty.floor)
+            yield replace(
+                reading,
+                operand_log_weight=score,
+                inferred_attributes=frozenset(
+                    r for r, (new, _) in zip(requirements, selected, strict=True) if new
+                ),
+            )
+
+
+def weigh_interpretations(readings, space, novelty=Novelty(), *, heap=None, local=None):
+    readings = unweighted_interpretations(readings)
+    weights = OperandWeights(readings, space, novelty, heap=heap, local=local)
+    return tuple(result for reading in readings for result in weights.weigh(reading))

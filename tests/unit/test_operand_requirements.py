@@ -6,7 +6,7 @@ from slang_core.inference import (
     OperandRequirement,
     weigh_interpretations,
 )
-from slang_core.semantic import Concept, SemanticSpace
+from slang_core.semantic import Composition, Concept, SemanticSpace
 
 
 @pytest.fixture
@@ -70,3 +70,57 @@ def test_shared_requirement_is_not_multiplied_twice(space):
         weigh_interpretations([r], space)[0].log_prior
         == weigh_interpretations([repeated], space)[0].log_prior
     )
+
+
+def test_execution_reweighs_preview_against_the_bound_world(space):
+    from dataclasses import replace
+
+    from slang_core.inference import BoundOperation
+    from slang_core.inference._plans import plans
+    from slang_core.inference._references import SubjectChoices
+    from slang_core.memory import ConceptHeap, Memory
+
+    state = Memory(ConceptHeap(space.concepts))
+    base = replace(
+        Interpretation.of(BoundOperation("input", "unknown", "color", "red")),
+        requirements=(requirement("unknown"),),
+    )
+    preview = weigh_interpretations([base], space)
+    assert len(preview) == 2
+    for fields, expected_count in [({}, 2), ({("unknown", "color"): frozenset()}, 1)]:
+        # Bind a fixed address to isolate operand ownership from reference scoring.
+        with state.heap.temporary():
+            address = state.heap.create(Composition({"unknown"}))
+            reading = replace(
+                base,
+                operations=(BoundOperation("input", address, "color", "red"),),
+                requirements=(replace(requirement("unknown"), meaning=address),),
+            )
+            local = {(address, axis): value for (_, axis), value in fields.items()}
+            preview = weigh_interpretations([reading], space, heap=state.heap, local={})
+            assert len(preview) == 2
+            rows = list(
+                plans(state, preview, 1, SubjectChoices(state), local, frozenset(), 1)
+            )
+            assert len(rows) == expected_count
+            assert fsum(p.support.weight for p in rows) == pytest.approx(1)
+
+
+def test_reweighing_does_not_duplicate_inferred_alternatives(space):
+    first = weigh_interpretations(
+        [reading("red"), reading("unknown", novel=True)], space
+    )
+    second = weigh_interpretations(first, space)
+    assert second == first
+
+
+def test_composed_operands_include_their_worlds_learned_fields(space):
+    from dataclasses import replace
+
+    from slang_core.memory import ConceptHeap
+
+    heap = ConceptHeap(space.concepts)
+    req = replace(requirement("unknown"), meaning=Composition({"unknown"}))
+    assert req.fitness(space, heap=heap, local={}) == 0
+    assert req.fitness(space, heap=heap, local={("unknown", "color"): frozenset()}) == 1
+    assert req.fitness(space, heap=heap, local={}) == 0

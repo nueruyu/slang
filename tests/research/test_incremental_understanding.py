@@ -118,3 +118,21 @@ def test_operator_is_not_compared_as_a_target_meaning(knowledge):
         for reading in stream.interpretations
         for comparison in reading.comparisons
     )
+
+
+def test_interpretations_carry_new_definitions_to_a_separate_memory(knowledge):
+    from slang_core.inference import execute
+    from slang_core.memory import ConceptHeap, Memory
+
+    source = Engine(knowledge)
+    readings = source.interpret("cup at kitchen")
+    destination = Memory(ConceptHeap(knowledge.concepts))
+    result = execute(destination, readings)
+    assert result.published
+    assert destination.heap.introduced
+    assert destination.heap.introduced.isdisjoint(knowledge.concepts)
+    assert not source.memory.heap.stored_subjects()
+    assert all(
+        not destination.heap.space.concepts[name].attributes
+        for name in destination.heap.introduced
+    )

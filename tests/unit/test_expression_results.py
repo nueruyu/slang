@@ -14,11 +14,11 @@ RED = Composition(frozenset({"cup"})).modified("color_value", "red")
 
 
 def test_predicate_application_consumes_a_modifier_without_rewriting_the_subject(
-    engine,
+    engine, declared
 ):
-    (expression,) = engine.interpret("red cup")
+    (expression,) = declared(engine.interpret("red cup"))
     assert expression.expression == RED and not expression.operations
-    (statement,) = engine.interpret("cup is red")
+    (statement,) = declared(engine.interpret("cup is red"))
     assert statement.expression is None
     assert statement.operations == (BoundOperation(UNION, "cup", "color_value", "red"),)
 
@@ -35,14 +35,14 @@ def test_predicate_application_consumes_a_modifier_without_rewriting_the_subject
         ),
     ],
 )
-def test_only_value_returning_scopes_can_be_modified(engine, text, expected):
-    viable = [r for r in engine.interpret(text) if r.viable]
+def test_only_value_returning_scopes_can_be_modified(engine, text, expected, declared):
+    viable = [r for r in declared(engine.interpret(text)) if r.viable]
     assert viable and all(r.operations == (expected,) for r in viable)
 
 
-def test_attribute_values_do_not_become_labels_of_the_subject(engine):
+def test_attribute_values_do_not_become_labels_of_the_subject(engine, declared):
     for phrase in ("red cup", "not red cup"):
-        (reading,) = engine.interpret(phrase)
+        (reading,) = declared(engine.interpret(phrase))
         assert reading.expression.labels == {"cup"}
         assert reading.expression.parent_links(
             engine.knowledge.concepts
@@ -89,13 +89,13 @@ def test_compound_branch_comparison_uses_evaluated_meaning(engine):
     assert match_terms(turn, RED, "red", "color_value").score == 1
 
 
-def test_property_edits_affect_only_relevant_comparisons(engine):
+def test_property_edits_affect_only_relevant_comparisons(engine, declared):
     from slang_core.scoring import Comparison
     from slang_core.semantic import TurnProjections
 
     projections = TurnProjections(engine.knowledge.space)
     blue = Composition({"cup"}).modified("color_value", "blue")
-    (negative,) = engine.interpret("not red cup")
+    (negative,) = declared(engine.interpret("not red cup"))
     for target, expected in ((RED, 1), (blue, 0.08), (negative.expression, 0.08**2)):
         fit = Comparison.compare(projections, "red_property", target, "color_value")
         assert fit.affinity == pytest.approx(expected)

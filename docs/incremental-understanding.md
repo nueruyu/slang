@@ -101,48 +101,123 @@ executor still enumerates independent worlds across observations.
 The benchmark's timeout reports a failed measurement; it does not prune the
 model. No beam limit, word-specific cap, or worldline merge was introduced.
 
-## Validation and remaining blockers
+## Execution repairs after the initial draft
+
+The initial draft exposed five concrete integration defects, now covered by
+regression tests:
+
+1. Preview operand weights were reused even after binding a target in a world
+   that had learned additional fields. Execution now discards preview allocation,
+   binds targets, and reads ownership from that world's memory. A previously
+   unknown meaning with facts is eligible as an existing meaning on that path.
+   Query interpretations also read their current world's ownership.
+2. Bound addresses were liable to be counted as additional lexical meanings.
+   Requirements now retain the original meaning separately from the bound
+   address. The maximum fitness over its bindings sets the meaning's allocation;
+   an individual binding substitutes its own fitness using
+   `u(s_bound) / u(s_max)`, where `u(s) = nu + (1 - nu) * s`.
+   This is substitution of the same fitness factor, not another scoring rule.
+   Missing-attribute alternatives remain available only where the field is
+   missing. A regression varies identical referents from one to ten.
+3. Reference weights preserved the peak rather than total group mass. They now
+   normalize the existing/new groups, then distribute existing mass among
+   referents. Parent and numeric-operation outcomes likewise distribute their
+   plan's mass according to their revised semantic weights. The allocation is
+   recorded in the generating input so replay does not lose or duplicate it.
+4. Query answers also used peak normalization. A world with more answer choices
+   could acquire extra total weight. Answers now sum to that world's allocated
+   mass. This fixes the `unseen where` learning/reuse regression without changing
+   the expected answer or combining answers across worlds.
+5. Interpretations executed against the caller's original vocabulary snapshot
+   could fail on introduced IDs. Their source definitions are now registered as
+   empty vocabulary metadata during the public execution handoff. No learned
+   facts are copied from another memory.
+
+For conditional branches with raw log scores `l_j` and incoming mass `W`, the
+allocation is `W * exp(l_j) / sum(exp(l_k))`. Separate branches and their facts
+remain separate even when their computed results are equal.
+
+## Complete-execution timing
+
+Run `uv run python apps/evaluation/src/evals/bench_execution.py --repeat 3`.
+Use `--profile --case reuse` for call counts and cumulative function times.
+The same script can run against another checkout through `PYTHONPATH`.
+Each case runs in a fresh process with a fresh engine. Vocabulary loading is
+excluded from elapsed time. Total case time includes collecting result counts;
+this matters for the baseline's lazily materialized interpretation report.
+Process peak RSS includes Python and dataset loading. These values are distinct
+from the earlier interpretation-only allocation measurements.
+
+Three-run median total elapsed seconds on this container:
+
+| Case | Main `aa194fb` | Initial draft `2461129` | Repaired implementation |
+| --- | ---: | ---: | ---: |
+| `red cup is light` | 0.024 | 0.121 | 0.115 |
+| `unseen move to kitchen`, `unseen is red`, `unseen where` | 0.331 | 0.757 | 0.803 |
+| `light light light light cup` | 0.139 | 0.106 | 0.087 |
+
+For the three-input case, repaired median per-input times were 0.046, 0.520 and
+0.249 seconds respectively. Medians of separate timings need not sum to the
+median total. The repaired execution retains 11 then 329 worlds; the query
+returns 533 answer candidates without changing those worlds. The initial draft
+retained 11 then 257 worlds because it reused earlier operand allocations.
+Process peak RSS was approximately 28 MiB on these short cases, not a bound on
+longer input sequences. No pruning or worldline merging was introduced.
+
+Profiling the same three-input sequence identifies the following costs.
+Cumulative times overlap and must not be added; profiling itself adds overhead.
+
+| Work | Observed calls | Why it grows | First optimization to test |
+| --- | ---: | --- | --- |
+| Resolve inherited attributes | about 10,000 | Repeated by parent discovery, matching and reads | Cache immutable definition resolution; key observed overlays by the relevant world-local facts. |
+| Find parent candidates | 29 | Scans the vocabulary and resolves ownership again for repeated axis sets | Turn-local cache keyed by vocabulary, excluded IDs and owned-axis set. |
+| Reevaluate input evidence | 373 evaluations / 340 revisions | Parent explanations revise prior comparisons within each world | Reuse pure comparison results for identical inputs and parent links; never pool world weights. |
+| Resolve remembered semantic matches | 428 | Each query/update considers subjects in each world | Reuse dependency-indexed comparisons and immutable projections. |
+| Resolve the semantic space for a world | about 4,000 | Repeatedly constructs parent-link keys and sometimes a whole space | Build the parent-link view once per immutable world snapshot and reuse it. |
+
+The present cost is primarily execution and memory comparison, not just text
+parsing. At larger scale, explicit products of referent choices and independent
+worlds remain the fundamental growth term. Persistent common-prefix storage and
+lazy enumeration could avoid repeated copying/materialization, but require
+exact equivalence tests. They must not merge post-fork facts or change weights.
+The cache improvements above are the lower-risk first step; they have not yet
+been implemented in this repair.
+
+The longer transfer case is a clear scaling counterexample: after
+`dog moves red cup to garden` the repaired engine retained 168 worlds in about
+0.46 seconds; the next `blue cup moved to kitchen` did not complete within the
+remaining time of a 20-second process limit. Main completed both statements and
+`red cup where` in approximately 0.031 seconds, retaining two worlds. This is a
+performance limit of explicit expansion, not a reason to remove the additional
+interpretations. The timeout is not an engine limit.
+
+## Validation and remaining work
 
 - Baseline full suite: 624 passed.
-- Added novelty, operand and incremental tests: 39 passed. They include actual
-  multiword new-concept readings, chunk equivalence, boundary publication,
-  cached versus uncached operations, and operator/target separation. The
-  `silver` research fixture explicitly supplies its modifier definition.
-- Existing unit suite excluding packing and evaluation: 423 passed, 19 failed.
-  Several tests assume exactly one closed-vocabulary reading or require every
-  world to contain the same facts. They need scope-aware assertions that retain
-  their original semantic invariants; the failures have not been waived.
-  Other failures concern introduced vocabulary and learned-parent reuse and
-  still require investigation.
-- A full changed-suite run was interrupted after early failures and sustained
-  expansion in integration tests. There is no completed full-suite result.
-- Ruff passes. Existing test targets were not changed to hide regressions.
+- Existing unit suite excluding packing and evaluation: **451 passed** after
+  repair, versus 423 passed / 19 failed in the initial draft. This set now includes
+  additional regression tests, so the test counts are not an unchanged cohort.
+- Focused novelty, ownership, branch allocation and incremental tests: **49
+  passed**. This overlaps the unit suite; the counts must not be added.
+- Original closed-vocabulary semantic tests now explicitly select declared
+  interpretations. Their semantic assertions remain. Reference and query weight
+  tests were updated to assert total mass, replacing the old peak assumptions.
+- The learning/reuse answer assertions remain unchanged and pass after fixing
+  query normalization. The separate-memory vocabulary handoff is tested too.
+- The full suite is **not verified**. A diagnostic run exited with code 139 while
+  emitting its timeout traceback. A separate bounded integration run reported
+  four failures in `test_compound_memory.py`: its assertions select the first
+  reading or require an exhaustive closed-vocabulary set of worlds/values.
+  Those integration assertions have not yet been migrated. Longer cases also
+  need bounded performance measurements before claiming a full run is practical.
 
-Self-review found the following incomplete integration, beyond runtime cost:
-
-1. Operand fitness currently reads the formed/declared meaning, not the
-   branch-specific bound target after memory lookup. It must be checked against
-   learned attributes on each worldline.
-2. Candidate-count independence is tested for the local novelty allocation.
-   The later reference and inferred-parent branching still use their existing
-   weight machinery. End-to-end allocation is not yet guaranteed independent
-   of those branch counts. The local formula alone is not proof of correctness.
-3. Inferred ownership is recorded in interpretation metadata, while existing
-   execution also infers attributes. The distinction between inferred and
-   unsupported existing readings is not fully carried through execution.
-4. Existing expression/statement restrictions and target-sharing flags remain.
-   They have not been silently reinterpreted as the final model.
-5. Dynamic vocabulary extends `engine.knowledge`; passing interpretations to
-   a separate memory built from an older knowledge snapshot can fail on new
-   IDs. The public handoff contract needs resolution and regression coverage.
+Statement execution still happens at explicit boundaries. Existing
+expression/statement restrictions and target-sharing flags remain; this repair
+is not a claim that the whole possibility model has been replaced.
 
 The former private `_optimization/_packing.py` path is no longer used by
 `Engine`. It remains temporarily for its existing reference tests while the
-replacement is incomplete. It is not an alternative production scoring rule;
-remove or migrate it before promoting this draft to the completed replacement.
-
-Next work is to carry operand choices through branch-local execution and prove
-their weight allocation end to end, then migrate closed-vocabulary assertions
-without weakening semantic invariants. Storage optimization must preserve those
-results and independent memories. Finishing these steps is required before
-claiming the agreed design is implemented.
+replacement is incomplete. Remove or migrate it before promoting this draft to
+the completed replacement. The PR remains a draft pending broader integration
+validation and the remaining model work, not because retaining more possibilities
+is itself a defect.

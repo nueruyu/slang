@@ -141,6 +141,27 @@ class _InputEvidence(Evidence):
         return frozenset(ref for ref in refs if isinstance(ref, int))
 
 
+def distribute_support(support, log_weight):
+    """Record a conditional allocation in the input that generated the branch."""
+    latest = max(
+        (e for e in support.evidence if isinstance(e, _InputEvidence)),
+        key=lambda e: e.sequence,
+    )
+    offset = log_weight - support.log_weight
+    shifted = replace(
+        latest,
+        log_prior=latest.log_prior + offset,
+        _input=replace(latest._input, log_prior=latest._input.log_prior + offset)
+        if latest._input is not None
+        else None,
+    )
+    return replace(
+        support,
+        log_weight=log_weight,
+        evidence=(support.evidence - {latest}) | {shifted},
+    )
+
+
 def _memory_score(heap, expectations, local):
     """Compare requested values only with the facts preceding this input."""
     projections = TurnProjections(heap.space_for(local))

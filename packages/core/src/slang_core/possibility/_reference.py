@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from math import log
 
+from slang_core.common import log_sum_exp
+
 
 @dataclass(frozen=True)
 class ReferencePrior:
@@ -22,8 +24,8 @@ class ReferencePrior:
         scale = 1 - 2 * self.uncertainty
         existing = self.uncertainty + scale * best
         fresh = self.uncertainty + scale * (1 - best)
-        # Keep the old fresh/best odds and the relative ordering of known
-        # subjects. A tie inherits the parent's full weight on both paths.
-        peak = log(max(fresh, existing))
-        offset = log(existing) - peak - max(contributions)
-        return (log(fresh) - peak, *(offset + score for score in contributions))
+        # Preserve the existing/new odds, then distribute the existing mass.
+        # Adding another possible referent must not increase that group's mass.
+        total = log(fresh + existing)
+        offset = log(existing) - total - log_sum_exp(contributions)
+        return (log(fresh) - total, *(offset + score for score in contributions))

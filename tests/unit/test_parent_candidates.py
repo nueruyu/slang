@@ -93,7 +93,11 @@ def test_unknown_learning_and_later_reuse(cached):
     engine = Engine(knowledge, state)
     engine.infer("unseen move to kitchen")
     name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
-    assert {tuple(dict(p)[name, Parents()]) for p, _ in state.parents()} == {
+    assert {
+        tuple(dict(p)[name, Parents()])
+        for p, _ in state.parents()
+        if (name, Parents()) in dict(p)
+    } == {
         ("physical_object",),
         ("location",),
         (),
@@ -106,7 +110,9 @@ def test_unknown_learning_and_later_reuse(cached):
 
     engine.infer("unseen is red")
     assert {("physical_object",), ("location",), ("red_property",), ()} <= {
-        tuple(dict(p)[name, Parents()]) for p, _ in state.parents()
+        tuple(dict(p)[name, Parents()])
+        for p, _ in state.parents()
+        if (name, Parents()) in dict(p)
     }
     assert engine.interact("unseen where").output == "kitchen"
     assert engine.interact("unseen what-color").output == "red"
@@ -127,11 +133,18 @@ def test_inferred_attributes_do_not_become_new_observations():
     name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
     for patch, _ in engine.memory.parents():
         local = dict(patch)
+        if not heap.observations(name, local):
+            assert (name, Parents()) not in local
+            continue
         assert set(heap.observations(name, local)) == {"location"}
         if local[name, Parents()] == {"physical_object"}:
             assert heap.has_attribute(name, "color_value", local)
     engine.infer("unseen move to garden")
-    assert {tuple(dict(p)[name, Parents()]) for p, _ in engine.memory.parents()} == {
+    assert {
+        tuple(dict(p)[name, Parents()])
+        for p, _ in engine.memory.parents()
+        if (name, Parents()) in dict(p)
+    } == {
         ("physical_object",),
         ("location",),
         (),

@@ -67,6 +67,20 @@ def execute(
 
 def observe(state: Memory, observation: Observation) -> Execution:
     readings = observation.interpretations
+    # Formations carry newly introduced definitions across the public handoff.
+    # Register vocabulary only; this must not publish branch-local facts.
+    pending = [r.formation for r in readings if r.formation is not None]
+    introduced = set()
+    seen = set()
+    while pending:
+        node = pending.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        if node.source.novel:
+            introduced.add(node.source.concept.id)
+        pending.extend(c for c in node.arguments if c is not None)
+    state.heap.introduce(introduced)
     confidence = observation.confidence
     observation_id = observation.id
     viable = [r for r in readings if r.viable]

@@ -11,6 +11,7 @@ from slang_core.semantic import Composition
 
 from ._bound_operation import BoundOperation
 from ._comparison import world_comparisons
+from ._operands import unweighted_interpretations, weigh_interpretations
 from ._references import SubjectChoices, condition_for
 
 _Request = tuple[BoundOperation, tuple[BoundOperation, ...]]
@@ -98,9 +99,9 @@ def _world_candidates(choices, requests, local, weight):
         matches[value] = max(matches.get(value, score), score)
     if not matches:
         return [AnswerCandidate(None, weight)]
-    peak = max(matches.values())
+    scale = log_sum_exp(matches.values())
     return [
-        AnswerCandidate(value, weight + score - peak)
+        AnswerCandidate(value, weight + score - scale)
         for value, score in matches.items()
     ]
 
@@ -136,7 +137,18 @@ def query_candidates(state, readings, confidence):
     candidates = []
     for local, prior in state.worlds():
         by_axis = defaultdict(list)
-        for reading in readings:
+        local_readings = (
+            replace(
+                r,
+                requirements=tuple(
+                    req.in_world(state.heap, local) for req in r.requirements
+                ),
+            )
+            for r in unweighted_interpretations(readings)
+        )
+        for reading in weigh_interpretations(
+            local_readings, state.heap.space_for(local), heap=state.heap, local=local
+        ):
             reads = tuple(
                 dict.fromkeys(e for e in reading.operations if e.kind == "read")
             )
