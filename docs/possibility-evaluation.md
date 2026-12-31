@@ -212,6 +212,29 @@ does not remove the worst-case cost of exhaustively evaluating a large scope.
 
 ## Verification
 
+Measure user-visible speed as time to the same completed response. Include input
+preparation, relation search, semantic evaluation, memory publication, query
+evaluation and rendering. Verify the final response and the complete answer
+candidate multiset and weights before reporting a latency reduction. Preparation
+time, deadline overrun and time to a relation candidate are separate diagnostic
+metrics; none establishes how quickly an answer of equal quality is available.
+
+For example, run the same complete response against the current checkout and an
+older checkout, in sequential fresh processes:
+
+```sh
+uv run python apps/evaluation/src/evals/bench_answer_latency.py \
+  --baseline /path/to/baseline \
+  --text 'unseen move to kitchen. unseen is red. unseen where?' \
+  --repeats 5 --timeout 20
+```
+
+Vocabulary loading is outside the timer. Candidate multiplicity is preserved;
+weights must agree within an absolute log-weight tolerance of 1e-12. A timeout
+reports an unfinished measurement, not a low-quality answer or a speedup. An
+unchanged unknown response does not establish successful interpretation. State
+the actual input and response when reporting results.
+
 Tests compare packed versus explicit relational combinations, resumed versus
 unlimited execution (including weights and memory), and independent changes
 versus explicitly enumerated small worlds. Twenty independent binary operands
