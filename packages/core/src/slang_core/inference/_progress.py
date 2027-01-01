@@ -18,15 +18,18 @@ class EvaluationWork:
         self.phase = EvaluationPhase.SEMANTIC
         self.complete = False
         self.result = None
+        self.steps = 0
 
-    def run(self, remaining, *, clock, deadline=None):
-        while not self.complete:
+    def run(self, remaining, *, clock, deadline=None, max_steps=None):
+        stop = None if max_steps is None else self.steps + max_steps
+        while not self.complete and (stop is None or self.steps < stop):
             if deadline is not None and clock() >= deadline:
                 return
             phase = self.phase
             if remaining[phase] is not None and remaining[phase] <= 0:
                 return
             started = clock() if remaining[phase] is not None else None
+            self.steps += 1
             try:
                 event = next(self._steps)
                 if isinstance(event, EvaluationPhase):

@@ -111,13 +111,13 @@ def test_each_world_uses_its_actual_operand_fit_without_maximum_correction():
     required = OperandRequirement("op", 0, "owned", frozenset({"field"}))
     readings = tuple(
         Interpretation(
-            None, (), frozenset(), requirements=(replace(required, bound=bound),)
+            None, (), frozenset(), requirements=(replace(required, meaning=bound),)
         )
         for bound in ("owned", "missing")
     )
     rows = weigh_interpretations(readings, space)
-    owned = [r for r in rows if r.requirements[0].bound == "owned"]
-    missing = [r for r in rows if r.requirements[0].bound == "missing"]
+    owned = [r for r in rows if r.requirements[0].meaning == "owned"]
+    missing = [r for r in rows if r.requirements[0].meaning == "missing"]
     assert [exp(r.log_prior) for r in owned] == pytest.approx([1.0])
     # An existing fitting candidate sets the new factor to the floor; the
     # nonfitting candidate keeps its own floor, not the fitting candidate's score.

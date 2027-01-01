@@ -187,6 +187,18 @@ attribute: assigning a location does not describe the location's own location.
 
 ## Unknown concepts
 
+Concept recognition evaluates existing and new interpretations. A lexicon can
+provide known concepts for an input; existing operations can form compound
+concepts. Neither requires an outer slot to be recognized. Connections supply
+additional evidence about expected roles and attributes. Operand fitness reports
+that evidence without deciding which concepts or attribute inferences to retain.
+
+The possibility of a new concept is weighted against existing interpretations
+of the same input extent in the same world's context. A missing attribute can
+support an attribute-inference alternative as well as a new concept. These
+possibilities remain separate. A compound produced by known operations is not
+automatically an uninterpreted new concept.
+
 The language adapter registers an empty description for an unrecognized word
 and offers the atomic roles requested by its existing grammar. Grammar still
 has to connect the complete input. No operator meaning or attribute axis is invented. Parent hypotheses use

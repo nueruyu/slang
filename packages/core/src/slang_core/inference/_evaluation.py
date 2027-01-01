@@ -1,6 +1,6 @@
 """Budgeted relation exploration followed by resumable meaning evaluation."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from heapq import nlargest
 from time import monotonic
 
@@ -46,6 +46,7 @@ class EvaluationResult:
     answers: tuple[AnswerCandidate, ...] = ()
     weights_complete: bool = False
     verifications: tuple[VerificationCandidate, ...] = ()
+    steps: int = 0
 
 
 class Evaluation:
@@ -108,15 +109,21 @@ class Evaluation:
                 self._schedule.add(self._seed(), group=-1)
                 yield from self._schedule.steps()
                 for index, stage in enumerate(self._stages):
-                    execution = stage.execution()
-                    self.executions.append(execution)
-                    self._memory_revision = self.memory.revision
-                    self._memory_facts = self.memory.heap.facts()
+                    self._publish(stage)
                     if index + 1 < len(self._stages):
                         yield
                 self._finished = True
             finally:
                 self._schedule.close()
+
+    def _publish(self, stage):
+        self.executions.append(replace(stage.execution(), exhaustive=stage.complete))
+        self._memory_revision = self.memory.revision
+        self._memory_facts = self.memory.heap.facts()
+
+    @property
+    def steps(self):
+        return self._relations.steps + self._meanings.steps
 
     def run(self, budget=EvaluationBudget(), *, limit=None, clock=monotonic):
         deadline = (
@@ -134,19 +141,41 @@ class Evaluation:
         ):
             raise ValueError("Memory changed while this observation was pending")
         remaining = [budget.relation_seconds, budget.meaning_seconds]
+        steps_left = budget.max_steps
         if not self._relations.complete:
+            before_steps = self._relations.steps
             started = clock() if remaining[0] is not None else None
             seconds = remaining[0]
             if deadline is not None:
                 available = max(0, deadline - clock())
                 seconds = available if seconds is None else min(seconds, available)
-            self._relations.run(seconds, clock=clock)
+            self._relations.run(seconds, clock=clock, max_steps=steps_left)
+            if steps_left is not None:
+                steps_left -= self._relations.steps - before_steps
             if started is not None:
                 remaining[0] = max(0, remaining[0] - (clock() - started))
             if not self._relations.complete:
                 return self._result(limit)
-        self._meanings.run(remaining, clock=clock, deadline=deadline)
+        self._meanings.run(
+            remaining, clock=clock, deadline=deadline, max_steps=steps_left
+        )
         return self._result(limit)
+
+    def finish(self, budget=EvaluationBudget(), *, clock=monotonic):
+        """Finalize evaluated candidates, even when exploration has work left."""
+        try:
+            self.run(budget, limit=0, clock=clock)
+            # Publish while temporary concepts still exist. Closing cancels the
+            # remaining work and releases unretained concepts, not these worlds.
+            for stage in self._stages[len(self.executions) :]:
+                self._publish(stage)
+            return (
+                self.executions[-1]
+                if self.executions
+                else Execution((), unresolved=True, exhaustive=False)
+            )
+        finally:
+            self.close()
 
     def _result(self, limit=None):
         def ranked(items, weight):
@@ -172,6 +201,7 @@ class Evaluation:
             tuple(answers),
             bool(stage and stage.complete),
             tuple(checks),
+            self.steps,
         )
 
     def close(self):

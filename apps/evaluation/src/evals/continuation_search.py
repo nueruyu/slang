@@ -11,6 +11,7 @@ from copy import copy
 from dataclasses import replace
 
 from slang_core.inference import (
+    ConceptRecognition,
     Evaluation,
     EvaluationPhase,
     ObservationSource,
@@ -203,10 +204,13 @@ class ContinuationSource(ObservationSource):
         contexts = tuple(self.memory.ownership_contexts())
         full_evaluators = {}
 
-        def requirement_options(group, local, evaluator, patch):
+        def requirement_options(group, local, evaluator, patch, recognition):
             # Fitness is bounded by one. A known fitting member establishes
             # the exact maximum without exhausting the wider candidate scope.
-            if any(not r.novel and r.fitness(evaluator.space) == 1 for r in local):
+            if any(
+                not recognition.is_new(r.meaning) and r.fitness(evaluator.space) == 1
+                for r in local
+            ):
                 yield from local
                 return
             yield from self.baseline.prepare_input()
@@ -218,6 +222,12 @@ class ContinuationSource(ObservationSource):
                 )
             yield from self.baseline.formation_source.store.requirements(
                 full_evaluators[patch], group
+            )
+
+        def candidates(extent):
+            yield from self.baseline.prepare_input()
+            yield from self.baseline.formation_source.store.recognition_candidates(
+                extent
             )
 
         for formation in self._formations:
@@ -237,10 +247,16 @@ class ContinuationSource(ObservationSource):
                 groups = defaultdict(list)
                 for requirement in relation.requirements:
                     groups[requirement.group].append(requirement)
-                weights = evaluator.weights(
+                weights = ConceptRecognition(
+                    (relation,),
+                    evaluator.space,
+                    heap=self.memory.heap,
+                    local=dict(patch),
+                    evaluator=evaluator,
+                    candidates=candidates,
                     requirements=lambda group: requirement_options(
-                        group, groups[group], evaluator, patch
-                    )
+                        group, groups[group], evaluator, patch, weights
+                    ),
                 )
                 for weighted in weights.weigh_steps(relation):
                     if weighted is None:

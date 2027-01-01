@@ -5,6 +5,7 @@ from math import exp
 
 import pytest
 from slang_core.inference import (
+    ConceptRecognition,
     EvaluationBudget,
     FormationSource,
     RelationalChoices,
@@ -108,7 +109,7 @@ def test_projected_relation_results_and_weights_match_full_expansion():
     )
     explicit = tuple(expand_choices(root))
     catalogs = tuple(evaluator.inspect(node) for node in explicit)
-    weights = evaluator.weights(catalogs)
+    weights = ConceptRecognition(catalogs, evaluator.space, evaluator=evaluator)
     expected = tuple(row for catalog in catalogs for row in weights.weigh(catalog))
     assert len(actual) == len(expected) == 8
     assert {r.formation for r in actual} == {r.formation for r in expected}
@@ -203,7 +204,11 @@ def test_search_does_not_seed_every_root_before_first_result(monkeypatch):
     )
     state = Memory(ConceptHeap(concepts))
     evaluator = RelationEvaluator(state.heap.space)
-    weights = evaluator.weights(tuple(evaluator.inspect(root) for root in roots))
+    weights = ConceptRecognition(
+        tuple(evaluator.inspect(root) for root in roots),
+        evaluator.space,
+        evaluator=evaluator,
+    )
     visited = []
     original = evaluator.inspect
 
@@ -217,6 +222,35 @@ def test_search_does_not_seed_every_root_before_first_result(monkeypatch):
     assert visited == [first.formation]
     remaining = tuple(search)
     assert len(remaining) == len(roots) - 1
+
+
+def test_pending_recognition_does_not_block_an_independent_ready_interpretation():
+    from slang_core.inference import EvaluationPhase
+    from slang_core.inference._optimization._forest import FormationSearch
+
+    atom = Shape("atom")
+    concepts = {name: Concept(name) for name in ("slow", "ready")}
+    roots = tuple(
+        Formation(Occurrence("input", concept, atom), (), atom)
+        for concept in concepts.values()
+    )
+    evaluator = RelationEvaluator(ConceptHeap(concepts).space)
+
+    class Recognition:
+        def weigh_steps(self, relation):
+            if relation.formation == roots[0]:
+                yield from (None for _ in range(100))
+            yield relation
+
+    search = FormationSearch(FormationStore(roots)).explore(evaluator, Recognition())
+    for event in islice(search, 10):
+        if event is not EvaluationPhase.RELATION:
+            assert event.formation == roots[1]
+            break
+    else:
+        pytest.fail("Independent recognition waited for the slow comparison scope")
+    remaining = [e for e in search if e is not EvaluationPhase.RELATION]
+    assert [e.formation for e in remaining] == [roots[0]]
 
 
 def test_core_packing_does_not_require_text_partitions():
@@ -313,7 +347,129 @@ def test_lazy_operand_weights_use_only_their_worlds_ownership():
     missing = [r for r in rows if "location" not in r.requirements[0].owned]
     assert len(owned) == 1 and owned[0].log_weight == 0
     assert not owned[0].inferred_attributes
-    assert sorted(exp(r.log_weight) for r in missing) == pytest.approx(
-        [0.05, 1.0]
-    )
+    assert sorted(exp(r.log_weight) for r in missing) == pytest.approx([0.05, 1.0])
     assert len({r.ownership_context for r in rows}) == 2
+
+
+@pytest.mark.parametrize("owned, expected", [(True, 0.05), (False, 1)])
+def test_new_recognition_does_not_expand_independent_combinations(
+    monkeypatch, owned, expected
+):
+    from slang_core.inference._optimization import _forest
+
+    concepts, root = nested_choices(20)
+    if not owned:
+        concepts["head"] = Concept("head")
+    concepts["new"] = Concept("new")
+    atom = Shape("atom")
+    unknown = Formation(
+        Occurrence("new", concepts["new"], atom, extent=root.extent, novel=True),
+        (),
+        atom,
+    )
+    state = Memory(ConceptHeap(concepts))
+    store = FormationStore((root, unknown))
+    evaluator = RelationEvaluator(state.heap.space)
+    recognition = ConceptRecognition(
+        (),
+        state.heap.space,
+        evaluator=evaluator,
+        candidates=store.recognition_candidates,
+    )
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Recognition expanded a full Cartesian product")
+
+    monkeypatch.setattr(_forest, "expand_choices", forbidden)
+    rows = list(recognition.weigh(evaluator.inspect(unknown)))
+    assert [exp(row.log_weight) for row in rows] == pytest.approx([expected])
+
+
+def test_concept_index_remains_complete_when_consumers_interleave():
+    atom = Shape("atom")
+    first = Formation(Occurrence(0, Concept("first"), atom), (), atom)
+    second = Formation(Occurrence(1, Concept("second"), atom), (), atom)
+    store = FormationStore((first, second))
+    left = iter(store.recognition_candidates(first.extent))
+    assert next(left) is None
+    assert [
+        n for n in store.recognition_candidates(second.extent) if n is not None
+    ] == [second]
+    assert [n for n in left if n is not None] == [first]
+
+
+def test_recognition_stops_indexing_when_an_existing_interpretation_fits(monkeypatch):
+    from slang_core.inference._optimization import _forest
+
+    atom = Shape("atom")
+    known, new = Concept("known"), Concept("new")
+    unrelated = tuple(
+        Formation(Occurrence(i, known, atom), (), atom) for i in range(20)
+    )
+    fitting = Formation(Occurrence("input", known, atom), (), atom)
+    unknown = Formation(Occurrence("input", new, atom, novel=True), (), atom)
+    store = FormationStore((*unrelated, fitting))
+    space = ConceptHeap({c.id: c for c in (known, new)}).space
+    evaluator = RelationEvaluator(space)
+    recognition = ConceptRecognition(
+        (evaluator.inspect(unknown),), space, candidates=store.recognition_candidates
+    )
+    visited = []
+    original = _forest.concept_nodes
+
+    def visit(*args, **kwargs):
+        for node in original(*args, **kwargs):
+            visited.append(node)
+            yield node
+
+    monkeypatch.setattr(_forest, "concept_nodes", visit)
+    (result,) = recognition.weigh(evaluator.inspect(unknown))
+    assert exp(result.log_weight) == pytest.approx(0.05)
+    assert visited == [fitting]
+
+
+def test_recognition_does_not_combine_fields_from_incompatible_interpretations():
+    atom = Shape("atom")
+    concepts = {
+        "a": Concept("a"),
+        "b": Concept("b"),
+        "left": Concept("left", attributes={"a": set()}),
+        "right": Concept("right", attributes={"b": set()}),
+        "op": Concept("op"),
+        "new": Concept("new"),
+    }
+    leaves = tuple(
+        Formation(Occurrence("operand", concepts[name], atom), (), atom)
+        for name in ("left", "right")
+    )
+    shared = RelationalChoices(frozenset(leaves), atom, atom, leaves[0].extent)
+    shape = Shape(
+        "op",
+        declared_slots=tuple(
+            Slot(
+                "after",
+                "atom",
+                effect=Operation(
+                    ResultKind.STATEMENT, target=i, attribute=field, action="input"
+                ),
+            )
+            for i, field in enumerate(("a", "b"))
+        ),
+        result=0,
+    )
+    compound = Formation(
+        Occurrence("op", concepts["op"], shape), (shared, shared), atom
+    )
+    unknown = Formation(
+        Occurrence("whole", concepts["new"], atom, extent=compound.extent, novel=True),
+        (),
+        atom,
+    )
+    space = ConceptHeap(concepts).space
+    evaluator = RelationEvaluator(space)
+    store = FormationStore((compound, unknown))
+    recognition = ConceptRecognition(
+        (evaluator.inspect(unknown),), space, candidates=store.recognition_candidates
+    )
+    (result,) = recognition.weigh(evaluator.inspect(unknown))
+    assert exp(result.log_weight) == 1

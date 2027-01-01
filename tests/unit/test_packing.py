@@ -2,7 +2,7 @@ from collections import defaultdict
 from dataclasses import replace
 
 import pytest
-from slang_core.inference import execute
+from slang_core.inference import ConceptRecognition, execute
 from slang_core.memory import ConceptHeap, Memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import is_question
@@ -139,7 +139,7 @@ def test_relation_factors_do_not_require_the_world_product():
     catalog = evaluation.inspect(packed, operands=expand_choices, variants=alternatives)
     # Forty local options, not 2**20 complete relational combinations.
     assert len(catalog.requirements) == 40
-    weights = evaluation.weights((catalog,))
+    weights = ConceptRecognition((catalog,), evaluation.space, evaluator=evaluation)
     selected = next(expand_choices(packed))
     (relation,) = weights.weigh(evaluation.inspect(selected))
     from math import exp

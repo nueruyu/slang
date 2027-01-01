@@ -141,9 +141,9 @@ def test_meaning_stage_cannot_reweight_completed_relation(engine):
     from slang_core.inference import weigh_interpretations
 
     readings = engine.interpret("red cup is light")
-    altered = tuple(replace(r, operand_log_weight=-7) for r in readings)
+    altered = tuple(replace(r, recognition_log_weight=-7) for r in readings)
     assert all(
-        r.operand_log_weight == -7
+        r.recognition_log_weight == -7
         for r in weigh_interpretations(altered, engine.knowledge.space)
     )
 

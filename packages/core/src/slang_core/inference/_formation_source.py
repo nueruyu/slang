@@ -6,6 +6,7 @@ from functools import partial
 from slang_core.possibility import Alternatives
 
 from ._progress import EvaluationPhase
+from ._recognition import ConceptRecognition
 from ._relations import RelationEvaluator, apply_relation
 from ._semantic_evaluator import SemanticEvaluator
 from ._source import ObservationSource
@@ -92,8 +93,14 @@ class FormationSource(ObservationSource):
                 local=local,
                 subjects=subjects,
             )
-            weights = evaluator.weights(
-                requirements=partial(self.store.requirements, evaluator)
+            weights = ConceptRecognition(
+                (),
+                evaluator.space,
+                heap=self.memory.heap,
+                local=local,
+                evaluator=evaluator,
+                requirements=partial(self.store.requirements, evaluator),
+                candidates=self.store.recognition_candidates,
             )
             yield
             streams.append(self.search.explore(evaluator, weights))

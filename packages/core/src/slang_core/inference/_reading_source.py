@@ -1,13 +1,11 @@
 """Prepare caller-supplied interpretations at the relation-stage boundary."""
 
-from dataclasses import replace
-
 from slang_core.memory import OwnershipContext
 from slang_core.possibility import Alternatives
 
 from ._interpretation import PreparedInterpretation
-from ._operands import OperandWeights, unweighted_interpretations
 from ._progress import EvaluationPhase
+from ._recognition import ConceptRecognition, unweighted_interpretations
 from ._source import ObservationSource
 
 
@@ -52,16 +50,8 @@ class ReadingSource(ObservationSource):
             return
         for patch in self.memory.ownership_contexts():
             local = dict(patch)
-            bases = tuple(
-                replace(
-                    r,
-                    requirements=tuple(
-                        req.in_world(self.memory.heap, local) for req in r.requirements
-                    ),
-                )
-                for r in unweighted_interpretations(pending)
-            )
-            weights = OperandWeights(
+            bases = unweighted_interpretations(pending)
+            weights = ConceptRecognition(
                 bases,
                 self.memory.heap.space_for(local),
                 heap=self.memory.heap,

@@ -31,30 +31,66 @@ W(z)=W_{\mathrm{prev}}(z)R(z)M(z),\qquad
 R(z)=\prod_i a_i(z).
 $$
 
-Each $a_i$ is a factor for one distinct relation. $M$ contains meaning-dependent
-factors. Semantic evaluation does not recalculate $R$. Both stages concern the
-same worldline; separating the computations does not make their choices
-independent.
+Each $a_i$ is introduced by a concept recognition or by new contextual evidence
+from an operand requirement. Recognition without an outer connection also
+contributes a factor. Shared inner factors are carried once. $M$ contains
+meaning-dependent factors. Semantic evaluation does not recalculate $R$.
+Both stages concern the same worldline; separating the computations does not
+make their choices independent.
 
-### Operand fitness and novelty
+### Concept recognition
 
-Let $s_i\in[0,1]$ be an existing operand's fitness and $b$ the novelty floor.
+Concept recognition retains existing and new interpretations of the same input
+extent. Connections provide contextual evidence; they are not a prerequisite
+for recognizing a concept. An atomic concept and a compound formed by existing
+operations participate in the same recognition rule. A compound is not a new,
+uninterpreted concept merely because it was formed during this input.
+
+Operand evaluation reports attribute ownership only. It neither chooses between
+existing and new concepts nor introduces alternatives. Concept recognition uses
+that evidence, retains attribute-inference alternatives when needed, and assigns
+the existing/new factors below. Already evaluated inner factors are carried once.
+
+Without surrounding connections, a known atomic interpretation fits with score
+one. A new interpretation of the same extent consequently has factor 0.05.
+For a compound, its declared internal connections supply the evidence. If no
+existing interpretation fits, the new factor is one. Candidate count does not
+change either raw factor. Independent worlds supply their own ownership facts.
+
+Prediction: `cup is red` interpreted through known concepts outranks an
+uninterpreted new concept covering the same input, including when neither has
+an outer slot. Counterexample: when the existing interpretation lacks a required
+attribute, the new interpretation remains eligible with factor one. No rule
+depends on these words, sentence position, or the expected answer.
+
+Let $s_i\in[0,1]$ be the fitness of an existing concept interpretation in its
+context and $b$ the novelty floor.
 Ownership currently gives binary fitness: one when all required attributes
 exist, zero otherwise. An empty requirement is satisfied.
+
+An existing compound supplies the product of its internal requirement fitness
+and the factors of its distinct inner new-concept recognitions. Requirements
+satisfied through one of those new recognitions are accounted for there, once.
+Surrounding requirements add evidence about the compound's output attributes.
+Inferred attributes are not retroactively used to claim that an existing
+interpretation already fit before inference. In particular, a missing existing
+field supplies fitness zero, not its floor-adjusted weight 0.05.
 
 $$
 e_i=b+(1-b)s_i,\qquad
 n=b+(1-b)(1-\max_i s_i).
 $$
 
-With no existing candidate, the maximum is zero. Existing alternatives use
-their own $e_i$. New concepts and inferred attributes each use $n$, evaluated
+With no existing candidate, the maximum is zero. A newly evaluated requirement
+of an existing interpretation uses its own $e_i$. A compound carries its inner
+factors rather than applying a second existing factor to their product.
+New concepts and inferred attributes each use $n$, evaluated
 before the required attributes are added. The current default is $b=0.05$;
 it is an experimental parameter, not a calibrated probability.
 
 These are raw factors. Neither side is divided by its number of candidates.
-A new alternative does not receive an additional penalty merely because it
-occupies the outermost position.
+The rule applies both inside a connection and without an outer connection.
+There is no additional penalty for occupying the outermost position.
 
 ### Nested relation choices
 
@@ -108,6 +144,9 @@ inheritance. Reusing a calculation never merges those worlds or their weights.
 A new-concept factor depends on the best eligible existing fit. The current
 implementation finishes that comparison scope before emitting its factor.
 It does not need to finish unrelated comparisons or every complete worldline.
+Reaching the maximum fitness of one completes that comparison immediately.
+Other interpretations can advance while a comparison remains pending; no
+unfinished factor is used as though it were final.
 
 ## Normalization and completion
 
@@ -129,7 +168,23 @@ the complete requested proposition within each world.
 ## Search and budgets
 
 Relation and semantic evaluation can have separate time budgets. A total budget
-can limit both. Work resumes from retained state. An output limit restricts what
+can limit both. A step budget can also cap the number of resumable advances across
+input preparation, relation evaluation and semantic evaluation. Each advance,
+including the check that discovers completion, consumes one step. This is an
+execution limit, not a count of worldlines or a probability factor. A step may
+still contain a local scan, so equal step budgets need not take equal wall time.
+Exhausting a budget is normal request completion. Return the candidates already
+evaluated and retain the evaluated statement worlds for following inputs, keeping
+their facts separate. Exploration need not be exhaustive for a result to be
+usable. Judge a bounded result by its contents, not by whether work remains.
+No evaluated candidate means no answer; it does not justify inventing one.
+
+An explicitly resumable request may instead pause at the same boundary and keep
+pending work. Each resumption supplies a new budget; consumed steps are reported
+cumulatively. Time and step limits apply together. Exhaustiveness is diagnostic
+information, not a success condition.
+
+Work resumes from retained state. An output limit restricts what
 is returned; it does not discard unreturned alternatives or guarantee that the
 best possible world has already been found.
 

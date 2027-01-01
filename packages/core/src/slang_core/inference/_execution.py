@@ -22,6 +22,7 @@ class Execution:
     published: bool = False
     verification: tuple[float, ...] = ()
     proposed: tuple[tuple[BoundOperation, ...], ...] = ()
+    exhaustive: bool = True
 
 
 @dataclass(frozen=True)

@@ -29,7 +29,7 @@ class Interpretation:
 
     verifying: bool = field(default=False, kw_only=True)
     requirements: tuple[OperandRequirement, ...] = field(default=(), kw_only=True)
-    operand_log_weight: float = field(default=0.0, kw_only=True)
+    recognition_log_weight: float = field(default=0.0, kw_only=True)
     inferred_attributes: frozenset[OperandRequirement] = field(
         default=frozenset(), kw_only=True
     )
@@ -44,7 +44,7 @@ class Interpretation:
     def log_prior(self) -> float:
         return (
             self.formation.log_prior if self.formation else 0.0
-        ) + self.operand_log_weight
+        ) + self.recognition_log_weight
 
     @property
     def result_kind(self) -> ResultKind:

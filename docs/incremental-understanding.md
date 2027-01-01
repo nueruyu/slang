@@ -28,12 +28,13 @@ A following `cup is big` can concern the same cup or another cup. Each complete
 combination has its own memory. Punctuation guides the language adapter but is
 not a rule that erases earlier possibilities.
 
-## Operand fitness and novelty
+## Concept recognition and context
 
-A required attribute may already exist or be introduced in an alternative.
-New concepts begin without invented attributes or parents. Both choices use the
-[raw factors](possibility-evaluation.md#operand-fitness-and-novelty); their
-weights are not divided among competitors.
+Concept recognition retains existing interpretations, new concepts and
+attribute-inference alternatives. New concepts begin without invented attributes
+or parents. Connections supply contextual fitness; they do not own recognition
+or its [raw factors](possibility-evaluation.md#concept-recognition). Recognition
+also applies without an outer connection. Weights are not divided among competitors.
 
 A concept formed by an inner relation is the operand of the next relation.
 The outer relation evaluates its own requirements and carries the inner factors
@@ -72,10 +73,10 @@ Old timing and ranking measurements from different weighting formulas are not
 current behavior. Record revision, parameters and commands with each new
 measurement; see [evaluation](evaluation.md).
 
-## Current unresolved rankings
+## Earlier ranking measurements
 
-Removing local distributions does not establish all answer expectations. Two
-probes remain useful counterexamples:
+These measurements preceded the concept-recognition correction. They identify
+earlier symptoms and are not current ranking claims:
 
 - In the repeated-modifier probe, the all-lightweight interpretation has raw
   relation weight one and a kitchen-answer factor of 0.95. Explicit evaluation
@@ -86,11 +87,12 @@ probes remain useful counterexamples:
   color remains ahead of the color-write reading. The write carries an existing-
   concept factor of 0.95, while the no-write reading has no such selection. In
   the subsequent color question, the leading unanswered raw weight was
-  0.010330 versus 0.009813 for red. The test still expects red and remains failing.
-  Restoring a root-only novelty penalty would hide this difference rather than
-  supply a uniform concept-selection rule.
+  0.010330 versus 0.009813 for red. At that revision, the expected red answer failed.
+  Recognition now evaluates new concepts both inside connections and without
+  an outer connection. A root-only penalty is not used.
 
-These are diagnostic results for the raw-factor correction to PR #125. They do
-not justify changing expected answers or adding word-specific compensation.
+These historical diagnostic results do not justify changing expected answers or
+adding word-specific compensation. The
+[recognition validation](experiments/concept-recognition.md) records the later fix.
 Concept selection and input-premise evidence retain the separate weight
 transformations described in [scoring](scoring.md#world-weights).

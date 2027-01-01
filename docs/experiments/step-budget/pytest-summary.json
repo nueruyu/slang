@@ -1,0 +1,230 @@
+{
+  "command": "PYTHONHASHSEED=0 uv run pytest -q -p evals.pytest_budget --evaluation-steps=1000",
+  "max_steps_per_request": 1000,
+  "normal_finalization": true,
+  "counts": {
+    "passed": 670,
+    "failed": 150,
+    "skipped": 0
+  },
+  "seconds": 34.919,
+  "tests_with_nonexhaustive_results": {
+    "failed": 83,
+    "passed": 23
+  },
+  "by_file": {
+    "tests.integration.test_compound_memory": {
+      "failed": 15
+    },
+    "tests.integration.test_dialogue": {
+      "failed": 26,
+      "passed": 6
+    },
+    "tests.integration.test_nested_exclusions": {
+      "passed": 7,
+      "failed": 13
+    },
+    "tests.integration.test_nested_numeric_operations": {
+      "failed": 5
+    },
+    "tests.integration.test_operations": {
+      "failed": 22,
+      "passed": 7
+    },
+    "tests.integration.test_parent_learning": {
+      "failed": 7
+    },
+    "tests.integration.test_slots": {
+      "failed": 13,
+      "passed": 9
+    },
+    "tests.integration.test_spatial_world": {
+      "passed": 19,
+      "failed": 22
+    },
+    "tests.integration.test_weighted_answers": {
+      "failed": 15,
+      "passed": 7
+    },
+    "tests.research.test_budgeted_evaluation": {
+      "passed": 18
+    },
+    "tests.research.test_continuation_search": {
+      "passed": 13
+    },
+    "tests.research.test_deferred_continuations": {
+      "passed": 18
+    },
+    "tests.research.test_execution_lifecycle": {
+      "passed": 5
+    },
+    "tests.research.test_feedback_search": {
+      "passed": 14
+    },
+    "tests.research.test_incremental_understanding": {
+      "passed": 11
+    },
+    "tests.research.test_possibility_exploration": {
+      "passed": 12
+    },
+    "tests.unit.test_answer_selection": {
+      "passed": 11
+    },
+    "tests.unit.test_arithmetic": {
+      "passed": 8
+    },
+    "tests.unit.test_attribute_values": {
+      "passed": 15
+    },
+    "tests.unit.test_axis_statistics": {
+      "passed": 2
+    },
+    "tests.unit.test_boundaries": {
+      "passed": 4
+    },
+    "tests.unit.test_branch_allocation": {
+      "passed": 12
+    },
+    "tests.unit.test_branch_execution": {
+      "passed": 10
+    },
+    "tests.unit.test_budget_results": {
+      "passed": 4
+    },
+    "tests.unit.test_comparison_consistency": {
+      "passed": 9
+    },
+    "tests.unit.test_composition": {
+      "passed": 4
+    },
+    "tests.unit.test_concept_meaning": {
+      "passed": 1
+    },
+    "tests.unit.test_concept_selection": {
+      "passed": 7
+    },
+    "tests.unit.test_connection_semantics": {
+      "passed": 19
+    },
+    "tests.unit.test_context_learning": {
+      "passed": 3
+    },
+    "tests.unit.test_evaluation": {
+      "failed": 1,
+      "passed": 1
+    },
+    "tests.unit.test_execution": {
+      "passed": 27
+    },
+    "tests.unit.test_expression_results": {
+      "passed": 9
+    },
+    "tests.unit.test_generalization_cases": {
+      "passed": 5
+    },
+    "tests.unit.test_heap": {
+      "passed": 5
+    },
+    "tests.unit.test_information_deficit": {
+      "passed": 9
+    },
+    "tests.unit.test_information_overlap": {
+      "passed": 32
+    },
+    "tests.unit.test_interpretation": {
+      "passed": 6
+    },
+    "tests.unit.test_knowledge_directory": {
+      "passed": 22
+    },
+    "tests.unit.test_lazy_possibilities": {
+      "passed": 9
+    },
+    "tests.unit.test_lookup": {
+      "passed": 2
+    },
+    "tests.unit.test_measure": {
+      "passed": 4
+    },
+    "tests.unit.test_nested_relation_weights": {
+      "passed": 21
+    },
+    "tests.unit.test_novelty": {
+      "passed": 22
+    },
+    "tests.unit.test_numeric_fields": {
+      "passed": 11
+    },
+    "tests.unit.test_open_concepts": {
+      "passed": 13
+    },
+    "tests.unit.test_operand_requirements": {
+      "passed": 11
+    },
+    "tests.unit.test_operation_fit": {
+      "passed": 8
+    },
+    "tests.unit.test_packing": {
+      "passed": 4,
+      "failed": 9
+    },
+    "tests.unit.test_parent_candidates": {
+      "passed": 10,
+      "failed": 2
+    },
+    "tests.unit.test_parent_evidence": {
+      "passed": 14
+    },
+    "tests.unit.test_parent_search_cache": {
+      "passed": 3
+    },
+    "tests.unit.test_raw_possibility_weights": {
+      "passed": 14
+    },
+    "tests.unit.test_recursive_reference": {
+      "passed": 4
+    },
+    "tests.unit.test_reference_binding": {
+      "passed": 19
+    },
+    "tests.unit.test_relative_scale": {
+      "passed": 14
+    },
+    "tests.unit.test_resolution_comparison": {
+      "passed": 13
+    },
+    "tests.unit.test_semantic_fit": {
+      "passed": 6
+    },
+    "tests.unit.test_semantic_matrix": {
+      "passed": 4
+    },
+    "tests.unit.test_semantic_queries": {
+      "passed": 9
+    },
+    "tests.unit.test_semantic_space": {
+      "passed": 10
+    },
+    "tests.unit.test_slots": {
+      "passed": 15
+    },
+    "tests.unit.test_specificity": {
+      "passed": 3
+    },
+    "tests.unit.test_state": {
+      "passed": 19
+    },
+    "tests.unit.test_step_budget": {
+      "passed": 10
+    },
+    "tests.unit.test_unscaled_comparison": {
+      "passed": 16
+    },
+    "tests.unit.test_unset_attributes": {
+      "passed": 7
+    },
+    "tests.unit.test_wordnet": {
+      "passed": 4
+    }
+  }
+}

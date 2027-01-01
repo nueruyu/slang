@@ -1,7 +1,7 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from slang_core.inference import Execution, Interpretation
+from slang_core.inference import EvaluationBudget, Execution, Interpretation
 from slang_core.inference.slots import Formation
 from slang_core.memory import ConceptHeap, Memory, members, new_memory
 
@@ -133,19 +133,29 @@ class Engine:
         )
 
     def interact(
-        self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
+        self,
+        text: str,
+        *,
+        confidence: float = 1.0,
+        observation_id: str | None = None,
+        budget: EvaluationBudget = EvaluationBudget(),
     ) -> TurnResult:
-        result = self.infer(text, confidence=confidence, observation_id=observation_id)
+        result = self.infer(
+            text, confidence=confidence, observation_id=observation_id, budget=budget
+        )
         return replace(result, output=self.render(result))
 
     def infer(
-        self, text: str, *, confidence: float = 1.0, observation_id: str | None = None
+        self,
+        text: str,
+        *,
+        confidence: float = 1.0,
+        observation_id: str | None = None,
+        budget: EvaluationBudget = EvaluationBudget(),
     ) -> TurnResult:
-        result = (
-            self.evaluate(text, confidence=confidence, observation_id=observation_id)
-            .run(limit=0)
-            .execution
-        )
+        result = self.evaluate(
+            text, confidence=confidence, observation_id=observation_id
+        ).finish(budget)
         output = ()
         if result.query:
             values = members(result.answer)

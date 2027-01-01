@@ -1,6 +1,6 @@
 """Incremental text input using the shared core evaluation lifecycle."""
 
-from slang_core.inference import Evaluation
+from slang_core.inference import Evaluation, EvaluationBudget
 
 from ._text_source import TextSource
 from .language._tokenization import _TERMINATORS, scan
@@ -80,11 +80,8 @@ class Understanding:
             )
         return self._task
 
-    def finish(self, *, question=False):
+    def finish(self, *, question=False, budget=EvaluationBudget()):
         task = self.evaluate(question=question)
         if self._execution is None:
-            try:
-                self._execution = task.run(limit=0).execution
-            finally:
-                task.close()
+            self._execution = task.finish(budget)
         return self._execution

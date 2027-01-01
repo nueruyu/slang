@@ -134,7 +134,7 @@ def test_first_fitting_chain_reaches_meaning_without_the_exhaustive_chart():
     stream = source.interpretations()
     try:
         first = next(stream)
-        assert first.operand_log_weight == 0
+        assert first.recognition_log_weight == 0
         assert first.log_prior == 0
         assert not first.comparisons
         assert first.operations[0].attribute == "location"

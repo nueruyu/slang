@@ -32,7 +32,8 @@ flowchart TD
     B --> C["Possibility search"]
     C --> D{"Work available within budget?"}
     D -->|Yes| E["Relation evaluation"]
-    E --> F["Semantic evaluation"]
+    E --> I["Concept recognition"]
+    I --> F["Semantic evaluation"]
     F --> G["Result storage"]
     G --> C
     D -->|No| H["Result retrieval"]
@@ -43,6 +44,7 @@ flowchart TD
 | Input | Supply possible concepts and connections without executing meanings |
 | Possibility storage | Retain alternatives and dependencies without expanding their full product |
 | Relation evaluation | Evaluate operand requirements using branch-local attribute ownership |
+| Concept recognition | Weight existing/new interpretations and inferred attributes, using relation results as contextual evidence |
 | Possibility search | Select compatible combinations to evaluate next |
 | Semantic evaluation | Execute selected operations and compare meanings with memory |
 | Continuation | Pass an evaluated world to the next input while its siblings remain pending |
@@ -51,6 +53,14 @@ flowchart TD
 Ordinary, incremental and budgeted execution share this flow. Time budgets and
 priority queues belong to execution, not the concept model or weight equations.
 The search strategy controls work order; it never compensates candidate weights.
+
+Relation evaluation returns fitness, including when an attribute is missing.
+Concept recognition owns the alternatives and their weights. A concept with no
+outer slot still participates in recognition. Formations covering the same input
+extent supply competing interpretations; an existing compound can therefore
+lower the weight of a new atomic interpretation of that extent. Project only
+dependencies affecting this calculation and preserve shared selections. Choices
+that change neither ownership nor recognition do not need a Cartesian product.
 
 ## Rules and implementation strategies
 
@@ -103,6 +113,8 @@ than waiting to divide an incoming weight among sibling outcomes. New-concept
 weights still need the best eligible existing fit for their comparison scope.
 
 Result normalization concerns evaluated alternatives and does not certify
-complete confidence. Publication waits for the relevant input to complete;
-cancellation preserves previously published memory. The current query-versus-
-statement precedence within one input remains a separate limitation.
+complete confidence. Finalizing a request publishes its evaluated statement
+worlds, including when the exploration budget is exhausted. Explicitly pausing
+retains pending work; cancellation preserves previously published memory.
+The current query-versus-statement precedence within one input remains a
+separate limitation.

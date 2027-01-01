@@ -2,7 +2,11 @@
 
 from dataclasses import dataclass, replace
 
-from slang_core.inference import RelationEvaluator, SemanticEvaluator
+from slang_core.inference import (
+    ConceptRecognition,
+    RelationEvaluator,
+    SemanticEvaluator,
+)
 from slang_core.inference._concept_lookup import ConceptLookup
 from slang_core.inference._evidence import _Input
 from slang_core.inference._relations import Relation
@@ -101,12 +105,16 @@ class PrefixMeanings:
             else node
         )
 
-    def _requirements(self, group, local_requirements, evaluator):
+    def _requirements(self, group, local_requirements, evaluator, recognition):
         selected = [r for r in local_requirements if r.group == group]
         yield from selected
         key = frozenset((evaluator.local or {}).items()), group
         fitting = next(
-            (r for r in selected if not r.novel and r.fitness(evaluator.space) == 1),
+            (
+                r
+                for r in selected
+                if not recognition.is_new(r.meaning) and r.fitness(evaluator.space) == 1
+            ),
             None,
         )
         if fitting is not None:
@@ -130,12 +138,16 @@ class PrefixMeanings:
             yield requirement
             if (
                 requirement is not None
-                and not requirement.novel
+                and not recognition.is_new(requirement.meaning)
                 and requirement.fitness(evaluator.space) == 1
             ):
                 # One is the exact upper bound, not a guessed unseen fit.
                 self.fitting[key] = requirement
                 return
+
+    def _candidates(self, extent):
+        yield from self.baseline.prepare_input()
+        yield from self.baseline.formation_source.store.recognition_candidates(extent)
 
     def inspect(self, node):
         self._refresh_space()
@@ -182,10 +194,16 @@ class PrefixMeanings:
                 ),
                 ownership_context=evaluator.context,
             )
-            weights = evaluator.weights(
+            weights = ConceptRecognition(
+                (relation,),
+                evaluator.space,
+                heap=memory.heap,
+                local=local,
+                evaluator=evaluator,
+                candidates=self._candidates,
                 requirements=lambda group: self._requirements(
-                    group, relation.requirements, evaluator
-                )
+                    group, relation.requirements, evaluator, weights
+                ),
             )
             weighted = next(weights.weigh(relation), None)
             if weighted is None:

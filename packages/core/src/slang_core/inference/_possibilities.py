@@ -11,7 +11,7 @@ from ._progress import EvaluationPhase
 from .slots import Formation
 
 if TYPE_CHECKING:
-    from ._operands import OperandWeights
+    from ._recognition import ConceptRecognition
     from ._relations import Relation, RelationEvaluator
 
 
@@ -39,11 +39,16 @@ class PossibilityStore(ABC):
         """Yield requirements, with None work boundaries during their projection."""
         ...
 
+    @abstractmethod
+    def recognition_candidates(self, extent) -> Iterator[Formation | None]:
+        """Retrieve concept interpretations of one input extent, independent of slots."""
+        ...
+
 
 class PossibilitySearch(ABC):
     @abstractmethod
     def explore(
-        self, evaluator: RelationEvaluator, weights: OperandWeights
+        self, evaluator: RelationEvaluator, weights: ConceptRecognition
     ) -> Iterator[Relation | EvaluationPhase]:
         """Yield weighted relations and work boundaries without compiling meanings."""
         ...

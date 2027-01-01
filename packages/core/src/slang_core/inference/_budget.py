@@ -9,8 +9,15 @@ class EvaluationBudget:
     relation_seconds: float | None = None
     meaning_seconds: float | None = None
     total_seconds: float | None = None
+    max_steps: int | None = None
 
     def __post_init__(self):
+        if self.max_steps is not None and (
+            isinstance(self.max_steps, bool)
+            or not isinstance(self.max_steps, int)
+            or self.max_steps < 0
+        ):
+            raise ValueError("Evaluation steps must be a nonnegative integer")
         for value in (
             self.relation_seconds,
             self.meaning_seconds,

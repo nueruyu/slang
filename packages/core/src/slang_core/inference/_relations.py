@@ -7,7 +7,6 @@ from slang_core.memory import OwnershipContext, ownership_patch
 from slang_core.relational import ResultKind
 
 from ._interpretation import PreparedInterpretation
-from ._operands import OperandWeights
 from .slots import Formation
 
 
@@ -18,7 +17,6 @@ class _Operand:
     meaning: object
     attributes: frozenset[str]
     owned: frozenset[str]
-    novel: bool
 
     @property
     def group(self):
@@ -34,13 +32,13 @@ class Relation:
 
     formation: Formation
     requirements: tuple[_Operand, ...]
-    operand_log_weight: float = 0.0
+    recognition_log_weight: float = 0.0
     inferred_attributes: frozenset[_Operand] = frozenset()
     ownership_context: OwnershipContext | None = None
 
     @property
     def log_weight(self):
-        return self.formation.log_prior + self.operand_log_weight
+        return self.formation.log_prior + self.recognition_log_weight
 
 
 class RelationEvaluator:
@@ -174,7 +172,6 @@ class RelationEvaluator:
                     selected.extent,
                     meaning,
                     owned,
-                    selected.source.novel,
                 )
                 old = requirements.get(key)
                 requirements[key] = _Operand(
@@ -183,11 +180,6 @@ class RelationEvaluator:
                     meaning,
                     attributes | (old.attributes if old else frozenset()),
                     owned,
-                    selected.source.novel
-                    and not (
-                        self.heap is not None
-                        and self.heap.has_facts(selected.head.concept.id, self.local)
-                    ),
                 )
                 yield
         return tuple(requirements.values())
@@ -200,16 +192,13 @@ class RelationEvaluator:
         )
         return Relation(formation, requirements, ownership_context=self.context)
 
-    def weights(self, relations=(), *, requirements=None):
-        return OperandWeights(relations, self.space, requirements=requirements)
-
 
 def apply_relation(reading, relation):
     """Freeze the completed relation factor; semantic execution cannot reweight it."""
     return PreparedInterpretation.prepare(
         replace(
             reading,
-            operand_log_weight=relation.operand_log_weight,
+            recognition_log_weight=relation.recognition_log_weight,
             inferred_attributes=frozenset(
                 requirement
                 for requirement in reading.requirements

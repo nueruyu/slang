@@ -1,15 +1,18 @@
 """Shared relational storage with dependency-scoped operand projection."""
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import replace
 from heapq import heappop, heappush
 from itertools import count
 
 from slang_core.possibility import Alternatives
+from slang_core.relational import ResultKind
 
 from .._choices import alternatives, expand_choices
 from .._possibilities import PossibilitySearch, PossibilityStore
 from .._progress import EvaluationPhase
+from .._recognition import concept_nodes
+from .._relations import RelationEvaluator
 
 
 class FormationStore(PossibilityStore):
@@ -17,6 +20,9 @@ class FormationStore(PossibilityStore):
         self._roots = tuple(formations)
         self._operands = {}
         self._requirements = {}
+        self._concepts = defaultdict(list)
+        self._concept_index = Alternatives(self._index_concepts())
+        self._recognition_evidence = {}
 
     @property
     def roots(self):
@@ -36,6 +42,70 @@ class FormationStore(PossibilityStore):
         if evaluator not in self._requirements:
             self._requirements[evaluator] = _OperandIndex(self, evaluator)
         return self._requirements[evaluator].requirements(group)
+
+    def recognition_candidates(self, extent):
+        nodes = (
+            self._concepts[extent]
+            if self._concept_index.complete
+            else self._concept_index
+        )
+        for node in nodes:
+            if node.extent != extent:
+                yield None
+                continue
+            for projected, selected in self._project(
+                node, self._recognition_dependencies
+            ):
+                yield self._representative(projected, dict(selected))
+
+    def _recognition_dependencies(self, node):
+        required = set(RelationEvaluator.operand_dependencies(node))
+        required.update(
+            child
+            for child in node.arguments
+            if child is not None and self._has_recognition_evidence(child)
+        )
+        return tuple(
+            child for child in dict.fromkeys(node.arguments) if child in required
+        )
+
+    def _has_recognition_evidence(self, node):
+        if node not in self._recognition_evidence:
+            variants = self.variants(node)
+            if variants:
+                result = any(self._has_recognition_evidence(v) for v in variants)
+            else:
+                result = (
+                    node.source.novel
+                    or any(
+                        op.result_kind is not ResultKind.ROLE
+                        for op in node.shape.operations
+                    )
+                    or any(
+                        self._has_recognition_evidence(child)
+                        for child in node.arguments
+                        if child is not None
+                    )
+                )
+            self._recognition_evidence[node] = result
+        return self._recognition_evidence[node]
+
+    def _representative(self, node, selected):
+        variants = self.variants(node)
+        if variants:
+            if node not in selected:
+                selected[node] = variants[0]
+            return self._representative(selected[node], selected)
+        args = tuple(
+            self._representative(child, selected) if child is not None else None
+            for child in node.arguments
+        )
+        return node if args == node.arguments else replace(node, arguments=args)
+
+    def _index_concepts(self):
+        for node in concept_nodes(self.roots, variants=self.variants):
+            self._concepts[node.extent].append(node)
+            yield node
 
     def _project(self, node, dependencies):
         key = node, dependencies
@@ -124,28 +194,33 @@ class FormationSearch(PossibilitySearch):
             return sorted(variants, key=scope)
 
         roots = iter(ordered(self.store.roots))
+        active = deque()
         pending = []
         sequence = count()
+        finished = object()
 
-        def offer(stream):
-            for relation in stream:
-                if relation is None:
-                    yield EvaluationPhase.RELATION
-                    continue
+        def advance(stream):
+            relation = next(stream, finished)
+            if relation is None:
+                active.append(stream)
+                yield EvaluationPhase.RELATION
+            elif relation is not finished:
                 heappush(
                     pending, (-relation.log_weight, next(sequence), relation, stream)
                 )
-                return
 
-        # Discover one additional root per result, instead of touching every
-        # root before the first result. Rank only the available frontier.
+        # Advance one comparison at a time so a pending maximum cannot block
+        # independent interpretations. Rank only completed weights.
         exhausted = False
-        while pending or not exhausted:
-            root = next(roots, None)
-            exhausted = root is None
-            if root is not None:
-                yield from offer(relations(root))
+        while pending or active or not exhausted:
+            if not exhausted:
+                root = next(roots, None)
+                exhausted = root is None
+                if root is not None:
+                    yield from advance(iter(relations(root)))
+            if active:
+                yield from advance(active.popleft())
             if pending:
                 _, _, relation, stream = heappop(pending)
                 yield relation
-                yield from offer(stream)
+                yield from advance(stream)

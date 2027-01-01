@@ -64,13 +64,14 @@ $$
 | Quantity | Meaning |
 | --- | --- |
 | $L_n$ | Supplied lexical factors for the selected interpretation of observed words |
-| $\mathcal R_n$, $a_{r,n}$ | Distinct evaluated relations and their existing operand-fitness/novelty factors |
+| $\mathcal R_n$, $a_{r,n}$ | Distinct recognition factors obtained from concept interpretations and their relational context |
 | $\mathcal S_n$, $q_{s,n}$ | Distinct evaluated concept selections and their existing/new factors |
 | $\mathcal K_n$, $d_{k,n}$ | Distinct evaluated explicit comparisons or input-premise comparisons with the selected world's preceding facts |
 | $c$ | Confidence of the current input; observing another word does not introduce another independent confidence factor |
 
-The factors are those already defined for operand requirements, concept
-selection and explicit comparisons. There is no added reward for proceeding
+The factors are those already defined for concept recognition, remembered
+concept selection and explicit comparisons. Operand requirements provide
+fitness evidence; they do not choose existing/new alternatives. There is no added reward for proceeding
 with a favored hypothesis. An ordinary assertion does not automatically become
 a premise about preceding memory. For example, a movement source supplies a
 premise; its destination supplies the update.

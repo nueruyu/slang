@@ -1,0 +1,3536 @@
+{
+  "scope": "First failing assertion for each of the 150 tests from the original 1,000-step run. Later assertions may expose additional issues after this first failure is addressed.",
+  "base_revision": "426c180261891fc153127bc64040c9a894a2aa2f",
+  "hash_seed": 0,
+  "counts": {
+    "answer_or_search": 38,
+    "mixed": 8,
+    "test_setup": 2,
+    "exhaustive": 9,
+    "expectations": 93
+  },
+  "expectation_subgroups": {
+    "existing_only_readings": 42,
+    "fixed_worlds": 38,
+    "legacy_weights": 13
+  },
+  "paired_reruns": {
+    "1000": {
+      "failed": 150,
+      "passed": 0
+    },
+    "10000": {
+      "failed": 138,
+      "passed": 12
+    }
+  },
+  "before_budget_change": {
+    "selected_tests": 67,
+    "failed": 67,
+    "passed": 0,
+    "exhaustive": true
+  },
+  "reason_definitions": {
+    "answer_or_search": {
+      "cause": "The expected answer or a useful interpretation is not returned. Increasing the budget alone is insufficient in most cases; inspect the leading world and its query factor.",
+      "response": "Keep the quality target visible. Diagnose ranking and candidate reachability before changing expectations."
+    },
+    "mixed": {
+      "cause": "The small budget misses a requested known candidate, while larger exploration exposes further legal interpretations that the test also excludes or handles with obsolete weights.",
+      "response": "Retain a bounded candidate-quality check and separately test the rule on controlled interpretations."
+    },
+    "exhaustive": {
+      "cause": "The test compares every interpretation, fact and normalized weight between execution routes that do different amounts of work per step.",
+      "response": "Use a small exhaustive fixture for equivalence. Compare leading useful results under budgets separately."
+    },
+    "existing_only_readings": {
+      "cause": "The assertion assumes only known lexical meanings or a fixed number/order of readings. Whole-span and unknown-concept readings are now retained.",
+      "response": "Bind the intended interpretation for a rule test; keep alternative retention and ranking as separate assertions."
+    },
+    "fixed_worlds": {
+      "cause": "The assertion assumes a fixed set of worlds, universal attribute ownership, or a common published fact. New-concept and no-update interpretations invalidate that premise.",
+      "response": "Construct explicit premises for branch-local rules and test compatible worlds, without requiring all alternatives to contain the same fact."
+    },
+    "legacy_weights": {
+      "cause": "The expected weights omit new alternatives, aggregate distinct worlds, or reconstruct a retired comparison-to-weight formula.",
+      "response": "Test raw factors or conditional odds on explicit worlds, using the agreed formula. Do not match the implementation by changing constants."
+    },
+    "test_setup": {
+      "cause": "The test uses a stale API or compares executions with different concept-registration state.",
+      "response": "Correct the fixture or API use; do not change inference to satisfy it."
+    }
+  },
+  "cases": [
+    {
+      "id": 1,
+      "test": "tests/integration/test_compound_memory.py::test_expression_alone_does_not_write_or_retain_a_subject",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert Composition(l...ingproxy({}))) == Composition(l...red': 1}))})))\n  \n  Differing attributes:\n  ['labels', 'attributes']\n  \n  Drill down into differing attribute labels:\n    labels: frozenset({'unknown:red cup'}) != frozenset({'cup'})\n    Extra items in the left set:...\n  \n  ...Full output truncated, use '-vv' to show",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert Composition(l...ingproxy({}))) == Composition(l...red': 1}))})))\n  \n  Differing attributes:\n  ['labels', 'attributes']\n  \n  Drill down into differing attribute labels:\n    labels: frozenset({'unknown:red cup'}) != frozenset({'cup'})\n    Extra items in the left set:...\n  \n  ...Full output truncated, use '-vv' to show",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 2,
+      "test": "tests/integration/test_compound_memory.py::test_identity_survives_changes_to_the_defining_attribute",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert {(frozenset({...ue', 'red'}))} == {(frozenset({...ue', 'red'}))}\n  \n  Extra items in the left set:\n  ('red', None)\n  (None, frozenset({'blue', 'red'}))\n  (None, None)\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {(frozenset({...ue', 'red'}))} == {(frozenset({...ue', 'red'}))}\n  \n  Extra items in the left set:\n  ('red', None)\n  (None, frozenset({'blue', 'red'}))\n  (None, None)\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 3,
+      "test": "tests/integration/test_compound_memory.py::test_two_identical_current_colors_do_not_merge_distinct_constructions",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert {frozenset(),...hool')}), ...} == {frozenset({(..., 'school')})}\n  \n  Extra items in the left set:\n  frozenset({(('unknown:cup', 'location'), 'school'), (('unknown:cup', Parents()), frozenset({'physical_object'}))})\n  frozenset({(('unknown:cup', 'location'), 'unknown:school'), (('unknown:cup', Parents()), frozenset({'location'}))})\n  frozenset({(('unknown:cup', Parents()), frozenset()), (('unknown:cup', 'location'), 'school')})\n[+4 more lines; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {frozenset(),...hool')}), ...} == {frozenset({(..., 'school')})}\n  \n  Extra items in the left set:\n  frozenset({(('unknown:cup', 'location'), 'school'), (('unknown:cup', Parents()), frozenset({'physical_object'}))})\n  frozenset({(('unknown:cup', 'location'), 'unknown:school'), (('unknown:cup', Parents()), frozenset({'location'}))})\n  frozenset({(('unknown:cup', Parents()), frozenset()), (('unknown:cup', 'location'), 'school')})\n[+4 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 4,
+      "test": "tests/integration/test_compound_memory.py::test_evaluating_a_question_cannot_allocate_a_missing_compound",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert {None, 'unkno...n', 'kitchen'} == {None, 'kitchen'}\n  \n  Extra items in the left set:\n  'unknown:kitchen'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'unkno...n', 'kitchen'} == {None, 'kitchen'}\n  \n  Extra items in the left set:\n  'unknown:kitchen'\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 5,
+      "test": "tests/integration/test_compound_memory.py::test_modifiers_are_preserved_through_transfer_and_implicit_roles",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "ValueError: not enough values to unpack (expected 2, got 0)",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert False\n +  where False = matches(None, 'red')\n +    where matches = <slang_core.memory._heap.ConceptHeap object at 0x7f2a53937320>.matches\n +    and   None = read(2, 'color_value', {})\n +      where read = <slang_core.memory._heap.ConceptHeap object at 0x7f2a53937320>.read",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "dog moves red cup to garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "blue cup moved to kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": false,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "test": "tests/integration/test_compound_memory.py::test_read_keeps_all_supported_locations_after_a_bare_write",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup at kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "red cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.07835315038567395,
+            "'garden'": 0.07443549286639024,
+            "'kitchen'": 0.06628879023167004,
+            "'unknown:garden'": 0.003721774643319516,
+            "'unknown:kitchen'": 0.003314439511583504
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "test": "tests/integration/test_compound_memory.py::test_modifier_order_and_selective_negation",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert ('unknown' is None)\n +  where 'unknown' = TurnResult(output='unknown', concepts=(), termination='abstained', unrecognized_words=(), execution=Execution(readings...alse, unresolved=True, candidates=(), duplicate=False, published=False, verification=(), proposed=(), exhaustive=True)).output",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ('unknown' is None)\n +  where 'unknown' = TurnResult(output='unknown', concepts=(), termination='abstained', unrecognized_words=(), execution=Execution(readings...alse, unresolved=True, candidates=(), duplicate=False, published=False, verification=(), proposed=(), exhaustive=True)).output",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 8,
+      "test": "tests/integration/test_compound_memory.py::test_apply_combines_properties_and_preserves_relation_operations",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert ('unknown',) == ('blue', 'red')\n  \n  At index 0 diff: 'unknown' != 'blue'\n  Right contains one more item: 'red'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ('unknown',) == ('blue', 'red')\n  \n  At index 0 diff: 'unknown' != 'blue'\n  Right contains one more item: 'red'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.023961635868260906,
+            "'blue'": 0.02276355407484786,
+            "'red'": 0.02276355407484786,
+            "frozenset({'red', 'blue'})": 0.021625376371105474
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "test": "tests/integration/test_compound_memory.py::test_negation_applies_only_to_selected_subject",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "AssertionError: assert {None, frozen...lue', 'red'})} == {None, 'blue'...lue', 'red'})}\n  \n  Extra items in the right set:\n  'blue'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'white... 'green', ...} == {None, 'blue'...lue', 'red'})}\n  \n  Extra items in the left set:\n  'white'\n  'black'\n  'gold_color'\n  'orange_color'\n  'green'...\n  \n  ...Full output truncated, use '-vv' to show",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "not red cup at kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "not red cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.24473432567115985,
+            "frozenset({'red', 'blue'})": 0.014452243073184655,
+            "'blue'": 0.013729630919525428,
+            "'black'": 7.509930100825046e-05,
+            "'gold_color'": 7.509930100825046e-05,
+            "'green'": 7.509930100825046e-05,
+            "'orange_color'": 7.509930100825046e-05,
+            "'rose_color'": 7.509930100825046e-05,
+            "'white'": 7.509930100825046e-05,
+            "'yellow'": 7.509930100825046e-05,
+            "'red'": 3.4324035676353546e-05
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "test": "tests/integration/test_compound_memory.py::test_one_compound_and_its_label_are_distinct_write_candidates[False]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 11,
+      "test": "tests/integration/test_compound_memory.py::test_one_compound_and_its_label_are_distinct_write_candidates[True]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 12,
+      "test": "tests/integration/test_compound_memory.py::test_existing_and_fresh_modifier_targets_do_not_inherit_each_others_locations",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert False\n +  where False = all(<generator object test_existing_and_fresh_modifier_targets_do_not_inherit_each_others_locations.<locals>.<genexpr> at 0x7f085934dee0>)",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = all(<generator object test_existing_and_fresh_modifier_targets_do_not_inherit_each_others_locations.<locals>.<genexpr> at 0x7f2a546410e0>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 13,
+      "test": "tests/integration/test_compound_memory.py::test_qualified_write_preserves_two_existing_references_and_a_fresh_option",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert {('garden', '...', None), ...} == {('garden', '...tchen', None)}\n  \n  Extra items in the left set:\n  ('garden', 'unknown:office', None)\n  ('unknown:office', 'kitchen', None)\n  ('garden', 'kitchen', 'unknown:office')\n  ('garden', 'kitchen', None)\n  Use -v to get more diff",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {('garden', '...', None), ...} == {('garden', '...tchen', None)}\n  \n  Extra items in the left set:\n  ('garden', 'unknown:office', None)\n  ('unknown:office', 'kitchen', None)\n  ('garden', 'kitchen', 'unknown:office')\n  ('garden', 'kitchen', None)\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 14,
+      "test": "tests/integration/test_compound_memory.py::test_qualified_write_resolves_membership_inside_each_history",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 15,
+      "test": "tests/integration/test_compound_memory.py::test_reference_never_materializes_a_sibling_worlds_subject",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert 113 == 4\n +  where 113 = len(((frozenset({((1, 'location'), None), (('cup', 'location'), None), ((3, 'location'), None)}), Support(log_weight=-3.05...nce=1.0, gains=frozenset({('unknown:cup', 0.0)}), log_prior=-5.991464547107982, sequence=2, contribution=0.0)}))), ...))",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 860 == 4\n +  where 860 = len(((frozenset({((1, 'location'), None), (('cup', 'location'), None), ((3, 'location'), None)}), Support(log_weight=-3.18...nce=1.0, gains=frozenset({('unknown:cup', 0.0)}), log_prior=-5.991464547107982, sequence=2, contribution=0.0)}))), ...))",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 16,
+      "test": "tests/integration/test_dialogue.py::test_unsupported_turn_cannot_supply_an_answer_or_change_state[is cup red?]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is white",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup at bank",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "is cup red?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 16,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.0695439679082388,
+            "'white'": 0.00042421820424025673
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "test": "tests/integration/test_dialogue.py::test_unsupported_turn_cannot_supply_an_answer_or_change_state[cup is red?! ]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is white",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup at bank",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is red?! ",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 16,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.0695439679082388,
+            "'white'": 0.00042421820424025673
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "test": "tests/integration/test_dialogue.py::test_unsupported_turn_cannot_supply_an_answer_or_change_state[cup where what-color?]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is white",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup at bank",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup where what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.040600166502308056,
+            "'bank_building'": 0.03857015817719265,
+            "'bank_institution'": 0.03857015817719265,
+            "'bank_riverside'": 0.03857015817719265,
+            "'unknown:bank'": 0.0019285079088596326,
+            "'white'": 0.00010159176663040042
+          }
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.0695439679082388,
+            "'white'": 0.00042421820424025673
+          }
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "test": "tests/integration/test_dialogue.py::test_unset_color_ranks_between_matching_and_unrelated_values",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "ValueError: max() iterable argument is empty",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.29018100039899886,
+            "'garden'": 0.24550062594780425,
+            "'unknown:garden'": 0.012275031297390214
+          }
+        },
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.07776467540558694,
+            "'garden'": 0.06579092518961928,
+            "'unknown:garden'": 0.003289546259480964
+          }
+        },
+        {
+          "input": "blue cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.07742741981720774,
+            "'garden'": 0.06987824638502997,
+            "'unknown:garden'": 0.0034939123192515007
+          }
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "test": "tests/integration/test_dialogue.py::test_confirmation_of_one_sense_preserves_consensus",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "mouse is white",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "mouse what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.1015228426395939,
+            "'white'": 0.0964467005076142
+          }
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "test": "tests/integration/test_dialogue.py::test_role_cannot_escape_its_operand_slot",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 22,
+      "test": "tests/integration/test_dialogue.py::test_conditions_and_updates_share_the_same_history[history0-white mouse where?-garden]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "white mouse at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "white mouse where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.10924688833073792,
+            "'garden'": 0.10378454391420107,
+            "'unknown:garden'": 0.005189227195710056
+          }
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "test": "tests/integration/test_dialogue.py::test_conditions_and_updates_share_the_same_history[history1-mouse at garden what-color?-white]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "white mouse at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "mouse at garden what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 17,
+          "values": {
+            "None": 0.0363398405322535,
+            "'white'": 0.034522848505640844,
+            "'black'": 2.2712400332658436e-06,
+            "'blue'": 2.2712400332658436e-06,
+            "'gold_color'": 2.2712400332658436e-06,
+            "'green'": 2.2712400332658436e-06,
+            "'orange_color'": 2.2712400332658436e-06,
+            "'red'": 2.2712400332658436e-06,
+            "'rose_color'": 2.2712400332658436e-06,
+            "'yellow'": 2.2712400332658436e-06
+          }
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "test": "tests/integration/test_dialogue.py::test_conditions_and_updates_share_the_same_history[history4-light cup where?-garden]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is light",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "light cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.020780160197832968,
+            "'garden'": 0.01875409457854426
+          }
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "test": "tests/integration/test_dialogue.py::test_conditions_and_updates_share_the_same_history[history5-cup what-color?-red]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "red cup is not blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.19968990943858153,
+            "'red'": 0.18970541396665247,
+            "'black'": 0.00948527069833262,
+            "'blue'": 0.00948527069833262,
+            "'gold_color'": 0.00948527069833262,
+            "'green'": 0.00948527069833262,
+            "'orange_color'": 0.00948527069833262,
+            "'rose_color'": 0.00948527069833262,
+            "'white'": 0.00948527069833262,
+            "'yellow'": 0.00948527069833262
+          }
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "test": "tests/integration/test_dialogue.py::test_conditions_and_updates_share_the_same_history[history7-cup what-color?-red]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "red cup is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.199557927217563,
+            "'red'": 0.18958003085668487,
+            "'black'": 0.00947900154283424,
+            "'blue'": 0.00947900154283424,
+            "'gold_color'": 0.00947900154283424,
+            "'green'": 0.00947900154283424,
+            "'orange_color'": 0.00947900154283424,
+            "'rose_color'": 0.00947900154283424,
+            "'white'": 0.00947900154283424,
+            "'yellow'": 0.00947900154283424
+          }
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "test": "tests/integration/test_dialogue.py::test_unrelated_negation_preserves_candidates_and_their_support",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "KeyError: ('cup', 'location')",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('cup', 'location')",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 28,
+      "test": "tests/integration/test_dialogue.py::test_incomplete_predicates_do_not_execute",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert 'end' == 'abstained'\n  \n  - abstained\n  + end",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'end' == 'abstained'\n  \n  - abstained\n  + end",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 29,
+      "test": "tests/integration/test_dialogue.py::test_missing_value_must_be_declared_to_clear_a_binding[dog move]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "dog at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog move",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.08444618312875521,
+            "'garden'": 0.08022387397231745,
+            "'unknown:garden'": 0.004011193698615875
+          }
+        },
+        {
+          "input": "dog at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog move",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.1649892756970797,
+            "'garden'": 0.15673981191222572,
+            "'unknown:garden'": 0.007836990595611288,
+            "'unknown:unknown:garden'": 0.007836990595611288
+          }
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "test": "tests/integration/test_dialogue.py::test_missing_value_must_be_declared_to_clear_a_binding[dog move from garden]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert None == 'unknown'\n +  where None = TurnResult(output=None, concepts=(), termination='end', unrecognized_words=(), execution=Execution(readings=(PreparedI...alse, unresolved=True, candidates=(), duplicate=False, published=True, verification=(), proposed=(), exhaustive=False)).output\n[+2 more lines; full report in element text]",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'unknown'\n +  where None = TurnResult(output=None, concepts=(), termination='end', unrecognized_words=(), execution=Execution(readings=(PreparedI...False, unresolved=True, candidates=(), duplicate=False, published=True, verification=(), proposed=(), exhaustive=True)).output\n[+2 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 31,
+      "test": "tests/integration/test_dialogue.py::test_question_mark_is_language_data",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true,
+      "answer_trace_10000": [
+        {
+          "input": "cup at garden\uff1f",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 4,
+          "values": {}
+        },
+        {
+          "input": "cup where\uff1f",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.9523809523809523
+          }
+        },
+        {
+          "input": "cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup where\uff1f",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.2842928216062544,
+            "'garden'": 0.27007818052594174,
+            "'unknown:garden'": 0.013503909026297094
+          }
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "test": "tests/integration/test_dialogue.py::test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "AssertionError: assert {('location',...lue', 'blue')} == {('color_valu...n', 'garden')}\n  \n  Extra items in the right set:\n  ('location', 'garden')\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {('color_valu...nown:garden')} == {('color_valu...n', 'garden')}\n  \n  Extra items in the left set:\n  ('location', 'unknown:garden')\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup where what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.03776038746980254,
+            "'blue'": 0.03587236809631241,
+            "'garden'": 0.03587236809631241,
+            "'unknown:garden'": 0.0017936184048156216
+          }
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "test": "tests/integration/test_dialogue.py::test_marked_statement_checks_evidence_instead_of_discarding_the_predicate",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert (0.0156250000...007, 0.0, ...) == (1.0,)\n  \n  At index 0 diff: 0.015625000000000007 != 1.0\n  Left contains 19 more items, first extra item: 0.0\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert (0.0155884645...26812159, ...) == (1.0,)\n  \n  At index 0 diff: 0.015588464536243185 != 1.0\n  Left contains 19 more items, first extra item: 0.000779423226812159\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 34,
+      "test": "tests/integration/test_dialogue.py::test_mood_mapping_is_selected_by_the_bound_operation",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert (0.0, 0.0, 0....0.0, 0.0, ...) == (0.0,)\n  \n  Left contains 19 more items, first extra item: 0.0\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert (0.0, 0.0, 0....0.0, 0.0, ...) == (0.0,)\n  \n  Left contains 19 more items, first extra item: 0.0\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 35,
+      "test": "tests/integration/test_dialogue.py::test_verification_keeps_uncertain_bindings_without_committing",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert (0.0117439812...19260125, ...) == approx((0.5 \u00b1 5.0e-07,))\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 1 and 8",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert (0.0117439812...19260125, ...) == approx((0.5 \u00b1 5.0e-07,))\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 1 and 8",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 36,
+      "test": "tests/integration/test_dialogue.py::test_source_evidence_reweights_correlated_worlds_without_dropping_either[kitchen-1]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert None == 'school'",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'school'",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 37,
+      "test": "tests/integration/test_dialogue.py::test_source_evidence_reweights_correlated_worlds_without_dropping_either[garden-1]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert None == 'school'",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'school'",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 38,
+      "test": "tests/integration/test_dialogue.py::test_source_evidence_reweights_correlated_worlds_without_dropping_either[office-1]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert None == 'school'",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'school'",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 39,
+      "test": "tests/integration/test_dialogue.py::test_source_evidence_reweights_correlated_worlds_without_dropping_either[kitchen-0]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert None == 'school'",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'school'",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 40,
+      "test": "tests/integration/test_dialogue.py::test_destination_alone_does_not_witness_a_transition",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert (0.0, 0.0, 0....0.0, 0.0, ...) == (0.0,)\n  \n  Left contains 31 more items, first extra item: 0.0\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert (0.0, 0.0, 0....0.0, 0.0, ...) == (0.0,)\n  \n  Left contains 79 more items, first extra item: 0.0\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 41,
+      "test": "tests/integration/test_dialogue.py::test_unspecified_modifier_keeps_the_known_location_as_a_candidate",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert {None, 'unkno...en', 'garden'} == {None, 'garden'}\n  \n  Extra items in the left set:\n  'unknown:garden'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'unkno...en', 'garden'} == {None, 'garden'}\n  \n  Extra items in the left set:\n  'unknown:garden'\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 42,
+      "test": "tests/integration/test_nested_exclusions.py::test_negative_query_retains_a_blue_cup_without_explicit_negation",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "AssertionError: assert {None} == {None, 'kitchen'}\n  \n  Extra items in the right set:\n  'kitchen'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'unkno...n', 'kitchen'} == {None, 'kitchen'}\n  \n  Extra items in the left set:\n  'unknown:kitchen'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup at kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "not red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.08736027469333302,
+            "'kitchen'": 0.07390905018142385,
+            "'unknown:kitchen'": 0.0036954525090711933
+          }
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "test": "tests/integration/test_nested_exclusions.py::test_conflict_is_local_to_each_matching_target",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert False\n +  where False = any(<generator object test_conflict_is_local_to_each_matching_target.<locals>.<genexpr> at 0x7f08597095d0>)",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = any(<generator object test_conflict_is_local_to_each_matching_target.<locals>.<genexpr> at 0x7f2a53b18040>)",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 44,
+      "test": "tests/integration/test_nested_exclusions.py::test_nested_predicates_are_evaluated_from_inside_out[2]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is not not red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.2352941176470588,
+            "'red'": 0.2235294117647059
+          }
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "test": "tests/integration/test_nested_exclusions.py::test_nested_predicates_are_evaluated_from_inside_out[4]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is not not not not red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.2352941176470588,
+            "'red'": 0.2235294117647059
+          }
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "test": "tests/integration/test_nested_exclusions.py::test_both_partitions_of_a_predicate_chain_survive",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 47,
+      "test": "tests/integration/test_nested_exclusions.py::test_color_nouns_do_not_resolve_a_symmetric_copula_by_word_order",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert 29 == 2\n +  where 29 = len(((frozenset(), Support(log_weight=-3.299533727885655, evidence=frozenset({_InputEvidence(affinities=(), confidence=1.0...ies=(), confidence=1.0, gains=frozenset({('unknown:red', 0.0)}), log_prior=0.0, sequence=1, contribution=0.0)}))), ...))\n[+2 more lines; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 29 == 2\n +  where 29 = len(((frozenset(), Support(log_weight=-3.299533727885655, evidence=frozenset({_InputEvidence(affinities=(), confidence=1.0...ies=(), confidence=1.0, gains=frozenset({('unknown:red', 0.0)}), log_prior=0.0, sequence=1, contribution=0.0)}))), ...))\n[+2 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 48,
+      "test": "tests/integration/test_nested_exclusions.py::test_repeated_involution_restores_replacement_including_inferred_axes[4]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert False\n +  where False = Execution(readings=(), committed=frozenset(), answer=None, query=False, unresolved=True, candidates=(), duplicate=False, published=False, verification=(), proposed=(), exhaustive=False).published\n[+1 more line; full report in element text]",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "dog is not not not not at red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "blue is not not not not at kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": false,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "test": "tests/integration/test_nested_exclusions.py::test_both_signs_preserve_the_inherited_empty_axis",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert 120 == 4\n +  where 120 = len((frozenset({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), Non...t({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), None)}), ...))",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 1610 == 4\n +  where 1610 = len((frozenset({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), Non...t({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), None)}), frozenset({((1, 'color_value'), None)}), ...))",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 50,
+      "test": "tests/integration/test_nested_exclusions.py::test_restored_assignment_uses_the_same_expression_during_formation",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 51,
+      "test": "tests/integration/test_nested_exclusions.py::test_negative_evidence_remains_queryable_after_conflicting_input",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "ValueError: max() iterable argument is empty",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'blue'\n  \n  - blue\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "not red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.08736027469333302,
+            "'garden'": 0.07390905018142385,
+            "'unknown:garden'": 0.0036954525090711933
+          }
+        },
+        {
+          "input": "cup is not red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": false,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "not red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.035630760213446064,
+            "'garden'": 0.032156761092635065
+          }
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.026389835393322562,
+            "'blue'": 0.025070343623656434
+          }
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "test": "tests/integration/test_nested_exclusions.py::test_negative_filter_keeps_branch_specific_targets",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "AssertionError: assert {None, 'garden'} == {None, 'kitchen', 'garden'}\n  \n  Extra items in the right set:\n  'kitchen'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'unkno...en', 'garden'} == {None, 'kitchen', 'garden'}\n  \n  Extra items in the left set:\n  'unknown:garden'\n  Extra items in the right set:\n  'kitchen'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "red cup at kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "blue cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": false,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is not red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": false,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "not red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.05278367677885966,
+            "'garden'": 0.04763726829292084,
+            "'unknown:garden'": 6.621712251907954e-06
+          }
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "test": "tests/integration/test_nested_exclusions.py::test_direct_input_supplies_the_whole_field",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert False\n +  where False = all(<generator object test_direct_input_supplies_the_whole_field.<locals>.<genexpr> at 0x7f0858cc50e0>)",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = all(<generator object test_direct_input_supplies_the_whole_field.<locals>.<genexpr> at 0x7f2a5407dc40>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 54,
+      "test": "tests/integration/test_nested_exclusions.py::test_inherited_conflict_forks_once_before_memory_binding",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert 7 == 2\n +  where 7 = len((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 3), concept=Concept(id='unknown:not red cup...'unknown:red', 'physical_object', 'unknown:not red cup', 'red_property', 'artifact', 'world', 'not', 'entity'}))), ...))\n[+2 more lines; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 7 == 2\n +  where 7 = len((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 3), concept=Concept(id='unknown:not red cup...'unknown:red', 'physical_object', 'unknown:not red cup', 'red_property', 'artifact', 'world', 'not', 'entity'}))), ...))\n[+2 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 55,
+      "test": "tests/integration/test_nested_numeric_operations.py::test_nested_transform_forks_and_scales_every_operand",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "KeyError: 'color_value'",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: 'color_value'",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 56,
+      "test": "tests/integration/test_nested_numeric_operations.py::test_nested_transform_keeps_each_result_after_other_operations",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "KeyError: 'color_value'",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: 'color_value'",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 57,
+      "test": "tests/integration/test_nested_numeric_operations.py::test_zero_operand_result_is_a_valid_construction",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert 6 == 1\n +  where 6 = len((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 3), concept=Concept(id='unknown:not red cup...al', 'unknown:red', 'physical_object', 'unknown:not red cup', 'red_property', 'artifact', 'world', 'not', 'entity'})))))",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 6 == 1\n +  where 6 = len((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 3), concept=Concept(id='unknown:not red cup...al', 'unknown:red', 'physical_object', 'unknown:not red cup', 'red_property', 'artifact', 'world', 'not', 'entity'})))))",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 58,
+      "test": "tests/integration/test_nested_numeric_operations.py::test_numeric_data_survives_nested_transforms_and_memory",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 59,
+      "test": "tests/integration/test_nested_numeric_operations.py::test_packed_execution_preserves_nested_numeric_alternatives",
+      "category": "test_setup",
+      "reason": "test_setup",
+      "failure_1000": "assert [-4.430816798...98843313, ...] == approx([-8.23...84 \u00b1 2.2e-06])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 74 and 46",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert [-9.300546639...63986233, ...] == approx([-8.67...53 \u00b1 2.7e-06])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 126 and 950",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "specific_evidence": {
+        "original_reference_registered_concepts": 0,
+        "matched_reference_registered_concepts": 26,
+        "actual_registered_concepts": 26,
+        "original_reference_worlds": 126,
+        "matched_reference_worlds": 950,
+        "actual_worlds": 950,
+        "matched_readings": 586,
+        "matched_reference_weights_equal_actual": true
+      }
+    },
+    {
+      "id": 60,
+      "test": "tests/integration/test_operations.py::test_complete_but_unsupported_operations[cup move to garden to kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert ((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 6), concept=Concept(id='unknown:cup move to...'to', 'spatial_change', 'unknown:kitchen', 'relation', 'world', 'artifact', 'destination', 'entity', 'garden'}))), ...) and not True)\n +  where True = any(<generator object test_complete_but_unsupported_operations.<locals>.<genexpr> at 0x7f0859783700>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 6), concept=Concept(id='unknown:cup move to...'to', 'spatial_change', 'unknown:kitchen', 'relation', 'world', 'artifact', 'destination', 'entity', 'garden'}))), ...) and not True)\n +  where True = any(<generator object test_complete_but_unsupported_operations.<locals>.<genexpr> at 0x7f2a52c81180>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 61,
+      "test": "tests/integration/test_operations.py::test_complete_but_unsupported_operations[cup move from garden from kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert ((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 6), concept=Concept(id='unknown:cup move fr...', 'spatial_change', 'from', 'unknown:kitchen', 'relation', 'world', 'artifact', 'origin', 'entity', 'garden'}))), ...) and not True)\n +  where True = any(<generator object test_complete_but_unsupported_operations.<locals>.<genexpr> at 0x7f085952ea40>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 6), concept=Concept(id='unknown:cup move fr...', 'spatial_change', 'from', 'unknown:kitchen', 'relation', 'world', 'artifact', 'origin', 'entity', 'garden'}))), ...) and not True)\n +  where True = any(<generator object test_complete_but_unsupported_operations.<locals>.<genexpr> at 0x7f2a52c80580>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 62,
+      "test": "tests/integration/test_operations.py::test_read_only_composition_preserves_both_scopes",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert 17 == 2\n +  where 17 = len((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 4), concept=Concept(id='unknown:red cup at ...current_location', 'unknown:kitchen', 'relation', 'world', 'artifact', 'entity', 'unknown:red cup at kitchen'}))), ...))",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 17 == 2\n +  where 17 = len((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 4), concept=Concept(id='unknown:red cup at ...current_location', 'unknown:kitchen', 'relation', 'world', 'artifact', 'entity', 'unknown:red cup at kitchen'}))), ...))",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 63,
+      "test": "tests/integration/test_operations.py::test_role_binding_is_independent_of_word_order[from garden to kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 64,
+      "test": "tests/integration/test_operations.py::test_role_binding_is_independent_of_word_order[to kitchen from garden]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 65,
+      "test": "tests/integration/test_operations.py::test_copula_and_redirection_do_not_write_operator_tokens",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "assert False\n +  where False = all(<generator object test_copula_and_redirection_do_not_write_operator_tokens.<locals>.<genexpr> at 0x7f08594f3040>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = all(<generator object test_copula_and_redirection_do_not_write_operator_tokens.<locals>.<genexpr> at 0x7f2a5257c640>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 66,
+      "test": "tests/integration/test_operations.py::test_conflicting_signs_leave_both_answers_open",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "AssertionError: assert {'blue', froz...lue', 'red'})} <= {None, 'blue'}\n  \n  Extra items in the left set:\n  frozenset({'blue', 'red'})",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is not red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.05334431584854119,
+            "'red'": 0.05067710005611413,
+            "'black'": 0.0022247246924634117,
+            "'blue'": 0.0022247246924634117,
+            "'gold_color'": 0.0022247246924634117,
+            "'green'": 0.0022247246924634117,
+            "'orange_color'": 0.0022247246924634117,
+            "'rose_color'": 0.0022247246924634117,
+            "'white'": 0.0022247246924634117,
+            "'yellow'": 0.0022247246924634117
+          }
+        },
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.023349210306008002,
+            "'blue'": 0.0221817497907076,
+            "'red'": 0.0221817497907076,
+            "frozenset({'red', 'blue'})": 0.021072662301172218
+          }
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "test": "tests/integration/test_operations.py::test_consensus_is_read_without_promoting_branch_local_facts",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert None == 'red'\n +  where None = resolve({(1, 'color_value')})\n +    where resolve = <slang_core.memory._optimization.CachedMemory object at 0x7f0859268b60>.resolve",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'red'\n +  where None = resolve({(1, 'color_value')})\n +    where resolve = <slang_core.memory._optimization.CachedMemory object at 0x7f2a53e0dd00>.resolve",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 68,
+      "test": "tests/integration/test_operations.py::test_a_question_cannot_execute_its_modifiers",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'blue'\n  \n  - blue\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'blue'\n  \n  - blue\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is blue",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "red cup where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.26024723487312945
+          }
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.2352941176470588,
+            "'blue'": 0.2235294117647059
+          }
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "test": "tests/integration/test_operations.py::test_relation_comparison_works_in_either_order[cave]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 70,
+      "test": "tests/integration/test_operations.py::test_relation_comparison_works_in_either_order[stadium]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 71,
+      "test": "tests/integration/test_operations.py::test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dialogue",
+      "category": "test_setup",
+      "reason": "test_setup",
+      "failure_1000": "TypeError: object of type 'generator' has no len()",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "TypeError: object of type 'generator' has no len()",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true,
+      "specific_evidence": "len(memory.parents()) raises TypeError because parents() returns a generator, before the checked update runs."
+    },
+    {
+      "id": 72,
+      "test": "tests/integration/test_operations.py::test_operator_does_not_contribute_its_own_meaning",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 73,
+      "test": "tests/integration/test_operations.py::test_predicate_mapping_and_destination_are_independent",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert {(frozenset({...('red', None)} == {(frozenset({...red', 'blue')}\n  \n  Extra items in the left set:\n  ('red', None)\n  ('blue', None)\n  (None, None)\n  Use -v to get more diff",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {(frozenset({...('red', None)} == {(frozenset({...red', 'blue')}\n  \n  Extra items in the left set:\n  ('red', None)\n  ('blue', None)\n  (None, None)\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 74,
+      "test": "tests/integration/test_operations.py::test_one_modifier_applies_all_direct_and_inherited_members",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 75,
+      "test": "tests/integration/test_operations.py::test_modifier_conflict_is_resolved_once_per_coordinate[red not red cup]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert 7 == 2\n +  where 7 = len([Composition(labels=frozenset({'unknown:red not red cup'}), attributes=Attributes(_fields=mappingproxy({}))), Composit...ributes=Attributes(_fields=mappingproxy({'color_value': SemanticVector(coordinates=mappingproxy({'red': -1}))}))), ...])",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 7 == 2\n +  where 7 = len([Composition(labels=frozenset({'unknown:red not red cup'}), attributes=Attributes(_fields=mappingproxy({}))), Composit...ributes=Attributes(_fields=mappingproxy({'color_value': SemanticVector(coordinates=mappingproxy({'red': -1}))}))), ...])",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 76,
+      "test": "tests/integration/test_operations.py::test_modifier_conflict_is_resolved_once_per_coordinate[red not red red cup]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert 9 == 2\n +  where 9 = len([Composition(labels=frozenset({'unknown:red not red red cup'}), attributes=Attributes(_fields=mappingproxy({}))), Comp...ributes=Attributes(_fields=mappingproxy({'color_value': SemanticVector(coordinates=mappingproxy({'red': -1}))}))), ...])",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 9 == 2\n +  where 9 = len([Composition(labels=frozenset({'unknown:red not red red cup'}), attributes=Attributes(_fields=mappingproxy({}))), Comp...ributes=Attributes(_fields=mappingproxy({'color_value': SemanticVector(coordinates=mappingproxy({'red': -1}))}))), ...])",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 77,
+      "test": "tests/integration/test_operations.py::test_modifier_conflict_is_resolved_once_per_coordinate[not red red not red cup]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert 9 == 2\n +  where 9 = len([Composition(labels=frozenset({'unknown:not red red not red cup'}), attributes=Attributes(_fields=mappingproxy({}))), ...ributes=Attributes(_fields=mappingproxy({'color_value': SemanticVector(coordinates=mappingproxy({'red': -1}))}))), ...])",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 9 == 2\n +  where 9 = len([Composition(labels=frozenset({'unknown:not red red not red cup'}), attributes=Attributes(_fields=mappingproxy({}))), ...ributes=Attributes(_fields=mappingproxy({'color_value': SemanticVector(coordinates=mappingproxy({'red': -1}))}))), ...])",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 78,
+      "test": "tests/integration/test_operations.py::test_spatial_connections_have_measurable_support[cup at kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f0859079f20>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f2a54846330>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 79,
+      "test": "tests/integration/test_operations.py::test_spatial_connections_have_measurable_support[cup where?]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f0859079970>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f2a54847370>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 80,
+      "test": "tests/integration/test_operations.py::test_spatial_connections_have_measurable_support[red cup at kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f0859079080>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f2a54191150>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 81,
+      "test": "tests/integration/test_operations.py::test_spatial_connections_have_measurable_support[mouse move from garden to kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f085907b440>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert False\n +  where False = any(<generator object test_spatial_connections_have_measurable_support.<locals>.<genexpr> at 0x7f2a54440930>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 82,
+      "test": "tests/integration/test_parent_learning.py::test_three_examples_retain_partial_owners_and_exclude_redundant_descendants[False]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "KeyError: ('unknown:unseen', Parents())",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('unknown:unseen', Parents())",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 83,
+      "test": "tests/integration/test_parent_learning.py::test_three_examples_retain_partial_owners_and_exclude_redundant_descendants[True]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "KeyError: ('unknown:unseen', Parents())",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('unknown:unseen', Parents())",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 84,
+      "test": "tests/integration/test_parent_learning.py::test_ambiguous_example_keeps_weight_and_brightness_in_separate_worlds",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "KeyError: ('unknown:unseen', Parents())",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('unknown:unseen', Parents())",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 85,
+      "test": "tests/integration/test_parent_learning.py::test_no_sufficient_parent_keeps_the_observed_attributes_without_a_false_match",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "KeyError: ('unknown:unseen', Parents())",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('unknown:unseen', Parents())",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 86,
+      "test": "tests/integration/test_parent_learning.py::test_different_example_orders_reach_the_same_parent_and_retrieve_values[examples0]",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "KeyError: ('unknown:unseen', Parents())",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('unknown:unseen', Parents())",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 87,
+      "test": "tests/integration/test_parent_learning.py::test_different_example_orders_reach_the_same_parent_and_retrieve_values[examples1]",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "AssertionError: assert {frozenset(),...e_location'})} <= {frozenset(),...perty'}), ...}\n  \n  Extra items in the left set:\n  frozenset({'weighable_location'})\n  frozenset({'weighable_object'})",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('unknown:unseen', Parents())",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "unseen is lightweight",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "unseen move to kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "unseen is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": false,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        }
+      ]
+    },
+    {
+      "id": 88,
+      "test": "tests/integration/test_parent_learning.py::test_another_color_example_does_not_claim_an_additional_attribute",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "KeyError: ('unknown:unseen', Parents())",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "KeyError: ('unknown:unseen', Parents())",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 89,
+      "test": "tests/integration/test_slots.py::test_contiguous_scope_keeps_two_distinct_readings",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert {('at', ('red...chen',)), ...} == {('at', ('red...'kitchen',)))}\n  \n  Extra items in the left set:\n  ('red_property', ('unknown:cup at kitchen',))\n  ('red_property', ('at', ('cup',), ('unknown:kitchen',)))\n  ('red_property', ('at', ('unknown:cup',), ('unknown:kitchen',)))\n  ('at', ('red_property', ('unknown:cup',)), ('unknown:kitchen',))\n  ('at', ('red_property', ('unknown:cup',)), ('kitchen',))...\n  \n  ...Full output truncated, use '-vv' to show",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {('at', ('red...chen',)), ...} == {('at', ('red...'kitchen',)))}\n  \n  Extra items in the left set:\n  ('red_property', ('unknown:cup at kitchen',))\n  ('red_property', ('at', ('cup',), ('unknown:kitchen',)))\n  ('red_property', ('at', ('unknown:cup',), ('unknown:kitchen',)))\n  ('at', ('red_property', ('unknown:cup',)), ('unknown:kitchen',))\n  ('at', ('red_property', ('unknown:cup',)), ('kitchen',))...\n  \n  ...Full output truncated, use '-vv' to show",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 90,
+      "test": "tests/integration/test_slots.py::test_shared_target_and_unmodified_noun",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: too many values to unpack (expected 1)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: too many values to unpack (expected 1)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 91,
+      "test": "tests/integration/test_slots.py::test_unspoken_route_preserves_roles_in_either_order[from garden to kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert {('move', ('t..., None)), ...} == {('move', ('t...kitchen',))))}\n  \n  Extra items in the left set:\n  ('move', ('the', ('red_property', ('cup',))), ('unknown:from garden',), ('route', ('to', ('unknown:kitchen',)), None))\n  ('move', ('the', ('red_property', ('unknown:cup',))), ('unknown:from garden',), ('route', ('to', ('kitchen',)), None))\n  ('move', ('the', ('red_property', ('cup',))), ('route', ('from', ('unknown:garden',)), ('to', ('kitchen',))))\n[+4 more lines; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {('move', ('t..., None)), ...} == {('move', ('t...kitchen',))))}\n  \n  Extra items in the left set:\n  ('move', ('the', ('red_property', ('cup',))), ('unknown:from garden',), ('route', ('to', ('unknown:kitchen',)), None))\n  ('move', ('the', ('red_property', ('unknown:cup',))), ('unknown:from garden',), ('route', ('to', ('kitchen',)), None))\n  ('move', ('the', ('red_property', ('cup',))), ('route', ('from', ('unknown:garden',)), ('to', ('kitchen',))))\n[+4 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 92,
+      "test": "tests/integration/test_slots.py::test_unspoken_route_preserves_roles_in_either_order[to kitchen from garden]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert {('move', ('t..., None)), ...} == {('move', ('t...'garden',))))}\n  \n  Extra items in the left set:\n  ('move', ('unknown:the red cup',), ('route', ('to', ('unknown:kitchen from garden',)), None))\n  ('move', ('the', ('red_property', ('unknown:cup',))), ('route', ('to', ('unknown:kitchen from garden',)), None))\n  ('move', ('the', ('red_property', ('cup',))), ('unknown:to kitchen',), ('route', ('from', ('unknown:garden',)), None))\n[+4 more lines; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {('move', ('t..., None)), ...} == {('move', ('t...'garden',))))}\n  \n  Extra items in the left set:\n  ('move', ('unknown:the red cup',), ('route', ('to', ('unknown:kitchen from garden',)), None))\n  ('move', ('the', ('red_property', ('unknown:cup',))), ('route', ('to', ('unknown:kitchen from garden',)), None))\n  ('move', ('the', ('red_property', ('cup',))), ('unknown:to kitchen',), ('route', ('from', ('unknown:garden',)), None))\n[+4 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 93,
+      "test": "tests/integration/test_slots.py::test_missing_or_incompatible_arguments_do_not_complete[cup move to]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert not {('move', ('cup',), ('unknown:to',), None), ('move', ('unknown:cup',), ('unknown:to',), None), ('unknown:cup move to',)}\n[+1 more line; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert not {('move', ('cup',), ('unknown:to',), None), ('move', ('unknown:cup',), ('unknown:to',), None), ('unknown:cup move to',)}\n[+1 more line; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 94,
+      "test": "tests/integration/test_slots.py::test_missing_or_incompatible_arguments_do_not_complete[move from garden to kitchen]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert not {('unknown:move from garden to kitchen',)}\n +  where {('unknown:move from garden to kitchen',)} = _complete(Knowledge(space=<slang_core.semantic._space.SemanticSpace object at 0x7f0858a142c0>, lexicon=<slang_language.language....': True, 'yellow': True, 'black_property': True, 'black': True, 'white_property': True, 'white': True, 'route': True})), 'move from garden to kitchen')",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert not {('unknown:move from garden to kitchen',)}\n +  where {('unknown:move from garden to kitchen',)} = _complete(Knowledge(space=<slang_core.semantic._space.SemanticSpace object at 0x7f2a52fb12e0>, lexicon=<slang_language.language....': True, 'yellow': True, 'black_property': True, 'black': True, 'white_property': True, 'white': True, 'route': True})), 'move from garden to kitchen')",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 95,
+      "test": "tests/integration/test_slots.py::test_missing_or_incompatible_arguments_do_not_complete[dog go cup to garden]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert not {('unknown:dog go cup to garden',)}\n +  where {('unknown:dog go cup to garden',)} = _complete(Knowledge(space=<slang_core.semantic._space.SemanticSpace object at 0x7f0858a142c0>, lexicon=<slang_language.language....': True, 'yellow': True, 'black_property': True, 'black': True, 'white_property': True, 'white': True, 'route': True})), 'dog go cup to garden')",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert not {('unknown:dog go cup to garden',)}\n +  where {('unknown:dog go cup to garden',)} = _complete(Knowledge(space=<slang_core.semantic._space.SemanticSpace object at 0x7f2a52fb12e0>, lexicon=<slang_language.language....': True, 'yellow': True, 'black_property': True, 'black': True, 'white_property': True, 'white': True, 'route': True})), 'dog go cup to garden')",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 96,
+      "test": "tests/integration/test_slots.py::test_missing_or_incompatible_arguments_do_not_complete[cup move to kitchen dog]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert not {('move', ('cup',), ('route', ('to', ('unknown:kitchen dog',)), None)), ('move', ('cup',), ('unknown:to kitchen dog',)...n dog',)), None)), ('move', ('unknown:cup',), ('unknown:to kitchen dog',), None), ('unknown:cup move to kitchen dog',)}\n[+1 more line; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert not {('move', ('cup',), ('route', ('to', ('unknown:kitchen dog',)), None)), ('move', ('cup',), ('unknown:to kitchen dog',)...n dog',)), None)), ('move', ('unknown:cup',), ('unknown:to kitchen dog',), None), ('unknown:cup move to kitchen dog',)}\n[+1 more line; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 97,
+      "test": "tests/integration/test_slots.py::test_missing_or_incompatible_arguments_do_not_complete[cup nonsense move]",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert not {('move', ('unknown:cup nonsense',), None), ('unknown:cup nonsense move',)}\n +  where {('move', ('unknown:cup nonsense',), None), ('unknown:cup nonsense move',)} = _complete(Knowledge(space=<slang_core.semantic._space.SemanticSpace object at 0x7f0858a142c0>, lexicon=<slang_language.language....': True, 'yellow': True, 'black_property': True, 'black': True, 'white_property': True, 'white': True, 'route': True})), 'cup nonsense move')",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert not {('move', ('unknown:cup nonsense',), None), ('unknown:cup nonsense move',)}\n +  where {('move', ('unknown:cup nonsense',), None), ('unknown:cup nonsense move',)} = _complete(Knowledge(space=<slang_core.semantic._space.SemanticSpace object at 0x7f2a52fb12e0>, lexicon=<slang_language.language....': True, 'yellow': True, 'black_property': True, 'black': True, 'white_property': True, 'white': True, 'route': True})), 'cup nonsense move')",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 98,
+      "test": "tests/integration/test_slots.py::test_implicit_composition_is_independent_of_dictionary_membership",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert not {('move', ('cup',), ('unknown:to garden',), None), ('move', ('unknown:cup',), ('unknown:to garden',), None), ('unknown:cup move to garden',)}\n[+2 more lines; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert not {('move', ('cup',), ('unknown:to garden',), None), ('move', ('unknown:cup',), ('unknown:to garden',), None), ('unknown:cup move to garden',)}\n[+2 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 99,
+      "test": "tests/integration/test_slots.py::test_repeated_equal_roles_are_still_duplicate_bindings",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert ((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 6), concept=Concept(id='unknown:cup move to...to garden', 'relation', 'world', 'artifact', 'destination', 'garden', 'entity', 'unknown:to garden to garden'}))), ...) and False)\n +  where False = all(<generator object test_repeated_equal_roles_are_still_duplicate_bindings.<locals>.<genexpr> at 0x7f08596d4a00>)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ((PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=(0, 6), concept=Concept(id='unknown:cup move to...to garden', 'relation', 'world', 'artifact', 'destination', 'garden', 'entity', 'unknown:to garden to garden'}))), ...) and False)\n +  where False = all(<generator object test_repeated_equal_roles_are_still_duplicate_bindings.<locals>.<genexpr> at 0x7f2a53e09630>)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 100,
+      "test": "tests/integration/test_slots.py::test_grammar_variants_do_not_dilute_each_other",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert {'noun': 'red...'unknown:red'} == {'adjective':...'noun': 'red'}\n  \n  Omitting 2 identical items, use -vv to show\n  Left contains 1 more item:\n  {'predicate': 'unknown:red'}\n  Use -v to get more diff",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {'noun': 'red...'unknown:red'} == {'adjective':...'noun': 'red'}\n  \n  Omitting 2 identical items, use -vv to show\n  Left contains 1 more item:\n  {'predicate': 'unknown:red'}\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 101,
+      "test": "tests/integration/test_slots.py::test_orange_interpretations_apply_the_color_without_assuming_its_owner",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "ValueError: not enough values to unpack (expected 1, got 0)",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 102,
+      "test": "tests/integration/test_spatial_world.py::test_unknown_word_does_not_invent_a_modifier_operation",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert None == 'unknown'\n +  where None = TurnResult(output=None, concepts=(), termination='end', unrecognized_words=(), execution=Execution(readings=(PreparedI...lse, unresolved=False, candidates=(), duplicate=False, published=False, verification=(), proposed=(), exhaustive=True)).output",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'unknown'\n +  where None = TurnResult(output=None, concepts=(), termination='end', unrecognized_words=(), execution=Execution(readings=(PreparedI...lse, unresolved=False, candidates=(), duplicate=False, published=False, verification=(), proposed=(), exhaustive=True)).output",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 103,
+      "test": "tests/integration/test_spatial_world.py::test_color_question_distinguishes_gold_from_the_material",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert ('unknown',) == ('gold_color',)\n  \n  At index 0 diff: 'unknown' != 'gold_color'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ('unknown',) == ('gold_color',)\n  \n  At index 0 diff: 'unknown' != 'gold_color'\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "coin is gold",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "coin what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.2352941176470588,
+            "'gold_color'": 0.2235294117647059
+          }
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "test": "tests/integration/test_spatial_world.py::test_shared_copula_does_not_outweigh_the_queried_noun[True]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert ('unknown',) == ('office',)\n  \n  At index 0 diff: 'unknown' != 'office'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ('unknown',) == ('office',)\n  \n  At index 0 diff: 'unknown' != 'office'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "key at office",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "drum is at library",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "where is key?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 5,
+          "values": {
+            "None": 0.04700689860541597,
+            "'office'": 0.04465655367514517,
+            "'library'": 0.0024349573477605467,
+            "'unknown:library'": 0.0024349573477605467,
+            "'unknown:office'": 0.002232827683757261
+          }
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "test": "tests/integration/test_spatial_world.py::test_shared_copula_does_not_outweigh_the_queried_noun[False]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert ('unknown',) == ('office',)\n  \n  At index 0 diff: 'unknown' != 'office'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ('unknown',) == ('office',)\n  \n  At index 0 diff: 'unknown' != 'office'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "drum is at library",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "key at office",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "where is key?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 5,
+          "values": {
+            "None": 0.04718349726376921,
+            "'office'": 0.04482432240058075,
+            "'library'": 0.0024441051582632435,
+            "'unknown:library'": 0.0024441051582632435,
+            "'unknown:office'": 0.002241216120029041
+          }
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "test": "tests/integration/test_spatial_world.py::test_relation_evidence_survives_both_observation_orders[True-fish home?-pond]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert ('unknown',) == ('pond',)\n  \n  At index 0 diff: 'unknown' != 'pond'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "fish belongs in pond",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "fish at river",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "fish home?",
+          "output": "pond",
+          "answer": "'pond'",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'pond'": 0.10870516820887077,
+            "None": 0.042095154245396865,
+            "'unknown:pond'": 0.03999039653312702
+          }
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "test": "tests/integration/test_spatial_world.py::test_relation_evidence_survives_both_observation_orders[True-fish where?-river]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert ('unknown',) == ('river',)\n  \n  At index 0 diff: 'unknown' != 'river'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ('unknown',) == ('river',)\n  \n  At index 0 diff: 'unknown' != 'river'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "fish belongs in pond",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "fish at river",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "fish where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.1087780565565922,
+            "'river'": 0.10333915372876258,
+            "'unknown:river'": 0.005166957686438134,
+            "'pond'": 0.00010547457645836889,
+            "'unknown:pond'": 5.273728822918448e-06
+          }
+        }
+      ]
+    },
+    {
+      "id": 108,
+      "test": "tests/integration/test_spatial_world.py::test_relation_evidence_survives_both_observation_orders[False-fish where?-river]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert ('unknown',) == ('river',)\n  \n  At index 0 diff: 'unknown' != 'river'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ('unknown',) == ('river',)\n  \n  At index 0 diff: 'unknown' != 'river'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "fish at river",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "fish belongs in pond",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "fish where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.1080029226074105,
+            "'river'": 0.10260277647703997,
+            "'unknown:river'": 0.005130138823852004,
+            "'pond'": 0.00010472298254709214,
+            "'unknown:pond'": 5.236149127354601e-06
+          }
+        }
+      ]
+    },
+    {
+      "id": 109,
+      "test": "tests/integration/test_spatial_world.py::test_ambiguous_subject_can_answer_when_one_outcome_leads",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert 48 == 2\n +  where 48 = <built-in method count of list object at 0x7f0859262100>(None)\n +    where <built-in method count of list object at 0x7f0859262100> = [None, None, None, 'unknown:office', None, None, ...].count",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 48 == 2\n +  where 48 = <built-in method count of list object at 0x7f2a5461a740>(None)\n +    where <built-in method count of list object at 0x7f2a5461a740> = [None, None, None, 'unknown:office', None, None, ...].count",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 110,
+      "test": "tests/integration/test_spatial_world.py::test_determiner_preserves_the_destination_and_all_ambiguous_readings",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'kitchen'\n  \n  - kitchen\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'kitchen'\n  \n  - kitchen\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "ball move to the kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "ball where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'kitchen'": 0.10430151974662157,
+            "'unknown:kitchen'": 0.10430151974662157,
+            "None": 0.06659165219047225,
+            "'unknown:the kitchen'": 0.0052150759873310784
+          }
+        }
+      ]
+    },
+    {
+      "id": 111,
+      "test": "tests/integration/test_spatial_world.py::test_accepted_ambiguity_is_silent_but_unanswered_questions_are_explicit",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert 15 == 2\n +  where 15 = len(((frozenset(), Support(log_weight=-1.5151272329628591, evidence=frozenset({_InputEvidence(affinities=(), confidence=1....e=1.0, gains=frozenset({('unknown:mouse', 0.0)}), log_prior=-2.995732273553991, sequence=1, contribution=0.0)}))), ...))\n[+2 more lines; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 15 == 2\n +  where 15 = len(((frozenset(), Support(log_weight=-1.5151272329628591, evidence=frozenset({_InputEvidence(affinities=(), confidence=1....e=1.0, gains=frozenset({('unknown:mouse', 0.0)}), log_prior=-2.995732273553991, sequence=1, contribution=0.0)}))), ...))\n[+2 more lines; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 112,
+      "test": "tests/integration/test_spatial_world.py::test_nearby_senses_remain_independent",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert 14 == 2\n +  where 14 = len(((frozenset(), Support(log_weight=-1.1654918175076545, evidence=frozenset({_InputEvidence(affinities=(), confidence=1....e=1.0, gains=frozenset({('unknown:coin', 0.0)}), log_prior=-3.7090821614314557, sequence=1, contribution=0.0)}))), ...))\n[+1 more line; full report in element text]",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 14 == 2\n +  where 14 = len(((frozenset(), Support(log_weight=-1.1654918175076545, evidence=frozenset({_InputEvidence(affinities=(), confidence=1....e=1.0, gains=frozenset({('unknown:coin', 0.0)}), log_prior=-3.7090821614314557, sequence=1, contribution=0.0)}))), ...))\n[+1 more line; full report in element text]",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 113,
+      "test": "tests/integration/test_spatial_world.py::test_output_depends_on_agreement_across_retained_senses[mouse what-color?-white]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'white'\n  \n  - white\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "mouse is white",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "mouse what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.1015228426395939,
+            "'white'": 0.0964467005076142
+          }
+        }
+      ]
+    },
+    {
+      "id": 114,
+      "test": "tests/integration/test_spatial_world.py::test_rendering_fallback_does_not_inject_a_predicted_concept",
+      "category": "expectations",
+      "reason": "existing_only_readings",
+      "failure_1000": "AssertionError: assert None == 'unknown'\n +  where None = render(TurnResult(output=None, concepts=(), termination='end', unrecognized_words=(), execution=Execution(readings=(PreparedI...lse, unresolved=False, candidates=(), duplicate=False, published=False, verification=(), proposed=(), exhaustive=True)))\n +    where render = <slang_language._engine.Engine object at 0x7f08592681d0>.render",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert None == 'unknown'\n +  where None = render(TurnResult(output=None, concepts=(), termination='end', unrecognized_words=(), execution=Execution(readings=(PreparedI...lse, unresolved=False, candidates=(), duplicate=False, published=False, verification=(), proposed=(), exhaustive=True)))\n +    where render = <slang_language._engine.Engine object at 0x7f2a549586b0>.render",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 115,
+      "test": "tests/integration/test_spatial_world.py::test_order_controls_current_location[history0-forest]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'forest'\n  \n  - forest\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'forest'\n  \n  - forest\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "dog at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog at forest",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.08276635267570916,
+            "'forest'": 0.0786280350419237,
+            "'garden'": 0.0786280350419237,
+            "'unknown:forest'": 0.003931401752096187,
+            "'unknown:garden'": 0.003931401752096187
+          }
+        }
+      ]
+    },
+    {
+      "id": 116,
+      "test": "tests/integration/test_spatial_world.py::test_order_controls_current_location[history1-garden]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "dog at forest",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.08276635267570916,
+            "'forest'": 0.0786280350419237,
+            "'garden'": 0.0786280350419237,
+            "'unknown:forest'": 0.003931401752096187,
+            "'unknown:garden'": 0.003931401752096187
+          }
+        }
+      ]
+    },
+    {
+      "id": 117,
+      "test": "tests/integration/test_spatial_world.py::test_order_controls_current_location[history2-garden]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "dog at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog at forest",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.027549931028147397,
+            "'forest'": 0.026172434476740027,
+            "'garden'": 0.026172434476740027,
+            "'unknown:forest'": 0.001308621723837002,
+            "'unknown:garden'": 0.001308621723837002
+          }
+        }
+      ]
+    },
+    {
+      "id": 118,
+      "test": "tests/integration/test_spatial_world.py::test_order_controls_current_location[history3-garden]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "the dog moved to the garden from the forest",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'garden'": 0.04677333665925509,
+            "'unknown:garden'": 0.04677333665925509,
+            "'unknown:garden from the forest'": 0.02836946274089909,
+            "None": 0.02836929476381708,
+            "'unknown:the garden'": 0.0023386668329627557,
+            "'unknown:the garden from the forest'": 0.0014184731370449554
+          }
+        }
+      ]
+    },
+    {
+      "id": 119,
+      "test": "tests/integration/test_spatial_world.py::test_order_controls_current_location[history4-garden]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "the dog moved from the forest to the garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "dog where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'garden'": 0.04677333665925509,
+            "'unknown:garden'": 0.04677333665925509,
+            "None": 0.02836946274089909,
+            "'unknown:the garden'": 0.0023386668329627557
+          }
+        }
+      ]
+    },
+    {
+      "id": 120,
+      "test": "tests/integration/test_spatial_world.py::test_unrelated_location_does_not_replace_destination[garden]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'school'\n  \n  - school\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "rabbit move from forest to school",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "drum is at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "rabbit where?",
+          "output": "school",
+          "answer": "'school'",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'school'": 0.035236261962496344,
+            "None": 0.021371873213920076,
+            "'garden'": 0.0017935257338910643,
+            "'unknown:garden'": 0.0017935257338910643,
+            "'unknown:school'": 0.0017618130981248174
+          }
+        }
+      ]
+    },
+    {
+      "id": 121,
+      "test": "tests/integration/test_spatial_world.py::test_unknown_token_cannot_change_an_existing_value[cup]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.2352941176470588,
+            "'red'": 0.2235294117647059
+          }
+        }
+      ]
+    },
+    {
+      "id": 122,
+      "test": "tests/integration/test_spatial_world.py::test_unknown_token_cannot_change_an_existing_value[ball]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "ball is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "ball what-color?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.20790020790020783,
+            "'red'": 0.19750519750519746
+          }
+        }
+      ]
+    },
+    {
+      "id": 123,
+      "test": "tests/integration/test_spatial_world.py::test_assignment_keeps_the_destination_reference_and_filters_each_reading",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'garden'\n  \n  - garden\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "kitchen at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "ball move to kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "kitchen where?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.042607539759391196,
+            "'garden'": 0.04075016248662159,
+            "'kitchen'": 0.0025511045039286525,
+            "'unknown:garden'": 0.0020375081243310827,
+            "'unknown:kitchen'": 0.0010724319497119447
+          }
+        }
+      ]
+    },
+    {
+      "id": 124,
+      "test": "tests/integration/test_weighted_answers.py::test_measured_evidence_and_unanswered_mass_are_preserved[0]",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert 0.15485869144405728 == 0.5 \u00b1 5.0e-07\n  \n  comparison failed\n  Obtained: 0.15485869144405728\n  Expected: 0.5 \u00b1 5.0e-07",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert 0.15485869144405728 == 0.5 \u00b1 5.0e-07\n  \n  comparison failed\n  Obtained: 0.15485869144405728\n  Expected: 0.5 \u00b1 5.0e-07",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 125,
+      "test": "tests/integration/test_weighted_answers.py::test_measured_evidence_and_unanswered_mass_are_preserved[0.5]",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert 0.22309421328435777 == 0.5621765008857981 \u00b1 5.6e-07\n  \n  comparison failed\n  Obtained: 0.22309421328435777\n  Expected: 0.5621765008857981 \u00b1 5.6e-07",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert 0.22309421328435777 == 0.5621765008857981 \u00b1 5.6e-07\n  \n  comparison failed\n  Obtained: 0.22309421328435777\n  Expected: 0.5621765008857981 \u00b1 5.6e-07",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 126,
+      "test": "tests/integration/test_weighted_answers.py::test_measured_evidence_and_unanswered_mass_are_preserved[1]",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert 0.3080379481897459 == 0.6224593312018546 \u00b1 6.2e-07\n  \n  comparison failed\n  Obtained: 0.3080379481897459\n  Expected: 0.6224593312018546 \u00b1 6.2e-07",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert 0.3080379481897459 == 0.6224593312018546 \u00b1 6.2e-07\n  \n  comparison failed\n  Obtained: 0.3080379481897459\n  Expected: 0.6224593312018546 \u00b1 6.2e-07",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 127,
+      "test": "tests/integration/test_weighted_answers.py::test_prior_is_counted_once_for_a_shared_subject",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert [-1.609437912...0.0, 0.0, ...] == approx([-1.60...97 \u00b1 2.2e-07])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 2 and 10",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert [-1.609437912...0.0, 0.0, ...] == approx([-1.60...97 \u00b1 2.2e-07])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 2 and 10",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 128,
+      "test": "tests/integration/test_weighted_answers.py::test_a_simultaneous_set_is_one_answer",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert 0.9500000000000004 == 0.08860568421126115 \u00b1 8.9e-08\n  \n  comparison failed\n  Obtained: 0.9500000000000004\n  Expected: 0.08860568421126115 \u00b1 8.9e-08",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, frozen... 'red'}), ...} == {'red', None,...lue', 'red'})}\n  \n  Extra items in the left set:\n  frozenset({'red', 'white'})\n  frozenset({'red', 'rose_color'})\n  frozenset({'red', 'yellow'})\n  frozenset({'gold_color', 'red'})\n  frozenset({'black', 'red'})...\n  \n  ...Full output truncated, use '-vv' to show",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 129,
+      "test": "tests/integration/test_weighted_answers.py::test_equal_answers_from_distinct_paths_keep_individual_weights",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "AssertionError: assert ['kitchen', '...n', 'kitchen'] == ['kitchen', '...n', 'kitchen']\n  \n  Left contains 3 more items, first extra item: 'kitchen'\n  Use -v to get more diff",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert ['kitchen', '...n', 'kitchen'] == ['kitchen', '...n', 'kitchen']\n  \n  Left contains 3 more items, first extra item: 'kitchen'\n  Use -v to get more diff",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 130,
+      "test": "tests/integration/test_weighted_answers.py::test_independent_contexts_in_separate_dialogues[office-mouse_device]",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert 0.3080379481897459 == 0.6224593312018546 \u00b1 6.2e-07\n  \n  comparison failed\n  Obtained: 0.3080379481897459\n  Expected: 0.6224593312018546 \u00b1 6.2e-07",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert 0.3080379481897459 == 0.6224593312018546 \u00b1 6.2e-07\n  \n  comparison failed\n  Obtained: 0.3080379481897459\n  Expected: 0.6224593312018546 \u00b1 6.2e-07",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 131,
+      "test": "tests/integration/test_weighted_answers.py::test_independent_contexts_in_separate_dialogues[forest-mouse_animal]",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert 0.3080379481897459 == 0.6224593312018546 \u00b1 6.2e-07\n  \n  comparison failed\n  Obtained: 0.3080379481897459\n  Expected: 0.6224593312018546 \u00b1 6.2e-07",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert 0.3080379481897459 == 0.6224593312018546 \u00b1 6.2e-07\n  \n  comparison failed\n  Obtained: 0.3080379481897459\n  Expected: 0.6224593312018546 \u00b1 6.2e-07",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 132,
+      "test": "tests/integration/test_weighted_answers.py::test_opposing_evidence_keeps_both_context_strengths_and_subjects",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "AssertionError: assert {None, 'garden'} == {None, 'unkno...en', 'garden'}\n  \n  Extra items in the right set:\n  'unknown:garden'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'unkno...en', 'garden'} == {None, 'unkno...st', 'garden'}\n  \n  Extra items in the right set:\n  'office'\n  'forest'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 133,
+      "test": "tests/integration/test_weighted_answers.py::test_aliases_and_replays_preserve_each_world_without_rescoring",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "AssertionError: assert {None, 'garden'} == {None, 'unkno...ce', 'garden'}\n  \n  Extra items in the right set:\n  'unknown:garden'\n  'office'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert [1.7659013237...2634e-07, ...] == approx([9.460...25 \u00b1 4.8e-08])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 384 and 582",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 134,
+      "test": "tests/integration/test_weighted_answers.py::test_prior_is_not_relearned_from_a_neutral_turn",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "assert [3.5140911335...53629431, ...] == approx([0.000...97 \u00b1 6.4e-08])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 68 and 48",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'white'} == {None, 'white... 'green', ...}\n  \n  Extra items in the right set:\n  'black'\n  'gold_color'\n  'orange_color'\n  'green'\n  'red'...\n  \n  ...Full output truncated, use '-vv' to show",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 135,
+      "test": "tests/integration/test_weighted_answers.py::test_context_is_scored_once_in_either_order[False]",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "AssertionError: assert {None, 'garden'} == {None, 'unkno...ce', 'garden'}\n  \n  Extra items in the right set:\n  'unknown:garden'\n  'office'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert [1.5473147377...6157e-07, ...] == approx([7.773...62 \u00b1 6.5e-08])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 408 and 564",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 136,
+      "test": "tests/integration/test_weighted_answers.py::test_context_is_scored_once_in_either_order[True]",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "AssertionError: assert {None, 'garden'} == {None, 'unkno...ce', 'garden'}\n  \n  Extra items in the right set:\n  'unknown:garden'\n  'office'\n  'unknown:office'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert [1.5450544293...3349e-07, ...] == approx([7.764...05 \u00b1 6.5e-08])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 392 and 584",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 137,
+      "test": "tests/integration/test_weighted_answers.py::test_overwrite_cannot_replay_or_combine_previous_evidence",
+      "category": "expectations",
+      "reason": "legacy_weights",
+      "failure_1000": "AssertionError: assert {None, 'garden'} == {None, 'unkno...ce', 'garden'}\n  \n  Extra items in the right set:\n  'unknown:garden'\n  'office'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert [1.5473147377...6157e-07, ...] == approx([7.773...62 \u00b1 6.5e-08])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 408 and 564",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 138,
+      "test": "tests/integration/test_weighted_answers.py::test_mixed_query_senses_preserve_their_attributes_and_priors",
+      "category": "mixed",
+      "reason": "mixed",
+      "failure_1000": "AssertionError: assert {None} == {None, 'garden'}\n  \n  Extra items in the right set:\n  'garden'\n  Use -v to get more diff",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert {None, 'unkno...en', 'garden'} == {None, 'garden'}\n  \n  Extra items in the left set:\n  'unknown:garden'\n  Use -v to get more diff",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "cup at garden",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "cup lookup?",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.049885304237852236,
+            "'garden'": 0.047391039025959626,
+            "'red'": 0.020310445296839834,
+            "'unknown:garden'": 0.0023695519512979837
+          }
+        }
+      ]
+    },
+    {
+      "id": 139,
+      "test": "tests/unit/test_evaluation.py::test_evaluation_counts_committed_attributes_and_answers",
+      "category": "expectations",
+      "reason": "fixed_worlds",
+      "failure_1000": "assert 0 == 1",
+      "budget_reached_1000": false,
+      "status_10000": "failed",
+      "failure_10000": "assert 0 == 1",
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": true
+    },
+    {
+      "id": 140,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[cup where?]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "AssertionError: assert {PreparedInte...ity'}))), ...} == {PreparedInte...ity'}))), ...}\n  \n  Extra items in the right set:\n  PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=0, concept=Concept(id='light_weight_property', l...unknown:light cup where', 'unknown:light light cup where', 'where', 'location_query', 'world', 'artifact', 'entity'})))\n[+4 more lines; full report in element text]",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 141,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[cup where]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "AssertionError: assert {PreparedInte...ity'}))), ...} == {PreparedInte...ity'}))), ...}\n  \n  Extra items in the right set:\n  PreparedInterpretation(formation=_TextFormation(source=Occurrence(key=0, concept=Concept(id='light_weight_property', l...unknown:light cup where', 'unknown:light light cup where', 'where', 'location_query', 'world', 'artifact', 'entity'})))\n[+4 more lines; full report in element text]",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 142,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[cup is not red]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "assert [-6.939253946...46041508, ...] == approx([-8.29...33 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 229 and 25",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 143,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[cup is red]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "assert [-4.574710978...78503383, ...] == approx([-8.30...55 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 245 and 21",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 144,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[cup is not not red]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "assert [-3.931825632...27243257, ...] == approx([-8.28...15 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 187 and 13",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 145,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[red not red cup at garden]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "assert [-6.766191714...71466035, ...] == approx([-11.3...63 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 288 and 13",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "assert [-16.82311804...41276064, ...] == approx([-17.4...96 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 2356 and 1412",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "additional_check": "Passes with a 100,000-step request budget; the other eight exhaustive comparisons pass at 10,000."
+    },
+    {
+      "id": 146,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[cup moves to garden]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "assert [-11.41143571...11308856, ...] == approx([-11.6...01 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 271 and 127",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 147,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[cup belongs in kitchen]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "assert [-6.891625897...34982624, ...] == approx([-8.79...52 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 268 and 15",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 148,
+      "test": "tests/unit/test_packing.py::test_packing_preserves_evidence_and_exhaustive_diagnostics[mouse belongs in office]",
+      "category": "exhaustive",
+      "reason": "exhaustive",
+      "failure_1000": "assert [-3.828641396...96489095, ...] == approx([-9.10...67 \u00b1 1.0e-13])\n  \n  Impossible to compare lists with different sizes.\n  Lengths: 232 and 8",
+      "budget_reached_1000": true,
+      "status_10000": "passed",
+      "failure_10000": null,
+      "exhaustive_10000": true,
+      "confirmed_before_budget_change": false
+    },
+    {
+      "id": 149,
+      "test": "tests/unit/test_parent_candidates.py::test_unknown_learning_and_later_reuse[False]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "unseen move to kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "unseen where",
+          "output": "kitchen",
+          "answer": "'kitchen'",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'kitchen'": 0.15365571286696245,
+            "None": 0.09810200094085648,
+            "'unknown:kitchen'": 0.007682785643348119
+          }
+        },
+        {
+          "input": "unseen is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "unseen where",
+          "output": "kitchen",
+          "answer": "'kitchen'",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'kitchen'": 0.009927465045770412,
+            "None": 0.008716314310186424,
+            "'unknown:kitchen'": 0.0004963732522885204
+          }
+        },
+        {
+          "input": "unseen what-color",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.010052894616798095,
+            "'red'": 0.009550249885958192,
+            "'black'": 0.0005026447308399046,
+            "'blue'": 0.0005026447308399046,
+            "'gold_color'": 0.0005026447308399046,
+            "'green'": 0.0005026447308399046,
+            "'orange_color'": 0.0005026447308399046,
+            "'rose_color'": 0.0005026447308399046,
+            "'white'": 0.0005026447308399046,
+            "'yellow'": 0.0005026447308399046
+          }
+        }
+      ]
+    },
+    {
+      "id": 150,
+      "test": "tests/unit/test_parent_candidates.py::test_unknown_learning_and_later_reuse[True]",
+      "category": "answer_or_search",
+      "reason": "answer_or_search",
+      "failure_1000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "budget_reached_1000": true,
+      "status_10000": "failed",
+      "failure_10000": "AssertionError: assert 'unknown' == 'red'\n  \n  - red\n  + unknown",
+      "exhaustive_10000": false,
+      "confirmed_before_budget_change": false,
+      "answer_trace_10000": [
+        {
+          "input": "unseen move to kitchen",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "unseen where",
+          "output": "kitchen",
+          "answer": "'kitchen'",
+          "exhaustive": true,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'kitchen'": 0.15365571286696245,
+            "None": 0.09810200094085648,
+            "'unknown:kitchen'": 0.007682785643348119
+          }
+        },
+        {
+          "input": "unseen is red",
+          "output": null,
+          "answer": "None",
+          "exhaustive": true,
+          "published": true,
+          "proposed": 0,
+          "values": {}
+        },
+        {
+          "input": "unseen where",
+          "output": "kitchen",
+          "answer": "'kitchen'",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "'kitchen'": 0.009927465045770412,
+            "None": 0.008716314310186424,
+            "'unknown:kitchen'": 0.0004963732522885204
+          }
+        },
+        {
+          "input": "unseen what-color",
+          "output": "unknown",
+          "answer": "None",
+          "exhaustive": false,
+          "published": false,
+          "proposed": 0,
+          "values": {
+            "None": 0.010052894616798095,
+            "'red'": 0.009550249885958192,
+            "'black'": 0.0005026447308399046,
+            "'blue'": 0.0005026447308399046,
+            "'gold_color'": 0.0005026447308399046,
+            "'green'": 0.0005026447308399046,
+            "'orange_color'": 0.0005026447308399046,
+            "'rose_color'": 0.0005026447308399046,
+            "'white'": 0.0005026447308399046,
+            "'yellow'": 0.0005026447308399046
+          }
+        }
+      ]
+    }
+  ]
+}

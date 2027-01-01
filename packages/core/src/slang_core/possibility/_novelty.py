@@ -1,4 +1,4 @@
-"""Raw operand factors, independent of the number of alternatives."""
+"""Concept-recognition factors, independent of the number of alternatives."""
 
 from dataclasses import dataclass
 from math import isfinite

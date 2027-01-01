@@ -1,0 +1,126 @@
+[
+  {
+    "dataset": "datasets/spatial-world",
+    "expected": [
+      "kitchen"
+    ],
+    "id": "known-location",
+    "text": "cup where?",
+    "facts": [
+      [
+        "cup",
+        "location",
+        "kitchen"
+      ],
+      [
+        "cup",
+        "color_value",
+        "red"
+      ],
+      [
+        "cup",
+        "weight",
+        "light_weight"
+      ]
+    ]
+  },
+  {
+    "dataset": "datasets/spatial-world",
+    "expected": [
+      "kitchen"
+    ],
+    "id": "modified-location",
+    "text": "red cup where?",
+    "facts": [
+      [
+        "cup",
+        "location",
+        "kitchen"
+      ],
+      [
+        "cup",
+        "color_value",
+        "red"
+      ],
+      [
+        "cup",
+        "weight",
+        "light_weight"
+      ]
+    ]
+  },
+  {
+    "dataset": "datasets/spatial-world",
+    "expected": [
+      "kitchen"
+    ],
+    "id": "learn-location",
+    "text": "unseen move to kitchen. unseen where?"
+  },
+  {
+    "dataset": "datasets/spatial-world",
+    "expected": [
+      "kitchen"
+    ],
+    "id": "learn-two-attributes",
+    "text": "unseen move to kitchen. unseen is red. unseen where?"
+  },
+  {
+    "dataset": "datasets/spatial-world",
+    "expected": [
+      "kitchen"
+    ],
+    "id": "eight-weight-modifiers",
+    "text": "light light light light light light light light cup where?",
+    "facts": [
+      [
+        "cup",
+        "location",
+        "kitchen"
+      ],
+      [
+        "cup",
+        "color_value",
+        "red"
+      ],
+      [
+        "cup",
+        "weight",
+        "light_weight"
+      ]
+    ]
+  },
+  {
+    "dataset": "datasets/spatial-world",
+    "expected": [
+      "kitchen"
+    ],
+    "id": "eight-brightness-modifiers",
+    "text": "light light light light light light light light cup where?",
+    "facts": [
+      [
+        "cup",
+        "location",
+        "kitchen"
+      ],
+      [
+        "cup",
+        "color_value",
+        "red"
+      ],
+      [
+        "cup",
+        "brightness",
+        "light_brightness"
+      ]
+    ]
+  },
+  {
+    "id": "interleaved-location",
+    "dataset": "examples/minimal-world/knowledge.json",
+    "text": "ball move to a. box move to b. ball where?",
+    "expected": [
+      "a"
+    ]
+  }
+]

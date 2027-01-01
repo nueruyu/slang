@@ -11,7 +11,7 @@ from ._execution import (
 )
 from ._formation_source import FormationSource as _FormationSource
 from ._interpretation import Interpretation, PreparedInterpretation
-from ._operands import OperandRequirement, weigh_interpretations
+from ._operands import OperandRequirement
 from ._operations import (
     accepts_target,
     compile_formation,
@@ -24,6 +24,7 @@ from ._optimization._schedule import Schedule
 from ._possibilities import PossibilitySearch, PossibilityStore
 from ._progress import EvaluationPhase, EvaluationSchedule
 from ._reading_source import ReadingSource
+from ._recognition import ConceptRecognition, weigh_interpretations
 from ._relations import Relation, RelationEvaluator, apply_relation
 from ._semantic_evaluator import SemanticEvaluator
 from ._source import ObservationSource
@@ -52,6 +53,7 @@ __all__ = [
     "interpret",
     "interpret_all",
     "OperandRequirement",
+    "ConceptRecognition",
     "weigh_interpretations",
     "Evaluation",
     "EvaluationBudget",
@@ -92,9 +94,13 @@ class Evaluation(_Evaluation):
         )
 
 
-def observe(state, observation):
-    return _observe(state, observation, evaluation=Evaluation)
+def observe(state, observation, *, budget=EvaluationBudget()):
+    return _observe(state, observation, evaluation=Evaluation, budget=budget)
 
 
-def execute(state, readings, *, confidence=1.0, observation_id=None):
-    return observe(state, Observation(readings, confidence, observation_id))
+def execute(
+    state, readings, *, confidence=1.0, observation_id=None, budget=EvaluationBudget()
+):
+    return observe(
+        state, Observation(readings, confidence, observation_id), budget=budget
+    )

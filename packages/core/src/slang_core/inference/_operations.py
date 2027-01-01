@@ -18,7 +18,8 @@ from slang_core.semantic import (
 
 from ._bound_operation import BoundOperation
 from ._interpretation import Interpretation
-from ._operands import OperandRequirement, weigh_interpretations
+from ._operands import OperandRequirement
+from ._recognition import weigh_interpretations
 from ._writes import _compatible_writes
 from .slots import Formation
 
@@ -444,7 +445,6 @@ class _Compiler:
             target.extent,
             self.reference(target),
             attributes,
-            target.source.novel,
         )
         for index, previous in enumerate(self.requirements):
             if (previous.operation, previous.target) == (
