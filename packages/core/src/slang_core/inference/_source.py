@@ -9,6 +9,18 @@ from ._interpretation import PreparedInterpretation
 class ObservationSource(ABC):
     """Prepare relations without meaning arithmetic, then yield prepared readings."""
 
+    def prepare_input(self):
+        """Prepare immutable input before binding it to a possible memory."""
+        yield from ()
+
+    def in_memory(self, memory):
+        """Fixed prepared sources are memory independent; adapters may rebind."""
+        return self
+
+    def context_key(self, memory):
+        """Inputs that determine relation calculations, not world identity."""
+        return None
+
     @abstractmethod
     def prepare(self) -> Iterator[None]:
         """Yield at work boundaries while preparing relation factors."""

@@ -1,5 +1,7 @@
 """Execution boundaries; these markers carry no domain meaning or weight."""
 
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterator
 from enum import IntEnum
 
 
@@ -38,3 +40,23 @@ class EvaluationWork:
 
     def close(self):
         self._steps.close()
+
+
+class EvaluationSchedule(ABC):
+    """Schedule resumable work without changing meanings or their weights."""
+
+    @abstractmethod
+    def add(
+        self,
+        steps: Iterator[EvaluationPhase | None],
+        phase: EvaluationPhase = EvaluationPhase.SEMANTIC,
+        *,
+        group: int = 0,
+        priority: Callable[[], float] | None = None,
+    ) -> None: ...
+
+    @abstractmethod
+    def steps(self) -> Iterator[EvaluationPhase | None]: ...
+
+    @abstractmethod
+    def close(self) -> None: ...

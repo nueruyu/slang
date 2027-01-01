@@ -50,17 +50,23 @@ flowchart TD
 
 | Responsibility | Contract or implementation |
 | --- | --- |
-| Input | `ObservationSource.prepare()` and `interpretation_steps()` supply cooperative work and prepared interpretations. `TextSource` owns token order, grammar and question mode. |
+| Input | `ObservationSource.prepare_input()` retains immutable input; `in_memory(...)` binds a world and `context_key(...)` identifies equivalent ownership calculations. `prepare()` and `interpretation_steps()` supply cooperative work and prepared interpretations. `TextSource` owns token order, grammar and question mode. |
 | Possibility storage | `PossibilityStore.roots`, `variants(node)` and `operands(node, dependencies)` expose retained structures and demand-driven projections. `requirements(evaluator, group)` resolves candidates for a requested operand comparison. |
 | Relation evaluation | `RelationEvaluator.requests(...)` describes required operands. `requirement_steps(...)`, `inspect(...)` and `weights(...)` implement the common ownership, fitness and weight rules. The evaluator declares which operands affect identity and owned fields. |
 | Possibility search | `PossibilitySearch.explore(evaluator, weights)` yields selected, weighted relations and cooperative work boundaries. It never compiles semantic values. |
 | Semantic evaluation | `SemanticEvaluator.evaluate(operation)` produces interpretations keyed by the selected `Formation`, which already identifies the operations and operands. |
-| Result retrieval | `Evaluation.run(..., limit=...)` returns evaluated worlds and answers with completion status. Partial results do not publish memory. |
+| Continuation | `ObservationEvaluation` coordinates one input; `WorldEvaluation` evaluates it in one incoming world and passes evaluated outcomes to the following input. `EvaluationSchedule` owns work order, not weights. |
+| Result retrieval | `Evaluation.run(..., limit=...)` returns evaluated worlds and answers with search and weight completeness. Partial results do not publish memory. |
 
 The public inference facade composes `FormationSource` with `FormationStore`
-and `FormationSearch` from `_optimization`. The source coordinates the abstract
+and `FormationSearch`, and `Evaluation` with the work scheduler, from
+`_optimization`. The source coordinates the abstract
 flow without implementing forest traversal or priority queues. Relation rules
 and semantic arithmetic are common implementations, not alternative strategies.
+The default scheduler interleaves input positions and gives higher priority to
+worlds with greater evaluated weight within an input. It does not predict an
+unevaluated semantic factor or impose a fixed search width. Shared interpretation
+streams cache results, excluding already-consumed work markers.
 There is no separate computation ID: selected formations are immutable operation
 keys within the evaluator's fixed semantic space. Memory comparisons subsequently
 use their own branch-local dependencies; cached values never identify worldlines.
@@ -82,7 +88,8 @@ the weights nor the retained alternatives and does not guarantee global top-k.
 | --- | --- |
 | `Engine.infer(text)` | Run text sources to completion. |
 | `Engine.evaluate(text).run(budget)` | Resume the same source with optional total, relation and semantic time budgets. |
-| `Engine.begin().feed(...).finish()` | Retain chart spans as words arrive; execute completed observations through the same evaluator. |
+| `Engine.begin().feed(...).evaluate()` | Retain chart spans and punctuation-separated inputs; freeze them and return the same resumable evaluator. |
+| `Engine.begin().feed(...).finish()` | Run those retained inputs to completion through that evaluator. |
 | `observe(memory, observation)` | Prepare supplied interpretations through `ReadingSource`, then run the same evaluator. |
 
 `PreparedInterpretation` carries completed relation weights into execution.
@@ -94,9 +101,13 @@ possibility. Searching for another relation consumes the relation budget even
 when semantic evaluation has already started. Semantic compilation and world
 updates consume the semantic budget. Budgets and clocks belong to execution;
 concepts and numeric probability rules do not depend on them. Input preparation
-retains structures and world-local ownership contexts. It does not evaluate
-all operand candidates. Search can pause within ownership projection and fitness
-allocation; unfinished allocations never emit provisional numeric weights.
+retains structures. Ownership contexts are prepared only in selected worlds,
+including the first input; their cross-world combinations are never a preparation
+prerequisite. It does not evaluate all operand candidates. Search can pause
+within ownership projection and fitness
+allocation. Relation factors are completed for their requested operand scope.
+Semantic outcome allocations remain explicit dependencies: their provisional
+values are marked incomplete and revised as additional outcomes are evaluated.
 Complete combination enumeration is not a precondition for a semantic result.
 
 ## Using core without text
@@ -169,7 +180,9 @@ Neither storage component schedules inference or chooses interpretations.
 Snapshots detach mutable address tables and definition registries; immutable
 semantic values can be shared without sharing post-fork facts.
 
-Temporary addresses expire at scope exit. Publication traces dynamic
+Temporary addresses expire at scope exit. Unpublished presence constraints are
+registered when an outcome is produced, so a constructed subject cannot leak
+into a sibling world. Publication traces dynamic
 references from static roots, published compound subjects and pending
 branches, including cycles. Vocabulary indexes and abstraction caches
 belong to the vocabulary and can outlive a session.
@@ -288,9 +301,13 @@ compaction of these records have not been implemented.
 ## Partial evaluation results
 
 Relation evaluation projects attribute ownership and inferred parents from
-stored memory choices. Projection shares computations only; it does not combine
+selected memory worlds. Projection shares computations only; it does not combine
 worldlines or their evidence. Semantic evaluation visits selected readings and
-memory worlds lazily and retains completed raw-weight outcomes. Only a complete
-observation is published. Partial results carry a detached heap snapshot and
+memory worlds lazily. Each evaluated outcome can feed a following input while
+siblings remain pending. Raw support and deferred allocation denominators are
+kept separate; result retrieval applies the current offsets, and final publication
+records them in the generating input evidence. Query requests and remembered
+matches are accumulated incrementally. Only finalized inputs are published.
+Partial results carry a detached heap snapshot and
 remain inspectable after cancellation. See [possibility evaluation](possibility-evaluation.md)
 for budgets, conditional normalization and result limits.

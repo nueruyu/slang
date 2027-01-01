@@ -141,10 +141,15 @@ class _InputEvidence(Evidence):
         return frozenset(ref for ref in refs if isinstance(ref, int))
 
 
-def distribute_support(support, log_weight):
+def distribute_support(support, log_weight, *, sequence=None):
     """Record a conditional allocation in the input that generated the branch."""
     latest = max(
-        (e for e in support.evidence if isinstance(e, _InputEvidence)),
+        (
+            e
+            for e in support.evidence
+            if isinstance(e, _InputEvidence)
+            and (sequence is None or e.sequence == sequence)
+        ),
         key=lambda e: e.sequence,
     )
     offset = log_weight - support.log_weight

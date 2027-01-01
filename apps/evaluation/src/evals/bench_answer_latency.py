@@ -90,6 +90,7 @@ def measure(args):
                 "answers": answers,
                 "expected_top": expected_top,
                 "complete": complete,
+                "weights_complete": getattr(result, "weights_complete", complete),
             }
             if snapshot != previous:
                 changes.append({"seconds": elapsed, **snapshot})

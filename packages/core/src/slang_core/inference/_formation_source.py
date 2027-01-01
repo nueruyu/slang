@@ -1,5 +1,6 @@
 """Prepare generic formation choices and compile selected meanings lazily."""
 
+from copy import copy
 from functools import partial
 
 from slang_core.possibility import Alternatives
@@ -19,6 +20,19 @@ class FormationSource(ObservationSource):
         self._semantics = None
         self._relations = None
         self._readings = Alternatives(self._interpret())
+        self._names = None
+
+    def in_memory(self, memory):
+        source = copy(self)
+        source.memory = memory
+        source._semantics = None
+        source._relations = None
+        source._readings = Alternatives(source._interpret())
+        return source
+
+    def context_key(self, memory):
+        subjects = memory.ownership_subjects(self._names)
+        return frozenset(memory.ownership_contexts(subjects))
 
     def interpretations(self):
         if self._relations is None:
@@ -38,10 +52,9 @@ class FormationSource(ObservationSource):
     def complete(self):
         return self._readings.complete
 
-    def prepare(self):
-        if self._relations is not None:
+    def prepare_input(self):
+        if self._names is not None:
             return
-        streams = []
         pending = list(self.formations)
         seen = set()
         names = set()
@@ -59,10 +72,18 @@ class FormationSource(ObservationSource):
                 if node.source.novel:
                     introduced.add(node.source.concept.id)
                 pending.extend(child for child in node.arguments if child is not None)
+            yield
         self.memory.heap.introduce(introduced)
         if names - self.memory.heap.space.concepts.keys():
             raise ValueError("Formation definitions are missing from memory")
-        subjects = self.memory.ownership_subjects(names)
+        self._names = frozenset(names)
+
+    def prepare(self):
+        if self._relations is not None:
+            return
+        yield from self.prepare_input()
+        streams = []
+        subjects = self.memory.ownership_subjects(self._names)
         for patch in self.memory.ownership_contexts(subjects):
             local = dict(patch)
             evaluator = RelationEvaluator(

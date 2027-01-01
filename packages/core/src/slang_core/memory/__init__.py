@@ -14,6 +14,7 @@ from ._values import (
     members,
     pack,
 )
+from ._worldline import Worldline
 
 __all__ = [
     "Calculation",
@@ -30,6 +31,7 @@ __all__ = [
     "Attribute",
     "ConceptHeap",
     "Memory",
+    "Worldline",
     "ownership_patch",
     "OwnershipContext",
 ]

@@ -3,7 +3,6 @@
 from dataclasses import dataclass, replace
 from math import fsum, log
 
-from slang_core.memory import OwnershipContext, ownership_patch
 from slang_core.possibility import Novelty, ranked_combinations
 from slang_core.semantic import Composition
 
@@ -176,42 +175,3 @@ def weigh_interpretations(readings, space, novelty=Novelty(), *, heap=None, loca
     readings = unweighted_interpretations(readings)
     weights = OperandWeights(readings, space, novelty, heap=heap, local=local)
     return tuple(result for reading in readings for result in weights.weigh(reading))
-
-
-def prepare_interpretations(readings, state, *, local=None):
-    """Complete direct core callers' relation factors before semantic execution."""
-    fixed = tuple(r for r in readings if isinstance(r, PreparedInterpretation))
-    pending = tuple(r for r in readings if not isinstance(r, PreparedInterpretation))
-    if not pending:
-        return fixed
-    results = list(fixed)
-    seen = set()
-    contexts = (
-        (ownership_patch(local.items()),)
-        if local is not None
-        else state.ownership_contexts()
-    )
-    for patch in contexts:
-        if patch in seen:
-            continue
-        seen.add(patch)
-        local = dict(patch)
-        bases = tuple(
-            replace(
-                r,
-                requirements=tuple(
-                    req.in_world(state.heap, local) for req in r.requirements
-                ),
-            )
-            for r in unweighted_interpretations(pending)
-        )
-        for reading in weigh_interpretations(
-            bases,
-            state.heap.space_for(local),
-            heap=state.heap,
-            local=local,
-        ):
-            results.append(
-                PreparedInterpretation.prepare(reading, OwnershipContext(patch))
-            )
-    return tuple(results)

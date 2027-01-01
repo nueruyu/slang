@@ -150,7 +150,9 @@ def test_closed_compositions_stay_shared_as_input_grows():
     assert counts == [counts[0]] * len(counts)
 
 
-def test_relation_search_uses_relation_budget_after_preparation():
+def test_relation_search_uses_relation_budget_after_preparation(monkeypatch):
+    from slang_core.inference._formation_source import FormationSource
+
     task = Engine(load_knowledge("datasets/spatial-world")).evaluate(
         "red cup at kitchen"
     )
@@ -158,16 +160,15 @@ def test_relation_search_uses_relation_budget_after_preparation():
     assert result.relation_complete
     visits = []
 
-    # Preparation stores generators, so instrument the relation iterator itself.
-    relations = task.source.formation_source._relations
-    old = relations._source
+    # Ownership and search are bound lazily to each selected memory world.
+    old = FormationSource.relation_steps
 
-    def tracked():
-        for relation in old:
+    def tracked(self):
+        for relation in old(self):
             visits.append(relation)
             yield relation
 
-    relations._source = tracked()
+    monkeypatch.setattr(FormationSource, "relation_steps", tracked)
     result = task.run(EvaluationBudget(0, 1))
     assert not visits and not result.readings
     result = task.run()

@@ -112,6 +112,7 @@ class ConceptHeap:
         return frozenset(
             ((subject, axis), value)
             for subject, fields in self._addresses.edges.items()
+            if not self.is_temporary(subject)
             for axis, value in fields.items()
         )
 

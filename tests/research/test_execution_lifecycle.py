@@ -1,5 +1,7 @@
 """All input modes use the same evaluation and publication semantics."""
 
+from dataclasses import replace
+
 import pytest
 from slang_core.inference import (
     BoundOperation,
@@ -40,7 +42,8 @@ def test_normal_incremental_and_budgeted_execution_agree(text):
         result := task.run(EvaluationBudget(5, 5), limit=0, clock=lambda: next(ticks))
     ).meaning_complete:
         assert result.execution is None
-    assert actual == expected == result.execution
+    assert_equivalent(actual, expected)
+    assert_equivalent(result.execution, expected)
     assert (
         incremental.memory.branches
         == normal.memory.branches
@@ -52,6 +55,25 @@ def test_normal_incremental_and_budgeted_execution_agree(text):
         == budgeted.memory.heap.facts()
     )
     task.close()
+
+
+def assert_equivalent(actual, expected):
+    assert replace(actual, readings=(), candidates=()) == replace(
+        expected, readings=(), candidates=()
+    )
+    assert sorted(map(repr, actual.readings)) == sorted(map(repr, expected.readings))
+
+    def candidates(execution):
+        return sorted(
+            (repr(c.value), repr(c.attribute), c.log_weight)
+            for c in execution.candidates
+        )
+
+    a, b = candidates(actual), candidates(expected)
+    assert len(a) == len(b)
+    for left, right in zip(a, b, strict=True):
+        assert left[:2] == right[:2]
+        assert left[2] == pytest.approx(right[2], rel=0, abs=1e-12)
 
 
 def test_direct_core_execution_uses_the_resumable_lifecycle():

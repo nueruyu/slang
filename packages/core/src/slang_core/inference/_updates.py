@@ -1,29 +1,53 @@
-"""Prepare changes to independent possibilities."""
+"""Prepare changes to independent possibilities, one evaluated outcome at a time."""
+
+from dataclasses import dataclass
 
 from slang_core.common import log_sum_exp
-from slang_core.memory import Memory
-from slang_core.possibility import Alternatives
+from slang_core.memory import Memory, Patch, Support
 from slang_core.relational import ResultKind
 
 from ._apply import apply_plan
 from ._concept_lookup import ConceptLookup
-from ._evidence import _InputEvaluation, _InputEvidence, distribute_support
+from ._evidence import _InputEvaluation, _InputEvidence
 from ._parents import infer_parents
 from ._plans import plans
 from ._progress import EvaluationPhase
 
 
-def update_steps(state: Memory, viable, confidence: float, *, completed=None):
-    """Compute correlated, atomic edits without publishing partial plans."""
-    choices = ConceptLookup(state)
+class Allocation:
+    """A plan's conditional denominator, revised as its outcomes are evaluated."""
+
+    def __init__(self, weight, sequence):
+        self.weight = weight
+        self.sequence = sequence
+        self.mass = float("-inf")
+
+    def include(self, support):
+        self.mass = log_sum_exp((self.mass, support.log_weight))
+
+    @property
+    def offset(self):
+        return self.weight - self.mass
+
+
+@dataclass(frozen=True)
+class Update:
+    changes: Patch
+    support: Support
+    allocation: Allocation
+    subjects: frozenset
+
+
+def update_steps(state: Memory, viable, confidence: float, *, choices: ConceptLookup):
+    """Yield correlated, atomic edits without waiting for sibling outcomes.
+
+    Support remains unnormalized during continuation. The allocation's offset
+    is applied when inspecting or publishing results, including the evidence of
+    the input that generated it. Later inputs can revise that evidence normally.
+    """
     evaluation = _InputEvaluation(state.heap)
     prefix = state.heap.facts()
     parent_search = state.parent_search()
-    children = [] if completed is None else completed
-    subjects = set()
-    applicable = False
-    parents = Alternatives(state.parents())
-    changed = set()
     for reading in viable:
         if isinstance(reading, EvaluationPhase):
             yield reading
@@ -34,7 +58,7 @@ def update_steps(state: Memory, viable, confidence: float, *, completed=None):
             ResultKind.VERIFY,
         }:
             continue
-        for index, (before, prior) in enumerate(parents):
+        for before, prior in state.parents():
             local = dict(before)
             sequence = 1 + max(
                 (e.sequence for e in prior.evidence if isinstance(e, _InputEvidence)),
@@ -44,39 +68,17 @@ def update_steps(state: Memory, viable, confidence: float, *, completed=None):
                 state, [reading], confidence, choices, local, prefix, sequence
             ):
                 yield
-                outcomes = []
                 support = prior.combine(plan.support)
+                allocation = Allocation(support.log_weight, sequence)
                 for patch in apply_plan(state, plan, local):
-                    applicable = True
-                    subjects.update(e.target for e in plan.operations)
                     for inferred in infer_parents(
                         state.heap, local, patch, search=parent_search
                     ):
-                        yield
                         revised = evaluation.revise(support, local | inferred)
-                        outcomes.append((frozenset(inferred.items()), revised))
-                # Normalize only this plan's numeric alternatives. Other readings
-                # and parent worlds retain their independent, unnormalized mass.
-                if outcomes:
-                    scale = log_sum_exp(s.log_weight for _, s in outcomes)
-                    children.extend(
-                        (
-                            before,
-                            patch,
-                            distribute_support(
-                                s, s.log_weight - scale + support.log_weight
-                            ),
+                        allocation.include(revised)
+                        yield Update(
+                            frozenset(inferred.items()),
+                            revised,
+                            allocation,
+                            frozenset(e.target for e in plan.operations),
                         )
-                        for patch, s in outcomes
-                    )
-                    changed.add(index)
-                    yield
-    if applicable:
-        for index, (before, prior) in enumerate(parents):
-            if index not in changed:
-                children.append((before, frozenset(), prior))
-    if not applicable:
-        return None
-    order = {id(before): index for index, (before, _) in enumerate(parents.evaluated)}
-    children.sort(key=lambda row: order[id(row[0])])
-    return children, subjects

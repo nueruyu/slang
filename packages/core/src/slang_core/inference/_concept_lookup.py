@@ -162,11 +162,11 @@ def remembered_fit(projections, heap, request, address, local):
 class ConceptLookup:
     """Look up candidates from the common prefix and the current path only."""
 
-    def __init__(self, state):
+    def __init__(self, state, *, fresh=None):
         self.heap = state.heap
         self.weights = state.selection_weights
         self.prefix = self.heap.stored_subjects()
-        self.fresh: dict[_Term, int] = {}
+        self.fresh: dict[_Term, int] = {} if fresh is None else fresh
         self.projections = TurnProjections(self.heap.space)
         self._fit = state.reference_comparison(
             lambda term, address: attribute_inputs(state, {address, term}),

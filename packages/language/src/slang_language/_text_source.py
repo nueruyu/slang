@@ -1,5 +1,7 @@
 """Text and grammar adapter for the core observation-source boundary."""
 
+from copy import copy
+
 from slang_core.inference import EvaluationPhase, FormationSource, ObservationSource
 from slang_core.inference.slots import Occurrence
 
@@ -10,6 +12,7 @@ from .slots import _TextFormation
 class TextSource(ObservationSource):
     def __init__(self, engine, words=(), *, question=False):
         self.engine = engine
+        self.memory = engine.memory
         self.question = question
         self.chart = engine.create_chart(concepts=self._concepts)
         self.words = []
@@ -46,16 +49,29 @@ class TextSource(ObservationSource):
             pass
         return self.chart.formations
 
-    def prepare(self):
+    def prepare_input(self):
         for word in self._pending:
             yield from self.add_steps(word)
         self._pending = ()
+        yield from self.formation_source.prepare_input()
+
+    def prepare(self):
+        yield from self.prepare_input()
         yield from self.formation_source.prepare()
+
+    def in_memory(self, memory):
+        source = copy(self)
+        source.memory = memory
+        source._source = self.formation_source.in_memory(memory)
+        return source
+
+    def context_key(self, memory):
+        return self.formation_source.context_key(memory)
 
     @property
     def formation_source(self):
         if self._source is None:
-            self._source = FormationSource(self.engine.memory, self.chart.formations)
+            self._source = FormationSource(self.memory, self.chart.formations)
         return self._source
 
     def interpretations(self):

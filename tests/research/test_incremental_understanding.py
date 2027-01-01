@@ -81,10 +81,12 @@ def test_observing_a_prefix_does_not_publish_an_arbitrary_reading(knowledge):
     assert len(before) > 1
 
 
-def test_punctuation_closes_composition_but_preserves_memory(knowledge):
+def test_punctuation_retains_input_without_exhausting_its_possibilities(knowledge):
     stream = Engine(knowledge).begin()
     stream.feed("cup at kitchen.")
-    assert stream.executions[0].published
+    assert not stream.executions
+    assert not stream.engine.memory.heap.facts()
+    assert not stream.engine.memory.branches
     before = tuple(stream.engine.memory.parents())
     stream.feed("cup")
     assert tuple(stream.engine.memory.parents()) == before

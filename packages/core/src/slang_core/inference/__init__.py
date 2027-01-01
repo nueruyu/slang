@@ -1,9 +1,10 @@
 from ._answers import AnswerCandidate
-from ._api import execute, observe
+from ._api import observe as _observe
 from ._bound_operation import BoundOperation
 from ._budget import EvaluationBudget
 from ._choices import RelationalChoices, alternatives, child_choices, expand_choices
-from ._evaluation import Evaluation, EvaluationResult, WorldCandidate
+from ._evaluation import Evaluation as _Evaluation
+from ._evaluation import EvaluationResult, WorldCandidate
 from ._execution import (
     Execution,
     Observation,
@@ -19,15 +20,18 @@ from ._operations import (
     iter_formation,
 )
 from ._optimization._forest import FormationSearch, FormationStore
+from ._optimization._schedule import Schedule
 from ._possibilities import PossibilitySearch, PossibilityStore
-from ._progress import EvaluationPhase
+from ._progress import EvaluationPhase, EvaluationSchedule
 from ._reading_source import ReadingSource
 from ._relations import Relation, RelationEvaluator, apply_relation
 from ._semantic_evaluator import SemanticEvaluator
 from ._source import ObservationSource
+from ._verification import VerificationCandidate
 
 __all__ = [
     "EvaluationPhase",
+    "EvaluationSchedule",
     "PossibilityStore",
     "PossibilitySearch",
     "SemanticEvaluator",
@@ -36,6 +40,7 @@ __all__ = [
     "apply_relation",
     "iter_formation",
     "AnswerCandidate",
+    "VerificationCandidate",
     "Execution",
     "execute",
     "Observation",
@@ -70,3 +75,26 @@ class FormationSource(_FormationSource):
         self, memory, formations, *, store=FormationStore, search=FormationSearch
     ):
         super().__init__(memory, formations, store=store, search=search)
+
+
+class Evaluation(_Evaluation):
+    """Compose the default work scheduler at the public boundary."""
+
+    def __init__(
+        self, memory, sources, *, schedule=Schedule, confidence=1.0, observation_id=None
+    ):
+        super().__init__(
+            memory,
+            sources,
+            schedule=schedule,
+            confidence=confidence,
+            observation_id=observation_id,
+        )
+
+
+def observe(state, observation):
+    return _observe(state, observation, evaluation=Evaluation)
+
+
+def execute(state, readings, *, confidence=1.0, observation_id=None):
+    return observe(state, Observation(readings, confidence, observation_id))

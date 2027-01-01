@@ -5,18 +5,19 @@ from heapq import nlargest
 from time import monotonic
 
 from slang_core.common import Work
-from slang_core.memory import ConceptHeap, Patch, Support
+from slang_core.memory import ConceptHeap, Patch, Support, Worldline
 
 from ._budget import EvaluationBudget
+from ._continuation import WorldOutcome
 from ._execution import (
     AnswerCandidate,
     Execution,
     Observation,
-    evaluate_steps,
 )
 from ._interpretation import Interpretation
+from ._observation_evaluation import ObservationEvaluation
 from ._progress import EvaluationPhase, EvaluationWork
-from ._source import ObservationSource
+from ._verification import VerificationCandidate
 
 
 @dataclass(frozen=True)
@@ -43,52 +44,79 @@ class EvaluationResult:
     worlds: tuple[WorldCandidate, ...] = ()
     heap: ConceptHeap | None = None
     answers: tuple[AnswerCandidate, ...] = ()
+    weights_complete: bool = False
+    verifications: tuple[VerificationCandidate, ...] = ()
 
 
 class Evaluation:
-    """One pending observation. A paused evaluation retains all unfinished work."""
+    """One resumable input sequence with branch-local continuations."""
 
-    def __init__(self, memory, sources, *, confidence=1.0, observation_id=None):
+    def __init__(
+        self, memory, sources, *, schedule, confidence=1.0, observation_id=None
+    ):
         Observation((), confidence, observation_id)
         self.memory = memory
         self._confidence = confidence
         self._observation_id = observation_id
         self._sources = iter(sources)
+        self.source = next(self._sources)
         self.executions = []
+        self._stages = []
+        self._schedule = schedule()
         self._closed = False
         self._finished = False
-        self._start_segment(next(self._sources))
+        self._memory_revision = memory.revision
+        self._memory_facts = memory.heap.facts()
+        self._relations = Work(self._prepare())
+        self._meanings = EvaluationWork(self._run())
 
-    def _start_segment(self, source: ObservationSource):
-        self.source = source
-        self._completed_worlds = []
-        self._completed_answers = []
-        self._readings = []
-        self._relations = Work(source.prepare())
-        self._meanings = EvaluationWork(self._meaning_steps())
-        self._memory_revision = self.memory.revision
-        self._memory_facts = self.memory.heap.facts()
-
-    def _meaning_steps(self):
-        def readings():
-            for reading in self.source.interpretation_steps():
-                if not isinstance(reading, EvaluationPhase):
-                    self._readings.append(reading)
-                yield reading
-
-        identity = self._observation_id
-        if identity is not None and self.executions:
-            identity = f"{identity}:{len(self.executions)}"
-        return (
-            yield from evaluate_steps(
+    def _prepare(self):
+        sources = [self.source]
+        for source in self._sources:
+            sources.append(source)
+            yield
+        following = None
+        stages = []
+        for index, source in reversed(tuple(enumerate(sources))):
+            identity = self._observation_id
+            if identity is not None and index:
+                identity = f"{identity}:{index}"
+            following = ObservationEvaluation(
                 self.memory,
-                readings(),
+                source,
+                self._schedule,
                 confidence=self._confidence,
                 observation_id=identity,
-                completed=self._completed_worlds,
-                answers=self._completed_answers,
+                following=following,
+                position=index,
             )
-        )
+            stages.append(following)
+        self._stages = list(reversed(stages))
+        yield from self.source.prepare_input()
+        self._stages[0].input_prepared()
+
+    def _seed(self):
+        for patch, support in self.memory.parents():
+            yield EvaluationPhase.SEMANTIC
+            self._stages[0].accept(WorldOutcome(Worldline(None, patch, support)))
+            yield
+        self._stages[0].finish_inputs()
+
+    def _run(self):
+        with self.memory.heap.temporary():
+            try:
+                self._schedule.add(self._seed(), group=-1)
+                yield from self._schedule.steps()
+                for index, stage in enumerate(self._stages):
+                    execution = stage.execution()
+                    self.executions.append(execution)
+                    self._memory_revision = self.memory.revision
+                    self._memory_facts = self.memory.heap.facts()
+                    if index + 1 < len(self._stages):
+                        yield
+                self._finished = True
+            finally:
+                self._schedule.close()
 
     def run(self, budget=EvaluationBudget(), *, limit=None, clock=monotonic):
         deadline = (
@@ -106,49 +134,48 @@ class Evaluation:
         ):
             raise ValueError("Memory changed while this observation was pending")
         remaining = [budget.relation_seconds, budget.meaning_seconds]
-        while not self._finished:
+        if not self._relations.complete:
+            started = clock() if remaining[0] is not None else None
+            seconds = remaining[0]
+            if deadline is not None:
+                available = max(0, deadline - clock())
+                seconds = available if seconds is None else min(seconds, available)
+            self._relations.run(seconds, clock=clock)
+            if started is not None:
+                remaining[0] = max(0, remaining[0] - (clock() - started))
             if not self._relations.complete:
-                started = clock() if remaining[0] is not None else None
-                seconds = remaining[0]
-                if deadline is not None:
-                    available = max(0, deadline - clock())
-                    seconds = available if seconds is None else min(seconds, available)
-                self._relations.run(seconds, clock=clock)
-                if started is not None:
-                    remaining[0] = max(0, remaining[0] - (clock() - started))
-                if not self._relations.complete:
-                    return self._result(limit)
-            self._meanings.run(remaining, clock=clock, deadline=deadline)
-            if not self._meanings.complete:
                 return self._result(limit)
-            self.executions.append(self._meanings.result)
-            following = next(self._sources, None)
-            if following is None:
-                self._finished = True
-            else:
-                self._start_segment(following)
+        self._meanings.run(remaining, clock=clock, deadline=deadline)
         return self._result(limit)
 
     def _result(self, limit=None):
-        # Limit affects returned results only, never retained alternatives or work.
         def ranked(items, weight):
             if limit is None:
                 return sorted(items, key=weight, reverse=True)
             return nlargest(limit, items, key=weight)
 
-        rows = ranked(self._completed_worlds, lambda row: row[2].log_weight)
-        answers = ranked(self._completed_answers, lambda answer: answer.log_weight)
+        stage = self._stages[-1] if self._stages else None
+        rows = ranked(stage.worlds() if stage else (), lambda row: row[2].log_weight)
+        answers = ranked(
+            stage.answers() if stage else (), lambda answer: answer.log_weight
+        )
+        checks = ranked(
+            stage.verifications() if stage else (), lambda row: row.log_weight
+        )
         return EvaluationResult(
             self._relations.complete,
             self._finished,
-            tuple(self._readings),
+            stage.readings if stage else (),
             self.executions[-1] if self._finished else None,
             tuple(WorldCandidate(*row) for row in rows),
-            self.memory.heap.snapshot() if rows or answers else None,
+            self.memory.heap.snapshot() if rows or answers or checks else None,
             tuple(answers),
+            bool(stage and stage.complete),
+            tuple(checks),
         )
 
     def close(self):
         self._relations.close()
         self._meanings.close()
+        self._schedule.close()
         self._closed = True

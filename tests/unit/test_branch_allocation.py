@@ -3,7 +3,12 @@
 from math import fsum
 
 import pytest
-from slang_core.inference import BoundOperation, Interpretation, execute
+from slang_core.inference import (
+    BoundOperation,
+    Interpretation,
+    PreparedInterpretation,
+    execute,
+)
 from slang_core.memory import ConceptHeap, Memory
 from slang_core.semantic import Concept
 
@@ -64,14 +69,18 @@ def test_binding_count_does_not_duplicate_a_meaning_in_operand_allocation():
 def test_answer_count_does_not_increase_a_worlds_mass():
     from math import log
 
-    from slang_core.inference._answers import _world_candidates
-    from slang_core.inference._concept_lookup import ConceptLookup
+    from slang_core.inference._answers import QueryEvaluation
 
     heap = ConceptHeap({k: Concept(k) for k in ("x", "y", "field", "a", "b")})
     state = Memory(heap)
-    requests = [((BoundOperation("read", "x", "field"), ()), 0.0)]
+    reading = PreparedInterpretation.prepare(
+        Interpretation.of(BoundOperation("read", "x", "field"))
+    )
     for local in [{("x", "field"): "a"}, {("x", "field"): "a", ("y", "field"): "b"}]:
-        rows = _world_candidates(ConceptLookup(state), requests, local, log(0.4))
+        query = QueryEvaluation(state, local, 1.0)
+        for _ in query.add_steps(reading, log(0.4)):
+            pass
+        rows = query.answers
         assert fsum(row.weight for row in rows) == pytest.approx(0.4)
         assert any(row.value == "a" for row in rows)
 

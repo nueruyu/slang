@@ -14,6 +14,7 @@ def apply_plan(state, plan, local):
         if heap.is_temporary(subject)
         or (subject in heap.conditional and local.get((subject, Presence())) is None)
     }
+    heap.conditional.update(present)
     seed = {(s, Presence()): s for s in present}
     for subject, axis, _ in plan.initial:
         if subject in present:

@@ -74,10 +74,40 @@ $$
 W_h=U\frac{\exp(\ell_h)}{\sum_g\exp(\ell_g)}.
 $$
 
-Such local denominators remain dependencies of the weight expression; they
-cannot be omitted merely because evaluation becomes lazy. The [current scoring
-rules](scoring.md#relative-weights) remain distinct from this execution design.
-These factors are relative weights, not calibrated probabilities.
+Such local denominators remain dependencies of the weight expression. They do
+not require blocking the next input. For the evaluated outcomes $E_p(t)$ of a
+plan $p$, retain its raw incoming log mass $u_p$ and update
+
+$$
+z_p(t)=\log\sum_{h\in E_p(t)}\exp(\ell_{p,h}),\qquad
+ d_p(t)=u_p-z_p(t).
+$$
+
+An evaluated world retains its raw support $b_w$ and the allocation dependencies
+along its own path. Its currently available log weight is
+
+$$
+\ell_w(t)=b_w+\sum_{p\in\operatorname{path}(w)}d_p(t).
+$$
+
+Later semantic operations use the raw support and carry these dependencies
+forward. When a sibling outcome is evaluated, its denominator changes; the
+world's meaning is not recomputed merely to change that denominator. On
+publication, each offset is recorded in its generating input's evidence, so
+later inheritance revisions preserve the same allocation. When exploration
+finishes, this is the same complete conditional formula above.
+
+While exploration is incomplete, these weights are **conditional on evaluated
+outcomes**, not final normalized probabilities. Query allocation likewise
+accumulates evaluated requests and remembered matches incrementally, retaining
+the existing maximum-fit, existing/new allocation and per-axis formulas. It
+returns candidates before every request or remembered match has been visited.
+Adding evaluated alternatives can revise weights and ranks. Pending alternatives
+are retained; they are not rejected or assigned zero weight.
+
+The [current scoring rules](scoring.md#relative-weights) remain distinct from
+this execution design. These factors are relative weights, not calibrated
+probabilities.
 
 ## Deferred calculations
 
@@ -155,13 +185,20 @@ limit; the first exhausted applicable limit pauses execution. No duration is a
 model constant or a required maximum.
 
 `relation_complete` means the initial input preparation has finished: connections
-and world-local ownership contexts are available for search. Operand projections
-and factors are evaluated on demand and can still be pending. Independent
+are available for search. Ownership contexts are prepared only for selected
+worlds, including the first input. Operand projections and factors are evaluated
+on demand and can still be pending. Independent
 operand choices retain separate factors. `readings` exposes meanings computed so
 far in exploration order, not globally ranked or normalized worldline results.
-`worlds` contains completed meaning outcomes in descending raw log-weight order;
-`answers` contains completed query-world candidates, also before global
-normalization. `limit` restricts returned candidates, not exploration or retained
+`worlds` contains evaluated meaning outcomes in descending log-weight order;
+`answers` contains evaluated query-world candidates. Both precede global
+normalization and can carry provisional conditional allocations.
+`verifications` contains completed proposition checks, paired with their readings
+and weighted over the worlds checked so far. An uncomputed check produces no
+entry, rather than a false result with zero support.
+`weights_complete` distinguishes complete allocation from weights conditioned on
+the evaluated subset. It does not certify the ranking of a still-running search.
+`limit` restricts returned candidates, not exploration or retained
 work. These are the best **evaluated** candidates, not certified global top-k.
 `WorldCandidate.before`, `changes` and `support` preserve the selected world;
 `facts` overlays the change on its own preceding facts. `heap` is a detached
@@ -169,31 +206,47 @@ address snapshot, so the result can still be inspected after cancellation or
 later memory updates. Snapshot creation and sorting are output costs outside the
 cooperative evaluation budgets.
 
-`execution` is available only when that observation's execution is complete.
-Partial statement outcomes are proposals. Query/verification precedence is
-settled after all readings are known. If a query takes precedence,
-statement proposals are discarded without publishing them. Query allocation
-requires its competing readings before evaluating each memory world; the
-computed answer worlds can then be returned before all memory worlds finish.
-No partial statement is published. Punctuation separates observations; preceding
-complete observations can be published while a following observation is pending.
+`execution` is available after the input sequence finishes. Each evaluated world
+can continue into a following input before sibling readings or numeric outcomes
+finish. The following input uses that world's unpublished facts and weight
+dependencies. Query and proposition checks start as their readings become
+available. A question's candidate values can be returned while other question
+readings, memory matches and preceding-input alternatives remain pending.
+
+Partial statement outcomes are proposals. The existing query/verification
+precedence remains unchanged. If a later reading makes an input a query,
+statement continuations from that input become ineligible; their descendants
+are also excluded. This does not merge memories or count an invalid path's
+answers. After upstream interpretations finish, precedence is stable.
+
+Punctuation closes a text source, not its exploration. Incremental `feed` and
+`add` retain these sources. `Understanding.evaluate()` freezes the supplied
+sources and exposes the same resumable evaluator; `finish()` runs it without a
+budget. No sentence boundary forces exhaustive evaluation while feeding text.
+
+No speculative memory is published. Finalized stages publish in input order
+once exploration has finished. Cancellation releases unpublished allocations;
+previously finalized publications remain. Only the selected path's facts are
+passed to a continuation. Shared ownership calculations and address metadata
+do not share post-fork observations.
 
 `relation_complete` reports completion of the initial relation preparation,
 not exhaustion of possibility search. `meaning_complete` reports completion of
 the observation, including search and publication.
 
 Time limits are cooperative. Checks occur between chart joins, operand projections,
-fitness calculations, semantic alternatives, memory plans/outcomes and query worlds.
+fitness calculations, semantic alternatives, memory plans/outcomes, query matches
+and proposition checks.
 One work unit can overrun a deadline. Pending work remains in the task; closing
 it releases temporary allocations. Do not modify its memory externally and then
 resume it: a revision/fact check rejects stale execution.
 
 | Area | Implemented | Remaining scope |
 | --- | --- | --- |
-| Relation/meaning boundary | Project only relevant ownership and parent metadata directly from stored layers; retain correlated ownership alternatives without the value-world product | Many distinct parent/ownership alternatives still require distinct work |
+| Relation/meaning boundary | Prepare ownership and parent metadata in selected worlds on demand; share identical relation calculations without enumerating all ownership or value combinations first | Many distinct parent/ownership alternatives still require distinct work |
 | Relational alternatives | Closed lexical and composed alternatives are shared; projections and operand factors are computed on demand with resumable work boundaries; combinations are selected on demand | Open structures are not all packed; an exact operand allocation still inspects all candidates in that comparison, so distinct descriptions and genuinely joint predicates can require many local combinations |
-| Meaning computation | Compile a selected reading and evaluate its memory/operation outcomes before requesting the next reading; return complete raw-weight outcomes while other readings remain pending | A plan's conditional allocation still needs all of that plan's numeric/parent outcomes; query allocation needs its competing readings |
-| Memory storage | Independent published changes are retained as layers; selected worlds use persistent parent/difference records; equal worlds stay distinct | Inference still collects children for exact conditional allocation and final publication |
+| Meaning computation | Stream each evaluated operation/parent outcome and query match; carry deferred allocation denominators to later inputs | Exact final normalization still needs all contributing alternatives, but no longer blocks a provisional result or a following input |
+| Memory storage | Independent published changes remain separate; unpublished worlds use persistent parent/difference records and can feed later inputs | Exhaustive publication and retained evaluated worlds still have a storage cost |
 | Budgets and results | Resumable total and stage budgets, partial world/answer results, output limit, detached result addresses and cancellation cleanup | No global top-k guarantee or global probability before exhaustive completion |
 
 The search orders unvisited formations by their largest operand extent, then by
@@ -205,8 +258,16 @@ are not asserted to be lower. Identical ownership calculations may
 be reused across different values with the same owned fields and parent choices; their worldlines, facts and weights are
 never merged. `ReadingSource` prepares direct core input before execution;
 `FormationSource` prepares connected input. Both produce `PreparedInterpretation`.
-Update and answer processing consume this contract without calling relation
-preparation again.
+A source can be rebound to one world's ownership context; identical context
+calculations are shared without combining facts. Update and answer processing
+consume this contract without calling relation preparation again. The execution
+scheduler interleaves input positions and prefers the strongest currently
+evaluated incoming world within each position. Pending initial memory-world
+enumeration has its own scheduling group, so it cannot block the first world.
+Provisional denominators can lower priorities as more outcomes are evaluated;
+the queue refreshes them before choosing work. This ordering is isolated behind
+`EvaluationSchedule` and does not enter semantic formulas. Shared sources replay
+prepared interpretations, not the work markers already consumed to produce them.
 
 An operand comparison is identified by the operation occurrence, operand extent
 and required attributes. The store first indexes these requests without
@@ -283,5 +344,40 @@ while chart construction is inside it. This checks relation ranking, not final
 semantic correctness. In particular, an artificial repeated-word input can rank
 a whole-input new concept highest. Compare complete relation sets and weights
 as well as budgeted retrieval when changing search order.
-Run the full suite as well as focused stage-boundary, world-isolation and
-cancellation tests when changing execution.
+The downstream tests also delay a preceding reading while returning a following
+answer or proposition check, retract descendants when query precedence changes,
+compare serial and pipelined allocations, and return a query after fewer than
+32 outcomes from a plan with $2^{20}$ numeric combinations. An initial memory
+with $2^{20}$ independent worlds likewise returns an answer without enumerating
+that product, including alternatives with different attribute ownership. Run
+the full suite as well as focused
+stage-boundary, world-isolation and cancellation tests when changing execution.
+
+### Downstream continuation measurements
+
+The downstream implementation was compared with commit `404e53f`, using three
+sequential fresh-process trials per revision, `PYTHONHASHSEED=0`, a 10 ms polling
+interval and five returned candidates. Vocabulary loading was excluded. All
+input preparation, relation and meaning work, retrieval and rendering were
+included. The table reports the median time until the expected answer led and
+stayed ahead for the rest of the observed run, not time to enumerate all answers.
+
+| Input | Dataset | Expected answer | Before | After |
+| --- | --- | --- | ---: | ---: |
+| `ball move from a to b. ball move from b to c. ball where?` | `minimal-world` | `c` | 0.578 s | 0.074 s |
+| `unseen move to kitchen. unseen is red. unseen where?` | `spatial-world` | `kitchen` | 0.564 s | 0.347 s |
+
+Both cases completed within the three-second observation ceiling. Exhaustive
+completion became slower: respectively 0.590 to 1.085 s and 0.627 to 1.108 s.
+These measurements support earlier useful answers, not a reduction in total
+exhaustive work or a runtime guarantee that the leading answer will remain first.
+
+An artificial ambiguity case used
+`light light light light light light light light cup where?`, with one initial
+world containing `cup.location=kitchen`, `cup.color_value=red` and
+`cup.weight=light_weight`. Before the change no answer was returned within five
+seconds. Afterward `kitchen` first led at a median 0.873 s, but an unknown answer
+subsequently overtook it. Neither revision reached a retained expected leader
+within that ceiling. Removing the completion barrier therefore improves access
+to evaluated candidates without yet establishing equivalent early-answer quality
+for this stress case.

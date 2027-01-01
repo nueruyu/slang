@@ -21,9 +21,11 @@ operator's identity with its target merely because the operator has a concept ID
 
 `Engine.begin()` returns an `Understanding`. Its `add(token)` method retains
 the chart and previously formed meanings. `feed(text)` accepts chunks ending
-at token boundaries; it is not a character-stream tokenizer. `finish()` or
-sentence punctuation executes the retained interpretations independently.
-Calling `finish()` again does not publish another observation.
+at token boundaries; it is not a character-stream tokenizer. In the initial
+draft, `finish()` or punctuation executed retained interpretations immediately.
+The current implementation retains sources at punctuation and evaluates their
+continuations lazily through `Understanding.evaluate()`. `finish()` uses the
+same evaluator without a budget. Calling it again does not publish another input.
 
 The initial draft formed expression results incrementally, but deferred statement execution to those explicit boundaries. It therefore did not
 implement the full intended unification of expression and statement results.
@@ -145,6 +147,11 @@ allocation is `W * exp(l_j) / sum(exp(l_k))`. Separate branches and their facts
 remain separate even when their computed results are equal.
 
 ## Complete-execution timing
+
+This section and the later expansion analysis record the earlier explicit
+executor. They are not current performance claims. The current execution flow,
+remaining costs and downstream measurements are in
+[possibility evaluation](possibility-evaluation.md#downstream-continuation-measurements).
 
 Run `uv run python apps/evaluation/src/evals/bench_execution.py --repeat 3`.
 Use `--profile --case reuse` for call counts and cumulative function times.

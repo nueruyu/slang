@@ -13,8 +13,9 @@ class Understanding:
         self.observation_id = observation_id
         self._source = TextSource(engine)
         self._closed = False
+        self._task = None
         self._execution = None
-        self.executions = []
+        self._sources = []
 
     @property
     def chart(self):
@@ -35,7 +36,8 @@ class Understanding:
             raise ValueError("add expects one complete lexical token")
         if word in _TERMINATORS + self.engine.knowledge.question_marks:
             if self.words:
-                self._publish(question=word in self.engine.knowledge.question_marks)
+                self._source.question = word in self.engine.knowledge.question_marks
+                self._sources.append(self._source)
                 self._source = TextSource(self.engine)
             return self.formations
         return self._source.add(word)
@@ -59,27 +61,30 @@ class Understanding:
     def meanings(self):
         return self._source.formation_source.meanings
 
-    def _publish(self, *, question=False):
-        identity = self.observation_id
-        if identity is not None and self.executions:
-            identity = f"{identity}:{len(self.executions)}"
-        self._source.question = question
-        task = Evaluation(
-            self.engine.memory,
-            (self._source,),
-            confidence=self.confidence,
-            observation_id=identity,
-        )
-        try:
-            self._execution = task.run(limit=0).execution
-        finally:
-            task.close()
-        self.executions.append(self._execution)
-        return self._execution
+    @property
+    def executions(self):
+        return self._task.executions if self._task is not None else []
+
+    def evaluate(self, *, question=False):
+        """Freeze the supplied input and expose the shared resumable evaluator."""
+        if self._task is None:
+            if self.words or not self._sources:
+                self._source.question = question
+                self._sources.append(self._source)
+            self._closed = True
+            self._task = Evaluation(
+                self.engine.memory,
+                self._sources,
+                confidence=self.confidence,
+                observation_id=self.observation_id,
+            )
+        return self._task
 
     def finish(self, *, question=False):
-        if not self._closed:
-            if self.words or self._execution is None:
-                self._publish(question=question)
-            self._closed = True
+        task = self.evaluate(question=question)
+        if self._execution is None:
+            try:
+                self._execution = task.run(limit=0).execution
+            finally:
+                task.close()
         return self._execution

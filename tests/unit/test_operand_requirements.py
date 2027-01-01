@@ -75,11 +75,10 @@ def test_shared_requirement_is_not_multiplied_twice(space):
 def test_relation_preparation_resolves_world_ownership_before_execution(space):
     from dataclasses import replace
 
-    from slang_core.inference import BoundOperation
+    from slang_core.inference import BoundOperation, ReadingSource
     from slang_core.inference._concept_lookup import ConceptLookup
-    from slang_core.inference._operands import prepare_interpretations
     from slang_core.inference._plans import plans
-    from slang_core.memory import ConceptHeap, Memory
+    from slang_core.memory import ConceptHeap, Memory, Support, Worldline
 
     state = Memory(ConceptHeap(space.concepts))
     base = replace(
@@ -100,10 +99,14 @@ def test_relation_preparation_resolves_world_ownership_before_execution(space):
             local = {(address, axis): value for (_, axis), value in fields.items()}
             preview = weigh_interpretations([reading], space, heap=state.heap, local={})
             assert len(preview) == 2
+            world = state.in_world(Worldline(None, frozenset(local.items()), Support()))
+            source = ReadingSource(world, preview)
+            for _ in source.prepare():
+                pass
             rows = list(
                 plans(
                     state,
-                    prepare_interpretations(preview, state, local=local),
+                    source.interpretations(),
                     1,
                     ConceptLookup(state),
                     local,

@@ -93,6 +93,22 @@ class Memory:
         for world in self._worlds():
             yield world.patch, world.support
 
+    def in_world(self, world: Worldline):
+        """Read one unpublished path using the shared address registry.
+
+        Facts and support remain on this path. This view is never published.
+        """
+        self.heap.conditional.update(
+            subject
+            for (subject, axis), value in world.patch
+            if isinstance(axis, Presence) and value is not None
+        )
+        view = type(self)(self.heap, selection_weights=self.selection_weights)
+        view._branches = ((world.patch, world.support),)
+        view._worldlines = (world,)
+        view.observation_ids = self.observation_ids.copy()
+        return view
+
     def ownership_subjects(self, names):
         """Declared/inferred ancestors that can affect these operands' fields."""
         parents = {}
@@ -236,6 +252,11 @@ class Memory:
             changes = {k: v for k, v in edit if not isinstance(k[1], Presence)}
             roots = {ref for e in support.evidence for ref in e.references}
             self.heap.commit(changes, roots, subjects=subjects)
+            self.heap.conditional.difference_update(
+                subject
+                for (subject, axis), value in edit
+                if isinstance(axis, Presence) and value is not None
+            )
             self._support = replace(support, log_weight=0.0)
             self.revision += 1
             return frozenset(changes.items())

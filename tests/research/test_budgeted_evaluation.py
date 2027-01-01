@@ -66,9 +66,7 @@ def test_paused_and_unlimited_evaluation_agree(engine, budget):
         return next(ticks)
 
     results = []
-    while not (
-        result := task.run(budget, clock=clock)
-    ).meaning_complete:
+    while not (result := task.run(budget, clock=clock)).meaning_complete:
         results.append(result)
         assert result.execution is None
         assert not engine.memory.branches
@@ -279,7 +277,7 @@ def test_owned_fields_do_not_resolve_values_in_relation_stage(engine, monkeypatc
     task.close()
 
 
-def test_query_returns_completed_world_answers_before_finishing(engine):
+def test_query_returns_evaluated_answers_before_finishing(engine):
     engine.memory.publish(
         [
             {("cup", "location"): "kitchen"},
@@ -300,7 +298,15 @@ def test_query_returns_completed_world_answers_before_finishing(engine):
     assert partial is not None
     assert partial.execution is None
     assert partial.heap is not None
+    assert not partial.weights_complete
     completed = task.run()
     assert completed.execution.query
-    assert len(completed.answers) > len(partial.answers)
-    assert all(answer in completed.answers for answer in partial.answers)
+    assert completed.weights_complete
+    assert len(completed.answers) >= len(partial.answers)
+    assert all(
+        any(
+            (a.value, a.attribute) == (answer.value, answer.attribute)
+            for a in completed.answers
+        )
+        for answer in partial.answers
+    )
