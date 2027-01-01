@@ -97,3 +97,93 @@ def test_equal_operations_do_not_merge_independent_input_interpretations():
     )
     assert len(state.branches) == 2
     assert [s.weight for _, s in state.branches] == pytest.approx([0.5, 0.5])
+
+
+def test_query_interpretations_keep_separate_existing_new_allocations(monkeypatch):
+    from slang_core.inference._answers import QueryEvaluation
+
+    heap = ConceptHeap({k: Concept(k) for k in ("x", "y", "field", "a")})
+    query = QueryEvaluation(Memory(heap), {("x", "field"): "a"}, 1.0)
+    monkeypatch.setattr(
+        query.choices,
+        "contributions",
+        lambda term, local, **kw: iter((("x", 1.0 if term == "x" else 0.0),)),
+    )
+    for subject in ("x", "y"):
+        reading = PreparedInterpretation.prepare(
+            Interpretation.of(BoundOperation("read", subject, "field"))
+        )
+        list(query.add_steps(reading, 0.0))
+    # A complete match and a zero match retain their own 95:5 and 5:95 odds.
+    assert [row.value for row in query.answers] == [None, "a", None, "a"]
+    assert [row.weight for row in query.answers] == pytest.approx(
+        [0.025, 0.475, 0.475, 0.025]
+    )
+
+
+@pytest.mark.parametrize("count", [1, 3, 10])
+def test_same_answer_from_distinct_subjects_is_not_collapsed(monkeypatch, count):
+    from slang_core.inference._answers import QueryEvaluation
+
+    names = [f"subject{i}" for i in range(count)]
+    heap = ConceptHeap({k: Concept(k) for k in ["x", "field", "a", *names]})
+    query = QueryEvaluation(Memory(heap), {(name, "field"): "a" for name in names}, 1.0)
+    monkeypatch.setattr(
+        query.choices,
+        "contributions",
+        lambda *args, **kw: iter((name, 1.0) for name in names),
+    )
+    reading = PreparedInterpretation.prepare(
+        Interpretation.of(BoundOperation("read", "x", "field"))
+    )
+    list(query.add_steps(reading, 0.0))
+    assert len(query.answers) == count + 1
+    assert query.answers[0].value is None
+    assert query.answers[0].weight == pytest.approx(0.05)
+    assert [row.weight for row in query.answers[1:]] == pytest.approx(
+        [0.95 / count] * count
+    )
+    assert fsum(row.weight for row in query.answers) == pytest.approx(1.0)
+
+
+def test_equal_query_interpretations_remain_separate(monkeypatch):
+    from slang_core.inference._answers import QueryEvaluation
+
+    heap = ConceptHeap({k: Concept(k) for k in ("x", "field", "a")})
+    query = QueryEvaluation(Memory(heap), {("x", "field"): "a"}, 1.0)
+    monkeypatch.setattr(
+        query.choices, "contributions", lambda *a, **kw: iter((("x", 1.0),))
+    )
+    reading = PreparedInterpretation.prepare(
+        Interpretation.of(BoundOperation("read", "x", "field"))
+    )
+    for _ in range(2):
+        list(query.add_steps(reading, 0.0))
+    assert [row.value for row in query.answers] == [None, "a", None, "a"]
+    assert [row.weight for row in query.answers] == pytest.approx([0.025, 0.475] * 2)
+
+
+def test_description_outcomes_share_only_their_own_readings_mass(monkeypatch):
+    from slang_core.inference import _answers
+
+    heap = ConceptHeap({k: Concept(k) for k in ("x", "y", "field", "a")})
+    query = _answers.QueryEvaluation(Memory(heap), {("x", "field"): "a"}, 1.0)
+    monkeypatch.setattr(
+        _answers,
+        "_descriptions",
+        lambda read, conditions: (iter(["x"] * (3 if read.target == "x" else 1)), []),
+    )
+    monkeypatch.setattr(
+        query.choices, "contributions", lambda *a, **kw: iter((("x", 1.0),))
+    )
+    for subject in ("x", "y"):
+        reading = PreparedInterpretation.prepare(
+            Interpretation.of(BoundOperation("read", subject, "field"))
+        )
+        list(query.add_steps(reading, 0.0))
+    assert len(query.answers) == 8
+    assert fsum(row.weight for row in query.answers[:6]) == pytest.approx(0.5)
+    assert fsum(row.weight for row in query.answers[6:]) == pytest.approx(0.5)
+    assert [row.weight for row in query.answers[:6]] == pytest.approx(
+        [0.05 / 6, 0.95 / 6] * 3
+    )

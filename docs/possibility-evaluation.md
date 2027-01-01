@@ -100,10 +100,44 @@ finishes, this is the same complete conditional formula above.
 While exploration is incomplete, these weights are **conditional on evaluated
 outcomes**, not final normalized probabilities. Query allocation likewise
 accumulates evaluated requests and remembered matches incrementally, retaining
-the existing maximum-fit, existing/new allocation and per-axis formulas. It
+the maximum-fit and existing/new allocation formulas within each interpretation. It
 returns candidates before every request or remembered match has been visited.
 Adding evaluated alternatives can revise weights and ranks. Pending alternatives
 are retained; they are not rejected or assigned zero weight.
+
+### Independent query interpretations
+
+Each query interpretation retains its own requested attributes, description
+outcomes and remembered-subject alternatives. Equal returned values do not merge
+these alternatives. In particular, comparisons from another interpretation must
+not enlarge an existing-subject denominator for this interpretation.
+
+For one incoming world of weight $W$, let $a_r$ be interpretation $r$'s relation
+and meaning weight, $J_r$ its number of read operations, and $T_{rj}$ the evaluated
+description outcomes for read $j$. The existing division among read operations
+is retained. Each numeric description outcome receives an equal share of that
+read's mass. Among currently evaluated reads, define
+
+$$
+b_{rj}=\frac{a_r/J_r}{\sum_{(u,v)\in E}a_u/J_u}.
+$$
+
+For one description $t$, the existing selection formula computes existing mass
+$e_t$ and missing mass $n_t$ from its strongest semantic contribution. With
+remembered-subject contributions $s_{tk}$, each answer keeps weight
+
+$$
+W_{rjtk}=W\frac{b_{rj}}{|T_{rj}|}\,
+ e_t\frac{\exp(s_{tk})}{\sum_h\exp(s_{th})},\qquad
+W_{rjt,\mathrm{missing}}=W\frac{b_{rj}}{|T_{rj}|}\,n_t.
+$$
+
+A direct subject address needs no existing/new selection. With no matching
+subjects the description returns a missing answer with its full share. All
+normalization scopes above are local to the identified alternatives. Reading
+more interpretations changes their overall shares, not another interpretation's
+existing/missing odds. Several subjects returning the same value remain separate
+answer candidates. Partial allocations remain explicitly incomplete.
 
 The [current scoring rules](scoring.md#relative-weights) remain distinct from
 this execution design. These factors are relative weights, not calibrated
@@ -353,7 +387,7 @@ that product, including alternatives with different attribute ownership. Run
 the full suite as well as focused
 stage-boundary, world-isolation and cancellation tests when changing execution.
 
-### Downstream continuation measurements
+### Downstream continuation measurements (before query-isolation repair)
 
 The downstream implementation was compared with commit `404e53f`, using three
 sequential fresh-process trials per revision, `PYTHONHASHSEED=0`, a 10 ms polling
@@ -381,3 +415,24 @@ subsequently overtook it. Neither revision reached a retained expected leader
 within that ceiling. Removing the completion barrier therefore improves access
 to evaluated candidates without yet establishing equivalent early-answer quality
 for this stress case.
+
+### Query-isolation repair
+
+The later query repair removes cross-interpretation allocation and answer-value
+max pooling. This intentionally changes the historical query results above;
+complete equivalence with that implementation is no longer the target.
+
+Three five-second trials of the same repeated-light query retained an unknown
+leader after the repair. In a diagnostic run, the leading interpretation treats
+all eight occurrences of `light` plus `cup` as one new concept. Its raw read
+log weight is -9.281 and its strongest remembered match contributes 0.0002.
+The strongest evaluated read with contribution 1 has raw log weight -13.809.
+These are independent interpretations. The old implementation incorrectly let
+the latter's match strength affect the former's allocation.
+
+The repaired diagnostic returned an unknown candidate with weight 0.921 and a
+separate `kitchen` candidate with weight 0.049; additional `kitchen` candidates
+from other interpretations remain separate. These are provisional weights, not
+calibrated confidence. This verifies removal of the allocation defect, not an
+improvement in the stress case's leading answer. Exploration and interpretation
+weights require separate investigation; no compensating coefficient was added.

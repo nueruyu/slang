@@ -60,25 +60,46 @@ def _supported(heap, target, subject, checks, local):
     return True
 
 
-class _AnswerAxis:
-    """Accumulate the existing query formula without replaying earlier meanings."""
+class _AnswerTerm:
+    """Existing/new allocation for one description in one interpretation."""
 
-    def __init__(self, choices, local):
-        self.choices = choices
-        self.local = local
-        self.mass = float("-inf")
+    def __init__(self, weights):
+        self.weights = weights
+        self.matches = []
         self.total = float("-inf")
         self.strongest = 0.0
-        self.prior = float("-inf")
-        self.proposals = {}
-        self.direct = {}
+        self.direct = False
         self.evaluated = False
 
-    def add_steps(self, read, conditions, prior):
-        self.mass = log_sum_exp((self.mass, prior))
+    def candidates(self, weight, axis):
+        if not self.matches:
+            return [AnswerCandidate(None, weight, axis)]
+        if self.direct:
+            return [AnswerCandidate(value, weight, axis) for value, _ in self.matches]
+        missing, offset = self.weights.log_allocation(self.strongest, self.total)
+        return [AnswerCandidate(None, weight + missing, axis)] + [
+            AnswerCandidate(value, weight + score + offset, axis)
+            for value, score in self.matches
+        ]
+
+
+class _AnswerReading:
+    """Keep one read operation's outcomes separate from other interpretations."""
+
+    def __init__(self, choices, local, read, weight):
+        self.choices = choices
+        self.local = local
+        self.read = read
+        self.weight = weight
+        self.terms = []
+
+    def add_steps(self, conditions):
         heap = self.choices.heap
+        read = self.read
         terms, checks = _descriptions(read, conditions)
         for term in terms:
+            group = _AnswerTerm(self.choices.weights)
+            self.terms.append(group)
             yield
             if isinstance(term, int):
                 value = (
@@ -87,9 +108,10 @@ class _AnswerAxis:
                     and _supported(heap, term, term, checks, self.local)
                     else None
                 )
-                self.direct[value] = max(self.direct.get(value, prior), prior)
-                self.evaluated = True
-                yield True
+                group.direct = True
+                group.matches.append((value, 0.0))
+                group.evaluated = True
+                yield
                 continue
             for subject, score in self.choices.contributions(
                 term, self.local, read_axis=read.attribute
@@ -97,49 +119,34 @@ class _AnswerAxis:
                 yield
                 if not _supported(heap, read.target, subject, checks, self.local):
                     continue
-                value = heap.read(subject, read.attribute, self.local)
-                self.total = log_sum_exp((self.total, score))
-                self.strongest = max(self.strongest, score)
-                self.prior = max(self.prior, prior)
-                weighted = prior + score
-                self.proposals[value] = max(
-                    self.proposals.get(value, weighted), weighted
+                group.matches.append(
+                    (heap.read(subject, read.attribute, self.local), score)
                 )
-                self.evaluated = True
-                yield True
+                group.total = log_sum_exp((group.total, score))
+                group.strongest = max(group.strongest, score)
+                group.evaluated = True
+                yield
+            group.evaluated = True
+            yield
 
-    def candidates(self, weight, axis):
-        matches = dict(self.direct)
-        if self.proposals:
-            missing, offset = self.choices.weights.log_allocation(
-                self.strongest, self.total
-            )
-            value = self.prior + missing
-            matches[None] = max(matches.get(None, value), value)
-            for value, score in self.proposals.items():
-                weighted = score + offset
-                matches[value] = max(matches.get(value, weighted), weighted)
-        if not matches:
-            return [AnswerCandidate(None, weight, axis)]
-        scale = log_sum_exp(matches.values())
-        return [
-            AnswerCandidate(value, weight + score - scale, axis)
-            for value, score in matches.items()
-        ]
+    @property
+    def evaluated(self):
+        return any(term.evaluated for term in self.terms)
+
+    def candidates(self, weight):
+        active = [term for term in self.terms if term.evaluated]
+        for term in active:
+            yield from term.candidates(weight - log(len(active)), self.read.attribute)
 
 
 class QueryEvaluation:
-    """Evaluate each available query reading in one world immediately.
-
-    Candidate weights are conditional on the readings processed so far. They
-    are revised as that competition grows; unexplored readings remain pending.
-    """
+    """Retain each interpretation and each remembered match independently."""
 
     def __init__(self, state, local, confidence):
         self.choices = ConceptLookup(state)
         self.local = local
         self.confidence = confidence
-        self.axes = {}
+        self.readings = []
         self._prior = 0
         self._dirty = False
         self._answers = ()
@@ -158,32 +165,26 @@ class QueryEvaluation:
         weight = log_score(reading.log_prior, comparisons, self.confidence) - log(
             len(reads)
         )
-        for read in reads:
-            axis = self.axes.setdefault(
-                read.attribute, _AnswerAxis(self.choices, self.local)
-            )
-            for changed in axis.add_steps(read, conditions, weight):
-                if changed:
-                    self._refresh(prior)
-                yield
-            axis.evaluated = True
-        self._refresh(prior)
-        yield
-
-    def _refresh(self, prior):
         self._prior = prior
+        for read in reads:
+            outcome = _AnswerReading(self.choices, self.local, read, weight)
+            self.readings.append(outcome)
+            for _ in outcome.add_steps(conditions):
+                self._dirty = True
+                yield
         self._dirty = True
+        yield
 
     @property
     def answers(self):
         if not self._dirty:
             return self._answers
-        active = {name: axis for name, axis in self.axes.items() if axis.evaluated}
-        scale = log_sum_exp(axis.mass for axis in active.values())
+        active = [reading for reading in self.readings if reading.evaluated]
+        scale = log_sum_exp(reading.weight for reading in active) if active else 0.0
         self._answers = tuple(
             candidate
-            for name, axis in active.items()
-            for candidate in axis.candidates(self._prior + axis.mass - scale, name)
+            for reading in active
+            for candidate in reading.candidates(self._prior + reading.weight - scale)
         )
         self._dirty = False
         return self._answers

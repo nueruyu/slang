@@ -151,7 +151,7 @@ remain separate even when their computed results are equal.
 This section and the later expansion analysis record the earlier explicit
 executor. They are not current performance claims. The current execution flow,
 remaining costs and downstream measurements are in
-[possibility evaluation](possibility-evaluation.md#downstream-continuation-measurements).
+[possibility evaluation](possibility-evaluation.md#downstream-continuation-measurements-before-query-isolation-repair).
 
 Run `uv run python apps/evaluation/src/evals/bench_execution.py --repeat 3`.
 Use `--profile --case reuse` for call counts and cumulative function times.

@@ -140,10 +140,15 @@ def test_question_priors_distribute_mass_among_supported_answers(world):
             }
         ]
     )
-    answers = weights(engine, "mouse where?")
+    candidates = engine.interact("mouse where?").execution.candidates
+    answers = {}
+    for candidate in candidates:
+        answers.setdefault(candidate.value, candidate.weight)
     assert answers["garden"] > answers["office"] > 0
     assert answers[None] > 0
-    assert sum(answers.values()) == pytest.approx(1)
+    # Equal returned values retain separate interpretations and subject choices.
+    assert len(candidates) > len(answers)
+    assert sum(candidate.weight for candidate in candidates) == pytest.approx(1)
 
 
 @pytest.mark.parametrize("confidence", [-1, 1.5, float("inf"), float("nan")])
