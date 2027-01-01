@@ -1,7 +1,7 @@
 # Scoring
 
 See [domain terminology](terminology.md) and the [possibility-evaluation
-boundary](possibility-evaluation.md). Its implementation-status table separates working paths from remaining scope.
+boundary](possibility-evaluation.md).
 
 Scores compare interpretations that can execute. A high score cannot
 repair a missing required operand or authorize an incompatible update.
@@ -12,7 +12,7 @@ The [conceptual model](conceptual-model.md#what-a-concept-inherits)
 defines attributes and inheritance. [Projection and arithmetic](architecture.md#computing-meaning)
 serve different purposes from the comparison described here.
 
-Inference uses `match_terms` for whole concepts, slots and operation
+The same directional comparison applies to whole concepts, slots and operation
 contexts. The left operand is the request. The right operand supplies
 evidence without changing the request. For example, an entity request
 fully matches a cup. A cup request only partly matches an entity.
@@ -202,8 +202,14 @@ remain independent. The relation factors and normalization rules are defined in
 
 ### Choosing a subject for a read or write
 
-Compare the requested description with each eligible concept in the current
-world. For contributions $s_i$ and uncertainty $\epsilon$, define
+Let $x$ be the input's description and $m_i$ an eligible existing concept in
+worldline $z$. Compare their meanings using the common contribution:
+
+$$
+s_i=C_z(x,m_i)=A_z(x,m_i)D_z(x,m_i).
+$$
+
+For these contributions and uncertainty $\epsilon$, define
 
 $$
 x_i=\max(0,s_i),\qquad m=\max_i x_i,
@@ -224,10 +230,49 @@ their final normalized shares because there are more complete alternatives.
 Nonpositive contributions have the uncertainty floor and make the new factor
 largest. The new-versus-best-existing odds depend on match quality, not count.
 
+Selection is conditioned on the input's description. Input confidence does not
+scale these factors: they distinguish existing and new concepts, rather than
+measure how strongly the input supports a preceding state.
+
 A term used by several effects is selected once. Its modifiers apply to the
 selected subject before the predicate. A new subject starts from its definition
 without facts from other individuals. A question's new alternative means an
 unanswered request; questions do not create subjects.
+
+### Comparing input premises with memory
+
+An input can supply evidence about the selected subject's preceding state.
+Compare that premise with each worldline's own remembered values to update
+the world's weight. The operation definition specifies which value is a premise.
+
+For distinct premise $k$, let $v_k$ be its input value and $u_{k,j}$ the values
+remembered on the selected subject's corresponding attribute before this input.
+Use the same semantic contribution as concept selection:
+
+$$
+t_{k,j}(z)=C_z(v_k,u_{k,j})=A_z(v_k,u_{k,j})D_z(v_k,u_{k,j}),
+\qquad t_k(z)=\max_j t_{k,j}(z).
+$$
+
+An empty set of remembered values gives $t_k=0$. For input confidence $c$,
+the memory-comparison factor is
+
+$$
+r_{\mathrm{memory}}(z)=\exp\left(c\sum_k t_k(z)\right).
+$$
+
+For `cup move from kitchen to garden`, concept selection compares `cup` with
+each remembered candidate. The premise comparison then compares `kitchen`
+with the selected cup's preceding location. A world where it was in the kitchen
+receives more support than one where it was elsewhere. Both worlds remain
+possible and the operation updates the selected cup's location to `garden`.
+The bundled movement and transfer definitions declare this source comparison;
+an ordinary `cup is red` statement declares no such comparison.
+
+Confidence controls how strongly the premise supports a world. With $c=0$ the
+factor is one. A perfect comparison supplies $e^c$; no remembered value supplies
+one. Concept selection and premise evidence retain their separate linear and
+exponential transformations because they serve these different purposes.
 
 ### World weights
 
@@ -240,15 +285,9 @@ $$
 Here $L_t$ is the input's supplied lexical weight, $R_t$ its relation factor,
 $Q_t$ the product of its distinct concept-selection factors, and $c_t$ its input
 confidence. $C_t$ is the sum of distinct explicit comparison contributions and
-memory expectations. For each memory expectation, use the strongest comparison
-with an existing value; an absent observation contributes nothing.
-
-**Open weighting question:** the exponential comparison factor is legacy
-behavior. It is retained pending a decision about converting explicit semantic
-evidence into a factor. It is not the operand-fitness formula and must not be
-presented as such. Removing local count-based distributions does not settle
-this conversion. A perfect comparison currently multiplies weight by $e^{c_t}$;
-it does not supply the neutral factor one of a fitting relation.
+the remembered-value contributions $t_k$ defined above. The memory portion of
+the exponential is therefore exactly $r_{\mathrm{memory}}$. Explicit comparisons
+add their semantic contributions multiplied by any declared importance.
 
 Operation outcomes and parent hypotheses retain their evaluated raw weights.
 There is no fixed incoming mass redistributed between outcomes. If their raw

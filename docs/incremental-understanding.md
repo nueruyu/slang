@@ -84,5 +84,5 @@ probes remain useful counterexamples:
 
 These are diagnostic results for the raw-factor correction to PR #125. They do
 not justify changing expected answers or adding word-specific compensation.
-The legacy exponential semantic-evidence factor is also still a separate open
-weighting question, documented in [scoring](scoring.md#world-weights).
+Concept selection and input-premise evidence retain the separate weight
+transformations described in [scoring](scoring.md#world-weights).

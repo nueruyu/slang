@@ -91,8 +91,9 @@ Reading multiple attributes does not divide an interpretation's weight by the
 number of attributes. A new-concept alternative means an unanswered request;
 asking a question does not create a remembered subject.
 
-The [semantic weighting section](scoring.md#world-weights) distinguishes the
-implemented legacy comparison factor from the relation-fitness contract.
+The [semantic weighting section](scoring.md#world-weights) combines concept
+selection, input-premise evidence and explicit comparisons. Concept selection
+and premise evidence have distinct purposes and weight transformations.
 
 ## Deferred calculations
 
