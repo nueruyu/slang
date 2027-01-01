@@ -1,5 +1,8 @@
 # Concept-recognition validation
 
+The [remaining-failure classification](remaining-failures.md) follows up on the
+129 failures below using the committed implementation and larger budgets.
+
 Base: `426c180`, with the request-budget changes in the working tree. This report
 compares the state before and after moving existing/new interpretation weights
 from operand evaluation to concept recognition. Dataset: `spatial-world`.
