@@ -46,23 +46,6 @@ class Formation:
         return positions.union(*(c.extent for c in self.arguments if c is not None))
 
     @cached_property
-    def operand_key(self):
-        """Identify the local choice, excluding choices inside its operands."""
-        result = self.shape.result
-        if not self.shape.operations and isinstance(result, int):
-            child = self.arguments[result]
-            if child is not None:
-                return child.operand_key
-        return (
-            self.source.key,
-            self.source.concept.id,
-            self.shape,
-            tuple(
-                child.extent if child is not None else None for child in self.arguments
-            ),
-        )
-
-    @cached_property
     def log_prior(self) -> float:
         return fsum(self._prior_terms(set()))
 

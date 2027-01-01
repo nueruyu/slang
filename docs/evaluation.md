@@ -1,5 +1,9 @@
 # Testing and evaluation
 
+Historical result tables below describe their recorded revisions, not the
+current weighting rules. Use the commands here to measure the current revision;
+see [possibility evaluation](possibility-evaluation.md) for its contract.
+
 Ruff and pytest are required checks. Unit tests verify individual rules.
 Integration tests cover the guarantees of the combined system, including
 ambiguous inputs. For example, a published statement is accepted silently
@@ -231,7 +235,7 @@ comparisons does not invent parent evidence.
 A changed parent cannot add later individuals or attributes to an earlier input.
 Known immutable comparisons retain their numeric factors without keeping dead
 addresses alive. The static vocabulary and 141-record evaluation targets were
-not edited. Formula details and the conditional-product example are in
+not edited. The current raw-product formula is in
 [world weights](scoring.md#world-weights).
 
 ### Unknown-scale comparison checks

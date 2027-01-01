@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-from slang_core.common import log_sum_exp
 from slang_core.memory import Memory, Patch, Support
 from slang_core.relational import ResultKind
 
@@ -14,37 +13,15 @@ from ._plans import plans
 from ._progress import EvaluationPhase
 
 
-class Allocation:
-    """A plan's conditional denominator, revised as its outcomes are evaluated."""
-
-    def __init__(self, weight, sequence):
-        self.weight = weight
-        self.sequence = sequence
-        self.mass = float("-inf")
-
-    def include(self, support):
-        self.mass = log_sum_exp((self.mass, support.log_weight))
-
-    @property
-    def offset(self):
-        return self.weight - self.mass
-
-
 @dataclass(frozen=True)
 class Update:
     changes: Patch
     support: Support
-    allocation: Allocation
     subjects: frozenset
 
 
 def update_steps(state: Memory, viable, confidence: float, *, choices: ConceptLookup):
-    """Yield correlated, atomic edits without waiting for sibling outcomes.
-
-    Support remains unnormalized during continuation. The allocation's offset
-    is applied when inspecting or publishing results, including the evidence of
-    the input that generated it. Later inputs can revise that evidence normally.
-    """
+    """Yield independent outcomes with their raw evaluated support."""
     evaluation = _InputEvaluation(state.heap)
     prefix = state.heap.facts()
     parent_search = state.parent_search()
@@ -69,16 +46,13 @@ def update_steps(state: Memory, viable, confidence: float, *, choices: ConceptLo
             ):
                 yield
                 support = prior.combine(plan.support)
-                allocation = Allocation(support.log_weight, sequence)
                 for patch in apply_plan(state, plan, local):
                     for inferred in infer_parents(
                         state.heap, local, patch, search=parent_search
                     ):
                         revised = evaluation.revise(support, local | inferred)
-                        allocation.include(revised)
                         yield Update(
                             frozenset(inferred.items()),
                             revised,
-                            allocation,
                             frozenset(e.target for e in plan.operations),
                         )

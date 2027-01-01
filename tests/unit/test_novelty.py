@@ -1,4 +1,4 @@
-from math import fsum, isnan
+from math import isnan
 
 import pytest
 from slang_core.possibility import Novelty
@@ -6,13 +6,12 @@ from slang_core.possibility import Novelty
 
 @pytest.mark.parametrize("count", [1, 2, 10, 100])
 @pytest.mark.parametrize("fit", [0, 0.25, 1])
-def test_existing_count_does_not_change_new_mass(count, fit):
+def test_existing_count_does_not_change_any_raw_factor(count, fit):
     policy = Novelty(0.05)
     new, existing = policy.weights((fit,) * count)
-    expected = (0.05 + 0.95 * (1 - fit)) / 1.05
+    expected = 0.05 + 0.95 * (1 - fit)
     assert new == pytest.approx(expected)
-    assert fsum(existing) == pytest.approx(1 - expected)
-    assert new + fsum(existing) == pytest.approx(1)
+    assert existing == pytest.approx([0.05 + 0.95 * fit] * count)
     assert all(weight > 0 for weight in existing)
 
 

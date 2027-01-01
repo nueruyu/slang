@@ -19,7 +19,6 @@ class _Operand:
     attributes: frozenset[str]
     owned: frozenset[str]
     novel: bool
-    operand_key: object
 
     @property
     def group(self):
@@ -176,7 +175,6 @@ class RelationEvaluator:
                     meaning,
                     owned,
                     selected.source.novel,
-                    selected.operand_key,
                 )
                 old = requirements.get(key)
                 requirements[key] = _Operand(
@@ -190,7 +188,6 @@ class RelationEvaluator:
                         self.heap is not None
                         and self.heap.has_facts(selected.head.concept.id, self.local)
                     ),
-                    selected.operand_key,
                 )
                 yield
         return tuple(requirements.values())

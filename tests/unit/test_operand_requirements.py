@@ -1,4 +1,4 @@
-from math import exp, fsum
+from math import exp
 
 import pytest
 from slang_core.inference import (
@@ -47,8 +47,10 @@ def test_new_concept_mass_does_not_depend_on_existing_count(space, known):
         [*(reading(term) for term in known), reading("unknown", novel=True)], space
     )
     new = [r for r in rows if r.requirements[0].novel]
-    assert fsum(exp(r.log_prior) for r in rows) == pytest.approx(1)
-    assert exp(new[0].log_prior) == pytest.approx(1 / 21)
+    assert exp(new[0].log_prior) == pytest.approx(0.05)
+    assert [
+        exp(r.log_prior) for r in rows if not r.requirements[0].novel
+    ] == pytest.approx([1.0] * len(known))
 
 
 def test_unknown_whole_concept_and_inferred_attribute_both_survive(space):
@@ -58,8 +60,8 @@ def test_unknown_whole_concept_and_inferred_attribute_both_survive(space):
     assert len(rows) == 3
     existing = [r for r in rows if not r.inferred_attributes]
     inferred = [r for r in rows if r.inferred_attributes]
-    assert exp(existing[0].log_prior) == pytest.approx(1 / 21)
-    assert sorted(exp(r.log_prior) for r in inferred) == pytest.approx([10 / 21] * 2)
+    assert exp(existing[0].log_prior) == pytest.approx(0.05)
+    assert sorted(exp(r.log_prior) for r in inferred) == pytest.approx([1.0] * 2)
     assert not space.concepts["red"].attributes
 
 
@@ -115,7 +117,9 @@ def test_relation_preparation_resolves_world_ownership_before_execution(space):
                 )
             )
             assert len(rows) == expected_count
-            assert fsum(p.support.weight for p in rows) == pytest.approx(1)
+            assert sorted(p.support.weight for p in rows) == pytest.approx(
+                [0.05, 1.0] if expected_count == 2 else [1.0]
+            )
 
 
 def test_reweighing_does_not_duplicate_inferred_alternatives(space):
@@ -160,5 +164,5 @@ def test_operand_allocation_evaluates_only_the_requested_comparison(space, monke
     rows = tuple(weights.weigh(requested[0]))
     assert set(evaluated) == {r.requirements[0] for r in requested}
     assert len(rows) == 1
-    assert exp(rows[0].log_prior) == pytest.approx(20 / 21)
+    assert exp(rows[0].log_prior) == pytest.approx(1.0)
     assert unrelated.requirements[0] not in evaluated

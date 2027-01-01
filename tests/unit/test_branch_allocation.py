@@ -1,7 +1,5 @@
 """Branch counts do not add evidence or pool incompatible facts."""
 
-from math import fsum
-
 import pytest
 from slang_core.inference import (
     BoundOperation,
@@ -14,7 +12,7 @@ from slang_core.semantic import Concept
 
 
 @pytest.mark.parametrize("count", [1, 3, 10])
-def test_parent_count_does_not_increase_the_interpretations_mass(count):
+def test_parent_count_does_not_reduce_each_worlds_relative_weight(count):
     concepts = [Concept("field"), Concept("value"), Concept("other")]
     concepts += [
         Concept(f"owner{i}", attributes={"field": set()}) for i in range(count)
@@ -29,11 +27,11 @@ def test_parent_count_does_not_increase_the_interpretations_mass(count):
             Interpretation.of(BoundOperation("input", "other", "field", "value")),
         ),
     )
-    assigned = fsum(
-        s.weight for p, s in state.parents() if dict(p).get(("x", "field")) == "value"
+    worlds = tuple(state.parents())
+    assert len(worlds) == count + 2
+    assert [s.weight for _, s in worlds] == pytest.approx(
+        [1 / (count + 2)] * (count + 2)
     )
-    assert assigned == pytest.approx(0.5)
-    assert len(tuple(state.parents())) == count + 2
 
 
 def test_binding_count_does_not_duplicate_a_meaning_in_operand_allocation():
@@ -42,7 +40,7 @@ def test_binding_count_does_not_duplicate_a_meaning_in_operand_allocation():
     from slang_core.inference import OperandRequirement
     from slang_core.semantic import Composition
 
-    new_masses = []
+    odds = []
     for count in (1, 3, 10):
         heap = ConceptHeap({k: Concept(k) for k in ("x", "field", "value", "seen")})
         state = Memory(heap)
@@ -56,17 +54,21 @@ def test_binding_count_does_not_duplicate_a_meaning_in_operand_allocation():
         )
         execute(state, (reading,))
         # x itself is the new subject; existing instances are independent choices.
-        new_masses.append(
-            fsum(
-                s.weight
-                for p, s in state.parents()
-                if dict(p).get(("x", "field")) == "seen"
-            )
+        new = next(
+            s.weight
+            for p, s in state.parents()
+            if dict(p).get(("x", "field")) == "seen"
         )
-    assert new_masses == pytest.approx([new_masses[0]] * len(new_masses))
+        old = next(
+            s.weight
+            for p, s in state.parents()
+            if dict(p).get((existing[0], "field")) == "seen"
+        )
+        odds.append(new / old)
+    assert odds == pytest.approx([0.05 / 0.95] * 3)
 
 
-def test_answer_count_does_not_increase_a_worlds_mass():
+def test_an_additional_answer_does_not_reduce_an_existing_answer_weight():
     from math import log
 
     from slang_core.inference._answers import QueryEvaluation
@@ -76,13 +78,16 @@ def test_answer_count_does_not_increase_a_worlds_mass():
     reading = PreparedInterpretation.prepare(
         Interpretation.of(BoundOperation("read", "x", "field"))
     )
+    original = None
     for local in [{("x", "field"): "a"}, {("x", "field"): "a", ("y", "field"): "b"}]:
         query = QueryEvaluation(state, local, 1.0)
         for _ in query.add_steps(reading, log(0.4)):
             pass
         rows = query.answers
-        assert fsum(row.weight for row in rows) == pytest.approx(0.4)
-        assert any(row.value == "a" for row in rows)
+        answer = next(row.weight for row in rows if row.value == "a")
+        if original is None:
+            original = answer
+        assert answer == pytest.approx(original)
 
 
 def test_equal_operations_do_not_merge_independent_input_interpretations():
@@ -117,7 +122,7 @@ def test_query_interpretations_keep_separate_existing_new_allocations(monkeypatc
     # A complete match and a zero match retain their own 95:5 and 5:95 odds.
     assert [row.value for row in query.answers] == [None, "a", None, "a"]
     assert [row.weight for row in query.answers] == pytest.approx(
-        [0.025, 0.475, 0.475, 0.025]
+        [0.05, 0.95, 0.95, 0.05]
     )
 
 
@@ -140,10 +145,7 @@ def test_same_answer_from_distinct_subjects_is_not_collapsed(monkeypatch, count)
     assert len(query.answers) == count + 1
     assert query.answers[0].value is None
     assert query.answers[0].weight == pytest.approx(0.05)
-    assert [row.weight for row in query.answers[1:]] == pytest.approx(
-        [0.95 / count] * count
-    )
-    assert fsum(row.weight for row in query.answers) == pytest.approx(1.0)
+    assert [row.weight for row in query.answers[1:]] == pytest.approx([0.95] * count)
 
 
 def test_equal_query_interpretations_remain_separate(monkeypatch):
@@ -160,10 +162,10 @@ def test_equal_query_interpretations_remain_separate(monkeypatch):
     for _ in range(2):
         list(query.add_steps(reading, 0.0))
     assert [row.value for row in query.answers] == [None, "a", None, "a"]
-    assert [row.weight for row in query.answers] == pytest.approx([0.025, 0.475] * 2)
+    assert [row.weight for row in query.answers] == pytest.approx([0.05, 0.95] * 2)
 
 
-def test_description_outcomes_share_only_their_own_readings_mass(monkeypatch):
+def test_description_outcomes_preserve_their_own_raw_factors(monkeypatch):
     from slang_core.inference import _answers
 
     heap = ConceptHeap({k: Concept(k) for k in ("x", "y", "field", "a")})
@@ -182,8 +184,4 @@ def test_description_outcomes_share_only_their_own_readings_mass(monkeypatch):
         )
         list(query.add_steps(reading, 0.0))
     assert len(query.answers) == 8
-    assert fsum(row.weight for row in query.answers[:6]) == pytest.approx(0.5)
-    assert fsum(row.weight for row in query.answers[6:]) == pytest.approx(0.5)
-    assert [row.weight for row in query.answers[:6]] == pytest.approx(
-        [0.05 / 6, 0.95 / 6] * 3
-    )
+    assert [row.weight for row in query.answers] == pytest.approx([0.05, 0.95] * 4)

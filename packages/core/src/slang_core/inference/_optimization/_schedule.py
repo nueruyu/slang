@@ -44,8 +44,8 @@ class Schedule(EvaluationSchedule):
         while True:
             _, serial, work = heappop(pending)
             weight = -work.weight
-            # Conditional denominators only grow. Refresh their priorities on
-            # demand; this changes work order, never the result's own weight.
+            # Refresh a changed priority before selecting work. Scheduling
+            # never changes the result's own weight.
             if pending and weight > pending[0][0]:
                 heappush(pending, (weight, serial, work))
                 continue

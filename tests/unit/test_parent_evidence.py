@@ -46,7 +46,7 @@ def factors(support):
 
 
 @pytest.mark.parametrize("cached", [False, True])
-def test_five_assignments_have_conditional_product_weights(cached):
+def test_five_assignments_have_independent_product_weights(cached):
     h = ConceptHeap({name: Concept(name) for name in ("x", "a", "b", "c", "v")})
     state = new_memory(h) if cached else Memory(h)
     for axis in ("a", "b", "c"):
@@ -63,14 +63,15 @@ def test_five_assignments_have_conditional_product_weights(cached):
         partitions[partition] = support.weight
         assert len(factors(support)) == 3
         assert all(e.contribution == 0 for e in factors(support))
+    raw = {
+        (0, 0, 0): 0.95 * 0.95,
+        (0, 0, 1): 0.95 * 0.05,
+        (0, 1, 0): 0.05 * 0.95,
+        (0, 1, 1): 0.05 * 0.95,
+        (0, 1, 2): 0.05 * 0.05,
+    }
     assert partitions == pytest.approx(
-        {
-            (0, 0, 0): 0.95 * 0.95,
-            (0, 0, 1): 0.95 * 0.05,
-            (0, 1, 0): 0.05 * 0.95 / 2,
-            (0, 1, 1): 0.05 * 0.95 / 2,
-            (0, 1, 2): 0.05 * 0.05,
-        }
+        {p: w / sum(raw.values()) for p, w in raw.items()}
     )
 
 
@@ -134,7 +135,9 @@ def test_future_individuals_and_values_do_not_enter_past_comparisons():
         assert second._input.candidates == (("x",),)
         assert ("x", "b") not in dict(second._input.before)
         assert dict(first._input.before) == {}
-        assert first.log_prior <= 0  # Includes the normalized parent-choice allocation.
+        assert (
+            first.log_prior <= 0
+        )  # Raw lexical, operand and concept-selection factors.
         assert second.log_prior <= 0
         # The current assignment cannot retroactively add a candidate to input one.
         assert (

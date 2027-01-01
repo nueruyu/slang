@@ -1,4 +1,4 @@
-from math import exp, fsum
+from math import exp
 
 import pytest
 from slang_core.possibility import ConceptSelectionWeights
@@ -9,18 +9,17 @@ def weights(*scores):
 
 
 @pytest.mark.parametrize("best, fresh", [(1, 0.05), (0.5, 0.5), (0, 0.95), (-1, 0.95)])
-def test_count_cannot_change_fresh_group_mass(best, fresh):
+def test_count_cannot_change_fresh_or_existing_raw_weight(best, fresh):
     for scores in [(best,), (best,) * 100, (-1, best, -1)]:
         new, *known = weights(*scores)
-        assert new / (new + fsum(known)) == pytest.approx(fresh)
-        assert fsum((new, *known)) == pytest.approx(1)
+        assert new == pytest.approx(fresh)
+        assert known[scores.index(best)] == pytest.approx(1 - fresh)
 
 
-def test_competition_preserves_signed_order_and_does_not_invent_candidates():
+def test_nonpositive_matches_keep_the_uncertainty_floor():
     assert weights() == (1,)
     new, neutral, negative = weights(0, -1)
-    assert new / (new + neutral + negative) == pytest.approx(0.95)
-    assert neutral / negative == pytest.approx(exp(1))
+    assert (new, neutral, negative) == pytest.approx((0.95, 0.05, 0.05))
 
 
 def test_uncertainty_is_configurable():

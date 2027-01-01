@@ -30,7 +30,7 @@ def write(term, value):
 
 @pytest.mark.parametrize("count", [1, 3, 10])
 @pytest.mark.parametrize("known, expected", [(RED, 0.05), (BLUE, 0.5)])
-def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
+def test_distinct_subjects_keep_their_raw_odds_before_world_normalization(
     count, known, expected
 ):
     state = memory()
@@ -53,12 +53,16 @@ def test_fresh_and_existing_paths_are_disjoint_and_count_independent(
         if changes.get((new, Presence())) == new:
             assert changes[new, "link"] == "b"
             assert changes[new, "color"] == "red"
-            assert support.weight == pytest.approx(expected)
+            assert support.weight == pytest.approx(
+                expected / (expected + count * (1 - expected))
+            )
             assert all(heap.read(s, "link", changes) == "a" for s in old)
         else:
             assert (new, "link") not in changes
             assert sum(heap.read(s, "link", changes) == "b" for s in old) == 1
-            assert support.weight == pytest.approx((1 - expected) / count)
+            assert support.weight == pytest.approx(
+                (1 - expected) / (expected + count * (1 - expected))
+            )
 
 
 def test_absent_candidate_does_not_take_weight_from_another_branch():

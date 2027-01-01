@@ -1,6 +1,6 @@
 """Inspect operand ownership before inference and retain alternative meanings."""
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from math import fsum, log
 
 from slang_core.possibility import Novelty, ranked_combinations
@@ -17,7 +17,6 @@ class OperandRequirement:
     attributes: frozenset[str]
     novel: bool = False
     bound: str | int | Composition | None = None
-    operand_key: object | None = field(default=None, kw_only=True)
 
     def fitness(self, space, *, heap=None, local=None):
         meaning = self.meaning if self.bound is None else self.bound
@@ -60,7 +59,7 @@ def unweighted_interpretations(readings):
             result.append(r)
             continue
         base = replace(r, operand_log_weight=0.0, inferred_attributes=frozenset())
-        # Only undo alternatives introduced by preview operand allocation.
+        # Only undo alternatives introduced by preview operand evaluation.
         # Independent caller-supplied interpretations remain independent.
         if r.requirements:
             if base in previews:
@@ -70,13 +69,8 @@ def unweighted_interpretations(readings):
     return tuple(result)
 
 
-def _allocation_key(requirement):
-    key = requirement.operand_key
-    return (requirement.meaning if key is None else key), requirement.novel
-
-
 class OperandWeights:
-    """Allocate local operand choices without counting their descendants again."""
+    """Multiply operand factors without distributing mass between alternatives."""
 
     def __init__(
         self,
@@ -99,52 +93,28 @@ class OperandWeights:
                     groups.setdefault(requirement.group, []).append(requirement)
         self._requirements = requirements or groups.__getitem__
         self.fitness = {}
-        self.choices = {}
-        self.best = {}
+        self.new_weights = {}
 
     def _prepare(self, group):
-        if group in self.best:
+        if group in self.new_weights:
             return
-        candidates = {}
-        missing = set()
-        for r in self._requirements(group):
-            if r is None:
+        best = 0.0
+        for requirement in self._requirements(group):
+            if requirement is None:
                 yield
                 continue
-            score = r.fitness(self.space, heap=self.heap, local=self.local)
-            self.fitness[r] = score
-            key = _allocation_key(r)
-            candidates[key] = max(candidates.get(key, 0), score)
-            if score == 0:
-                missing.add(key)
+            score = requirement.fitness(self.space, heap=self.heap, local=self.local)
+            self.fitness[requirement] = score
+            if not requirement.novel:
+                best = max(best, score)
             yield
-        known = [
-            (key, score) for (key, novel), score in candidates.items() if not novel
-        ]
-        inferred = [
-            (key, novel)
-            for (key, novel), score in candidates.items()
-            if novel or (key, novel) in missing
-        ]
-        new_mass, old = self.novelty.weights(tuple(score for _, score in known))
-        if not inferred:
-            total = fsum(old)
-            old = tuple(w / total for w in old)
-        for (key, score), weight in zip(known, old, strict=True):
-            options = [(False, weight)]
-            if (key, False) in missing:
-                options.append((True, new_mass / len(inferred)))
-            self.choices[group, key, False] = tuple(options)
-        for key, novel in inferred:
-            if novel:
-                self.choices[group, key, True] = ((True, new_mass / len(inferred)),)
-        self.best[group] = candidates
+        self.new_weights[group] = self.novelty.new(best)
 
     def weigh(self, reading):
         return (row for row in self.weigh_steps(reading) if row is not None)
 
     def weigh_steps(self, reading):
-        """Retain unfinished operand allocation without emitting partial weights."""
+        """Retain unfinished operand evaluation without emitting partial weights."""
         if isinstance(reading, PreparedInterpretation):
             yield reading
             return
@@ -153,22 +123,14 @@ class OperandWeights:
         for r in requirements:
             yield from self._prepare(r.group)
             score = self.fitness[r]
-            key = _allocation_key(r)
-            best = self.best[r.group][key]
-            scale = (self.novelty.floor + (1 - self.novelty.floor) * score) / (
-                self.novelty.floor + (1 - self.novelty.floor) * best
-            )
-            options.append(
-                tuple(
-                    (new, weight if new else weight * scale)
-                    for new, weight in self.choices[(r.group, *key)]
-                    if not new or r.novel or score == 0
-                )
-            )
+            choices = []
+            if not r.novel:
+                choices.append((False, self.novelty.existing(score)))
+            if r.novel or score == 0:
+                choices.append((True, self.new_weights[r.group]))
+            options.append(tuple(choices))
         for selected in ranked_combinations(options, weight=lambda choice: choice[1]):
             score = fsum(log(weight) for _, weight in selected)
-            if reading.formation and reading.formation.source.novel:
-                score += log(self.novelty.floor)
             yield replace(
                 reading,
                 operand_log_weight=score,

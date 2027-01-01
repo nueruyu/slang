@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import fsum
 from typing import TYPE_CHECKING
 
 from slang_core.memory import Worldline
@@ -11,9 +10,8 @@ from slang_core.relational import ResultKind
 
 from ._answers import QueryEvaluation
 from ._concept_lookup import ConceptLookup
-from ._evidence import distribute_support
 from ._progress import EvaluationPhase
-from ._updates import Allocation, Update, update_steps
+from ._updates import Update, update_steps
 
 if TYPE_CHECKING:
     from ._observation_evaluation import ObservationEvaluation
@@ -25,25 +23,15 @@ class WorldOutcome:
     parent: "WorldOutcome | None" = None
     owner: WorldEvaluation | None = None
     update: bool = False
-    allocations: tuple[Allocation, ...] = ()
     valid: bool = True
 
     @property
     def log_weight(self):
-        return self.world.support.log_weight + fsum(
-            allocation.offset for allocation in self.allocations
-        )
+        return self.world.support.log_weight
 
     @property
     def support(self):
-        result = self.world.support
-        for allocation in self.allocations:
-            result = distribute_support(
-                result,
-                result.log_weight + allocation.offset,
-                sequence=allocation.sequence,
-            )
-        return result
+        return self.world.support
 
     def refresh(self):
         previous = self.valid
@@ -87,9 +75,7 @@ class WorldEvaluation:
 
     def pass_through(self):
         if self.pass_outcome is None:
-            self.pass_outcome = WorldOutcome(
-                self.path.world, self.path, self, allocations=self.path.allocations
-            )
+            self.pass_outcome = WorldOutcome(self.path.world, self.path, self)
             self.stage.emit(self.pass_outcome)
 
     def _readings(self):
@@ -140,7 +126,6 @@ class WorldEvaluation:
                                 self.path,
                                 self,
                                 True,
-                                (*self.path.allocations, event.allocation),
                             )
                         )
                         yield

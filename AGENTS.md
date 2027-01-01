@@ -19,6 +19,12 @@
   Cover each execution path, including optimized and direct-core paths.
   Existing-output equivalence is a secondary check, never justification for
   preserving a specification violation or changing an expectation to match code.
+  A document written from existing code is not evidence of design agreement.
+  Report consequential decisions made during implementation, including retained
+  legacy behavior, with their rationale and effect. Do not label them agreed
+  merely because they are documented or covered by tests.
+  Keep design documents about concepts and equations; put API identifiers and
+  operational steps in development documentation. Remove stale explanations.
   State a prediction and a counterexample. Remove superseded rules or document
   the exact scope and lifetime of an experiment.
 - Check design conformance before interpreting evaluation results. Preserve

@@ -1,6 +1,6 @@
 """Each nested selection contributes once (possibility-evaluation.md)."""
 
-from math import exp, fsum
+from math import exp
 
 import pytest
 from slang_core.common import UNION
@@ -74,8 +74,7 @@ def test_fitting_outer_relations_do_not_reallocate_inner_choices(route, depth):
     concepts, formations = nested_operands(depth)
     actual = weights(concepts, formations, route)
     # Two leaf choices, one fitting connection at every outer level.
-    assert sorted(actual) == pytest.approx([0.5, 0.5])
-    assert fsum(actual) == pytest.approx(1)
+    assert sorted(actual) == pytest.approx([1.0, 1.0])
 
 
 @pytest.mark.parametrize("route", ["relations", "packed", "compiled"])
@@ -84,8 +83,7 @@ def test_a_new_local_choice_is_allocated_once_not_per_descendant(route, depth):
     concepts, formations = nested_operands(depth, inner_options=2)
     actual = weights(concepts, formations, route)
     # Two leaves times two inner operations; outer levels add no choices.
-    assert sorted(actual) == pytest.approx([0.25] * 4)
-    assert fsum(actual) == pytest.approx(1)
+    assert sorted(actual) == pytest.approx([1.0] * 4)
 
 
 @pytest.mark.parametrize("route", ["relations", "packed", "compiled"])
@@ -111,6 +109,5 @@ def test_outer_missing_attribute_keeps_its_own_inference_alternatives(route):
         for child in inner
     )
     actual = weights(concepts, roots, route)
-    # Two equally weighted inner choices, each with 1:20 missing/inferred odds.
-    assert sorted(actual) == pytest.approx(sorted([0.5 / 21, 0.5 * 20 / 21] * 2))
-    assert fsum(actual) == pytest.approx(1)
+    # Each inner choice has unit weight; missing/inferred factors are 0.05 and 1.
+    assert sorted(actual) == pytest.approx(sorted([0.05, 1.0] * 2))

@@ -314,6 +314,6 @@ def test_lazy_operand_weights_use_only_their_worlds_ownership():
     assert len(owned) == 1 and owned[0].log_weight == 0
     assert not owned[0].inferred_attributes
     assert sorted(exp(r.log_weight) for r in missing) == pytest.approx(
-        [1 / 21, 20 / 21]
+        [0.05, 1.0]
     )
     assert len({r.ownership_context for r in rows}) == 2

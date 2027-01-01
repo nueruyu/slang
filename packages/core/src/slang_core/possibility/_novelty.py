@@ -1,7 +1,7 @@
-"""Allocate existing/new mass before distributing it among interpretations."""
+"""Raw operand factors, independent of the number of alternatives."""
 
 from dataclasses import dataclass
-from math import fsum, isfinite
+from math import isfinite
 
 
 @dataclass(frozen=True)
@@ -12,22 +12,15 @@ class Novelty:
         if not isfinite(self.floor) or not 0 < self.floor < 1:
             raise ValueError("Novelty must be strictly between zero and one")
 
-    def weights(self, scores: tuple[float, ...]) -> tuple[float, tuple[float, ...]]:
-        """Return new mass and individual existing masses, summing to one.
-
-        The maximum sets the existing/new odds. Candidate count affects only
-        the allocation *within* existing mass. Scores describe requirements
-        before inferred attributes are added.
-        """
-        if any(not isfinite(s) or not 0 <= s <= 1 for s in scores):
+    def existing(self, fitness: float) -> float:
+        if not isfinite(fitness) or not 0 <= fitness <= 1:
             raise ValueError("Operand fitness must be in [0, 1]")
-        if not scores:
-            return 1.0, ()
-        scale = 1 - self.floor
-        best = max(scores)
-        old = self.floor + scale * best
-        new = self.floor + scale * (1 - best)
-        total = old + new
-        relative = tuple(self.floor + scale * s for s in scores)
-        subtotal = fsum(relative)
-        return new / total, tuple(old / total * r / subtotal for r in relative)
+        return self.floor + (1 - self.floor) * fitness
+
+    def new(self, best: float) -> float:
+        return self.existing(1 - best)
+
+    def weights(self, scores: tuple[float, ...]) -> tuple[float, tuple[float, ...]]:
+        """Return raw new and existing factors; normalize only completed worlds."""
+        existing = tuple(self.existing(score) for score in scores)
+        return self.new(max(scores, default=0)), existing

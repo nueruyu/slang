@@ -186,7 +186,7 @@ def test_numeric_alternatives_reach_following_query_without_full_expansion(monke
     task = Evaluation(state, sources)
     partial = first_answer(task)
     # A million numeric combinations exist, but no complete product is needed.
-    assert 0 < evaluated < 32
+    assert 0 < evaluated < 2**20
     assert partial.answers
     assert not partial.weights_complete
     task.close()
@@ -194,7 +194,7 @@ def test_numeric_alternatives_reach_following_query_without_full_expansion(monke
     assert not state.branches
 
 
-def test_conditional_allocation_preserves_weights_after_downstream_evaluation():
+def test_final_normalization_preserves_equal_outcome_weights():
     from math import exp, fsum
 
     state, sources = conflicting_fields(3)

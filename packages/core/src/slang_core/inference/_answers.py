@@ -1,7 +1,7 @@
 """Keep competing answers separate across worlds."""
 
 from dataclasses import dataclass, replace
-from math import exp, log
+from math import exp
 
 from slang_core.common import UNION, log_sum_exp
 from slang_core.memory import Address, Values, members
@@ -61,12 +61,11 @@ def _supported(heap, target, subject, checks, local):
 
 
 class _AnswerTerm:
-    """Existing/new allocation for one description in one interpretation."""
+    """Independent remembered matches for one description in one interpretation."""
 
     def __init__(self, weights):
         self.weights = weights
         self.matches = []
-        self.total = float("-inf")
         self.strongest = 0.0
         self.direct = False
         self.evaluated = False
@@ -76,9 +75,9 @@ class _AnswerTerm:
             return [AnswerCandidate(None, weight, axis)]
         if self.direct:
             return [AnswerCandidate(value, weight, axis) for value, _ in self.matches]
-        missing, offset = self.weights.log_allocation(self.strongest, self.total)
+        missing = self.weights.log_new(self.strongest)
         return [AnswerCandidate(None, weight + missing, axis)] + [
-            AnswerCandidate(value, weight + score + offset, axis)
+            AnswerCandidate(value, weight + self.weights.log_existing(score), axis)
             for value, score in self.matches
         ]
 
@@ -122,7 +121,6 @@ class _AnswerReading:
                 group.matches.append(
                     (heap.read(subject, read.attribute, self.local), score)
                 )
-                group.total = log_sum_exp((group.total, score))
                 group.strongest = max(group.strongest, score)
                 group.evaluated = True
                 yield
@@ -136,7 +134,7 @@ class _AnswerReading:
     def candidates(self, weight):
         active = [term for term in self.terms if term.evaluated]
         for term in active:
-            yield from term.candidates(weight - log(len(active)), self.read.attribute)
+            yield from term.candidates(weight, self.read.attribute)
 
 
 class QueryEvaluation:
@@ -162,9 +160,7 @@ class QueryEvaluation:
         comparisons = world_comparisons(
             self.choices.heap, reading.comparisons, self.local
         )
-        weight = log_score(reading.log_prior, comparisons, self.confidence) - log(
-            len(reads)
-        )
+        weight = log_score(reading.log_prior, comparisons, self.confidence)
         self._prior = prior
         for read in reads:
             outcome = _AnswerReading(self.choices, self.local, read, weight)
@@ -180,11 +176,10 @@ class QueryEvaluation:
         if not self._dirty:
             return self._answers
         active = [reading for reading in self.readings if reading.evaluated]
-        scale = log_sum_exp(reading.weight for reading in active) if active else 0.0
         self._answers = tuple(
             candidate
             for reading in active
-            for candidate in reading.candidates(self._prior + reading.weight - scale)
+            for candidate in reading.candidates(self._prior + reading.weight)
         )
         self._dirty = False
         return self._answers

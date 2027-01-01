@@ -29,9 +29,10 @@ A question needs an agreed answer. Use `--trace` to inspect alternatives.
   means and which facts can be shared across interpretations.
 - [Terminology](docs/terminology.md) records agreed domain terms.
 - [Possibility evaluation](docs/possibility-evaluation.md) specifies relation/meaning separation,
-  lazy weight equations, the budgeted API and remaining implementation gaps.
+  raw weight equations, normalization and search budgets.
 - [Architecture](docs/architecture.md) shows package dependencies, the
-  non-text API and the boundary between rules and optimizations.
+  boundary between rules and execution strategies.
+- [Development](docs/development.md) gives public APIs and execution contracts.
 - [Dataset](docs/dataset.md) follows a word from the lexicon to a memory update.
 - [Semantic operations](docs/semantic-operations.md) gives the four operator equations and branching examples.
 - [Scoring](docs/scoring.md) explains comparisons, weights and answer ranking.

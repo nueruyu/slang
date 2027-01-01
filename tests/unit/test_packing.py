@@ -144,5 +144,5 @@ def test_relation_factors_do_not_require_the_world_product():
     (relation,) = weights.weigh(evaluation.inspect(selected))
     from math import exp
 
-    assert exp(relation.log_weight) == pytest.approx(2**-20)
+    assert exp(relation.log_weight) == pytest.approx(1.0)
     assert len(list(islice(expand_choices(packed), 3))) == 3
