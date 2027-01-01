@@ -1,0 +1,16 @@
+{
+  "baseline_revision": "3cbce5c",
+  "pr_revision": "9fac6ef08d271eae2ea52d0b769904641f799a45",
+  "baseline_tree": "5f4cb44dfd5e56b6a6a7c5eb3694d97095a91c99",
+  "production_changed": false,
+  "sources_sha256": {
+    "apps/evaluation/src/evals/_feedback_forms.py": "a8f512a62a74ed8660ef19ef60937bc6bb11f57f637232f02aa3ef5f82986fb2",
+    "apps/evaluation/src/evals/_feedback_meaning.py": "38bb55297e8b1455a5ee8ff7a2d465a6b9fcd4eb9537d45a2a6fafb372c50f34",
+    "apps/evaluation/src/evals/feedback_search.py": "b976561db01483766142b3a75c4cc3a11c83dfe0b9fbd9e4f24c688c62c8607f",
+    "apps/evaluation/src/evals/trace_feedback.py": "8c0fca27517424895dafeee4e525c9b774ac8b5363ac789c50f09fd0ad349c96",
+    "apps/evaluation/src/evals/continuation_search.py": "ec1104c8c0b06a8387ebda57c78b0d344d6e477c8114c3865e04fcd23d3aa2de",
+    "apps/evaluation/src/evals/bench_continuation.py": "8c8e0503cb940cefa6e2ad47a29fe53a31b366d14564858a60fdbb34b484b80d",
+    "apps/evaluation/src/evals/bench_answer_latency.py": "2648812ae2e4c589fd82f491e86d2b67d03bdb3412a6cdbccc3f343b208c4f3c",
+    "docs/experiments/feedback/cases.json": "3fe18caec018aac8b7db5a91c74f6b3547e31a120522e4fc5596da0659fea9a4"
+  }
+}

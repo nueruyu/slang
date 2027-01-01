@@ -18,16 +18,70 @@ from statistics import median
 from time import perf_counter
 
 
-def measure(args):
+def leading_interpretation(task, result, concept, count):
+    """Find an expected formation that actually contributes a leading answer."""
+    from slang_core.inference._comparison import world_comparisons
+    from slang_core.scoring import log_score
+
+    def occurrences(node):
+        found = {}
+        if isinstance(node.source.key, int):
+            found[node.source.key] = node.source.concept.id
+        for child in node.arguments:
+            if child is not None:
+                found.update(occurrences(child))
+        return found
+
+    stage = task._stages[-1]
+    scale = stage.parent_scale if stage.complete else 0.0
+    top = result.answers[0].log_weight
+    for parent in stage.parents:
+        if not parent.path.valid or parent.entry is None:
+            continue
+        offset = parent.path.log_weight - parent.path.world.support.log_weight - scale
+        for reading in parent.entry.items:
+            if not reading.viable:
+                continue
+            seen = occurrences(reading.formation)
+            if any(seen.get(i) != concept for i in range(count)):
+                continue
+            weight = log_score(
+                reading.log_prior,
+                world_comparisons(
+                    parent.memory.heap, reading.comparisons, parent.query.local
+                ),
+                stage.confidence,
+            )
+            for outcome in parent.query.readings:
+                if outcome.read not in reading.operations or not isclose(
+                    outcome.weight, weight, abs_tol=1e-12
+                ):
+                    continue
+                if any(
+                    isclose(row.log_weight + offset, top, abs_tol=1e-12)
+                    for row in outcome.candidates(parent.query._prior + outcome.weight)
+                ):
+                    return {
+                        "occurrences": seen,
+                        "target": repr(outcome.read.target),
+                        "log_weight": top,
+                    }
+    return None
+
+
+def measure(args, *, engine_type=None):
     from slang_core.inference import EvaluationBudget
     from slang_core.memory import members
     from slang_language import Engine, load_knowledge
 
-    engine = Engine(load_knowledge(args.dataset))
+    engine = (engine_type or Engine)(load_knowledge(args.dataset))
     if args.facts:
         worlds = json.loads(args.facts.read_text())
         engine.memory.publish(
-            [{(subject, axis): value for subject, axis, value in rows} for rows in worlds]
+            [
+                {(subject, axis): value for subject, axis, value in rows}
+                for rows in worlds
+            ]
         )
     gc.collect()
     started = perf_counter()
@@ -35,6 +89,9 @@ def measure(args):
     changes = []
     previous = None
     first_top = None
+    first_top_readings = None
+    first_interpretation = None
+    witness = None
     stable_top = None
     complete = False
     result = None
@@ -69,7 +126,10 @@ def measure(args):
                     a
                     for a in answers
                     if isclose(
-                        a["log_weight"], answers[0]["log_weight"], rel_tol=0, abs_tol=1e-12
+                        a["log_weight"],
+                        answers[0]["log_weight"],
+                        rel_tol=0,
+                        abs_tol=1e-12,
                     )
                 ]
                 if answers
@@ -78,9 +138,22 @@ def measure(args):
             expected_top = bool(leaders) and all(
                 a["value"] == [args.expected] for a in leaders
             )
+            if (
+                expected_top
+                and first_interpretation is None
+                and getattr(args, "expected_modifier", None)
+            ):
+                witness = leading_interpretation(
+                    task, result, args.expected_modifier, args.modifier_count
+                )
+                elapsed = perf_counter() - started
+                if witness is not None and elapsed <= ceiling:
+                    first_interpretation = elapsed
+                    witness["readings"] = len(result.readings)
             if elapsed <= ceiling:
                 if expected_top and first_top is None:
                     first_top = elapsed
+                    first_top_readings = len(result.readings)
                 if expected_top:
                     if stable_top is None:
                         stable_top = elapsed
@@ -102,6 +175,9 @@ def measure(args):
         task.close()
     return {
         "first_expected_top_seconds": first_top,
+        "first_expected_top_readings": first_top_readings,
+        "first_expected_interpretation_seconds": first_interpretation,
+        "expected_interpretation_witness": witness,
         "retained_expected_top_seconds": stable_top,
         "return_seconds": elapsed,
         "complete": complete,
@@ -126,7 +202,9 @@ def main():
     parser.add_argument("--text", required=True)
     parser.add_argument("--expected", required=True, help="Expected answer concept ID")
     parser.add_argument("--dataset", default="datasets/spatial-world")
-    parser.add_argument("--facts", type=Path, help="JSON worlds of [subject, axis, value]")
+    parser.add_argument(
+        "--facts", type=Path, help="JSON worlds of [subject, axis, value]"
+    )
     parser.add_argument("--seconds", type=float, nargs="+", default=[0.1, 0.3, 1, 3])
     parser.add_argument("--poll-seconds", type=float, default=0.01)
     parser.add_argument("--limit", type=int, default=5)

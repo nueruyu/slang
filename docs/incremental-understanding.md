@@ -7,6 +7,14 @@ describes what to test, rather than redefining those equations.
 
 ## Example progression
 
+The [incremental ranking examples](incremental-ranking-examples.md) provide
+provisional word-by-word expectations, contrasting memories and a verification
+sequence. They are experiment targets, not yet a claim about current rankings.
+The [incremental evaluation proposal](incremental-evaluation-proposal.md)
+describes the feedback loop and how to update existing weight factors.
+The [feedback experiment](feedback-search-experiment.md) records prefix checks,
+matched answer latency and the remaining execution limits of its opt-in trial.
+
 For `red cup is light`, retain alternatives as each concept arrives:
 
 1. `red` supplies possible meanings and pending connections.

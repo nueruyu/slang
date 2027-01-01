@@ -1,0 +1,116 @@
+{
+  "latency-brightness-reversed": {
+    "baseline": {
+      "trials": 1,
+      "reached": 1,
+      "median_seconds": 0.9634692840045318,
+      "range_seconds": [
+        0.9634692840045318,
+        0.9634692840045318
+      ],
+      "readings_at_first_top": [
+        218
+      ],
+      "retained_to_horizon": true
+    },
+    "feedback": {
+      "trials": 1,
+      "reached": 1,
+      "median_seconds": 0.8181834630013327,
+      "range_seconds": [
+        0.8181834630013327,
+        0.8181834630013327
+      ],
+      "readings_at_first_top": [
+        2
+      ],
+      "retained_to_horizon": true
+    }
+  },
+  "latency-brightness": {
+    "baseline": {
+      "trials": 3,
+      "reached": 3,
+      "median_seconds": 0.9693675609960337,
+      "range_seconds": [
+        0.9118994149976061,
+        1.0136401429990656
+      ],
+      "readings_at_first_top": [
+        218,
+        219,
+        219
+      ],
+      "retained_to_horizon": true
+    },
+    "feedback": {
+      "trials": 3,
+      "reached": 3,
+      "median_seconds": 0.8058500900006038,
+      "range_seconds": [
+        0.7847200989999692,
+        0.8227913670052658
+      ],
+      "readings_at_first_top": [
+        1,
+        1,
+        1
+      ],
+      "retained_to_horizon": true
+    }
+  },
+  "latency-weight-reversed": {
+    "baseline": {
+      "trials": 1,
+      "reached": 0,
+      "median_seconds": null,
+      "range_seconds": null,
+      "readings_at_first_top": [
+        null
+      ],
+      "retained_to_horizon": null
+    },
+    "feedback": {
+      "trials": 1,
+      "reached": 1,
+      "median_seconds": 0.8466445300000487,
+      "range_seconds": [
+        0.8466445300000487,
+        0.8466445300000487
+      ],
+      "readings_at_first_top": [
+        1
+      ],
+      "retained_to_horizon": true
+    }
+  },
+  "latency-weight": {
+    "baseline": {
+      "trials": 3,
+      "reached": 0,
+      "median_seconds": null,
+      "range_seconds": null,
+      "readings_at_first_top": [
+        null,
+        null,
+        null
+      ],
+      "retained_to_horizon": null
+    },
+    "feedback": {
+      "trials": 3,
+      "reached": 3,
+      "median_seconds": 0.839959055003419,
+      "range_seconds": [
+        0.7525682990017231,
+        0.8953684459993383
+      ],
+      "readings_at_first_top": [
+        2,
+        2,
+        2
+      ],
+      "retained_to_horizon": true
+    }
+  }
+}

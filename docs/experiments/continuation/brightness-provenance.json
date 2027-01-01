@@ -1,0 +1,137 @@
+{
+  "hash_seed": 0,
+  "winning_reads": [
+    "BoundOperation(kind='read', target=Composition(labels=frozenset({'cup'}), attributes=Attributes(_fields=mappingproxy({'brightness': SemanticVector(coordinates=mappingproxy({'light_brightness': 1}))}))), attribute='location', value=None)"
+  ],
+  "matching_zero_log_weight_formations": [
+    {
+      "formation": {
+        "concept": "light_brightness_property",
+        "position": 0,
+        "arguments": [
+          {
+            "concept": "where",
+            "position": 9,
+            "arguments": [
+              {
+                "concept": "light_brightness_property",
+                "position": 1,
+                "arguments": [
+                  {
+                    "concept": "light_brightness_property",
+                    "position": 2,
+                    "arguments": [
+                      {
+                        "concept": "light_brightness_property",
+                        "position": 3,
+                        "arguments": [
+                          {
+                            "concept": "light_brightness_property",
+                            "position": 4,
+                            "arguments": [
+                              {
+                                "concept": "light_brightness_property",
+                                "position": 5,
+                                "arguments": [
+                                  {
+                                    "concept": "light_brightness_property",
+                                    "position": 6,
+                                    "arguments": [
+                                      {
+                                        "concept": "light_brightness_property",
+                                        "position": 7,
+                                        "arguments": [
+                                          {
+                                            "concept": "cup",
+                                            "position": 8,
+                                            "arguments": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "read_targets": [
+        "Composition(labels=frozenset({'cup'}), attributes=Attributes(_fields=mappingproxy({'brightness': SemanticVector(coordinates=mappingproxy({'light_brightness': 1}))})))"
+      ]
+    },
+    {
+      "formation": {
+        "concept": "where",
+        "position": 9,
+        "arguments": [
+          {
+            "concept": "light_brightness_property",
+            "position": 0,
+            "arguments": [
+              {
+                "concept": "light_brightness_property",
+                "position": 1,
+                "arguments": [
+                  {
+                    "concept": "light_brightness_property",
+                    "position": 2,
+                    "arguments": [
+                      {
+                        "concept": "light_brightness_property",
+                        "position": 3,
+                        "arguments": [
+                          {
+                            "concept": "light_brightness_property",
+                            "position": 4,
+                            "arguments": [
+                              {
+                                "concept": "light_brightness_property",
+                                "position": 5,
+                                "arguments": [
+                                  {
+                                    "concept": "light_brightness_property",
+                                    "position": 6,
+                                    "arguments": [
+                                      {
+                                        "concept": "light_brightness_property",
+                                        "position": 7,
+                                        "arguments": [
+                                          {
+                                            "concept": "cup",
+                                            "position": 8,
+                                            "arguments": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "read_targets": [
+        "Composition(labels=frozenset({'cup'}), attributes=Attributes(_fields=mappingproxy({'brightness': SemanticVector(coordinates=mappingproxy({'light_brightness': 1}))})))"
+      ]
+    }
+  ],
+  "reading_count": 219
+}

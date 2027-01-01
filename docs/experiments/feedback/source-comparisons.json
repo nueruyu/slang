@@ -1,0 +1,10 @@
+[
+  {
+    "left": "route",
+    "right": "from",
+    "axis": "None",
+    "affinity": 0.5,
+    "specificity": 1.0,
+    "contribution": 0.5
+  }
+]
