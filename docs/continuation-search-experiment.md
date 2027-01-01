@@ -1,5 +1,9 @@
 # Continuation search experiment
 
+This page records the earlier continuation-only trial. The ordinary runtime now
+uses semantic prefix feedback; see [production validation](production-feedback.md).
+The measurements below describe the recorded trial, not the current default.
+
 This opt-in experiment changes work order, not meanings or weights. The normal
 engine remains the baseline. Run both with identical vocabulary, preceding
 facts, input, polling and process settings.

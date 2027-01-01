@@ -8,7 +8,7 @@
 | New-concept formation | Form a concept. Registering a vocabulary entry does not publish its existence or facts in every world. |
 | Input | Concepts and possible connections supplied by an adapter. |
 | Possibility storage | Retain alternatives and their shared selections without requiring their Cartesian product. |
-| Possibility search | Select the next compatible combination for semantic evaluation using relation weights. |
+| Possibility search | Select the next compatible combination using available relation and semantic weights. |
 | Result retrieval | Return computed results and completion status without treating unevaluated possibilities as false. |
 | Relation evaluation | Evaluate slot connections and operand attribute ownership without computing semantic values. |
 | Semantic evaluation | Execute semantic operations and compare meanings, including comparison with memory. |

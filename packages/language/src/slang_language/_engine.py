@@ -43,6 +43,14 @@ class Engine:
     def create_chart(self, *, concepts=None):
         return SlotChart(self.knowledge, self._search, concepts=concepts)
 
+    def create_source(self, words=(), *, question=False, confidence=1.0):
+        from ._incremental_source import IncrementalSource
+        from ._text_source import TextSource
+
+        return IncrementalSource(
+            TextSource(self, words, question=question), confidence=confidence
+        )
+
     def introduce(self, words):
         words = tuple(words)
         if words in self._introduced:
@@ -90,7 +98,7 @@ class Engine:
 
         return Evaluation(
             self.memory,
-            text_sources(self, text),
+            text_sources(self, text, confidence=confidence),
             confidence=confidence,
             observation_id=observation_id,
         )

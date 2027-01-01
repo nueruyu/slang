@@ -1,10 +1,12 @@
 # Incremental semantic feedback experiment
 
-This opt-in trial evaluates available relations and meanings after each observed
-word and uses those weights to choose subsequent work. The concept model,
-semantic operations and final weight equations are unchanged. Production
-execution is unchanged; this evaluation prototype is included in PR #125.
-Integration into the production runtime remains separate work.
+This page records the earlier opt-in trial, before production integration.
+Its measurements do not describe the current ordinary runtime. The trial
+evaluated available relations and meanings after each observed word and used
+those weights to choose subsequent work, without changing final weight equations.
+The implementation now lives in core and language; the evaluation tools use
+that shared path. See [production validation](production-feedback.md) for the
+current status and measurements.
 
 The prediction is that a formed meaning can guide further connections and
 lexical choices before the whole input has been interpreted. Contrasting
@@ -137,12 +139,15 @@ in all four tested conditions.
   are remaining implementation work; this trial does not demonstrate a hard
   response-time bound or performance on arbitrary long inputs.
 
-The inspected production baseline is local revision `3cbce5c`, with the same
+The inspected production baseline was local revision `3cbce5c`, with the same
 tree as PR #125 revision `9fac6ef08d271eae2ea52d0b769904641f799a45`. Changes are
-confined to evaluation tools, research tests and documentation. No production
-core or language runtime file is changed.
+confined to evaluation tools, research tests and documentation in that trial.
+The later production integration is not included in these historical numbers.
 
 ## Reproduction
+
+The commands below now exercise the shared runtime. Reproduce the historical
+prototype on its recorded revision rather than treating new runs as the old trial.
 
 ```sh
 PYTHONHASHSEED=0 uv run python -m evals.trace_feedback docs/experiments/feedback/cases.json --seconds .2

@@ -7,7 +7,8 @@ not a condition for success. Explicit resumable execution can still pause.
 
 This experiment changes stopping and finalization, not meanings, weights or
 search order. The baseline is local revision `426c180` (the same tree as PR #125
-revision `67bc840`). Production defaults and the CI workflow are unchanged.
+revision `67bc840`). Production defaults and CI were unchanged in that trial.
+CI now supplies a request budget; see [production validation](production-feedback.md).
 
 A step advances cooperative work once, including phase and completion checks.
 Preparation and both evaluation phases share the allowance. It is not one

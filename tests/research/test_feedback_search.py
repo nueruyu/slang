@@ -1,14 +1,14 @@
-"""Independent behavioral contracts for the opt-in prefix feedback experiment."""
+"""Independent behavioral contracts for the shared production prefix feedback."""
 
 from collections import Counter
 from dataclasses import replace
 from math import exp
 
 import pytest
-from evals.feedback_search import FeedbackEngine, FeedbackSession
+from evals.continuation_search import ExhaustiveEngine
 from slang_core.inference import EvaluationBudget
 from slang_core.semantic import Composition
-from slang_language import Engine, load_knowledge
+from slang_language import Engine, PrefixSearch, load_knowledge
 from slang_language.language import Lexicon
 
 
@@ -34,7 +34,7 @@ def make_engine(attribute="weight", reverse=False):
 @pytest.mark.parametrize("reverse", [False, True])
 def test_formed_meaning_changes_work_order_before_the_question(attribute, reverse):
     engine = make_engine(attribute, reverse)
-    session = FeedbackSession(engine)
+    session = PrefixSearch(engine)
     session.add("light")
     session.run(seconds=0.1)
     assert "cup" not in session.words
@@ -52,7 +52,7 @@ def test_formed_meaning_changes_work_order_before_the_question(attribute, revers
 
 def test_each_modifier_uses_the_formed_operand_without_counting_lookup_again():
     engine = make_engine("brightness", reverse=False)
-    session = FeedbackSession(engine)
+    session = PrefixSearch(engine)
     before = engine.memory.heap.facts()
     for word in ["light"] * 8:
         session.add(word)
@@ -71,7 +71,7 @@ def test_each_modifier_uses_the_formed_operand_without_counting_lookup_again():
 
 
 def test_a_following_operator_retains_the_completed_operand_meaning():
-    session = FeedbackSession(make_engine())
+    session = PrefixSearch(make_engine())
     for word in ("red", "cup"):
         session.add(word)
         session.run(seconds=0.1)
@@ -89,7 +89,7 @@ def test_a_following_operator_retains_the_completed_operand_meaning():
 
 
 def test_a_modifier_sequence_remains_one_pending_hypothesis_without_a_noun():
-    session = FeedbackSession(make_engine())
+    session = PrefixSearch(make_engine())
     for length in range(1, 9):
         session.add("light")
         for _ in range(8):
@@ -136,7 +136,7 @@ def test_later_source_revises_the_subject_before_the_destination_arrives():
             ]
         )
     before = engine.memory.heap.facts(), tuple(engine.memory.parents())
-    session = FeedbackSession(engine)
+    session = PrefixSearch(engine)
     for word in "light cup move from garden to office".split():
         session.add(word)
         for _ in range(8):
@@ -166,7 +166,7 @@ def test_prefix_scores_keep_incompatible_memory_worlds_separate():
         ]
     )
     before = tuple(engine.memory.parents())
-    session = FeedbackSession(engine)
+    session = PrefixSearch(engine)
     for word in ("light", "cup"):
         session.add(word)
         for _ in range(10):
@@ -201,7 +201,7 @@ def test_prefix_scores_keep_incompatible_memory_worlds_separate():
 )
 def test_feedback_order_keeps_final_meanings_and_raw_factors(text):
     outputs = []
-    for cls in (Engine, FeedbackEngine):
+    for cls in (ExhaustiveEngine, Engine):
         engine = cls(load_knowledge("datasets/spatial-world"))
         engine.memory.publish(
             [{("cup", "location"): "kitchen", ("cup", "weight"): "light_weight"}]

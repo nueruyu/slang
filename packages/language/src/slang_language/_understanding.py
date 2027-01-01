@@ -1,8 +1,9 @@
 """Incremental text input using the shared core evaluation lifecycle."""
 
+from time import monotonic
+
 from slang_core.inference import Evaluation, EvaluationBudget
 
-from ._text_source import TextSource
 from .language._tokenization import _TERMINATORS, scan
 
 
@@ -11,7 +12,7 @@ class Understanding:
         self.engine = engine
         self.confidence = confidence
         self.observation_id = observation_id
-        self._source = TextSource(engine)
+        self._source = engine.create_source(confidence=confidence)
         self._closed = False
         self._task = None
         self._execution = None
@@ -19,7 +20,10 @@ class Understanding:
 
     @property
     def chart(self):
-        return self._source.chart
+        baseline = self._source.baseline
+        for _ in baseline.prepare_input():
+            pass
+        return baseline.chart
 
     @property
     def words(self):
@@ -38,28 +42,48 @@ class Understanding:
             if self.words:
                 self._source.question = word in self.engine.knowledge.question_marks
                 self._sources.append(self._source)
-                self._source = TextSource(self.engine)
-            return self.formations
+                self._source = self.engine.create_source(confidence=self.confidence)
+            return tuple(self._source.session.formations)
         return self._source.add(word)
 
     def feed(self, text):
         for word in scan(text, self.engine.knowledge.question_marks):
             self.add(word)
-        return self.formations
+        return tuple(self._source.session.formations)
 
     @property
     def relations(self):
-        return self._source.formation_source.relations
+        for _ in self._source.baseline.prepare():
+            pass
+        return self._source.baseline.formation_source.relations
 
     @property
     def interpretations(self):
         for _ in self._source.prepare():
             pass
-        return tuple(self._source.formation_source.interpretations())
+        return tuple(self._source.interpretations())
 
     @property
     def meanings(self):
-        return self._source.formation_source.meanings
+        return self._source.session.meanings.results
+
+    def advance(self, *, max_steps=8, seconds=None):
+        """Explore the observed prefix without closing or publishing it."""
+        if self._closed:
+            raise ValueError("Cannot explore a closed understanding")
+        EvaluationBudget(max_steps=max_steps, total_seconds=seconds)
+        deadline = None if seconds is None else monotonic() + seconds
+        steps = 0
+        session = self._source.session
+        while not session.complete and (max_steps is None or steps < max_steps):
+            if deadline is not None and monotonic() >= deadline:
+                break
+            session.step()
+            steps += 1
+        return self.snapshot()
+
+    def snapshot(self):
+        return self._source.session.snapshot()
 
     @property
     def executions(self):

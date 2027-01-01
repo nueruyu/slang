@@ -1,4 +1,4 @@
-"""Compare time to a plausible leading answer with opt-in continuation search."""
+"""Compare plausible-answer latency with the production feedback path."""
 
 import argparse
 import json
@@ -9,8 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from evals.bench_answer_latency import measure
-from evals.continuation_search import ContinuationEngine
-from evals.feedback_search import FeedbackEngine
+from evals.continuation_search import ContinuationEngine, ExhaustiveEngine
 from slang_language import Engine
 from slang_language.language import Lexicon
 
@@ -22,9 +21,8 @@ def main():
         "--methods",
         nargs="+",
         choices=("baseline", "continuation", "feedback"),
-        default=["baseline", "continuation"],
+        default=["baseline", "feedback"],
     )
-    parser.add_argument("--prefix-seconds", type=float, default=0.005)
     parser.add_argument("--dataset", default="datasets/spatial-world")
     parser.add_argument("--facts", type=Path, required=True)
     parser.add_argument("--text", default=" ".join(["light"] * 8 + ["cup", "where?"]))
@@ -54,15 +52,11 @@ def main():
                     ),
                 )
             cls = {
-                "baseline": Engine,
+                "baseline": ExhaustiveEngine,
                 "continuation": ContinuationEngine,
-                "feedback": FeedbackEngine,
+                "feedback": Engine,
             }[args.method]
-            return (
-                cls(knowledge, prefix_seconds=args.prefix_seconds)
-                if cls is FeedbackEngine
-                else cls(knowledge)
-            )
+            return cls(knowledge)
 
         result = measure(args, engine_type=create)
         print(
@@ -71,9 +65,6 @@ def main():
                     "method": args.method,
                     "reverse_meanings": args.reverse_meanings,
                     "hash_seed": os.environ.get("PYTHONHASHSEED"),
-                    "prefix_seconds": args.prefix_seconds
-                    if args.method == "feedback"
-                    else None,
                     **result,
                 }
             ),

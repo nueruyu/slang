@@ -8,6 +8,7 @@ from math import exp, fsum, isclose
 from pathlib import Path
 from time import perf_counter
 
+from slang_core.inference import EvaluationBudget
 from slang_core.memory import members
 from slang_language import Engine, load_knowledge
 
@@ -116,7 +117,7 @@ def _summary(records):
     return summary
 
 
-def measure(knowledge, cases, references):
+def measure(knowledge, cases, references, *, budget=EvaluationBudget()):
     records = []
     generation = []
     seen = set()
@@ -129,7 +130,7 @@ def measure(knowledge, cases, references):
         engine = Engine(knowledge)
         for index, turn in enumerate(case["turns"], 1):
             start = perf_counter()
-            result = engine.infer(turn["text"])
+            result = engine.infer(turn["text"], budget=budget)
             row = {
                 "case": name,
                 "turn": index,
@@ -182,7 +183,7 @@ def measure(knowledge, cases, references):
     )
 
 
-def run(dataset, split):
+def run(dataset, split, *, budget=EvaluationBudget()):
     def load(suite):
         root = dataset / "evaluation" / suite / "en"
         if split != "all":
@@ -198,7 +199,9 @@ def run(dataset, split):
         refs[key] = row["expected"]
     if not refs:
         raise ValueError("Missing generation references")
-    return measure(load_knowledge(dataset), list(load("inference")), refs)
+    return measure(
+        load_knowledge(dataset), list(load("inference")), refs, budget=budget
+    )
 
 
 def main():
@@ -210,12 +213,15 @@ def main():
         "--split", choices=("all", "development", "challenge"), default="all"
     )
     parser.add_argument("--reports", type=Path, default=Path("reports"))
+    parser.add_argument("--max-steps", type=int)
     args = parser.parse_args()
-    inference, generation = run(args.dataset, args.split)
+    budget = EvaluationBudget(max_steps=args.max_steps)
+    inference, generation = run(args.dataset, args.split, budget=budget)
+    inference["max_steps_per_request"] = args.max_steps
     # Measure allocations in a separate run to keep wall timings uncontaminated.
     tracemalloc.start()
     try:
-        run(args.dataset, args.split)
+        run(args.dataset, args.split, budget=budget)
         inference["summary"]["suite_peak_bytes"] = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()

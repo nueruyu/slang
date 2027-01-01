@@ -13,7 +13,8 @@ sequence. They are experiment targets, not yet a claim about current rankings.
 The [incremental evaluation proposal](incremental-evaluation-proposal.md)
 describes the feedback loop and how to update existing weight factors.
 The [feedback experiment](feedback-search-experiment.md) records prefix checks,
-matched answer latency and the remaining execution limits of its opt-in trial.
+matched answer latency of the earlier opt-in trial. The shared runtime and its
+remaining limits are covered by [production validation](production-feedback.md).
 
 For `red cup is light`, retain alternatives as each concept arrives:
 

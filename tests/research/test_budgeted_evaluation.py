@@ -236,7 +236,9 @@ def test_partial_world_is_evaluated_before_all_readings_and_survives_close(engin
         pytest.fail("No completed world returned")
     assert not result.meaning_complete
     assert result.execution is None
-    assert not task.source.formation_source.complete
+    assert any(
+        not entry.complete for stage in task._stages for entry in stage.entries.values()
+    )
     assert result.worlds
     assert not engine.memory.heap.facts()
     dynamic = [subject for (subject, _), _ in world.facts if isinstance(subject, int)]

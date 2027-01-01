@@ -1,11 +1,12 @@
 # Incremental evaluation proposal
 
-This experiment feeds intermediate semantic results back into work selection.
+Text execution feeds intermediate semantic results back into work selection.
 It keeps the existing meaning model and weight equations. Relation evaluation
 and semantic evaluation remain separate responsibilities, but both can advance
-while input is arriving. An opt-in evaluation prototype now exercises this
-flow; [its measured scope](feedback-search-experiment.md) is separate from
-production behavior.
+while input is arriving. Ordinary, incremental and budgeted language execution
+share this flow. The [earlier experiment](feedback-search-experiment.md) records
+prototype measurements; [production validation](production-feedback.md) records
+the integration and its limits.
 The [word-by-word examples](incremental-ranking-examples.md) define provisional
 behavioral targets independently of the search implementation.
 

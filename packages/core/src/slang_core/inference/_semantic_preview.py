@@ -1,23 +1,20 @@
-"""Experimental prefix inspection through the existing semantic scoring rules."""
+"""Read-only semantic priorities using the same recognition and evidence rules."""
 
 from dataclasses import dataclass, replace
 
-from slang_core.inference import (
-    ConceptRecognition,
-    RelationEvaluator,
-    SemanticEvaluator,
-)
-from slang_core.inference._concept_lookup import ConceptLookup
-from slang_core.inference._evidence import _Input
-from slang_core.inference._relations import Relation
 from slang_core.possibility import combinations
 from slang_core.relational import ResultKind
 from slang_core.semantic import Composition
-from slang_language._text_source import TextSource
+
+from ._concept_lookup import ConceptLookup
+from ._evidence import _Input
+from ._recognition import ConceptRecognition
+from ._relations import Relation, RelationEvaluator
+from ._semantic_evaluator import SemanticEvaluator
 
 
 @dataclass(frozen=True)
-class PrefixReading:
+class _PreviewReading:
     formation: object
     term: object
     subject: object
@@ -33,17 +30,18 @@ class PrefixReading:
     selections: tuple
 
 
-class PrefixMeanings:
-    def __init__(self, engine, confidence=1.0):
-        self.engine = engine
+class SemanticPreview:
+    def __init__(self, memory, *, candidates, requirements, confidence=1.0):
+        self.memory = memory
+        self._candidate_source = candidates
+        self._requirement_source = requirements
         self.confidence = confidence
-        self.semantic = SemanticEvaluator(engine.memory.heap.space)
-        self._space = engine.memory.heap.space
-        self.words = ()
+        self.semantic = SemanticEvaluator(memory.heap.space)
+        self._space = memory.heap.space
         self.cache = {}
         self.evaluations = 0
         self.evidence_cache = {}
-        self.choices = ConceptLookup(engine.memory)
+        self.choices = ConceptLookup(memory)
         self.fitting = {}
         self.contributions = {}
 
@@ -51,15 +49,13 @@ class PrefixMeanings:
     def results(self):
         return self.semantic.results
 
-    def observe(self, words):
-        self.words = tuple(words)
+    def refresh(self):
         self.cache.clear()
         self.fitting.clear()
-        self.baseline = TextSource(self.engine, self.words)
         self._refresh_space()
 
     def _refresh_space(self):
-        space = self.engine.memory.heap.space
+        space = self.memory.heap.space
         if space is not self._space:
             values = self.semantic._results
             self.semantic = SemanticEvaluator(space)
@@ -123,18 +119,7 @@ class PrefixMeanings:
         if key in self.fitting:
             yield self.fitting[key]
             return
-        for _ in self.baseline.prepare_input():
-            yield None
-        # Preparing the alternative scope can register new compound concepts.
-        # Inspect it against the resulting vocabulary, in the same world.
-        evaluator = RelationEvaluator(
-            self.engine.memory.heap.space_for(evaluator.local or {}),
-            heap=self.engine.memory.heap,
-            local=evaluator.local,
-        )
-        for requirement in self.baseline.formation_source.store.requirements(
-            evaluator, group
-        ):
+        for requirement in self._requirement_source(evaluator, group):
             yield requirement
             if (
                 requirement is not None
@@ -146,8 +131,7 @@ class PrefixMeanings:
                 return
 
     def _candidates(self, extent):
-        yield from self.baseline.prepare_input()
-        yield from self.baseline.formation_source.store.recognition_candidates(extent)
+        yield from self._candidate_source(extent)
 
     def inspect(self, node):
         self._refresh_space()
@@ -161,7 +145,7 @@ class PrefixMeanings:
         return self.cache[node]
 
     def _inspect_outcome(self, node, fragments):
-        memory = self.engine.memory
+        memory = self.memory
         terms = []
         comparisons = []
         expectations = []
@@ -243,7 +227,7 @@ class PrefixMeanings:
                 # their weights must never be summed over these projections.
                 for term, subject in pairs:
                     rows.append(
-                        PrefixReading(
+                        _PreviewReading(
                             node,
                             term,
                             subject,

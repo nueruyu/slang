@@ -29,12 +29,12 @@ from slang_language import Engine, load_knowledge
 def test_normal_incremental_and_budgeted_execution_agree(text):
     knowledge = load_knowledge("datasets/spatial-world")
     normal = Engine(knowledge)
-    expected = normal.infer(text).execution
+    expected = normal.evaluate(text).run().execution
     incremental = Engine(knowledge)
     stream = incremental.begin()
     for word in text.replace(".", " . ").replace("?", " ? ").split():
         stream.add(word)
-    actual = stream.finish()
+    actual = stream.evaluate().run().execution
     budgeted = Engine(knowledge)
     task = budgeted.evaluate(text)
     ticks = iter(range(1000000))

@@ -9,6 +9,7 @@ from evals.continuation_search import (
     ContinuationEngine,
     ContinuationParser,
     ContinuationSource,
+    ExhaustiveEngine,
 )
 from slang_core.inference import EvaluationBudget
 from slang_language import Engine, load_knowledge
@@ -90,7 +91,7 @@ def test_same_shape_meanings_share_the_constructed_relation():
 )
 def test_complete_small_cases_keep_all_meanings_and_raw_weights(text):
     results = []
-    for cls in (Engine, ContinuationEngine):
+    for cls in (ExhaustiveEngine, ContinuationEngine):
         engine = cls(load_knowledge("datasets/spatial-world"))
         engine.memory.publish([{("cup", "location"): "kitchen"}])
         task = engine.evaluate(text)

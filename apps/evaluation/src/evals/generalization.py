@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from slang_core.inference import EvaluationBudget
 from slang_language import Knowledge, load_knowledge
 
 from .evaluation import Case, evaluate, load_cases
@@ -16,13 +17,15 @@ def _run(
     name: str,
     knowledge: Knowledge,
     cases: tuple[Case, ...],
+    *,
+    budget=EvaluationBudget(),
 ) -> dict[str, object]:
     return {
         "name": name,
         "vocabulary": len(knowledge.lexicon.entries),
         "concepts": len(knowledge.concepts),
         "lexical_concepts": len(knowledge.lexicon.concept_ids),
-        "results": evaluate(knowledge, cases),
+        "results": evaluate(knowledge, cases, budget=budget),
     }
 
 
@@ -31,7 +34,9 @@ def main() -> None:
     parser.add_argument("--model", type=Path, default=_DEFAULT_MODEL)
     parser.add_argument("--unused-per-kind", type=int, default=24)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--max-steps", type=int)
     args = parser.parse_args()
+    budget = EvaluationBudget(max_steps=args.max_steps)
     if args.unused_per_kind < 1:
         parser.error("--unused-per-kind must be positive")
 
@@ -43,12 +48,13 @@ def main() -> None:
     matched = scale_cases(cases)
     report = {
         "base_model": str(args.model),
+        "max_steps_per_request": args.max_steps,
         "excluded_development_cases": [case["id"] for case in development],
         "unused_concepts_added_per_kind": args.unused_per_kind,
         "runs": [
-            _run("held-out", small, cases),
-            _run("matched-small", small, matched),
-            _run("matched-large", large, matched),
+            _run("held-out", small, cases, budget=budget),
+            _run("matched-small", small, matched, budget=budget),
+            _run("matched-large", large, matched, budget=budget),
         ],
     }
     if args.report is not None:

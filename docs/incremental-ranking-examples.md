@@ -183,17 +183,10 @@ Classify a mismatch before changing anything:
 | Preference depends on declaration order | Are equal candidates being explored fairly enough to expose meaningful differences? |
 | Several meanings remain equally defensible | Keep an upper group instead of inventing a unique expected winner. |
 
-## Current baseline boundary
+## Execution boundary
 
-The current incremental input interface can append words and expose connected
-forms and computed meanings. Its inspection path does not supply the complete
-memory-weighted ranking of a still-open input. Starting the resumable world
-evaluation closes that input to further words. Semantic results also do not
-currently feed a new priority back into the relation search for that prefix.
-
-Consequently, prefix inspection can establish presence, pending operands and
-available relation factors. It cannot yet establish the full progression
-specified above. A fresh complete evaluation of each prefix would be a useful
-separate baseline, but it must not be reported as continuous understanding.
-The continuation experiment likewise tests complete supplied input; it has
-not implemented these word-by-word feedback expectations.
+Incremental input retains computed meanings and uses their current weights to
+prioritize extensions before the input is closed. Inspection returns evaluated
+prefix hypotheses, not an exhaustive ranking. Starting final world evaluation
+closes that input to further words. The ordinary runtime uses the same prefix
+search; see [production validation](production-feedback.md) for tested cases.

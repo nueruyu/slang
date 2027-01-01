@@ -60,7 +60,8 @@ def test_steps_are_shared_across_stages_and_resumption_preserves_results(text):
 
     try:
         previous = 0
-        saw_preparation = saw_meaning = False
+        saw_preparation = not task.run(EvaluationBudget(max_steps=0)).relation_complete
+        saw_meaning = False
         for _ in range(1000):
             result = task.run(EvaluationBudget(max_steps=3), clock=no_clock)
             assert 0 <= result.steps - previous <= 3

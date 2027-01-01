@@ -194,9 +194,17 @@ weight to make it earlier or later. Performance measurements must report when a
 plausible leading answer becomes available, not just whether execution stopped
 within a timeout.
 
-The current search orders unevaluated connections by operand span and request
-count, then ranks its evaluated frontier by relation weight. It does not yet
-guarantee that the globally strongest candidate is visited early. Local
+Ordinary, incremental and budgeted text input must use the same semantic
+feedback path. After an observed prefix supplies a computable meaning, its
+existing factors prioritize extensions of that prefix. Later evidence can
+change that order. Pending operands do not invent values, competing meanings
+remain retained, and priority calculations never become additional weight
+factors. A production test must exercise the ordinary language API; an
+evaluation-only engine does not establish this contract.
+
+Text search extends evaluated prefixes using their semantic weights. A deferred
+search retains alternatives not reached by those extensions. Neither ordering
+guarantees that the globally strongest candidate is visited early. Local
 projection and genuinely joint constraints can still require many combinations.
 
 ## Verification

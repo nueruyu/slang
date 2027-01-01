@@ -21,12 +21,14 @@ from ._operations import (
 )
 from ._optimization._forest import FormationSearch, FormationStore
 from ._optimization._schedule import Schedule
+from ._optimization._semantic_search import SemanticSearch
 from ._possibilities import PossibilitySearch, PossibilityStore
 from ._progress import EvaluationPhase, EvaluationSchedule
 from ._reading_source import ReadingSource
 from ._recognition import ConceptRecognition, weigh_interpretations
 from ._relations import Relation, RelationEvaluator, apply_relation
 from ._semantic_evaluator import SemanticEvaluator
+from ._semantic_preview import SemanticPreview
 from ._source import ObservationSource
 from ._verification import VerificationCandidate
 
@@ -36,6 +38,8 @@ __all__ = [
     "PossibilityStore",
     "PossibilitySearch",
     "SemanticEvaluator",
+    "SemanticPreview",
+    "SemanticSearch",
     "Relation",
     "RelationEvaluator",
     "apply_relation",

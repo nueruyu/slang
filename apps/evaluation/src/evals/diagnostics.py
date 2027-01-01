@@ -1,8 +1,10 @@
 """Report direction and interpretation failures separately from the frozen suite."""
 
+import argparse
 import json
 from pathlib import Path
 
+from slang_core.inference import EvaluationBudget
 from slang_language import Engine, load_knowledge
 
 from .evaluation import changes, load_cases
@@ -19,7 +21,7 @@ _PROBES = {
 }
 
 
-def diagnostics() -> dict:
+def diagnostics(*, budget=EvaluationBudget()) -> dict:
     base = load_knowledge("examples/minimal-world/knowledge.json")
     spatial = load_knowledge(_SPATIAL)
     cases = [c for c in load_cases(_SPATIAL, "challenge") if c["id"] in _PROBES]
@@ -31,7 +33,7 @@ def diagnostics() -> dict:
         for case in suite:
             engine = Engine(knowledge)
             for i, turn in enumerate(case["turns"]):
-                result = engine.interact(turn["text"])
+                result = engine.interact(turn["text"], budget=budget)
                 if case["id"] in _PROBES:
                     group, turns = _PROBES[case["id"]]
                     if i + 1 not in turns:
@@ -72,7 +74,11 @@ def diagnostics() -> dict:
 
 
 if __name__ == "__main__":
-    report = diagnostics()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--max-steps", type=int)
+    args = parser.parse_args()
+    report = diagnostics(budget=EvaluationBudget(max_steps=args.max_steps))
+    report["max_steps_per_request"] = args.max_steps
     print(json.dumps(report["summary"]))
     path = Path("reports/diagnostics.json")
     path.parent.mkdir(exist_ok=True)

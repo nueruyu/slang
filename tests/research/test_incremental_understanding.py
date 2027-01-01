@@ -37,8 +37,15 @@ def test_batch_and_chunked_input_have_identical_meanings(knowledge):
     stream = Engine(knowledge).begin()
     stream.feed("red cup")
     before = dict(stream.meanings)
+    assert before
     stream.feed("is light")
-    assert all(stream.meanings[k] is v for k, v in before.items())
+    assert all(
+        all(
+            actual is expected
+            for actual, expected in zip(stream.meanings[k], v, strict=True)
+        )
+        for k, v in before.items()
+    )
     assert signatures(stream.interpretations) == signatures(batch)
 
 

@@ -7,9 +7,8 @@ from math import exp, isclose
 from pathlib import Path
 from time import perf_counter
 
-from evals.feedback_search import FeedbackSession
 from slang_core.semantic import Composition
-from slang_language import Engine, load_knowledge
+from slang_language import Engine, PrefixSearch, load_knowledge
 from slang_language.language import Lexicon
 
 
@@ -133,7 +132,7 @@ def run_case(case, seconds):
             )
         if facts:
             engine.memory.publish([facts])
-    session = FeedbackSession(engine)
+    session = PrefixSearch(engine)
     initial = engine.memory.heap.facts()
     initial_worlds = tuple(engine.memory.parents())
     records = []

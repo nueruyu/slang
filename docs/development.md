@@ -10,6 +10,7 @@ Model rules belong in the design documents; this page maps them to public code.
 | Text input | `Engine.infer(text, budget=...)` or `Engine.interact(text, budget=...)` |
 | Resumable text input | `Engine.evaluate(text).run(budget, limit=...)` |
 | Incremental input | `Understanding.feed(text)`, then `.finish(budget=...)` or `.evaluate()` |
+| Open-input inspection | `Understanding.advance(max_steps=..., seconds=...)`, then `.snapshot()` |
 | Non-text input | `observe(memory, observation, budget=...)` or `execute(memory, readings, budget=...)` |
 
 All routes use the same evaluation lifecycle. `Evaluation.finish(budget)` returns
@@ -36,8 +37,24 @@ uv run pytest -p evals.pytest_budget --evaluation-steps=1000
 Tests apply their ordinary assertions to the finalized results. Reaching the
 budget does not fail or skip a test. Each request receives its own allowance;
 explicit budgets override this default. Resumable diagnostics and direct
-exhaustive helpers remain explicit. The current CI workflow is unchanged while
-this experiment measures stopping cost and answer quality.
+exhaustive helpers remain explicit. CI uses this request budget for pytest and
+the evaluation commands. It records the test outcomes and work trace even when
+assertions fail. The allowance is an execution policy, not a meaning constant.
+Full-result equivalence tests explicitly resume small examples to completion;
+they must not compare a capped result with an exhaustive one.
+
+Text input uses prefix semantic feedback in the language runtime. The default
+search advances the leading continuation once per observed prefix before
+appending the next word. This is a scheduling slice, not a weight factor or a candidate limit.
+Unvisited alternatives remain available through the deferred chart. Semantic
+preview uses the core recognition, comparison and concept-selection rules, with
+facts from the selected world. Its priority is not added to the final weight.
+Shared input preparation resumes the same work across world contexts; it never
+appends an already observed word again.
+
+`feed` and `add` return explored prefix formations. Explicit `.chart`,
+`.formations`, `.relations` and `.interpretations` inspection can request a
+complete search. Use `.snapshot()` for already evaluated prefix meanings.
 
 ## Core input
 
@@ -74,6 +91,7 @@ they do not require text positions.
 | `PossibilitySearch` | Select combinations and yield evaluated relation factors |
 | `RelationEvaluator` | Compute operand requirements and fitness |
 | `SemanticEvaluator` | Compute meaning for selected operations and operands |
+| `SemanticPreview` | Compute provisional meaning weights from the existing rules without publishing memory |
 | `EvaluationSchedule` | Schedule resumable work within budgets |
 | `Evaluation` | Coordinate input, continuation and result retrieval |
 

@@ -4,11 +4,11 @@ from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from itertools import count
 
-from slang_core.inference import RelationalChoices
+from .._choices import RelationalChoices
 
 
 @dataclass
-class Resolved:
+class _Resolved:
     formation: object
     selections: dict
 
@@ -29,12 +29,15 @@ class _Sequence:
         return self.values[index] if index < len(self.values) else None
 
 
-class MeaningOrder:
+class SemanticSearch:
     def __init__(self, meanings):
         self.meanings = meanings
         self.streams = {}
         self.counter = count()
         self.combinations = 0
+
+    def explore(self, roots):
+        return _leading_forms(roots, self)
 
     def forms(self, node):
         if node not in self.streams:
@@ -63,7 +66,7 @@ class MeaningOrder:
                     self._push(queue, first, (stream, 0))
             while queue:
                 _, _, resolved, (stream, index) = heappop(queue)
-                yield Resolved(
+                yield _Resolved(
                     resolved.formation, resolved.selections | {node: resolved.formation}
                 )
                 if following := stream.get(index + 1):
@@ -97,7 +100,7 @@ class MeaningOrder:
             formation = replace(
                 node, arguments=tuple(replacements.get(c, c) for c in node.arguments)
             )
-            resolved = Resolved(formation, choices)
+            resolved = _Resolved(formation, choices)
             self.combinations += 1
             if valid:
                 self._push(queue, resolved, (indices, True))
@@ -116,7 +119,7 @@ class MeaningOrder:
                 offer(indices[:i] + (indices[i] + 1,) + indices[i + 1 :])
 
 
-def leading_forms(roots, order):
+def _leading_forms(roots, order):
     queue = []
     sequence = count()
     source = iter(roots)

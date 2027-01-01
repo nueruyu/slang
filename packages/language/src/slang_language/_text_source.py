@@ -2,6 +2,7 @@
 
 from copy import copy
 
+from slang_core.common import Work
 from slang_core.inference import EvaluationPhase, FormationSource, ObservationSource
 from slang_core.inference.slots import Occurrence
 
@@ -18,6 +19,7 @@ class TextSource(ObservationSource):
         self.words = []
         self._pending = tuple(words)
         self._source = None
+        self._preparation = None
 
     def _concepts(self, words, start, end):
         if len(words) == 1:
@@ -50,6 +52,13 @@ class TextSource(ObservationSource):
         return self.chart.formations
 
     def prepare_input(self):
+        if self._preparation is None or (self._preparation.complete and self._pending):
+            self._preparation = Work(self._prepare_input())
+        while not self._preparation.complete:
+            self._preparation.run(max_steps=1)
+            yield
+
+    def _prepare_input(self):
         for word in self._pending:
             yield from self.add_steps(word)
         self._pending = ()
@@ -89,18 +98,20 @@ class TextSource(ObservationSource):
                 yield from self.engine.knowledge.apply_mood((row,), self.question)
 
 
-def text_sources(engine, text):
+def text_sources(engine, text, *, confidence=1.0):
     words = []
     emitted = False
     for token in scan(text, engine.knowledge.question_marks):
         if token in _TERMINATORS + engine.knowledge.question_marks:
             if words:
-                yield TextSource(
-                    engine, words, question=token in engine.knowledge.question_marks
+                yield engine.create_source(
+                    words,
+                    question=token in engine.knowledge.question_marks,
+                    confidence=confidence,
                 )
                 emitted = True
                 words = []
         else:
             words.append(token)
     if words or not emitted:
-        yield TextSource(engine, words)
+        yield engine.create_source(words, confidence=confidence)

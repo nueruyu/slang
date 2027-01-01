@@ -16,15 +16,19 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync
       - run: uv run ruff check .
-      - run: uv run pytest
+      - name: Test with a bounded request budget
+        env:
+          PYTHONHASHSEED: "0"
+        run: uv run pytest -p evals.pytest_budget --evaluation-steps=1000 --evaluation-trace=reports/ci-test-steps.jsonl --junitxml=reports/ci-tests.xml
       - name: Measure inference and generation without accuracy thresholds
-        run: uv run python -m evals.measure
+        run: uv run python -m evals.measure --max-steps 1000
       - name: Replay frozen targets
-        run: uv run python -m evals.run datasets/spatial-world > reports/legacy.json
-      - run: uv run python -m evals.run examples/minimal-world/knowledge.json
-      - run: uv run python -m evals.generalization --report reports/generalization.json
-      - run: uv run python -m evals.diagnostics
+        run: uv run python -m evals.run datasets/spatial-world --max-steps 1000 > reports/legacy.json
+      - run: uv run python -m evals.run examples/minimal-world/knowledge.json --max-steps 1000
+      - run: uv run python -m evals.generalization --report reports/generalization.json --max-steps 1000
+      - run: uv run python -m evals.diagnostics --max-steps 1000
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: evaluation-reports
-          path: reports/*.json
+          path: reports/*

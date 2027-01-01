@@ -53,6 +53,11 @@ flowchart TD
 Ordinary, incremental and budgeted execution share this flow. Time budgets and
 priority queues belong to execution, not the concept model or weight equations.
 The search strategy controls work order; it never compensates candidate weights.
+The language adapter extends observed prefixes; the core supplies provisional
+meaning weights using the same rules as completed interpretations. Those weights
+guide further exploration without publishing facts or adding another factor.
+Input preparation is shared work, while value-dependent priorities belong to
+the selected memory world.
 
 Relation evaluation returns fitness, including when an attribute is missing.
 Concept recognition owns the alternatives and their weights. A concept with no
