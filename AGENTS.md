@@ -13,10 +13,14 @@
 - Keep axes, observations and contributions inspectable. Express behavior
   through general operations. Never encode a target answer, fixed sentence
   schema, word-specific branch or compensating score in code or data.
-- Before changing a rule, state a prediction and a counterexample. Capture
-  the baseline and test the smallest operation first. Trace every caller,
-  including optimized paths. Remove superseded rules or document the exact
-  scope and lifetime of an experiment.
+- Before changing behavior, identify or update its normative specification.
+  Derive a minimal test's expected values from that specification, independently
+  of the implementation, and verify the test fails before fixing the code.
+  Cover each execution path, including optimized and direct-core paths.
+  Existing-output equivalence is a secondary check, never justification for
+  preserving a specification violation or changing an expectation to match code.
+  State a prediction and a counterexample. Remove superseded rules or document
+  the exact scope and lifetime of an experiment.
 - Check design conformance before interpreting evaluation results. Preserve
   targets, explain per-case changes and report remaining failures by cause.
   Follow the [case classification](docs/evaluation.md#where-a-case-belongs).

@@ -68,6 +68,11 @@ divide \(p_N\) equally in the current experiment. With no existing candidate,
 the new group has weight one. With no inferred candidate, the existing group
 is renormalized to one.
 
+For nested operands, a candidate here is a local relational choice, not every
+combination of its descendants. The [nested relation contract](possibility-evaluation.md#nested-relation-choices)
+defines that boundary and the hand-calculated regression examples. Compiled
+meanings retain the same local choice identity as relation-only evaluation.
+
 Thus one or one hundred equally fitting existing candidates have the same
 total existing/new allocation. At maximum fitness the new share is
 \(0.05/1.05\), approximately 4.76%; at zero fitness it is approximately 95.24%.

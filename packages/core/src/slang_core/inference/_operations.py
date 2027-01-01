@@ -445,6 +445,7 @@ class _Compiler:
             self.reference(target),
             attributes,
             target.source.novel,
+            operand_key=target.operand_key,
         )
         for index, previous in enumerate(self.requirements):
             if (previous.operation, previous.target) == (

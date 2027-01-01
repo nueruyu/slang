@@ -66,7 +66,47 @@ a new one; it is not a bonus for referring. $E_k$ is a distinct semantic
 comparison contribution and $c_k$ its input confidence. An empty product is
 one. Reusing a subexpression does not count its factor twice.
 
-This raw expression does not replace conditional allocation. The current
+### Nested relation choices
+
+An enclosing relation treats an already formed operand as one local choice.
+It inherits that operand's internal factors; it does not redistribute them over
+all combinations inside the operand. A local choice is identified by its source
+occurrence and definition, shape and immediate operand extents, not by the
+selected descendants or the final computed meaning. A forwarding formation
+without operations preserves the forwarded operand's choice.
+
+For a selected inner possibility $x$ and a new relation $r$, use
+
+$$
+W(r(x))=W(x)\,a(r,x).
+$$
+
+The new factor $a$ evaluates this relation's operand requirements and allocates
+only its local choices. Descendant combinations do not create additional entries
+in that allocation's denominator. Actual attribute ownership still affects
+fitness; enclosing relations can introduce their own inferred-attribute
+alternatives. Local alternatives that differ in definition, shape or operand
+partition remain distinct. Sharing an allocation key never merges their meanings,
+worldlines or retained results.
+
+Worked invariants, without novel or missing-attribute alternatives:
+
+- Two equally fitting inner choices weigh $1/2$ each. Adding one or eight outer
+  relations with no additional choice leaves each at $1/2$, not $1/2^{n+1}$.
+- Two inner leaf choices and two distinct local operation choices yield four
+  possibilities at $1/4$ each. Further unambiguous outer relations do not divide
+  those weights again.
+- A missing attribute at the outer relation still creates its existing/inferred
+  alternatives. With the documented $1:20$ allocation, each $1/2$ inner
+  possibility produces weights $1/42$ and $10/21$.
+
+These values are specified independently of implementation and tested through
+explicit relation evaluation, packed alternatives and compiled interpretations
+in `tests/unit/test_nested_relation_weights.py`.
+
+### Conditional outcome allocation
+
+The raw weight expression does not replace conditional allocation. The current
 executor distributes a plan's mass $U$ over its operation/parent outcomes
 with raw log weights $\ell_h$:
 

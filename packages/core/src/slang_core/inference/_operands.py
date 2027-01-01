@@ -1,6 +1,6 @@
 """Inspect operand ownership before inference and retain alternative meanings."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from math import fsum, log
 
 from slang_core.possibility import Novelty, ranked_combinations
@@ -17,6 +17,7 @@ class OperandRequirement:
     attributes: frozenset[str]
     novel: bool = False
     bound: str | int | Composition | None = None
+    operand_key: object | None = field(default=None, kw_only=True)
 
     def fitness(self, space, *, heap=None, local=None):
         meaning = self.meaning if self.bound is None else self.bound
@@ -69,8 +70,13 @@ def unweighted_interpretations(readings):
     return tuple(result)
 
 
+def _allocation_key(requirement):
+    key = requirement.operand_key
+    return (requirement.meaning if key is None else key), requirement.novel
+
+
 class OperandWeights:
-    """One allocation shared by all interpretations of the same operand context."""
+    """Allocate local operand choices without counting their descendants again."""
 
     def __init__(
         self,
@@ -107,31 +113,31 @@ class OperandWeights:
                 continue
             score = r.fitness(self.space, heap=self.heap, local=self.local)
             self.fitness[r] = score
-            key = r.meaning, r.novel
+            key = _allocation_key(r)
             candidates[key] = max(candidates.get(key, 0), score)
             if score == 0:
                 missing.add(key)
             yield
         known = [
-            (term, score) for (term, novel), score in candidates.items() if not novel
+            (key, score) for (key, novel), score in candidates.items() if not novel
         ]
         inferred = [
-            (term, novel)
-            for (term, novel), score in candidates.items()
-            if novel or (term, novel) in missing
+            (key, novel)
+            for (key, novel), score in candidates.items()
+            if novel or (key, novel) in missing
         ]
         new_mass, old = self.novelty.weights(tuple(score for _, score in known))
         if not inferred:
             total = fsum(old)
             old = tuple(w / total for w in old)
-        for (term, score), weight in zip(known, old, strict=True):
+        for (key, score), weight in zip(known, old, strict=True):
             options = [(False, weight)]
-            if (term, False) in missing:
+            if (key, False) in missing:
                 options.append((True, new_mass / len(inferred)))
-            self.choices[group, term, False] = tuple(options)
-        for term, novel in inferred:
+            self.choices[group, key, False] = tuple(options)
+        for key, novel in inferred:
             if novel:
-                self.choices[group, term, True] = ((True, new_mass / len(inferred)),)
+                self.choices[group, key, True] = ((True, new_mass / len(inferred)),)
         self.best[group] = candidates
 
     def weigh(self, reading):
@@ -147,14 +153,15 @@ class OperandWeights:
         for r in requirements:
             yield from self._prepare(r.group)
             score = self.fitness[r]
-            best = self.best[r.group][r.meaning, r.novel]
+            key = _allocation_key(r)
+            best = self.best[r.group][key]
             scale = (self.novelty.floor + (1 - self.novelty.floor) * score) / (
                 self.novelty.floor + (1 - self.novelty.floor) * best
             )
             options.append(
                 tuple(
                     (new, weight if new else weight * scale)
-                    for new, weight in self.choices[r.group, r.meaning, r.novel]
+                    for new, weight in self.choices[(r.group, *key)]
                     if not new or r.novel or score == 0
                 )
             )
