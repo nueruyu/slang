@@ -27,6 +27,29 @@ test for retaining alternatives and a challenge case for ranking them.
 Keep the two claims separate. Use a probe when there is no defensible
 single answer.
 
+## Test boundaries
+
+Test semantic arithmetic, concept selection, evidence weights and memory isolation
+with explicit concepts, interpretations and initial worlds. Do not build these
+premises through a dialogue: that also tests language search and can multiply
+unrelated possibilities before reaching the assertion.
+
+Test language bindings separately by checking the operations produced from a
+short phrase. Keep representative end-to-end cases for normal execution,
+incremental execution, budgets, learning and subsequent reuse. Search quality
+requires the real search path; replacing it with fixed interpretations would
+remove the behavior being tested.
+
+When splitting a dialogue test, preserve each rule and its expected values at the
+appropriate boundary. Keep syntax-specific assertions in language tests, and move
+operation assertions to core tests. An alias binding, replay detection and query
+immutability need separate checks rather than one accumulating dialogue. Test
+placement follows the executed boundary, not the name of the assertion.
+
+Compare runtime with the same request budget and hash seed. Report remaining
+failures separately from timing changes; reducing test scope is not a fix for an
+inference failure.
+
 ## Test premises
 
 Operation and grammar tests may fix the lexical interpretation explicitly.

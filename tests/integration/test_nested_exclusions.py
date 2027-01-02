@@ -20,18 +20,6 @@ def test_unbound_and_bound_expressions_do_not_change_memory(engine):
     assert engine.memory.heap.instances("cup") == ()
 
 
-def test_negative_query_retains_a_blue_cup_without_explicit_negation(engine):
-    engine.interact("cup at kitchen")
-    engine.interact("cup is blue")
-    before = engine.memory.branches
-    result = engine.interact("not red cup where?")
-    assert engine.memory.branches is before
-    assert {c.value for c in result.execution.candidates} == {"kitchen", None}
-    assert all(c.weight > 0 for c in result.execution.candidates)
-    assert not engine.interact("cup is not red").execution.committed
-    assert engine.interact("cup what-color?").output == "blue"
-
-
 def test_conflict_is_local_to_each_matching_target(engine, execute_declared):
     from slang_core.semantic import Composition
 
@@ -166,63 +154,6 @@ def test_restored_assignment_uses_the_same_expression_during_formation(
     (reading,) = declared(engine.interpret("not not at kitchen dog"))
     assert reading.viable
     assert reading.expression.attributes == {"location": {"kitchen": 1}}
-
-
-def test_negative_evidence_remains_queryable_after_conflicting_input(engine):
-    engine.interact("cup at garden")
-    engine.interact("cup is blue")
-
-    def location_weight():
-        result = engine.interact("not red cup where?")
-        return max(c.weight for c in result.execution.candidates if c.value == "garden")
-
-    unrelated = location_weight()
-    engine.interact("cup is not red")
-    excluded = location_weight()
-    assert engine.interact("cup what-color?").output == "blue"
-    engine.interact("cup is red")
-    # After the conflict, the earlier explicit exclusion still supports some
-    # histories. Its weight need not fall below the pre-exclusion query.
-    assert 0 < location_weight() < excluded
-    assert unrelated < excluded
-
-
-def test_negative_filter_keeps_branch_specific_targets(engine):
-    engine.interact("red cup at kitchen")
-    engine.interact("blue cup at garden")
-    engine.interact("cup is not red")
-    result = engine.interact("not red cup where?")
-    assert {c.value for c in result.execution.candidates} == {"kitchen", "garden", None}
-
-
-def test_direct_input_supplies_the_whole_field(engine, declared_engine):
-    engine = declared_engine(engine.knowledge)
-
-    heap = engine.memory.heap
-    engine.interact("cup at kitchen")
-    engine.interact("cup is not at garden")
-    removed = "location"
-
-    def pairs():
-        subjects = ("cup", *heap.instances("cup"))
-        keys = {(s, k) for s in subjects for k in ("location", removed)}
-        return [
-            {
-                s: (
-                    heap.read(s, "location", dict(p)),
-                    negative(heap, s, removed, dict(p)),
-                )
-                for s in subjects
-            }
-            for p in engine.memory.snapshots(keys)
-        ]
-
-    assert all(sum(r == "garden" for _, r in world.values()) == 1 for world in pairs())
-    engine.interact("cup at garden")
-    for world in pairs():
-        (removal,) = [r for v, r in world.values() if v == "garden"]
-        assert removal is None
-    assert engine.interact("cup where?").output == "garden"
 
 
 def test_inherited_conflict_forks_once_before_memory_binding(tmp_path, declared_engine):

@@ -237,3 +237,43 @@ def test_another_color_example_does_not_claim_an_additional_attribute(knowledge)
     # a new axis merely because another value of color was observed.
     assert all(observed <= {"location", "color_value"} for observed in axes)
     assert {"location", "color_value"} in axes
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_unknown_learning_and_later_reuse(cached):
+    knowledge = load_knowledge("datasets/spatial-world")
+    heap = ConceptHeap(knowledge.concepts)
+    state = new_memory(heap) if cached else Memory(heap)
+    engine = Engine(knowledge, state)
+    engine.infer("unseen move to kitchen")
+    name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
+    assert {
+        tuple(dict(p)[name, Parents()])
+        for p, _ in state.parents()
+        if (name, Parents()) in dict(p)
+    } == {
+        ("physical_object",),
+        ("location",),
+        (),
+    }
+    before = state.branches
+    result = engine.interact("unseen where")
+    assert result.output == "kitchen"
+    assert state.branches is before
+    assert any(c.value is None for c in result.execution.candidates)
+
+    engine.infer("unseen is red")
+    assert {("physical_object",), ("location",), ("red_property",), ()} <= {
+        tuple(dict(p)[name, Parents()])
+        for p, _ in state.parents()
+        if (name, Parents()) in dict(p)
+    }
+    assert engine.interact("unseen where").output == "kitchen"
+    assert engine.interact("unseen what-color").output == "red"
+    assert not engine.knowledge.concepts[name].labels
+    assert not engine.knowledge.concepts[name].attributes
+    # The same-word/new-individual interpretation remains alongside reuse.
+    (other,) = heap.instances(name)
+    worlds = [dict(p) for p, _ in state.parents()]
+    assert any(heap.read(name, "color_value", p) == "red" for p in worlds)
+    assert any(heap.read(other, "color_value", p) == "red" for p in worlds)

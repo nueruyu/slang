@@ -52,6 +52,9 @@
 - Prefix private helpers and implementation modules with `_`. Give public
   types domain names. Export through package facades with `__all__` and use
   those facades across packages. Direct entry points such as `cli.py` stay public.
-- Use unit tests for rules and integration tests across boundaries. Make test
-  premises clear locally. Write repository content, commits and PRs in English.
+- Use unit tests for rules and integration tests across boundaries. Establish
+  rule-test premises with explicit concepts, operations and worlds, not dialogue
+  exploration. Keep representative normal-path and search-quality tests when
+  splitting broad tests. Make premises clear locally; preserve each assertion
+  at its proper boundary. Write repository content, commits and PRs in English.
 - Run `uv run pytest` and `uv run ruff check .` before delivery.

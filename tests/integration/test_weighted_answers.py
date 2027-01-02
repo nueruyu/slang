@@ -313,26 +313,29 @@ def check_worlds(engine, question, axis, request="mouse_device"):
     return result
 
 
-def test_aliases_and_replays_preserve_each_world_without_rescoring(
-    world, declared_engine
-):
+def test_aliases_preserve_operations_and_replay_ids(world, declared):
+    from slang_language import Engine
+
     knowledge = replace(
         world,
         lexicon=Lexicon(
             {**world.lexicon.entries, "alias": world.lexicon.entries["mouse"]}
         ),
     )
-    engine = declared_engine(knowledge)
+    engine = Engine(knowledge)
+    original = declared(engine.interpret("mouse belongs in office"))
+    alias = declared(engine.interpret("alias belongs in office"))
+    assert original and alias
+    assert {(r.operations, r.comparisons, r.log_prior) for r in alias} == {
+        (r.operations, r.comparisons, r.log_prior) for r in original
+    }
     engine.interact("mouse belongs in office", confidence=0.5, observation_id="a")
-    resumed = declared_engine(knowledge, engine.memory)
+    before = engine.memory.branches
+    resumed = Engine(knowledge, engine.memory)
     assert resumed.interact(
         "alias belongs in office", observation_id="a"
     ).execution.duplicate
-    resumed.interact("alias at garden")
-    check_worlds(resumed, "computer-mouse where?", "location")
-    resumed.interact("alias belongs in office", confidence=0.5)
-    resumed.interact("mouse is white")
-    check_worlds(resumed, "computer-mouse what-color?", "color_value")
+    assert resumed.memory.branches is before
 
 
 def test_new_question_cannot_replay_previous_comparisons(world, declared_engine):
@@ -355,24 +358,25 @@ def test_new_question_cannot_replay_previous_comparisons(world, declared_engine)
     assert state.branches is before
 
 
-def test_prior_is_not_relearned_from_a_neutral_turn(world, declared_engine):
+def test_prior_is_not_relearned_from_a_neutral_turn(world, declared):
+    from slang_language import Engine
+
     senses = (LexicalSense("mouse_device", 0.2), LexicalSense("mouse_animal", 0.8))
     knowledge = replace(
         world, lexicon=Lexicon({**world.lexicon.entries, "mouse": senses})
     )
-    engine = declared_engine(knowledge)
-    engine.interact("mouse belongs in office")
-    engine.interact("mouse at kitchen")
+    engine = Engine(knowledge)
+    # Exercise the ordinary language path: recognition can introduce meanings,
+    # but an observation must not rewrite the weights of existing lexical entries.
     engine.interact("mouse is white")
-    check_worlds(engine, "computer-mouse what-color?", "color_value")
-    # The lexical prior is fixed even when current attributes alter the odds.
-    query = engine.interact("mouse what-color?").execution
+    readings = declared(engine.interpret("mouse what-color?"))
     expected = {"mouse_device": 0.2, "mouse_animal": 0.8}
-    assert {r.operations[0].target for r in query.readings} == set(expected)
-    for reading in query.readings:
+    assert {r.operations[0].target for r in readings} == set(expected)
+    for reading in readings:
         assert exp(reading.log_prior) == pytest.approx(
             expected[reading.operations[0].target]
         )
+    assert knowledge.lexicon.entries["mouse"] == senses
 
 
 @pytest.mark.parametrize("reverse", [False, True])

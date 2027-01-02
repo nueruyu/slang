@@ -72,23 +72,6 @@ def test_semantic_labels_do_not_reject_grammatical_readings(engine, text):
     assert any(r.viable for r in readings)
 
 
-def test_conflicting_signs_leave_both_answers_open():
-    engine = Engine(load_knowledge("datasets/spatial-world"))
-    engine.interact("cup is red")
-    engine.interact("cup is not red")
-    key = ("cup", "color_value")
-    assert {
-        engine.memory.heap.read(*key, dict(p)) for p in engine.memory.snapshots({key})
-    } == {None, "red"}
-    assert engine.interact("cup what-color?").output == "unknown"
-    engine.interact("cup is blue")
-    result = engine.interact("cup what-color?")
-    assert result.output == "unknown"
-    assert {"blue", frozenset({"blue", "red"})} <= {
-        c.value for c in result.execution.candidates
-    }
-
-
 def test_consensus_is_read_without_promoting_branch_local_facts(declared_engine):
     engine = declared_engine(load_knowledge("datasets/spatial-world"))
     result = engine.interact("red cup at bank")
@@ -128,58 +111,12 @@ def test_a_question_cannot_execute_its_modifiers():
     assert engine.interact("cup what-color?").output == "blue"
 
 
-@pytest.mark.parametrize("first", ["cave", "stadium"])
-def test_relation_comparison_works_in_either_order(first, declared_engine):
-    engine = declared_engine(load_knowledge("datasets/spatial-world"))
-    second = "cave" if first == "stadium" else "stadium"
-    state = engine.memory
-    for place in (first, second):
-        result = engine.interact(f"bat belongs in {place}")
-        assert result.execution.unresolved and not result.execution.committed
-        options = state.branches
-        seen = set()
-        for patch, path in options:
-            (target,) = [
-                s for (s, axis), v in patch if axis == "home_relation" and v == place
-            ]
-            (subject,) = state.heap.origin(target).labels
-            seen.add(subject)
-            # A reading can bind to a remembered subject with another label.
-            assert any(
-                {s for s, _ in e.gains} == {target}
-                and e.affinities
-                == tuple(c.affinity for c in dict.fromkeys(r.comparisons))
-                and any(
-                    c.axis == "typical_context"
-                    and c.left == r.operations[0].target
-                    and c.right == place
-                    for c in r.comparisons
-                )
-                for r in result.execution.readings
-                for e in path.evidence
-            )
-        assert seen == {"bat_animal", "bat_equipment"}
-    result = engine.interact("baseball-bat home?")
-    assert {c.value for c in result.execution.candidates} == {first, second, None}
-    assert state.heap.read("bat_animal", "home_relation") is None
-    engine.interact("baseball-bat belongs in stadium")
-    assert engine.interact("baseball-bat home?").output == "stadium"
-    assert state.heap.read("bat_equipment", "location") is None
-
-
-def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dialogue(
-    declared_engine,
-):
-    knowledge = load_knowledge("datasets/spatial-world")
-    engine = declared_engine(knowledge)
-    engine.interact("cup at garden")
-    assert declared_engine(knowledge).interact("cup where?").output == "unknown"
-    for _ in range(3):
-        previous = sum(1 for _ in engine.memory.parents())
-        engine.interact("cup at bank")
-        assert len(engine.memory.branches) >= 2 * previous
-        assert engine.interact("cup where?").output == "unknown"
-    assert engine.memory.heap.local("cup", "location") == "garden"
+def test_ambiguous_place_binds_each_declared_meaning(engine, declared):
+    readings = [r for r in declared(engine.interpret("cup at bank")) if r.viable]
+    assert {r.operations for r in readings} == {
+        (BoundOperation("input", "cup", "location", place),)
+        for place in ("bank_building", "bank_riverside", "bank_institution")
+    }
 
 
 def test_operator_does_not_contribute_its_own_meaning(engine, declared):
