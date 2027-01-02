@@ -136,6 +136,6 @@ measurement, not evidence that all candidates were explored.
 
 The complete-chart and continuation traversals remain comparison tools and small
 exhaustive test oracles. They are not alternative production paths. Execution
-profiling, full-interpretation growth and possibility-storage benchmarks measure
-separate costs and are retained for diagnosis; do not interpret their exhaustive
+profiling and full-interpretation growth benchmarks measure separate costs
+and are retained for diagnosis; do not interpret their exhaustive
 completion times as leading-answer latency.
