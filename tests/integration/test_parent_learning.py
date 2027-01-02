@@ -47,7 +47,9 @@ def knowledge():
 
 def _parents(engine, name):
     return {
-        frozenset(dict(patch)[name, Parents()]) for patch, _ in engine.memory.parents()
+        frozenset(dict(patch)[name, Parents()])
+        for patch, _ in engine.memory.parents()
+        if (name, Parents()) in dict(patch)
     }
 
 
@@ -227,5 +229,11 @@ def test_another_color_example_does_not_claim_an_additional_attribute(knowledge)
         frozenset({"location"}),
         frozenset(),
     } <= expected
-    for patch, _ in engine.memory.parents():
-        assert _observed_axes(engine, name, dict(patch)) == {"location", "color_value"}
+    axes = [
+        _observed_axes(engine, name, dict(patch))
+        for patch, _ in engine.memory.parents()
+    ]
+    # A world may interpret the examples as different concepts. No world gains
+    # a new axis merely because another value of color was observed.
+    assert all(observed <= {"location", "color_value"} for observed in axes)
+    assert {"location", "color_value"} in axes

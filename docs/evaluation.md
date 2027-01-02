@@ -27,6 +27,26 @@ test for retaining alternatives and a challenge case for ranking them.
 Keep the two claims separate. Use a probe when there is no defensible
 single answer.
 
+## Test premises
+
+Operation and grammar tests may fix the lexical interpretation explicitly.
+They must select it from declared meanings, not from the answer or its score,
+and retain all operator outcomes within that interpretation. End-to-end
+recognition tests continue to include new-concept and inferred-attribute
+alternatives. A fixed interpretation is not evidence that an unrestricted
+request will prefer it.
+
+Memory-isolation fixtures establish their initial facts in the same world.
+Separate ambiguous sentences cannot establish that every world contains every
+fact. Query immutability is checked against the same query before the tested
+input, independently of which answer currently leads.
+
+Packing equivalence uses small, fully completed searches on both sides. The
+reference includes dynamic definitions and address metadata, not just static
+concepts. Assert completion before comparing worlds, raw weights and evidence;
+a budgeted subset is not an exhaustive oracle. Budgeted answer-quality tests
+retain their budgets and targets separately.
+
 ## Current measurements
 
 ```sh

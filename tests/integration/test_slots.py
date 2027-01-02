@@ -16,38 +16,40 @@ def _tree(item):
     return (item.source.concept.id, *(_tree(a) if a else None for a in item.arguments))
 
 
-def _complete(world, text):
-    return {_tree(item) for item in Engine(world).compose(text) if item.complete}
+def _complete(world, text, declared):
+    return {
+        _tree(item) for item in declared(Engine(world).compose(text)) if item.complete
+    }
 
 
-def test_contiguous_scope_keeps_two_distinct_readings(world):
-    assert _complete(world, "red cup at kitchen") == {
+def test_contiguous_scope_keeps_two_distinct_readings(world, declared):
+    assert _complete(world, "red cup at kitchen", declared) == {
         ("at", ("red_property", ("cup",)), ("kitchen",)),
         ("red_property", ("at", ("cup",), ("kitchen",))),
     }
-    assert not _complete(world, "red cup at")
+    assert not _complete(world, "red cup at", declared)
 
 
-def test_shared_target_and_unmodified_noun(world):
+def test_shared_target_and_unmodified_noun(world, declared):
     for color in ("red", "blue"):
-        (item,) = Engine(world).compose(f"cup is {color}")
+        (item,) = declared(Engine(world).compose(f"cup is {color}"))
         assert item.head.concept is world.concepts["cup"]
         assert item.arguments[1].arguments[0] is item.arguments[0]
     assert world.bindings["cup"].slot_count == 0
-    assert _complete(world, "fish belongs in pond") == {
+    assert _complete(world, "fish belongs in pond", declared) == {
         ("belong", ("fish",), ("in", ("fish",), ("pond",)))
     }
 
 
 @pytest.mark.parametrize("phrase", ["from garden to kitchen", "to kitchen from garden"])
-def test_unspoken_route_preserves_roles_in_either_order(world, phrase):
+def test_unspoken_route_preserves_roles_in_either_order(world, phrase, declared):
     route = ("route", ("from", ("garden",)), ("to", ("kitchen",)))
     if phrase.startswith("to"):
         route = ("route", route[2], route[1])
-    assert _complete(world, f"the red cup moved {phrase}") == {
+    assert _complete(world, f"the red cup moved {phrase}", declared) == {
         ("move", ("the", ("red_property", ("cup",))), route)
     }
-    assert _complete(world, f"dog moves cup {phrase}") == {
+    assert _complete(world, f"dog moves cup {phrase}", declared) == {
         ("move", ("dog",), ("cup",), route)
     }
 
@@ -63,8 +65,8 @@ def test_unspoken_route_preserves_roles_in_either_order(world, phrase):
         "cup nonsense move",
     ],
 )
-def test_missing_or_incompatible_arguments_do_not_complete(world, text):
-    assert not _complete(world, text)
+def test_missing_or_incompatible_arguments_do_not_complete(world, text, declared):
+    assert not _complete(world, text, declared)
 
 
 def test_incremental_extension_preserves_alternatives_and_snapshots(world):
@@ -154,11 +156,11 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
         "garden move to kitchen",
     ],
 )
-def test_grammar_leaves_semantic_constraints_to_operations(world, text):
-    assert _complete(world, text)
+def test_grammar_leaves_semantic_constraints_to_operations(world, text, declared):
+    assert _complete(world, text, declared)
 
 
-def test_implicit_composition_is_independent_of_dictionary_membership(world):
+def test_implicit_composition_is_independent_of_dictionary_membership(world, declared):
     from dataclasses import replace
 
     from slang_language.language import LexicalSense, Lexicon
@@ -169,11 +171,11 @@ def test_implicit_composition_is_independent_of_dictionary_membership(world):
         lexicon=Lexicon({**world.lexicon.entries, word: (LexicalSense("route", 1),)}),
     )
     text = "cup move to garden"
-    assert _complete(world, text) == _complete(with_alias, text)
-    assert _complete(with_alias, text)
+    assert _complete(world, text, declared) == _complete(with_alias, text, declared)
+    assert _complete(with_alias, text, declared)
     bindings = dict(world.bindings)
     bindings["route"] = replace(bindings["route"], implicit=False)
-    assert not _complete(replace(world, bindings=bindings), text)
+    assert not _complete(replace(world, bindings=bindings), text, declared)
 
 
 def test_redirect_cannot_select_the_outer_subject(world):
@@ -186,34 +188,42 @@ def test_redirect_cannot_select_the_outer_subject(world):
         replace(world, bindings=bindings)
 
 
-def test_repeated_equal_roles_are_still_duplicate_bindings(world):
-    readings = Engine(world).interpret("cup move to garden to garden")
+def test_repeated_equal_roles_are_still_duplicate_bindings(world, declared):
+    readings = declared(Engine(world).interpret("cup move to garden to garden"))
     assert readings and all("destination" in r.conflicts for r in readings)
 
 
-def test_grammar_variants_do_not_dilute_each_other(world):
+def test_grammar_variants_do_not_dilute_each_other(world, declared):
     for word in ("cup", "red", "orange"):
         assert {s.prior for s in world.lexicon.lookup(word)} == {1}
-    forms = Engine(world).compose("red")
+    forms = declared(Engine(world).compose("red"))
     assert {form.shape.id: form.source.concept.id for form in forms} == {
         "adjective": "red_property",
         "noun": "red",
     }
 
 
-def test_orange_interpretations_apply_the_color_without_assuming_its_owner(world):
+def test_orange_interpretations_apply_the_color_without_assuming_its_owner(
+    world, declared
+):
     engine = Engine(world)
     heap = engine.memory.heap
     assert heap.has_attribute("orange_fruit", "color_value")
     assert heap.read("orange_fruit", "color_value") is None
     assert not heap.has_attribute("orange_color", "color_value")
-    readings = engine.interpret("orange is orange")
+    readings = declared(engine.interpret("orange is orange"))
     targets = set()
+    factors = {}
     for reading in readings:
         if not reading.viable:
             continue
         (effect,) = reading.operations
         assert (effect.attribute, effect.value) == ("color_value", "orange_color")
         targets.add(effect.target)
-        assert reading.log_prior == 0
+        from math import exp
+
+        factors[effect.target] = exp(reading.log_prior)
     assert targets == {"orange_fruit", "orange_color"}
+    # The fruit owns the required field; the color value does not. Retaining
+    # the latter possibility must not give it a fully fitting weight.
+    assert factors == pytest.approx({"orange_fruit": 1, "orange_color": 0.05})

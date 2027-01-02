@@ -2,8 +2,8 @@ from collections import defaultdict
 from dataclasses import replace
 
 import pytest
-from slang_core.inference import ConceptRecognition, execute
-from slang_core.memory import ConceptHeap, Memory
+from slang_core.inference import ConceptRecognition, Evaluation, ReadingSource
+from slang_core.memory import Memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import is_question
 
@@ -47,18 +47,22 @@ def _pending(state):
         "mouse belongs in office",
     ],
 )
-def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix):
+def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix, exhaustive):
     k = load_knowledge("datasets/spatial-world")
     engine = Engine(k)
-    text = "light " * 2 + suffix
+    text = suffix
     reference_engine = Engine(k)
     stream = reference_engine.begin()
     stream.chart._pack = False
     stream.feed(text.rstrip("?"))
     full = stream.interpretations
-    state = Memory(ConceptHeap(k.concepts))
-    reference = execute(state, k.apply_mood(full, is_question(text)))
-    actual = engine.infer(text).execution
+    state = Memory(reference_engine.memory.heap.snapshot())
+    reference = exhaustive(
+        Evaluation(
+            state, (ReadingSource(state, k.apply_mood(full, is_question(text))),)
+        )
+    )
+    actual = exhaustive(engine.evaluate(text))
     assert sorted(w for _, w in engine.memory.worlds()) == pytest.approx(
         sorted(w for _, w in state.worlds()), abs=1e-13
     )

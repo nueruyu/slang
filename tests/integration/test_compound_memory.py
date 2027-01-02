@@ -1,3 +1,5 @@
+"""Compound memory, with explicit lexical premises for operation-only fixtures."""
+
 import pytest
 from slang_core.semantic import Composition
 from slang_language import Engine, load_knowledge
@@ -8,44 +10,49 @@ def engine():
     return Engine(load_knowledge("datasets/spatial-world"))
 
 
-def test_expression_alone_does_not_write_or_retain_a_subject(engine):
-    engine.interact("cup is blue")
-    heap = engine.memory.heap
-    result = engine.interact("red cup")
+@pytest.fixture
+def known_engine(declared_engine):
+    return declared_engine(load_knowledge("datasets/spatial-world"))
+
+
+def test_expression_alone_does_not_write_or_retain_a_subject(known_engine):
+    known_engine.interact("cup is blue")
+    heap = known_engine.memory.heap
+    result = known_engine.interact("red cup")
     assert not result.execution.committed
     assert result.execution.readings[0].expression == Composition(
         frozenset({"cup"})
     ).modified("color_value", "red")
-    assert engine.interact("red cup where?").output == "unknown"
+    assert known_engine.interact("red cup where?").output == "unknown"
     assert heap.instances("cup") == ()
-    assert engine.interact("cup what-color?").output == "blue"
+    assert known_engine.interact("cup what-color?").output == "blue"
 
 
-def test_identity_survives_changes_to_the_defining_attribute(engine):
-    engine.interact("red cup at kitchen")
-    heap = engine.memory.heap
+def test_identity_survives_changes_to_the_defining_attribute(known_engine):
+    known_engine.interact("red cup at kitchen")
+    heap = known_engine.memory.heap
     (subject,) = heap.instances("cup")
-    engine.interact("red cup is blue")
+    known_engine.interact("red cup is blue")
     assert heap.origin(subject).properties == {("color_value", "red")}
     _, duplicate = heap.instances("cup")
     keys = {(s, "color_value") for s in (subject, duplicate)}
     both = frozenset({"red", "blue"})
     assert {
         (dict(p)[subject, "color_value"], dict(p)[duplicate, "color_value"])
-        for p in engine.memory.snapshots(keys)
+        for p in known_engine.memory.snapshots(keys)
     } == {(both, None), ("red", both)}
-    assert engine.interact("red cup where?").output == "kitchen"
-    engine.interact("red cup at garden")
-    assert engine.interact("red cup what-color?").output == "blue red"
-    assert engine.interact("red cup where?").output == "garden"
+    assert known_engine.interact("red cup where?").output == "kitchen"
+    known_engine.interact("red cup at garden")
+    assert known_engine.interact("red cup what-color?").output == "blue red"
+    assert known_engine.interact("red cup where?").output == "garden"
     assert all(heap.origin(s) == heap.origin(subject) for s in heap.instances("cup"))
     assert not heap.has_facts("cup")
 
 
-def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine):
+def test_two_identical_current_colors_do_not_merge_distinct_constructions(known_engine):
     # Establish two different addresses explicitly. Inferring them from
     # successive utterances would already admit a single multicolored cup.
-    state = engine.memory
+    state = known_engine.memory
     heap = state.heap
     with heap.temporary():
         red, blue = (
@@ -60,11 +67,11 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
                 (blue, "color_value"): "blue",
             }
         )
-    assert engine.interact("red cup where?").output == "unknown"
-    result = engine.interact("blue cup where?")
+    assert known_engine.interact("red cup where?").output == "unknown"
+    result = known_engine.interact("blue cup where?")
     assert result.output == "unknown"
     assert {c.value for c in result.execution.candidates} == {"garden", "kitchen", None}
-    result = engine.interact("cup at school")
+    result = known_engine.interact("cup at school")
     assert result.execution.unresolved and result.execution.published
     assert heap.read(red, "location") == "kitchen"
     assert heap.read(blue, "location") == "garden"
@@ -72,49 +79,49 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(engine
     assert {p for p, _ in alternatives} == {
         frozenset({((target, "location"), "school")}) for target in ("cup", red, blue)
     }
-    assert engine.interact("cup what-color?").output == "blue"
+    assert known_engine.interact("cup what-color?").output == "blue"
 
 
-def test_evaluating_a_question_cannot_allocate_a_missing_compound(engine):
-    engine.interact("red cup at kitchen")
-    heap = engine.memory.heap
+def test_evaluating_a_question_cannot_allocate_a_missing_compound(known_engine):
+    known_engine.interact("red cup at kitchen")
+    heap = known_engine.memory.heap
     before = heap.instances("cup")
-    query = engine.interact("blue cup where?")
+    query = known_engine.interact("blue cup where?")
     assert {c.value for c in query.execution.candidates} == {"kitchen", None}
     assert not query.execution.committed
-    assert engine.interact("blue cup at garden?").output == "unknown"
+    assert known_engine.interact("blue cup at garden?").output == "unknown"
     assert heap.instances("cup") == before
 
 
-def test_modifiers_are_preserved_through_transfer_and_implicit_roles(engine):
-    engine.interact("dog moves red cup to garden")
-    engine.interact("blue cup moved to kitchen")
+def test_modifiers_are_preserved_through_transfer_and_implicit_roles(known_engine):
+    known_engine.interact("dog moves red cup to garden")
+    known_engine.interact("blue cup moved to kitchen")
     # The preferred reading is measured in challenge/reference.json.
     # Reusing the subject and introducing a second one must both be possible.
-    old, new = engine.memory.heap.instances("cup")
-    heap = engine.memory.heap
+    old, new = known_engine.memory.heap.instances("cup")
+    heap = known_engine.memory.heap
     outcomes = {}
-    for local, weight in engine.memory.worlds():
+    for local, weight in known_engine.memory.worlds():
         original = heap.read(old, "location", local)
         outcomes[original] = heap.read(new, "location", local)
         assert heap.matches(heap.read(old, "color_value", local), "red")
         blue = new if original == "garden" else old
         assert heap.matches(heap.read(blue, "color_value", local), "blue")
     assert outcomes == {"garden": "kitchen", "kitchen": None}
-    red = engine.interact("red cup where?").execution
+    red = known_engine.interact("red cup where?").execution
     assert {c.value for c in red.candidates} == set(outcomes) | {None}
-    assert engine.interact("blue cup where?").output == "kitchen"
+    assert known_engine.interact("blue cup where?").output == "kitchen"
 
 
-def test_read_keeps_all_supported_locations_after_a_bare_write(engine):
-    engine.interact("cup at kitchen")
-    engine.interact("red cup at garden")
-    result = engine.interact("red cup where?")
+def test_read_keeps_all_supported_locations_after_a_bare_write(known_engine):
+    known_engine.interact("cup at kitchen")
+    known_engine.interact("red cup at garden")
+    result = known_engine.interact("red cup where?")
     assert result.output == "garden"
     assert [c.value for c in result.execution.candidates].count("garden") == 2
     assert {c.value for c in result.execution.candidates} == {"garden", "kitchen", None}
     assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
-    result = engine.interact("cup at school")
+    result = known_engine.interact("cup at school")
     assert (
         result.output is None
         and result.execution.unresolved
@@ -122,45 +129,54 @@ def test_read_keeps_all_supported_locations_after_a_bare_write(engine):
     )
 
     def locations(query):
-        return {c.value for c in engine.interact(query).execution.candidates}
+        return {c.value for c in known_engine.interact(query).execution.candidates}
 
     assert locations("red cup where?") == {"school", "garden", "kitchen", None}
     assert locations("cup where?") == {"school", "garden", "kitchen", None}
-    engine.interact("red cup at garden")
-    assert engine.interact("red cup where?").output == "garden"
+    known_engine.interact("red cup at garden")
+    assert known_engine.interact("red cup where?").output == "garden"
     assert "kitchen" in locations("cup where?")
 
 
-def test_modifier_order_and_selective_negation(engine):
-    expressions = []
-    for text in ("red blue cup", "blue red cup"):
-        result = engine.interact(text)
-        assert result.output is None and not result.execution.committed
-        expressions.append(result.execution.readings[0].expression)
+def test_modifier_order_and_selective_negation(known_engine):
+    from slang_core.common import NEGATED
+    from slang_core.inference import BoundOperation, Interpretation, execute
+
+    expressions = [
+        known_engine.interpret(text)[0].expression
+        for text in ("red blue cup", "blue red cup")
+    ]
     assert expressions[0] == expressions[1]
     assert expressions[0].labels == {"cup"}
     assert expressions[0].properties == {
         ("color_value", "blue"),
         ("color_value", "red"),
     }
-    engine.interact("red blue cup at kitchen")
-    engine.interact("blue red cup is not red")
-    assert engine.interact("cup what-color?").output == "unknown"
-    assert engine.interact("blue cup where?").output == "kitchen"
-    result = engine.interact("blue red cup where?")
-    assert {c.value for c in result.execution.candidates} == {None, "kitchen"}
-    heap = engine.memory.heap
-    old, new = heap.instances("cup")
-    keys = {(s, "color_value") for s in (old, new)}
-    assert {
-        (heap.read(old, "color_value", dict(p)), heap.read(new, "color_value", dict(p)))
-        for p in engine.memory.snapshots(keys)
-    } == {
-        ("blue", None),
-        (frozenset({"blue", "red"}), "blue"),
-        (frozenset({"blue", "red"}), None),
-        (frozenset({"blue", "red"}), frozenset({"blue", "red"})),
-    }
+    # Fix the individual for the arithmetic check. Whether another description
+    # denotes that individual is covered by the separate concept-selection tests.
+    state = known_engine.memory
+    heap = state.heap
+    with heap.temporary():
+        subject = heap.create(expressions[0])
+        heap.commit(
+            {
+                (subject, "color_value"): frozenset({"red", "blue"}),
+                (subject, "location"): "kitchen",
+            }
+        )
+    result = execute(
+        state,
+        (Interpretation.of(BoundOperation(NEGATED, subject, "color_value", "red")),),
+    )
+    assert result.exhaustive
+    colors = []
+    for local, _ in state.worlds():
+        colors.append(dict(heap.field(subject, "color_value", local).coordinates))
+        assert heap.read(subject, "location", local) == "kitchen"
+    assert sorted(colors, key=lambda c: c["red"]) == [
+        {"red": -1, "blue": 1},
+        {"red": 1, "blue": 1},
+    ]
     assert not heap.has_facts("cup")
 
 
@@ -178,13 +194,13 @@ def test_apply_combines_properties_and_preserves_relation_operations(engine):
     assert engine.interact("cup what-color?").output == "unknown"
 
 
-def test_negation_applies_only_to_selected_subject(engine):
-    state = engine.memory
+def test_negation_applies_only_to_selected_subject(known_engine):
+    state = known_engine.memory
     both = frozenset({"red", "blue"})
     key = ("cup", "color_value")
     state.publish([{key: both}])
-    engine.interact("not red cup at kitchen")
-    query = engine.interact("not red cup what-color?")
+    known_engine.interact("not red cup at kitchen")
+    query = known_engine.interact("not red cup what-color?")
     assert {c.value for c in query.execution.candidates} == {"blue", both, None}
     (fresh,) = state.heap.instances("cup")
     keys = {key, (fresh, "location"), ("cup", "location"), (fresh, "color_value")}
@@ -204,13 +220,15 @@ def test_negation_applies_only_to_selected_subject(engine):
 
 
 @pytest.mark.parametrize("prior_color", [False, True])
-def test_one_compound_and_its_label_are_distinct_write_candidates(engine, prior_color):
+def test_one_compound_and_its_label_are_distinct_write_candidates(
+    known_engine, prior_color
+):
     if prior_color:
-        engine.interact("cup is red")
-    engine.interact("red cup at kitchen")
-    result = engine.interact("cup is blue")
+        known_engine.interact("cup is red")
+    known_engine.interact("red cup at kitchen")
+    result = known_engine.interact("cup is blue")
     assert result.execution.unresolved
-    state = engine.memory
+    state = known_engine.memory
     targets = ("cup", *state.heap.instances("cup"))
     keys = {(s, "color_value") for s in targets}
     selected = set()
@@ -227,15 +245,15 @@ def test_one_compound_and_its_label_are_distinct_write_candidates(engine, prior_
                 {"red", "blue"} if prior_color else "blue"
             )
     assert selected == set(targets)
-    assert engine.interact("red cup where?").output == "kitchen"
+    assert known_engine.interact("red cup where?").output == "kitchen"
 
 
 def test_existing_and_fresh_modifier_targets_do_not_inherit_each_others_locations(
-    engine,
+    known_engine,
 ):
-    state = engine.memory
-    engine.interact("cup at kitchen")
-    engine.interact("red cup is blue")
+    state = known_engine.memory
+    known_engine.interact("cup at kitchen")
+    known_engine.interact("red cup is blue")
     (fresh,) = state.heap.instances("cup")
     keys = {(s, a) for s in ("cup", fresh) for a in ("color_value", "location")}
     both = frozenset({"red", "blue"})
@@ -248,13 +266,15 @@ def test_existing_and_fresh_modifier_targets_do_not_inherit_each_others_location
         (both, None),
         (None, both),
     }
-    result = engine.interact("red cup where?")
+    result = known_engine.interact("red cup where?")
     assert {c.value for c in result.execution.candidates} == {None, "kitchen"}
-    assert engine.interact("cup where?").output == "kitchen"
+    assert known_engine.interact("cup where?").output == "kitchen"
 
 
-def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(engine):
-    state = engine.memory
+def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(
+    known_engine,
+):
+    state = known_engine.memory
     heap = state.heap
     term = Composition({"cup"}).modified("color_value", "red")
     with heap.temporary():
@@ -268,9 +288,9 @@ def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(en
             }
         )
     assert {
-        c.value for c in engine.interact("red cup where?").execution.candidates
+        c.value for c in known_engine.interact("red cup where?").execution.candidates
     } == {"garden", "kitchen", None}
-    engine.interact("red cup at office")
+    known_engine.interact("red cup at office")
     _, fresh = heap.instances("cup")
     keys = {(s, "location") for s in ("cup", subject, fresh)}
     assert {
@@ -281,18 +301,18 @@ def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(en
         ("garden", "office", None),
         ("garden", "kitchen", "office"),
     }
-    engine.interact("cup is blue")
+    known_engine.interact("cup is blue")
     colors = {(s, "color_value") for s in ("cup", *heap.instances("cup"))}
     for patch in state.snapshots(colors):
         assert sum(heap.matches(value, "blue") for _, value in patch) == 1
 
 
-def test_qualified_write_resolves_membership_inside_each_history(engine):
+def test_qualified_write_resolves_membership_inside_each_history(known_engine):
     from slang_core.memory import Presence
 
-    engine.interact("red cup at garden")
-    engine.interact("blue cup at kitchen")
-    state = engine.memory
+    known_engine.interact("red cup at garden")
+    known_engine.interact("blue cup at kitchen")
+    state = known_engine.memory
     _, blue = state.heap.instances("cup")
     key = (blue, Presence())
 
@@ -304,8 +324,8 @@ def test_qualified_write_resolves_membership_inside_each_history(engine):
         return {k: w - max(best.values()) for k, w in best.items()}
 
     before = prior()
-    engine.interact("cup is red")
-    engine.interact("red cup at office")
+    known_engine.interact("cup is red")
+    known_engine.interact("red cup at office")
     targets = ("cup", *state.heap.instances("cup"))
     keys = {(s, a) for s in targets for a in ("location", "color_value")}
     for patch in state.snapshots(keys):
@@ -316,10 +336,10 @@ def test_qualified_write_resolves_membership_inside_each_history(engine):
     assert prior() == pytest.approx(before)
 
 
-def test_reference_never_materializes_a_sibling_worlds_subject(engine):
-    engine.infer("light cup at garden")
-    engine.infer("cup at school")
-    memory = engine.memory
+def test_reference_never_materializes_a_sibling_worlds_subject(known_engine):
+    known_engine.infer("light cup at garden")
+    known_engine.infer("cup at school")
+    memory = known_engine.memory
     instances = memory.heap.instances("cup")
     assert len(instances) == 2
     keys = {(s, "location") for s in (*instances, "cup")}

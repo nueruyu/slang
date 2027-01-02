@@ -17,13 +17,13 @@ def engine():
         "cup move from garden from kitchen",
     ],
 )
-def test_complete_but_unsupported_operations(engine, text):
-    readings = engine.interpret(text)
+def test_complete_but_unsupported_operations(engine, text, declared):
+    readings = declared(engine.interpret(text))
     assert readings and not any(r.viable for r in readings)
 
 
-def test_read_only_composition_preserves_both_scopes(engine):
-    readings = engine.interpret("red cup at kitchen")
+def test_read_only_composition_preserves_both_scopes(engine, declared):
+    readings = declared(engine.interpret("red cup at kitchen"))
     assert len(readings) == 2
     (viable,) = (r for r in readings if r.viable)
     subject = Composition(frozenset({"cup"})).modified("color_value", "red")
@@ -35,20 +35,20 @@ def test_read_only_composition_preserves_both_scopes(engine):
 
 
 @pytest.mark.parametrize("phrase", ["from garden to kitchen", "to kitchen from garden"])
-def test_role_binding_is_independent_of_word_order(engine, phrase):
-    (reading,) = engine.interpret(f"dog moves cup {phrase}")
+def test_role_binding_is_independent_of_word_order(engine, phrase, declared):
+    (reading,) = declared(engine.interpret(f"dog moves cup {phrase}"))
     assert reading.viable
     assert reading.operations == (
         BoundOperation("input", "cup", "location", "kitchen"),
     )
 
 
-def test_copula_and_redirection_do_not_write_operator_tokens(engine):
+def test_copula_and_redirection_do_not_write_operator_tokens(engine, declared):
     for text, axis in [
         ("fish is at river", "location"),
         ("fish belongs in river", "home_relation"),
     ]:
-        readings = [r for r in engine.interpret(text) if r.viable]
+        readings = [r for r in declared(engine.interpret(text)) if r.viable]
         assert readings
         assert all(
             r.operations == (BoundOperation("input", "fish", axis, "river"),)
@@ -89,8 +89,8 @@ def test_conflicting_signs_leave_both_answers_open():
     }
 
 
-def test_consensus_is_read_without_promoting_branch_local_facts():
-    engine = Engine(load_knowledge("datasets/spatial-world"))
+def test_consensus_is_read_without_promoting_branch_local_facts(declared_engine):
+    engine = declared_engine(load_knowledge("datasets/spatial-world"))
     result = engine.interact("red cup at bank")
     state = engine.memory
     assert result.execution.unresolved
@@ -129,8 +129,8 @@ def test_a_question_cannot_execute_its_modifiers():
 
 
 @pytest.mark.parametrize("first", ["cave", "stadium"])
-def test_relation_comparison_works_in_either_order(first):
-    engine = Engine(load_knowledge("datasets/spatial-world"))
+def test_relation_comparison_works_in_either_order(first, declared_engine):
+    engine = declared_engine(load_knowledge("datasets/spatial-world"))
     second = "cave" if first == "stadium" else "stadium"
     state = engine.memory
     for place in (first, second):
@@ -167,26 +167,30 @@ def test_relation_comparison_works_in_either_order(first):
     assert state.heap.read("bat_equipment", "location") is None
 
 
-def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dialogue():
+def test_an_ambiguous_update_hides_stale_answers_without_leaking_to_another_dialogue(
+    declared_engine,
+):
     knowledge = load_knowledge("datasets/spatial-world")
-    engine = Engine(knowledge)
+    engine = declared_engine(knowledge)
     engine.interact("cup at garden")
-    assert Engine(knowledge).interact("cup where?").output == "unknown"
+    assert declared_engine(knowledge).interact("cup where?").output == "unknown"
     for _ in range(3):
-        previous = len(engine.memory.parents())
+        previous = sum(1 for _ in engine.memory.parents())
         engine.interact("cup at bank")
         assert len(engine.memory.branches) >= 2 * previous
         assert engine.interact("cup where?").output == "unknown"
     assert engine.memory.heap.local("cup", "location") == "garden"
 
 
-def test_operator_does_not_contribute_its_own_meaning(engine):
-    (reading,) = engine.interpret("cup is red")
+def test_operator_does_not_contribute_its_own_meaning(engine, declared):
+    (reading,) = declared(engine.interpret("cup is red"))
     assert reading.operations == (BoundOperation(UNION, "cup", "color_value", "red"),)
     assert engine.knowledge.concepts["is"].parent_links.coordinates == {}
 
 
-def test_predicate_mapping_and_destination_are_independent(tmp_path):
+def test_predicate_mapping_and_destination_are_independent(
+    tmp_path, declared, execute_declared
+):
     import json
     import shutil
 
@@ -212,8 +216,8 @@ def test_predicate_mapping_and_destination_are_independent(tmp_path):
             rule["action"] = mapping
         operations.write_text(json.dumps(rules))
         engine = Engine(load_knowledge(directory))
-        engine.interact("cup is red")
-        engine.interact("cup is blue")
+        execute_declared(engine, "cup is red")
+        execute_declared(engine, "cup is blue")
         heap = engine.memory.heap
         (new,) = heap.instances("cup")
         keys = {("cup", "attribute"), (new, "attribute")}
@@ -245,7 +249,9 @@ def test_invalid_formula_fails_at_load(tmp_path):
         load_knowledge(directory)
 
 
-def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
+def test_one_modifier_applies_all_direct_and_inherited_members(
+    tmp_path, declared, execute_declared
+):
     import json
     import shutil
 
@@ -275,17 +281,17 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
         ("weight", "light_weight"),
         ("brightness", "light_brightness"),
     }
-    (reading,) = engine.interpret("prism cup")
+    (reading,) = declared(engine.interpret("prism cup"))
     assert reading.expression.labels == {"cup"}
     assert reading.expression.properties == expected
-    assert not engine.interact("prism cup").execution.committed
-    (negative,) = engine.interpret("not prism")
+    assert not execute_declared(engine, "prism cup").committed
+    (negative,) = declared(engine.interpret("not prism"))
     assert negative.expression == {
         BoundOperation(NEGATED, None, axis, value) for axis, value in expected
     }
-    engine.interact("cup is white")
-    result = engine.interact("cup is prism")
-    (statement,) = result.execution.readings
+    execute_declared(engine, "cup is white")
+    result = execute_declared(engine, "cup is prism")
+    (statement,) = result.readings
     assert len(statement.operations) == len(expected)
     heap = engine.memory.heap
 
@@ -303,7 +309,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
     prism = (frozenset({"red", "blue"}), "light_weight", "light_brightness")
     combined = (frozenset({"red", "blue", "white"}), *prism[1:])
     assert set(values()) == {(combined, empty), (white, prism)}
-    engine.interact("cup is not prism")
+    execute_declared(engine, "cup is not prism")
     worlds = values()
     # Four independent signed coordinates, including two in one field.
     from itertools import product
@@ -334,9 +340,9 @@ def test_one_modifier_applies_all_direct_and_inherited_members(tmp_path):
 @pytest.mark.parametrize(
     "text", ["red not red cup", "red not red red cup", "not red red not red cup"]
 )
-def test_modifier_conflict_is_resolved_once_per_coordinate(text):
+def test_modifier_conflict_is_resolved_once_per_coordinate(text, declared):
     engine = Engine(load_knowledge("datasets/spatial-world"))
-    readings = [r.expression for r in engine.interpret(text) if r.viable]
+    readings = [r.expression for r in declared(engine.interpret(text)) if r.viable]
     assert len(readings) == 2
     assert {t.attributes["color_value"]["red"] for t in readings} == {1, -1}
     assert not engine.memory.branches
@@ -351,8 +357,13 @@ def test_modifier_conflict_is_resolved_once_per_coordinate(text):
         "mouse move from garden to kitchen",
     ],
 )
-def test_spatial_connections_have_measurable_support(engine, text):
-    viable = [r for r in engine.interpret(text) if r.viable]
+def test_location_operations_use_attribute_ownership(engine, text, declared):
+    viable = [r for r in declared(engine.interpret(text)) if r.viable]
     assert viable
     for reading in viable:
-        assert any(c.axis == "spatial" and c.affinity > 0 for c in reading.comparisons)
+        assert any(
+            "location" in requirement.attributes for requirement in reading.requirements
+        )
+        # Owning a location is an operand requirement, not semantic similarity
+        # between the object and its destination.
+        assert not any(c.axis == "spatial" for c in reading.comparisons)

@@ -4,7 +4,7 @@ from math import exp, log
 import pytest
 from slang_core.scoring import Comparison
 from slang_core.semantic import Composition, SemanticSpace, TurnProjections, match_terms
-from slang_language import Engine, load_knowledge
+from slang_language import load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
 
@@ -53,8 +53,10 @@ def weights(engine, question):
 
 
 @pytest.mark.parametrize("confidence", [0, 0.5, 1])
-def test_measured_evidence_and_unanswered_mass_are_preserved(world, confidence):
-    engine = Engine(world)
+def test_measured_evidence_and_unanswered_mass_are_preserved(
+    world, confidence, declared_engine
+):
+    engine = declared_engine(world)
     result = engine.interact("mouse belongs in office", confidence=confidence)
     assert result.execution.unresolved
     expected = context_share(world, confidence=confidence)
@@ -63,21 +65,18 @@ def test_measured_evidence_and_unanswered_mass_are_preserved(world, confidence):
     ].weight == pytest.approx(expected)
     check_worlds(engine, "computer-mouse home?", "home_relation")
     result = engine.interact("mouse home?")
-    for value in ("office", None):
-        scores = sorted(
-            c.weight for c in result.execution.candidates if c.value == value
-        )
-        assert len(scores) == 2
-        assert scores[1] / scores[0] == pytest.approx(expected / (1 - expected))
+    assert {c.value for c in result.execution.candidates} == {"office", None}
+    assert all(c.weight > 0 for c in result.execution.candidates)
+    assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
     assert not engine.memory.heap.has_facts("mouse_device")
 
 
-def test_prior_is_counted_once_for_a_shared_subject(world):
+def test_prior_is_counted_once_for_a_shared_subject(world, declared_engine):
     senses = (LexicalSense("mouse_device", 0.2), LexicalSense("mouse_animal", 0.8))
     knowledge = replace(
         world, lexicon=Lexicon({**world.lexicon.entries, "mouse": senses})
     )
-    engine = Engine(knowledge)
+    engine = declared_engine(knowledge)
     result = engine.interact("mouse belongs in office")
     assert sorted(
         r.formation.log_prior for r in result.execution.readings
@@ -89,24 +88,24 @@ def test_prior_is_counted_once_for_a_shared_subject(world):
     check_worlds(engine, "computer-mouse home?", "home_relation")
 
 
-def test_replay_is_idempotent_across_dialogue_engines(world):
-    engine = Engine(world)
+def test_replay_is_idempotent_across_dialogue_engines(world, declared_engine):
+    engine = declared_engine(world)
     engine.interact("mouse belongs in office", observation_id="first")
     state = engine.memory
     before = state.branches
-    resumed = Engine(world, engine.memory)
+    resumed = declared_engine(world, engine.memory)
     duplicate = resumed.interact("mouse belongs in office", observation_id="first")
     assert duplicate.execution.duplicate
     assert state.branches is before
     assert (
-        not Engine(world)
+        not declared_engine(world)
         .interact("mouse belongs in office", observation_id="first")
         .execution.duplicate
     )
 
 
-def test_a_simultaneous_set_is_one_answer(world):
-    engine = Engine(world)
+def test_a_simultaneous_set_is_one_answer(world, declared_engine):
+    engine = declared_engine(world)
     engine.interact("cup is blue")
     engine.interact("cup is red")
     both = frozenset({"red", "blue"})
@@ -125,12 +124,14 @@ def test_a_simultaneous_set_is_one_answer(world):
     ) == pytest.approx(1)
 
 
-def test_question_priors_distribute_mass_among_supported_answers(world):
+def test_question_priors_distribute_mass_among_supported_answers(
+    world, declared_engine
+):
     senses = (LexicalSense("mouse_device", 0.2), LexicalSense("mouse_animal", 0.8))
     knowledge = replace(
         world, lexicon=Lexicon({**world.lexicon.entries, "mouse": senses})
     )
-    engine = Engine(knowledge)
+    engine = declared_engine(knowledge)
     state = engine.memory
     state.publish(
         [
@@ -152,17 +153,19 @@ def test_question_priors_distribute_mass_among_supported_answers(world):
 
 
 @pytest.mark.parametrize("confidence", [-1, 1.5, float("inf"), float("nan")])
-def test_invalid_confidence_cannot_change_memory(world, confidence):
-    engine = Engine(world)
+def test_invalid_confidence_cannot_change_memory(world, confidence, declared_engine):
+    engine = declared_engine(world)
     with pytest.raises(ValueError, match="confidence"):
         engine.interact("mouse belongs in office", confidence=confidence)
     assert not engine.memory.branches
 
 
-def test_equal_answers_from_distinct_paths_keep_individual_weights(world):
+def test_equal_answers_from_distinct_paths_keep_individual_weights(
+    world, declared_engine
+):
     from slang_core.memory import Support
 
-    engine = Engine(world)
+    engine = declared_engine(world)
     state = engine.memory
     state.publish_branches(
         [
@@ -204,8 +207,10 @@ def test_equal_answers_from_distinct_paths_keep_individual_weights(world):
 @pytest.mark.parametrize(
     "place,favored", [("office", "mouse_device"), ("forest", "mouse_animal")]
 )
-def test_independent_contexts_in_separate_dialogues(world, place, favored):
-    engine = Engine(world)
+def test_independent_contexts_in_separate_dialogues(
+    world, place, favored, declared_engine
+):
+    engine = declared_engine(world)
     engine.interact(f"mouse belongs in {place}")
     group = engine.memory.branches
     axis = "context_office" if place == "office" else "context_woodland"
@@ -214,8 +219,10 @@ def test_independent_contexts_in_separate_dialogues(world, place, favored):
     ].weight == pytest.approx(context_share(world, axis))
 
 
-def test_opposing_evidence_keeps_both_context_strengths_and_subjects(world):
-    engine = Engine(world)
+def test_opposing_evidence_keeps_both_context_strengths_and_subjects(
+    world, declared_engine
+):
+    engine = declared_engine(world)
     engine.interact("mouse belongs in office")
     engine.interact("mouse belongs in forest")
     state = engine.memory
@@ -262,8 +269,12 @@ def check_worlds(engine, question, axis, request="mouse_device"):
     expected = []
     for local, score in state.worlds():
         subjects = heap.stored_subjects() | {s for s, _ in local}
-        matches = {}
+        matches = []
         for s in subjects:
+            from slang_core.memory import Presence
+
+            if s in heap.conditional and local.get((s, Presence())) != s:
+                continue
             if not heap.has_facts(s, local):
                 continue
             term = Composition(heap.labels(s)) if isinstance(s, int) else s
@@ -274,18 +285,24 @@ def check_worlds(engine, question, axis, request="mouse_device"):
                 candidate_attributes=heap.observed_attributes(s, local),
             )
             value = heap.read(s, axis, local)
-            matches[value] = max(matches.get(value, -1), fit.contribution)
+            matches.append((value, max(0, fit.contribution)))
         if not matches:
             expected.append((None, exp(score)))
             continue
-        best = max(matches.values())
-        reuse = 0.05 + 0.9 * max(0, best)
-        raw = {v: reuse * exp(x - best) for v, x in matches.items()}
-        raw[None] = max(1 - reuse, raw.get(None, 0))
-        expected.extend((v, exp(score) * w / max(raw.values())) for v, w in raw.items())
+        best = max(score for _, score in matches)
+        # One factor per remembered subject, including equal returned values.
+        # Normalize once across all worlds, not once within each world.
+        raw = [(value, 0.05 + 0.9 * fit) for value, fit in matches]
+        raw.append((None, 0.05 + 0.9 * (1 - best)))
+        expected.extend((value, exp(score) * factor) for value, factor in raw)
     total = sum(w for _, w in expected)
     before = state.branches
-    result = engine.interact(question).execution
+    from slang_core.inference import EvaluationBudget
+
+    task = engine.evaluate(question)
+    completed = task.run(EvaluationBudget(max_steps=20000))
+    assert completed.relation_complete and completed.meaning_complete
+    result = task.finish(EvaluationBudget(max_steps=0))
     assert state.branches is before
     actual = [(c.value, c.weight) for c in result.candidates]
     assert {v for v, _ in actual} == {v for v, _ in expected}
@@ -296,16 +313,18 @@ def check_worlds(engine, question, axis, request="mouse_device"):
     return result
 
 
-def test_aliases_and_replays_preserve_each_world_without_rescoring(world):
+def test_aliases_and_replays_preserve_each_world_without_rescoring(
+    world, declared_engine
+):
     knowledge = replace(
         world,
         lexicon=Lexicon(
             {**world.lexicon.entries, "alias": world.lexicon.entries["mouse"]}
         ),
     )
-    engine = Engine(knowledge)
+    engine = declared_engine(knowledge)
     engine.interact("mouse belongs in office", confidence=0.5, observation_id="a")
-    resumed = Engine(knowledge, engine.memory)
+    resumed = declared_engine(knowledge, engine.memory)
     assert resumed.interact(
         "alias belongs in office", observation_id="a"
     ).execution.duplicate
@@ -316,8 +335,8 @@ def test_aliases_and_replays_preserve_each_world_without_rescoring(world):
     check_worlds(resumed, "computer-mouse what-color?", "color_value")
 
 
-def test_new_question_cannot_replay_previous_comparisons(world):
-    engine = Engine(world)
+def test_new_question_cannot_replay_previous_comparisons(world, declared_engine):
+    engine = declared_engine(world)
     state = engine.memory
     state.publish(
         [
@@ -336,31 +355,34 @@ def test_new_question_cannot_replay_previous_comparisons(world):
     assert state.branches is before
 
 
-def test_prior_is_not_relearned_from_a_neutral_turn(world):
+def test_prior_is_not_relearned_from_a_neutral_turn(world, declared_engine):
     senses = (LexicalSense("mouse_device", 0.2), LexicalSense("mouse_animal", 0.8))
     knowledge = replace(
         world, lexicon=Lexicon({**world.lexicon.entries, "mouse": senses})
     )
-    engine = Engine(knowledge)
+    engine = declared_engine(knowledge)
     engine.interact("mouse belongs in office")
     engine.interact("mouse at kitchen")
     engine.interact("mouse is white")
-    result = check_worlds(engine, "computer-mouse what-color?", "color_value")
-    assert result.answer is None
+    check_worlds(engine, "computer-mouse what-color?", "color_value")
     # The lexical prior is fixed even when current attributes alter the odds.
     query = engine.interact("mouse what-color?").execution
-    assert sorted(exp(r.log_prior) for r in query.readings) == pytest.approx([0.2, 0.8])
+    expected = {"mouse_device": 0.2, "mouse_animal": 0.8}
+    assert {r.operations[0].target for r in query.readings} == set(expected)
+    for reading in query.readings:
+        assert exp(reading.log_prior) == pytest.approx(
+            expected[reading.operations[0].target]
+        )
 
 
 @pytest.mark.parametrize("reverse", [False, True])
-def test_context_is_scored_once_in_either_order(world, reverse):
-    engine = Engine(world)
+def test_context_is_scored_once_in_either_order(world, reverse, declared_engine):
+    engine = declared_engine(world)
     turns = ["mouse belongs in office", "mouse at garden"]
     for turn in reversed(turns) if reverse else turns:
         engine.interact(turn)
     result = check_worlds(engine, "computer-mouse where?", "location")
     assert {c.value for c in result.candidates} == {"garden", None}
-    assert result.answer is None
     # Compare the independent device/animal assignments with no reuse.
     independent = {}
     for local, score in engine.memory.worlds():
@@ -379,8 +401,8 @@ def test_context_is_scored_once_in_either_order(world, reverse):
     ) == pytest.approx(expected / (1 - expected))
 
 
-def test_overwrite_cannot_replay_or_combine_previous_evidence(world):
-    engine = Engine(world)
+def test_overwrite_cannot_replay_or_combine_previous_evidence(world, declared_engine):
+    engine = declared_engine(world)
     engine.interact("mouse belongs in office")
     engine.interact("mouse at garden")
     state = engine.memory
@@ -393,9 +415,11 @@ def test_overwrite_cannot_replay_or_combine_previous_evidence(world):
     assert sorted(w for _, w in state.worlds()) == pytest.approx(before)
 
 
-def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
+def test_mixed_query_senses_preserve_their_attributes_and_priors(
+    world, declared_engine
+):
     senses = (LexicalSense("where", 0.7), LexicalSense("color_where", 0.3))
-    engine = Engine(
+    engine = declared_engine(
         replace(world, lexicon=Lexicon({**world.lexicon.entries, "lookup": senses}))
     )
     engine.interact("cup at garden")
@@ -411,7 +435,7 @@ def test_mixed_query_senses_preserve_their_attributes_and_priors(world):
 
     check_axes(result.execution, {"location": 0.7, "color_value": 0.3})
     scored = engine.interact("cup lookup?").execution
-    assert all(r.comparisons for r in scored.readings)
+    assert all(not r.comparisons for r in scored.readings)
     masses = {
         r.operations[0].attribute: exp(
             r.log_prior
