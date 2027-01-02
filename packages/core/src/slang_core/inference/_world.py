@@ -5,7 +5,7 @@ from __future__ import annotations
 from slang_core.inference._answers import QueryEvaluation
 from slang_core.inference._concept_lookup import ConceptLookup
 from slang_core.inference._progress import InferencePhase
-from slang_core.inference._updates import Update, update_steps
+from slang_core.inference._updates import Update, WorldUpdates
 from slang_core.inference._verification import verify_steps
 from slang_core.models.memory import Worldline
 from slang_core.models.relational import ResultKind
@@ -29,9 +29,8 @@ class WorldInference:
         self.path = path
         self.memory = memory.in_world(path)
         self.choices = ConceptLookup(self.memory, fresh=fresh, comparison=comparison)
-        self.parent_search = parent_search(
-            self.memory.heap.space, self.memory.heap.introduced
-        )
+        self.parent_search = parent_search
+        self.updates = None
         self.query = QueryEvaluation(
             self.memory, dict(path.patch), confidence, choices=self.choices
         )
@@ -81,13 +80,14 @@ class WorldInference:
                         ):
                             yield InferencePhase.SEMANTIC
                 elif not self.duplicate:
-                    for event in update_steps(
-                        self.memory,
-                        (reading,),
-                        self.confidence,
-                        choices=self.choices,
-                        parent_search=self.parent_search,
-                    ):
+                    if self.updates is None:
+                        self.updates = WorldUpdates(
+                            self.memory,
+                            self.confidence,
+                            choices=self.choices,
+                            parent_search=self.parent_search,
+                        )
+                    for event in self.updates.apply(reading):
                         if isinstance(event, Update):
                             self.has_outcomes = True
                             self.has_updates |= (

@@ -1,5 +1,6 @@
 """Shared input preparation and interpretation streams for equivalent ownership."""
 
+from slang_core.implementations.search._replay import ResultReplay
 from slang_core.inference._progress import InferencePhase
 from slang_core.inference._source import InterpretationStream
 from slang_core.models.possibility._interpretation import EvaluatedInterpretation
@@ -10,9 +11,7 @@ class SourceCache(InterpretationStream):
         self.source = source
         self.ready = False
         self._prepare = iter(source.prepare())
-        self.items = []
-        self._stream = None
-        self.complete = False
+        self._results = ResultReplay(self._readings(), transient=(InferencePhase,))
 
     @property
     def log_weight(self):
@@ -27,28 +26,21 @@ class SourceCache(InterpretationStream):
                 self.ready = True
 
     @property
+    def items(self):
+        return self._results.items
+
+    @property
+    def complete(self):
+        return self._results.complete
+
+    @property
     def readings(self):
-        """Replay results, never the work markers used to obtain them."""
-        index = 0
-        while True:
-            if index < len(self.items):
-                yield self.items[index]
-                index += 1
-                continue
-            if self.complete:
-                return
-            if self._stream is None:
-                self._stream = iter(self.source.interpretation_steps())
-            try:
-                row = next(self._stream)
-            except StopIteration:
-                self.complete = True
-                return
-            if isinstance(row, InferencePhase):
-                yield row
-                continue
-            if not isinstance(row, EvaluatedInterpretation):
+        return iter(self._results)
+
+    def _readings(self):
+        for row in self.source.interpretation_steps():
+            if not isinstance(row, (InferencePhase, EvaluatedInterpretation)):
                 raise ValueError(
                     "Streaming meanings require completed relation factors"
                 )
-            self.items.append(row)
+            yield row

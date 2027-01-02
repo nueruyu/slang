@@ -164,3 +164,10 @@ exhaustive test oracles. They are not alternative production paths. Execution
 profiling and full-interpretation growth benchmarks measure separate costs
 and are retained for diagnosis; do not interpret their exhaustive
 completion times as leading-answer latency.
+
+Within a fixed world, unchanged definitions must not trigger reconstruction of
+its inheritance view on each operand lookup. Extending definitions invalidates
+that view. Replay caches retain results, not already consumed work notifications.
+Input evidence reevaluation is retained across interpretations of the same input;
+parent queries refresh when their definition inputs change. These are reuse rules,
+not changes to meanings, world isolation or weighting.

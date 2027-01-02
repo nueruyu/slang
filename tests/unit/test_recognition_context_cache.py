@@ -33,3 +33,17 @@ def test_context_cache_replays_only_requested_requirements_and_isolates_worlds()
     cache.clear()
     assert next(cache.requirements(first, "operand")) == ("operand", "red", 0)
     assert context.visited.count(("operand", "red", 0)) == 2
+
+
+def test_replaying_context_does_not_replay_work_markers():
+    class PausingContext(Context):
+        def requirements(self, evaluator, group):
+            yield None
+            yield from super().requirements(evaluator, group)
+
+    cache = CachedRecognitionContext(PausingContext())
+    world = SimpleNamespace(local={"axis": "red"})
+    first = list(cache.requirements(world, "operand"))
+    second = list(cache.requirements(world, "operand"))
+    assert first[0] is None
+    assert second == first[1:]

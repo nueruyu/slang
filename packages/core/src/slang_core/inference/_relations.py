@@ -51,6 +51,7 @@ class RelationEvaluator:
             if local is not None
             else None
         )
+        self._definitions = None
         self._owned = {}
         self._axes = {}
 
@@ -87,7 +88,8 @@ class RelationEvaluator:
         return self._axes[key]
 
     def ownership(self, node):
-        if self.heap is not None:
+        if self.heap is not None and self.heap.space is not self._definitions:
+            self._definitions = self.heap.space
             space = self.heap.space_for(self.local)
             if space is not self.space:
                 self.space = space
