@@ -1,19 +1,15 @@
 """Keep competing answers separate across worlds."""
 
-from collections import defaultdict
 from dataclasses import dataclass, replace
-from math import exp, log
+from math import exp
 
 from slang_core.common import UNION, log_sum_exp
-from slang_core.memory import Address, Memory, Values, members
+from slang_core.memory import Address, Values, members
 from slang_core.scoring import log_score
 from slang_core.semantic import Composition
 
-from ._bound_operation import BoundOperation
 from ._comparison import world_comparisons
-from ._references import SubjectChoices, condition_for
-
-_Request = tuple[BoundOperation, tuple[BoundOperation, ...]]
+from ._concept_lookup import ConceptLookup, condition_for
 
 
 @dataclass(frozen=True)
@@ -29,7 +25,7 @@ class AnswerCandidate:
 
 def _descriptions(read, conditions):
     """Fold descriptive conditions into the request. Keep operation provenance exact."""
-    terms = [read.target]
+    terms = iter((read.target,))
     checks = []
     for condition in conditions:
         if (
@@ -40,15 +36,16 @@ def _descriptions(read, conditions):
         ):
             checks.append(condition)
             continue
-        action = UNION if condition.kind == "input" else condition.kind
-        terms = [
-            result
-            for term in terms
-            for result in (
-                Composition({term}) if isinstance(term, str) else term
-            ).modifications(condition.attribute, condition.value, action)
-        ]
+        terms = _modified(terms, condition)
     return terms, checks
+
+
+def _modified(terms, condition):
+    action = UNION if condition.kind == "input" else condition.kind
+    for term in terms:
+        yield from (
+            Composition({term}) if isinstance(term, str) else term
+        ).modifications(condition.attribute, condition.value, action)
 
 
 def _supported(heap, target, subject, checks, local):
@@ -63,49 +60,134 @@ def _supported(heap, target, subject, checks, local):
     return True
 
 
-def _world(choices, weighted_requests, local):
-    """One competition per world and axis, including one no-match alternative."""
-    proposals = []
-    heap = choices.heap
-    for (read, conditions), prior in weighted_requests:
+class _AnswerTerm:
+    """Independent remembered matches for one description in one interpretation."""
+
+    def __init__(self, weights):
+        self.weights = weights
+        self.matches = []
+        self.strongest = 0.0
+        self.direct = False
+        self.evaluated = False
+
+    def candidates(self, weight, axis):
+        if not self.matches:
+            return [AnswerCandidate(None, weight, axis)]
+        if self.direct:
+            return [AnswerCandidate(value, weight, axis) for value, _ in self.matches]
+        missing = self.weights.log_new(self.strongest)
+        return [AnswerCandidate(None, weight + missing, axis)] + [
+            AnswerCandidate(value, weight + self.weights.log_existing(score), axis)
+            for value, score in self.matches
+        ]
+
+
+class _AnswerReading:
+    """Keep one read operation's outcomes separate from other interpretations."""
+
+    def __init__(self, choices, local, read, weight):
+        self.choices = choices
+        self.local = local
+        self.read = read
+        self.weight = weight
+        self.terms = []
+
+    def add_steps(self, conditions):
+        heap = self.choices.heap
+        read = self.read
         terms, checks = _descriptions(read, conditions)
         for term in terms:
+            group = _AnswerTerm(self.choices.weights)
+            self.terms.append(group)
+            yield
             if isinstance(term, int):
-                if choices.available(term, local) and _supported(
-                    heap, term, term, checks, local
-                ):
-                    yield heap.read(term, read.attribute, local), prior
-                else:
-                    yield None, prior
+                value = (
+                    heap.read(term, read.attribute, self.local)
+                    if self.choices.available(term, self.local)
+                    and _supported(heap, term, term, checks, self.local)
+                    else None
+                )
+                group.direct = True
+                group.matches.append((value, 0.0))
+                group.evaluated = True
+                yield
                 continue
-            for subject, score in choices.contributions(
-                term, local, read_axis=read.attribute
+            for subject, score in self.choices.contributions(
+                term, self.local, read_axis=read.attribute
             ):
-                if _supported(heap, read.target, subject, checks, local):
-                    proposals.append(
-                        (heap.read(subject, read.attribute, local), prior, score)
-                    )
-    if proposals:
-        missing, *weights = choices.prior.log_weights(tuple(s for _, _, s in proposals))
-        yield None, max(p for _, p, _ in proposals) + missing
-        for (value, prior, _), score in zip(proposals, weights, strict=True):
-            yield value, prior + score
+                yield
+                if not _supported(heap, read.target, subject, checks, self.local):
+                    continue
+                group.matches.append(
+                    (heap.read(subject, read.attribute, self.local), score)
+                )
+                group.strongest = max(group.strongest, score)
+                group.evaluated = True
+                yield
+            group.evaluated = True
+            yield
+
+    @property
+    def evaluated(self):
+        return any(term.evaluated for term in self.terms)
+
+    def candidates(self, weight):
+        active = [term for term in self.terms if term.evaluated]
+        for term in active:
+            yield from term.candidates(weight, self.read.attribute)
 
 
-def _world_candidates(choices, requests, local, weight):
-    matches = {}
-    for value, score in _world(choices, requests, local):
-        matches[value] = max(matches.get(value, score), score)
-    if not matches:
-        return [AnswerCandidate(None, weight)]
-    peak = max(matches.values())
-    return [
-        AnswerCandidate(value, weight + score - peak)
-        for value, score in matches.items()
-    ]
+class QueryEvaluation:
+    """Retain each interpretation and each remembered match independently."""
+
+    def __init__(self, state, local, confidence):
+        self.choices = ConceptLookup(state)
+        self.local = local
+        self.confidence = confidence
+        self.readings = []
+        self._prior = 0
+        self._dirty = False
+        self._answers = ()
+
+    def add_steps(self, reading, prior):
+        if (
+            reading.ownership_context is not None
+            and not reading.ownership_context.matches(self.local)
+        ):
+            return
+        reads = tuple(dict.fromkeys(e for e in reading.operations if e.kind == "read"))
+        conditions = tuple(e for e in reading.operations if e.kind != "read")
+        comparisons = world_comparisons(
+            self.choices.heap, reading.comparisons, self.local
+        )
+        weight = log_score(reading.log_prior, comparisons, self.confidence)
+        self._prior = prior
+        for read in reads:
+            outcome = _AnswerReading(self.choices, self.local, read, weight)
+            self.readings.append(outcome)
+            for _ in outcome.add_steps(conditions):
+                self._dirty = True
+                yield
+        self._dirty = True
+        yield
+
+    @property
+    def answers(self):
+        if not self._dirty:
+            return self._answers
+        active = [reading for reading in self.readings if reading.evaluated]
+        self._answers = tuple(
+            candidate
+            for reading in active
+            for candidate in reading.candidates(self._prior + reading.weight)
+        )
+        self._dirty = False
+        return self._answers
 
 
 def _normalize(candidates):
+    if not candidates:
+        return ()
     scale = log_sum_exp(c.log_weight for c in candidates)
     return tuple(
         sorted(
@@ -113,49 +195,3 @@ def _normalize(candidates):
             key=lambda c: (-c.log_weight, sorted(map(repr, members(c.value)))),
         )
     )
-
-
-def answer_candidates(state: Memory, weighted_requests: list[tuple[_Request, float]]):
-    choices = SubjectChoices(state)
-    return _normalize(
-        [
-            candidate
-            for local, weight in state.worlds()
-            for candidate in _world_candidates(
-                choices, weighted_requests, local, weight
-            )
-        ]
-    )
-
-
-def query_candidates(state, readings, confidence):
-    """Keep the reading, requested axis and inheritance in the same world."""
-    if not readings:
-        return ()
-    choices = SubjectChoices(state)
-    candidates = []
-    for local, prior in state.worlds():
-        by_axis = defaultdict(list)
-        for reading in readings:
-            reads = tuple(
-                dict.fromkeys(e for e in reading.operations if e.kind == "read")
-            )
-            conditions = tuple(e for e in reading.operations if e.kind != "read")
-            comparisons = world_comparisons(state.heap, reading.comparisons, local)
-            weight = log_score(reading.log_prior, comparisons, confidence) - log(
-                len(reads)
-            )
-            for read in reads:
-                by_axis[read.attribute].append(((read, conditions), weight))
-        masses = {
-            axis: log_sum_exp(w for _, w in rows) for axis, rows in by_axis.items()
-        }
-        scale = log_sum_exp(masses.values())
-        for axis, requests in by_axis.items():
-            candidates.extend(
-                replace(c, attribute=axis)
-                for c in _world_candidates(
-                    choices, requests, local, prior + masses[axis] - scale
-                )
-            )
-    return _normalize(candidates) if candidates else ()

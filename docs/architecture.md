@@ -1,206 +1,126 @@
 # Architecture
 
-Run `uv sync` at the repository root. Arrows show direct dependencies
-between workspace components. Neither package imports an app.
+The [conceptual model](conceptual-model.md) defines concepts and worldlines.
+[Possibility evaluation](possibility-evaluation.md) defines weights and stage
+boundaries. [Development](development.md) maps those responsibilities to code.
+
+## Packages
 
 ```mermaid
 flowchart TD
-    subgraph apps["apps"]
-        cli["cli"]
-        evaluation["evaluation"]
-    end
-    subgraph packages["packages"]
-        language["language"]
-        core["core"]
-    end
-    cli --> language
-    evaluation --> language
-    evaluation --> core
-    language --> core
+    CLI["CLI"] --> Language["Language"]
+    Evaluation["Evaluation tools"] --> Language
+    Evaluation --> Core["Core"]
+    Language --> Core
 ```
 
 | Component | Responsibility |
 | --- | --- |
-| [core](../packages/core) | Concepts, shapes, scoring, interpretations, execution and branch-local memory |
-| [language](../packages/language) | Lexicon, token order, grammar, ellipsis, chart search, question mode and rendering |
-| [cli](../apps/cli) | Interactive sessions and traces |
-| [evaluation](../apps/evaluation) | The `evals` commands, benchmarks, targets and reports |
+| Core | Semantic concepts, relations, possibilities and branch-local memory |
+| Language | Lexicon, word order, grammar, text preparation and rendering |
+| CLI | Interactive input and inspection |
+| Evaluation tools | Test datasets, benchmarks and reports |
 
-For text, `Engine` finds possible formations and uses the core to bind
-their slots and bind operations. A formation links a source occurrence
-to its arguments. The adapter interprets positions and applies question
-mode before execution. The core can also accept interpretations directly.
+The core does not depend on language or applications. Other adapters can supply
+non-text concepts and relations to the same core.
 
-## Using core without text
+## Evaluation lifecycle
 
-A non-text caller can supply two readings directly. An operation can introduce
-an existing attribute axis on its target. An empty set declares the axis
-without giving it an initial value; absence supplies an empty operand during
-field evaluation. The assigned value need not declare the target's attribute.
-
-```python
-from slang_core.inference import BoundOperation, Interpretation, Observation, observe
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import Concept
-
-concepts = {
-    name: Concept(name, attributes={"location": frozenset()})
-    for name in ("cup", "kitchen", "garden")
-}
-concepts["location"] = Concept("location")
-memory = new_memory(ConceptHeap(concepts))
-observation = Observation((
-    Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),
-    Interpretation.of(BoundOperation("input", "cup", "location", "garden")),
-), id="sample-1")
-result = observe(memory, observation)
-assert result.published and result.unresolved
+```mermaid
+flowchart TD
+    A["Input"] --> B["Possibility storage"]
+    B --> C["Possibility search"]
+    C --> D{"Work available within budget?"}
+    D -->|Yes| E["Relation evaluation"]
+    E --> I["Concept recognition"]
+    I --> F["Semantic evaluation"]
+    F --> G["Result storage"]
+    G --> C
+    D -->|No| H["Result retrieval"]
 ```
 
-Use one memory per independent session.
-An `Observation.id` is an optional nonempty string used for deduplication.
-An `Occurrence.key` identifies a source within a formation and can be any
-hashable value, including a coordinate tuple. See the [conceptual model](conceptual-model.md)
-for the meaning of alternatives.
+| Responsibility | Boundary |
+| --- | --- |
+| Input | Supply possible concepts and connections without executing meanings |
+| Possibility storage | Retain alternatives and dependencies without expanding their full product |
+| Relation evaluation | Evaluate operand requirements using branch-local attribute ownership |
+| Concept recognition | Weight existing/new interpretations and inferred attributes, using relation results as contextual evidence |
+| Possibility search | Select compatible combinations to evaluate next |
+| Semantic evaluation | Execute selected operations and compare meanings with memory |
+| Continuation | Pass an evaluated world to the next input while its siblings remain pending |
+| Result retrieval | Return evaluated candidates and completion status |
 
-## Execution strategies
+Ordinary, incremental and budgeted execution share this flow. Time budgets and
+priority queues belong to execution, not the concept model or weight equations.
+The search strategy controls work order; it never compensates candidate weights.
+The language adapter extends observed prefixes; the core supplies provisional
+meaning weights using the same rules as completed interpretations. Those weights
+guide further exploration without publishing facts or adding another factor.
+Input preparation is shared work, while value-dependent priorities belong to
+the selected memory world. [Incremental understanding](incremental-understanding.md)
+defines how prefix factors are replaced as observations arrive.
 
-| Contract | Reference | Optimized |
-| --- | --- | --- |
-| Directional inference | `Comparison.connection` | Packed charts cache the same function with ordered operands |
-| Reference comparison | `Memory(heap)` evaluates each request | `new_memory(heap)` caches comparisons by reachable inputs within a turn |
-| `CandidateSearch` in language | Scan the chart | Look up compatible shapes in an index |
+Relation evaluation returns fitness, including when an attribute is missing.
+Concept recognition owns the alternatives and their weights. A concept with no
+outer slot still participates in recognition. Formations covering the same input
+extent supply competing interpretations; an existing compound can therefore
+lower the weight of a new atomic interpretation of that extent. Project only
+dependencies affecting this calculation and preserve shared selections. Choices
+that change neither ownership nor recognition do not need a Cartesian product.
 
-Keep indexing, batching, caching and chart packing in private
-`_optimization` modules. Compare each strategy against small reference
-cases. Preserve compatible alternatives, their [weights](scoring.md)
-and unanswered mass, even when the rendered output stays the same.
+## Rules and implementation strategies
 
-## Storage and lifetime
+Core interfaces expose retained alternatives, dependency information, computed
+meanings and resumable work. Concrete stores, search strategies, schedulers and
+comparison caches implement these interfaces.
 
-Before the first fork, the heap holds the common facts. After the fork,
-each entry in `Memory.branches` contains one path's overrides and support.
-Every child copies its parent's overrides and applies its own edits. Equal
-entries retain their multiplicity. The CLI trace lists one entry per path.
-`Memory.snapshots(keys)` preserves that order and multiplicity, and
-`weighted_snapshots(keys)` pairs each projection with its support.
-
-`Memory.worlds()` enumerates the paths for answers and verification.
-The number of stored paths can grow exponentially with repeated ambiguity.
-No automatic pruning is applied.
-
-Temporary addresses expire at scope exit. Publication traces dynamic
-references from static roots, published compound subjects and pending
-branches, including cycles. Vocabulary indexes and abstraction caches
-belong to the vocabulary and can outlive a session.
+Indexing, memoization, batching and vectorization may improve execution without
+changing meanings, alternatives or raw weights. Direct implementations remain
+available for small specification tests. Equality of cached computations does
+not imply equality of worldlines.
 
 ## Computing meaning
 
-`Concept` and `Composition` both hold immutable `Attributes`: an axis maps to
-signed numeric coordinates. `Composition` holds the evaluated values of a
-formed concept, not an operation log. Materializing or comparing it never
-replays arithmetic. `TurnProjections` supplies a private turn-local ID;
-comparison allocates no memory address and publishes no facts.
+A defined or formed concept holds attribute axes with signed numeric values.
+Inheritance resolves those attributes through the same rule. A concept's own ID
+is an implicit attribute; labels describe inheritance rather than separate
+comparison scores.
 
-`Concept.resolved_attributes` is the single inheritance resolver for definitions,
-formed values and memory fields. Definitions override individual coordinates;
-branch observations replace a whole field. Memory supplies only the updates
-visible in the selected branch. A dynamic subject's initial attributes become
-visible when that subject is published in that branch, not merely because its
-address exists.
+Slot expressions identify operations and operands. The shared semantic evaluator
+computes each result, which becomes a value in its selected world. Reading a
+stored value does not replay the operation. Provenance remains distinct from
+that value.
 
-Before comparison, an internal view holds resolved attributes, actual ID
-coefficients and inheritance metadata. Already-evaluated vectors retain their
-coordinates exactly: ancestry is used for information paths, never to recreate
-removed coordinates. Comparison does not build a synthetic concept and then
-repair its projected coefficients. See [named and formed concepts](conceptual-model.md#named-and-formed-concepts).
+Comparison uses requested attributes, inherited information and relative
+resolution. Already-computed numeric coordinates are preserved. Parent paths
+supply information scales; they do not reconstruct coordinates removed by an
+operation. See [scoring](scoring.md) and [semantic operations](semantic-operations.md).
 
-| Task | Entry point | Behavior |
-| --- | --- | --- |
-| Project to a chosen depth | `space.project_concept` | Average incoming contributions by link weight at each step. Retain terminal axes. |
-| Resolve inherited IDs | `concept.identities` | Multiply activation along a path and retain the strongest occurrence of each ID. |
-| Evaluate a slot expression | `evaluate` | Apply the four coordinate operations and yield each alternative independently. |
-| Compare meanings | `match_terms` | Compare requested attributes and separate affinity from specificity. |
+## Memory and inferred concepts
 
-The [operation equations](semantic-operations.md) define numeric results and
-branching. Field storage preserves signed coefficients; unit addresses are
-only a compact encoding. Reading positive answer candidates is separate
-from resolving the complete signed field for computation and comparison.
+Only the common prefix before a fork is shared. Later facts, concept existence
+and parent hypotheses belong to individual worlds. Identical facts never cause
+worlds or weights to merge.
 
-### Relative resolution along a path
+Registering an unknown description makes it available to interpretation; it does
+not publish an individual or observed attributes. Parent inference proposes
+existing concepts that explain observed attribute ownership. It also retains
+the no-parent alternative. Static vocabulary remains unchanged.
 
-`space.relative_scale(child, parent, ancestor)` multiplies fractions along
-the specified links. Each parent supplies its own child scale. A concept can have different resolutions through
-different parents. See [scale declarations](dataset.md#relative-scales)
-and [how scales affect comparison](scoring.md#information-weighted-overlap).
+Each input retains the facts and comparison operands needed to reevaluate its
+weight if inferred inheritance changes. Reevaluation replaces the affected
+factors. It does not replay writes, count the input again or use later facts as
+if they had been available earlier.
 
-### Operation lifecycle
+## Partial results
 
-`Operation` defines a slot expression. `BoundOperation` in inference identifies
-its concrete target and operand; `Interpretation.operations` retains these
-operations for evaluation and provenance. They are not attribute values.
+An evaluated outcome can continue immediately. It retains its raw weight rather
+than waiting to divide an incoming weight among sibling outcomes. New-concept
+weights still need the best eligible existing fit for their comparison scope.
 
-Inference prepares operands, calls the shared semantic `evaluate`, then stores
-each result in its own possibility. Field expressions store signed attribute
-coordinates; resolved-meaning expressions store the calculated vector and its
-operation provenance. Reading either value does not execute its producing
-operation. Formation uses the same evaluator and stores its result directly in
-`Composition.attributes`.
-
-The `effect` key in the dataset and `Slot.effect` remain the declaration of an
-operation. The former runtime `Effect` type and `Composition.changes` operation
-log have been removed; callers use `BoundOperation` and numeric attributes.
-
-### Session vocabulary
-
-`ConceptHeap.introduce` registers empty named descriptions in a session-local
-semantic space. The original vocabulary remains immutable. This registry is
-address metadata; observed attributes and subject existence are still stored
-in the executing branch. Existing meaning caches remain valid because this
-operation never replaces a definition.
-
-`Engine` extends its own lexical knowledge for unknown words. It takes atomic
-roles from the slots of the supplied grammar, without a core dependency on
-noun categories or token spelling. Preparation is shared by `compose`,
-`interpret` and `infer`; both chart strategies receive the extended knowledge.
-To resume the extended vocabulary with another engine, pass the current
-engine's `knowledge` together with its `memory`.
-
-### Branch-local inferred inheritance
-
-The memory patch can hold `Parents` metadata for a session-introduced description.
-This stores an ordinary inheritance choice separately from attribute values;
-it is not a semantic axis. `heap.space_for(local)` supplies an immutable view
-of the definitions in one world. Static definitions and lexical entries are
-unchanged. Empty parent metadata represents the unmatched hypothesis.
-
-The semantic parent selector finds broadest explanations of nonempty observed
-attribute subsets. Unknown-scale alignment is centralized in semantic comparison,
-including recursive reference fields; callers and caches use the same rule. Inference
-uses explicit observations to propose alternatives. Each input's ordinary
-comparison and reference factors score the resulting world. Field resolution,
-reference comparison, arithmetic operands and connection comparison consume the
-selected world's definitions. Reference-cache dependencies include the parent
-metadata, so equal observed values with different inferred parents cannot share
-an incorrect comparison result.
-
-### Input evidence and reevaluation
-
-Inference records the comparisons, selected targets, eligible candidates and
-pre-input facts behind each input factor. A private evidence implementation
-extends the numeric `Evidence` supplied by possibility. Its occurrence number
-keeps distinct accepted inputs distinct; explicit observation IDs still provide
-idempotency. The common prefix retains its evidence even before the first fork.
-
-Parent inference only enumerates candidate patches. Input evaluation computes
-one factor per input and replaces changed factors when inheritance changes.
-A read-only heap view supplies the recorded prefix together with branch-local
-pre-input facts. Future subjects never enter past candidate sets. No writes are
-replayed. Evidence retains dynamic references only when mutable parent dependencies can
-require reevaluation. Immutable comparisons keep numeric factors without pinning
-obsolete values. CLI
-traces expose numeric factors without serializing the internal replay inputs.
-
-Turn-local evaluation reuse shares computation only, never facts or world
-weights. Retaining comparison inputs costs memory; automatic pruning and
-compaction of these records have not been implemented.
+Result normalization concerns evaluated alternatives and does not certify
+complete confidence. Finalizing a request publishes its evaluated statement
+worlds, including when the exploration budget is exhausted. Explicitly pausing
+retains pending work; cancellation preserves previously published memory.
+The current query-versus-statement precedence within one input remains a
+separate limitation.

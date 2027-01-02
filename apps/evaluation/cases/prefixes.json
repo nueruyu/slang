@@ -1,0 +1,2037 @@
+[
+  {
+    "id": "A-statement",
+    "steps": [
+      {
+        "word": "red",
+        "expect": [],
+        "pending_positions": [
+          0
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "red cup",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "color_value": {
+                "red": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "word": "is",
+        "expect": [
+          {
+            "name": "pending predicate",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "color_value": {
+                "red": 1
+              }
+            },
+            "pending": true,
+            "root": "is"
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "lightweight statement",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "color_value": {
+                "red": 1
+              }
+            },
+            "operations": [
+              {
+                "attribute": "weight",
+                "value": "light_weight"
+              }
+            ]
+          },
+          {
+            "name": "brightness statement",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "color_value": {
+                "red": 1
+              }
+            },
+            "operations": [
+              {
+                "attribute": "brightness",
+                "value": "light_brightness"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "B-weight",
+    "reverse": false,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "weight": "light_weight"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [],
+        "pending_positions": [
+          0
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "matching cup",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "matching location query",
+            "root": "where",
+            "operations": [
+              {
+                "attribute": "location",
+                "kind": "read"
+              }
+            ],
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same query",
+            "root": "where",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "E-eight-weight",
+    "reverse": false,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "weight": "light_weight"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "7": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "eight matching modifiers",
+            "occurrences": {
+              "0": "light_weight_property",
+              "1": "light_weight_property",
+              "2": "light_weight_property",
+              "3": "light_weight_property",
+              "4": "light_weight_property",
+              "5": "light_weight_property",
+              "6": "light_weight_property",
+              "7": "light_weight_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "eight modifiers and location query",
+            "root": "where",
+            "occurrences": {
+              "0": "light_weight_property",
+              "1": "light_weight_property",
+              "2": "light_weight_property",
+              "3": "light_weight_property",
+              "4": "light_weight_property",
+              "5": "light_weight_property",
+              "6": "light_weight_property",
+              "7": "light_weight_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same eight modifiers",
+            "root": "where",
+            "occurrences": {
+              "0": "light_weight_property",
+              "1": "light_weight_property",
+              "2": "light_weight_property",
+              "3": "light_weight_property",
+              "4": "light_weight_property",
+              "5": "light_weight_property",
+              "6": "light_weight_property",
+              "7": "light_weight_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "B-weight-reversed",
+    "reverse": true,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "weight": "light_weight"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [],
+        "pending_positions": [
+          0
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "matching cup",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "matching location query",
+            "root": "where",
+            "operations": [
+              {
+                "attribute": "location",
+                "kind": "read"
+              }
+            ],
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same query",
+            "root": "where",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "E-eight-weight-reversed",
+    "reverse": true,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "weight": "light_weight"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "7": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "eight matching modifiers",
+            "occurrences": {
+              "0": "light_weight_property",
+              "1": "light_weight_property",
+              "2": "light_weight_property",
+              "3": "light_weight_property",
+              "4": "light_weight_property",
+              "5": "light_weight_property",
+              "6": "light_weight_property",
+              "7": "light_weight_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "eight modifiers and location query",
+            "root": "where",
+            "occurrences": {
+              "0": "light_weight_property",
+              "1": "light_weight_property",
+              "2": "light_weight_property",
+              "3": "light_weight_property",
+              "4": "light_weight_property",
+              "5": "light_weight_property",
+              "6": "light_weight_property",
+              "7": "light_weight_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same eight modifiers",
+            "root": "where",
+            "occurrences": {
+              "0": "light_weight_property",
+              "1": "light_weight_property",
+              "2": "light_weight_property",
+              "3": "light_weight_property",
+              "4": "light_weight_property",
+              "5": "light_weight_property",
+              "6": "light_weight_property",
+              "7": "light_weight_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "B-brightness",
+    "reverse": false,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "brightness": "light_brightness"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [],
+        "pending_positions": [
+          0
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "matching cup",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "matching location query",
+            "root": "where",
+            "operations": [
+              {
+                "attribute": "location",
+                "kind": "read"
+              }
+            ],
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same query",
+            "root": "where",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "E-eight-brightness",
+    "reverse": false,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "brightness": "light_brightness"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "7": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "eight matching modifiers",
+            "occurrences": {
+              "0": "light_brightness_property",
+              "1": "light_brightness_property",
+              "2": "light_brightness_property",
+              "3": "light_brightness_property",
+              "4": "light_brightness_property",
+              "5": "light_brightness_property",
+              "6": "light_brightness_property",
+              "7": "light_brightness_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "eight modifiers and location query",
+            "root": "where",
+            "occurrences": {
+              "0": "light_brightness_property",
+              "1": "light_brightness_property",
+              "2": "light_brightness_property",
+              "3": "light_brightness_property",
+              "4": "light_brightness_property",
+              "5": "light_brightness_property",
+              "6": "light_brightness_property",
+              "7": "light_brightness_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same eight modifiers",
+            "root": "where",
+            "occurrences": {
+              "0": "light_brightness_property",
+              "1": "light_brightness_property",
+              "2": "light_brightness_property",
+              "3": "light_brightness_property",
+              "4": "light_brightness_property",
+              "5": "light_brightness_property",
+              "6": "light_brightness_property",
+              "7": "light_brightness_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "B-brightness-reversed",
+    "reverse": true,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "brightness": "light_brightness"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [],
+        "pending_positions": [
+          0
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "matching cup",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "matching location query",
+            "root": "where",
+            "operations": [
+              {
+                "attribute": "location",
+                "kind": "read"
+              }
+            ],
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same query",
+            "root": "where",
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "E-eight-brightness-reversed",
+    "reverse": true,
+    "memory": [
+      {
+        "id": "cup",
+        "concept": "cup",
+        "attributes": {
+          "location": "kitchen",
+          "brightness": "light_brightness"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "pending modifier sequence",
+            "pending": true,
+            "meaning_absent": true,
+            "occurrences": {
+              "0": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "1": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "2": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "3": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "4": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "5": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "6": [
+                "light_weight_property",
+                "light_brightness_property"
+              ],
+              "7": [
+                "light_weight_property",
+                "light_brightness_property"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "eight matching modifiers",
+            "occurrences": {
+              "0": "light_brightness_property",
+              "1": "light_brightness_property",
+              "2": "light_brightness_property",
+              "3": "light_brightness_property",
+              "4": "light_brightness_property",
+              "5": "light_brightness_property",
+              "6": "light_brightness_property",
+              "7": "light_brightness_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "where",
+        "expect": [
+          {
+            "name": "eight modifiers and location query",
+            "root": "where",
+            "occurrences": {
+              "0": "light_brightness_property",
+              "1": "light_brightness_property",
+              "2": "light_brightness_property",
+              "3": "light_brightness_property",
+              "4": "light_brightness_property",
+              "5": "light_brightness_property",
+              "6": "light_brightness_property",
+              "7": "light_brightness_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      },
+      {
+        "word": "?",
+        "expect": [
+          {
+            "name": "same eight modifiers",
+            "root": "where",
+            "occurrences": {
+              "0": "light_brightness_property",
+              "1": "light_brightness_property",
+              "2": "light_brightness_property",
+              "3": "light_brightness_property",
+              "4": "light_brightness_property",
+              "5": "light_brightness_property",
+              "6": "light_brightness_property",
+              "7": "light_brightness_property"
+            },
+            "labels": [
+              "cup"
+            ],
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "subject": "cup"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C-later-source",
+    "memory": [
+      {
+        "id": "cup_a",
+        "concept": "cup",
+        "instance": true,
+        "attributes": {
+          "location": "kitchen",
+          "weight": "light_weight"
+        }
+      },
+      {
+        "id": "cup_b",
+        "concept": "cup",
+        "instance": true,
+        "attributes": {
+          "location": "garden",
+          "brightness": "light_brightness"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "word": "light",
+        "expect": [],
+        "pending_positions": [
+          0
+        ]
+      },
+      {
+        "word": "cup",
+        "expect": [
+          {
+            "name": "lightweight cup",
+            "labels": [
+              "cup"
+            ],
+            "subject": "cup_a",
+            "attributes": {
+              "weight": {
+                "light_weight": 1
+              }
+            },
+            "mode": "retain"
+          },
+          {
+            "name": "bright cup",
+            "labels": [
+              "cup"
+            ],
+            "subject": "cup_b",
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "mode": "retain"
+          }
+        ]
+      },
+      {
+        "word": "move",
+        "expect": [
+          {
+            "name": "pending lightweight movement",
+            "labels": [
+              "cup"
+            ],
+            "subject": "cup_a",
+            "mode": "retain"
+          },
+          {
+            "name": "pending bright movement",
+            "labels": [
+              "cup"
+            ],
+            "subject": "cup_b",
+            "mode": "retain"
+          }
+        ]
+      },
+      {
+        "word": "from",
+        "expect": [
+          {
+            "name": "pending movement",
+            "labels": [
+              "cup"
+            ],
+            "mode": "retain"
+          }
+        ]
+      },
+      {
+        "word": "garden",
+        "expect": [
+          {
+            "name": "source supports bright cup",
+            "root": "move",
+            "labels": [
+              "cup"
+            ],
+            "subject": "cup_b",
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "word": "to",
+        "expect": [
+          {
+            "name": "source preference retained",
+            "root": "move",
+            "labels": [
+              "cup"
+            ],
+            "subject": "cup_b",
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            }
+          }
+        ]
+      },
+      {
+        "word": "office",
+        "expect": [
+          {
+            "name": "bright cup moves to office",
+            "root": "move",
+            "labels": [
+              "cup"
+            ],
+            "subject": "cup_b",
+            "attributes": {
+              "brightness": {
+                "light_brightness": 1
+              }
+            },
+            "operations": [
+              {
+                "attribute": "location",
+                "value": "office"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "D-unknown",
+    "steps": [
+      {
+        "word": "unseen",
+        "expect": [
+          {
+            "name": "empty new concept",
+            "labels": [
+              "unknown:unseen"
+            ]
+          }
+        ]
+      },
+      {
+        "word": "move",
+        "expect": [
+          {
+            "name": "unknown movement subject",
+            "labels": [
+              "unknown:unseen"
+            ],
+            "root": "move",
+            "mode": "retain"
+          }
+        ]
+      },
+      {
+        "word": "to",
+        "expect": [
+          {
+            "name": "subject retained",
+            "labels": [
+              "unknown:unseen"
+            ],
+            "root": "move",
+            "mode": "retain"
+          }
+        ]
+      },
+      {
+        "word": "kitchen",
+        "expect": [
+          {
+            "name": "unknown subject at kitchen",
+            "labels": [
+              "unknown:unseen"
+            ],
+            "root": "move",
+            "operations": [
+              {
+                "attribute": "location",
+                "value": "kitchen"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F-possible-name",
+    "steps": [
+      {
+        "word": "red",
+        "expect": [],
+        "pending_positions": [
+          0
+        ]
+      },
+      {
+        "word": "blue",
+        "expect": [
+          {
+            "name": "whole phrase remains",
+            "labels": [
+              "unknown:red blue"
+            ],
+            "mode": "retain"
+          }
+        ]
+      },
+      {
+        "word": "is",
+        "expect": [
+          {
+            "name": "name awaiting predicate",
+            "labels": [
+              "unknown:red blue"
+            ],
+            "root": "is",
+            "mode": "retain"
+          }
+        ]
+      },
+      {
+        "word": "light",
+        "expect": [
+          {
+            "name": "name property",
+            "labels": [
+              "unknown:red blue"
+            ],
+            "root": "is",
+            "mode": "retain"
+          }
+        ]
+      }
+    ]
+  }
+]

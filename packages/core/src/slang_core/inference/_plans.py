@@ -7,9 +7,9 @@ from slang_core.memory import Memory, Support
 from slang_core.semantic import SemanticVector
 
 from ._bound_operation import BoundOperation
+from ._concept_lookup import ConceptLookup, select_concepts
 from ._evidence import _Input
-from ._operations import Interpretation
-from ._references import SubjectChoices, bind_writes
+from ._interpretation import PreparedInterpretation
 
 
 @dataclass(frozen=True)
@@ -22,32 +22,45 @@ class _Plan:
 
 def plans(
     state: Memory,
-    viable: list[Interpretation],
+    viable: list[PreparedInterpretation],
     confidence: float,
-    choices: SubjectChoices,
+    choices: ConceptLookup,
     local,
     prefix,
     sequence,
 ) -> Iterator[_Plan]:
-    for r in viable:
-        bindings = bind_writes(state, r.operations, choices, local)
-        for operations, targets, initial, fresh, candidates in bindings:
-            expectations = tuple(
-                replace(e, target=targets[e.target])
-                for e in r.expectations
-                if e.target in targets
-            )
-            inputs = _Input(
-                prefix,
-                frozenset(local.items()),
-                r.comparisons,
-                tuple(targets.items()),
-                candidates,
-                expectations,
-                state.reference_prior,
-                r.log_prior,
-            )
-            inputs = replace(inputs, parents=inputs.parent_dependencies(state.heap))
-            evidence = inputs.evaluate(state.heap, {}, confidence, sequence)
-            support = Support(evidence.log_weight, frozenset({evidence}))
-            yield _Plan(support, operations, initial, fresh)
+    for reading in viable:
+        if (
+            reading.ownership_context is not None
+            and not reading.ownership_context.matches(local)
+        ):
+            continue
+        for binding in select_concepts(state, reading.operations, choices, local):
+            yield _plan(state, reading, binding, prefix, local, confidence, sequence)
+
+
+def _plan(state, reading, binding, prefix, local, confidence, sequence):
+    operations, targets, initial, fresh, candidates = binding
+    expectations = tuple(
+        replace(e, target=targets[e.target])
+        for e in reading.expectations
+        if e.target in targets
+    )
+    inputs = _Input(
+        prefix,
+        frozenset(local.items()),
+        reading.comparisons,
+        tuple(targets.items()),
+        candidates,
+        expectations,
+        state.selection_weights,
+        reading.log_prior,
+    )
+    inputs = replace(inputs, parents=inputs.parent_dependencies(state.heap))
+    evidence = inputs.evaluate(state.heap, {}, confidence, sequence)
+    return _Plan(
+        Support(evidence.log_weight, frozenset({evidence})),
+        operations,
+        initial,
+        fresh,
+    )

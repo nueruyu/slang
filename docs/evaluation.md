@@ -1,5 +1,8 @@
 # Testing and evaluation
 
+Use the commands here to measure a revision;
+see [possibility evaluation](possibility-evaluation.md) for its contract.
+
 Ruff and pytest are required checks. Unit tests verify individual rules.
 Integration tests cover the guarantees of the combined system, including
 ambiguous inputs. For example, a published statement is accepted silently
@@ -22,6 +25,49 @@ whether the engine currently passes. One input can justify a regression
 test for retaining alternatives and a challenge case for ranking them.
 Keep the two claims separate. Use a probe when there is no defensible
 single answer.
+
+## Test boundaries
+
+Test semantic arithmetic, concept selection, evidence weights and memory isolation
+with explicit concepts, interpretations and initial worlds. Do not build these
+premises through a dialogue: that also tests language search and can multiply
+unrelated possibilities before reaching the assertion.
+
+Test language bindings separately by checking the operations produced from a
+short phrase. Keep representative end-to-end cases for normal execution,
+incremental execution, budgets, learning and subsequent reuse. Search quality
+requires the real search path; replacing it with fixed interpretations would
+remove the behavior being tested.
+
+When splitting a dialogue test, preserve each rule and its expected values at the
+appropriate boundary. Keep syntax-specific assertions in language tests, and move
+operation assertions to core tests. An alias binding, replay detection and query
+immutability need separate checks rather than one accumulating dialogue. Test
+placement follows the executed boundary, not the name of the assertion.
+
+Compare runtime with the same request budget and hash seed. Report remaining
+failures separately from timing changes; reducing test scope is not a fix for an
+inference failure.
+
+## Test premises
+
+Operation and grammar tests may fix the lexical interpretation explicitly.
+They must select it from declared meanings, not from the answer or its score,
+and retain all operator outcomes within that interpretation. End-to-end
+recognition tests continue to include new-concept and inferred-attribute
+alternatives. A fixed interpretation is not evidence that an unrestricted
+request will prefer it.
+
+Memory-isolation fixtures establish their initial facts in the same world.
+Separate ambiguous sentences cannot establish that every world contains every
+fact. Query immutability is checked against the same query before the tested
+input, independently of which answer currently leads.
+
+Packing equivalence uses small, fully completed searches on both sides. The
+reference includes dynamic definitions and address metadata, not just static
+concepts. Assert completion before comparing worlds, raw weights and evidence;
+a budgeted subset is not an exhaustive oracle. Budgeted answer-quality tests
+retain their budgets and targets separately.
 
 ## Current measurements
 
@@ -114,7 +160,8 @@ knowledge. To explore it interactively, run
 `uv run slang examples/minimal-world/knowledge.json --trace`.
 
 The spatial replay reads unchanged targets from `evaluation/legacy/language/en`.
-The legacy directory also holds the pre-split result summary and diagnostics.
+Generated historical summaries and diagnostics are available in Git history,
+not stored alongside these handwritten targets.
 The old suite mixes answer wording, silence and uncertainty. It includes the
 retired color predicate, a negative statement now supported, and conflicting
 response expectations for accepted ambiguous statements. Compare changes
@@ -136,113 +183,31 @@ remain visible even when a capability changes.
 
 ## Performance probes
 
-Run `uv run python -m evals.performance` on both revisions in the same
-environment. Medians cover five calls. Peak Python allocations are measured
-in a separate call. The ambiguous input includes repeated lexical choices.
-The report checks the full reading count after timing the normal turn.
-Timing is diagnostic and is never used as an accuracy threshold.
+Use the [performance commands](development.md#performance-checks) to distinguish
+leading-answer latency, prefix quality, work budgets and exhaustive completion.
+Measure allocations separately from ordinary elapsed time. Timing is diagnostic
+and is never an accuracy threshold. Generated results belong in `reports/`.
 
-## Open-concept inference
+## Learning and comparison coverage
 
-The unit and integration suite now checks empty concept registration, inferred
-fields, branch isolation, repeated-word alternatives, unchanged grammar rejection,
-read-only queries and lexical rendering of new values. Numeric arithmetic tests
-bind a concrete subject so they do not depend on excluding a fresh referent.
-An absent field contributes the empty vector to the same arithmetic.
+Core tests cover empty concept registration, inferred attributes, parent
+eligibility, branch isolation, query immutability and known/unknown scales.
+Arithmetic checks bind explicit subjects; language tests verify interpretation
+and rendering separately.
 
-Against main `380fdf7`, the unchanged 141-record evaluation has five newly
-unmatched records:
+Parent eligibility tests distinguish partial owners, incomparable owners and
+redundant descendants. Evidence tests check joint assignment weights, confidence,
+duplicate observation IDs, frozen input facts and parent changes without scoring
+an observation twice. Static definitions and incompatible worlds remain separate.
+See [world weights](scoring.md#world-weights) for the equations.
 
-| Case and turn | Earlier target | New behavior |
-| --- | --- | --- |
-| `incompatible-slot-types`, 1 | Reject `blue move to kitchen` | Adds location to a possible blue subject. |
-| `rejected-input-does-not-update`, 2 | Reject `dog move to red` | Accepts red as the assigned reference. |
-| `rejected-input-does-not-update`, 3 | Keep answering garden | The intervening assignment now makes red the leading location. |
-| `unknown-token`, 1 | Reject `zzq move to garden` | Registers an empty description and adds location. |
-| `unknown-token`, 2 | Reject `ball move to kitchn` | Registers an empty destination description. |
+Integration cases retain their targets for learning and subsequent reuse,
+including successive position, color and weight observations and ambiguous
+modifiers. Retaining alternatives does not establish a unique parent or individual
+identity. These cases can fail under bounded search; run the suite to determine
+the outcome at a particular revision rather than relying on historical counts.
 
-Acceptance stays 56/56 and alternative retention stays 18/18. Answer targets
-change from 37/42 to 36/42; rejection targets from 8/12 to 4/12. The targets
-remain intact to show the change from the earlier closed-vocabulary rules.
-No semantic score, reference prior or data definition was tuned for these cases.
-
-The empty-description cases preserve known and unanswered alternatives. The
-unknown-scale tests below additionally verify successful reuse; they do not
-establish unique individual identity. See [unknown concepts](conceptual-model.md#unknown-concepts).
-
-## Parent inference and reuse
-
-The tests start with an unrecognized word. Position and then color can be learned
-and retrieved with both reference and cached memory. A core-only example also
-learns and reuses two attributes with no possible parent in the vocabulary. The
-static description stays empty, and fresh-individual alternatives remain.
-
-Parent eligibility now retains partial explanations. Unit tests distinguish a
-position-only ancestor, a position-and-color child, incomparable owners, a
-redundant descendant, and a concept owning none of the observed axes. Integration
-tests verify that observed fields stay in their own worlds, guessed attributes
-do not count as new observations, and reference caches use local parent choices.
-
-### Additional examples and distractor parents
-
-The test-only vocabulary adds weight/brightness owners and an unnecessarily
-specific exact-valued child. Position → color → weight retains physical_object,
-location, weighable_object, weighable_location and colored_weight as separate
-possibilities, alongside other partial owners and the unmatched hypothesis.
-The specific_weighable child is excluded because its ancestor explains the same
-observed axes. Ambiguous light readings keep observed weight and brightness apart.
-No production definition or evaluation target is changed.
-
-The unique-answer targets are preserved. At baseline 9ac3999, four assertions
-failed: position → color → weight (reference and cached memory), position → color
-→ ambiguous light, and color → weight → position. Input-factor scoring restores
-kitchen and red in these cases. Weight → position → color also retrieves both.
-All five same/different-individual assignments remain, including a location-only
-individual alongside a red lightweight individual, and three separate individuals.
-
-| Example order (test vocabulary) | Maximum kitchen weight | Maximum unanswered weight | Output |
-| --- | ---: | ---: | --- |
-| Position, color, weight | 0.002367999 | 0.000943693 | kitchen |
-| Color, weight, position | 0.000434712 | 0.000069040 | kitchen |
-| Weight, position, color | 0.002894229 | 0.001153405 | kitchen |
-
-Weights are normalized within each run, not comparable in magnitude across rows.
-These examples do not establish a uniquely correct parent or individual identity.
-The production dataset has no owner of all three fields; its retention test keeps
-known and unanswered candidates without asserting a unique result.
-
-### Joint input-factor regression
-
-The earlier parent score compared each individual's accumulated fields and summed
-the contributions. For weighable_object, one individual contributed 0.555556,
-whereas a position/color individual plus a weight individual contributed
-0.608891 + 0.582975 = 1.191866. This rewarded splitting the same observations.
-That score and its delta-update variant are removed.
-
-The new world score uses each input once. Parent replacement reevaluates these
-factors under the proposed inheritance, retaining the original confidence,
-preceding facts and eligible references. Past factors are replaced, not added
-again. Unit tests verify the five exact-match assignment weights 361:19:19:19:1,
-confidence preservation, reference/cached parity, duplicate observation IDs,
-no-op inputs, frozen pre-input facts, dynamic-address lifetime, and an axis that
-becomes comparable after inheritance changes. A bare write without semantic
-comparisons does not invent parent evidence.
-
-A changed parent cannot add later individuals or attributes to an earlier input.
-Known immutable comparisons retain their numeric factors without keeping dead
-addresses alive. The static vocabulary and 141-record evaluation targets were
-not edited. Formula details and the conditional-product example are in
-[world weights](scoring.md#world-weights).
-
-### Unknown-scale comparison checks
-
-Unit tests cover root self-comparison, borrowing one- and multi-bit information
-in both directions, signed and fractional values, known unit scales, absent and
-unset values, irrelevant fields, formed/vector equivalence and read-only scale
-resolution. Known-scale comparison expectations are retained. An uncalibrated
-ancestor is charged once rather than again for each repeated path component.
-
-The 141-record evaluation retains the previous acceptance, answer, rejection and
-ranking outcomes (56/56 accepted, 18/18 retained, 36/42 answered, 46/53 uniquely
-first-ranked targets). This existing evaluation does not include the third-example
-learning examples described above.
+Comparison tests include both operand orders, missing and unset values, signed
+and fractional values, irrelevant fields, and equivalent formed and vector
+representations. Uncalibrated scales borrow information without mutating the
+concept definitions or counting an ancestor repeatedly.

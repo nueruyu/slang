@@ -80,7 +80,8 @@ answer or move a failing case to another split because it failed.
 ## Report the result
 
 In the PR, record the prediction, baseline, change, observed differences,
-counterexamples and limits. Link reproducible commands or reports. Distinguish
+counterexamples and limits. Link reproducible commands and CI artifacts. Keep generated reports outside
+version control; retain handwritten inputs and concise findings. Distinguish
 new failures from unchanged limitations. State what the evidence supports,
 what remains untested and which experiment would distinguish competing
 explanations. Update the relevant model or scoring document if the rule changes.

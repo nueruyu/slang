@@ -1,8 +1,7 @@
 """Extend each world with independent explanations of newly observed fields."""
 
-from itertools import product
-
 from slang_core.memory import Parents, Presence
+from slang_core.possibility import combinations
 from slang_core.semantic import parent_candidates
 
 
@@ -23,7 +22,7 @@ def _axes(examples):
     return {axis for fields in examples.values() for axis in fields}
 
 
-def infer_parents(heap, before, patch):
+def infer_parents(heap, before, patch, *, search=None):
     local = before | patch
     choices = []
     for name in sorted(heap.introduced):
@@ -34,7 +33,13 @@ def infer_parents(heap, before, patch):
         current = next(iter(heap.field(name, Parents(), before).coordinates), None)
         if _axes(fields) != _axes(previous):
             candidates = (
-                *parent_candidates(heap.space, _axes(fields), exclude=heap.introduced),
+                *(
+                    search(_axes(fields))
+                    if search is not None
+                    else parent_candidates(
+                        heap.space, _axes(fields), exclude=heap.introduced
+                    )
+                ),
                 None,
             )
         else:
@@ -48,5 +53,5 @@ def infer_parents(heap, before, patch):
             for parent in candidates
         ]
         choices.append(options)
-    for selected in product(*choices):
+    for selected in combinations(choices):
         yield patch | dict(selected)

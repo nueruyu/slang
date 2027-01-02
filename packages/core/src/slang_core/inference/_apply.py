@@ -1,9 +1,8 @@
 """Bind operands, evaluate expressions, then publish their branch-local values."""
 
-from itertools import product
-
 from slang_core.common import UNION, substitute, variables
 from slang_core.memory import Calculation, Presence, pack
+from slang_core.possibility import combinations
 from slang_core.semantic import SemanticVector, evaluate
 
 
@@ -15,6 +14,7 @@ def apply_plan(state, plan, local):
         if heap.is_temporary(subject)
         or (subject in heap.conditional and local.get((subject, Presence())) is None)
     }
+    heap.conditional.update(present)
     seed = {(s, Presence()): s for s in present}
     for subject, axis, _ in plan.initial:
         if subject in present:
@@ -39,8 +39,8 @@ def _evaluate(heap, local, operations, initial):
         groups.setdefault((subject, axis), ([], []))[0].append(values)
     for operation in operations:
         groups.setdefault(operation.key, ([], []))[1].append(operation)
-    for rows in product(
-        *(_field(heap, local, key, *group) for key, group in groups.items())
+    for rows in combinations(
+        _field(heap, local, key, *group) for key, group in groups.items()
     ):
         yield {k: v for row in rows for k, v in row.items()}
 

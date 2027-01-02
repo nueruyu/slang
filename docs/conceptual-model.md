@@ -1,5 +1,9 @@
 # Conceptual model
 
+See [domain terminology](terminology.md) and the [possibility-evaluation
+boundary](possibility-evaluation.md). Measured scope and remaining limits are
+recorded in [production validation](production-feedback.md).
+
 An observation can have several interpretations before anything changes
 in memory. Three spaces describe different aspects of the same input.
 
@@ -79,7 +83,7 @@ A shape describes how an occurrence can connect to others. Each slot
 constrains a related occurrence and can carry an operation. The adapter
 defines how to find those connections. English uses word order and
 grammatical categories. The core can also receive
-[fully specified interpretations](architecture.md#using-core-without-text).
+[fully specified interpretations](development.md#core-input).
 
 An operation specifies how to calculate a meaning from selected inputs.
 Binding its slots identifies the concrete target and operand. The evaluated
@@ -151,8 +155,8 @@ consequences of observations. It also retains comparison inputs for reevaluating
 world weights when an inferred parent changes; operations are not replayed.
 Replacing memory starts a fresh session. Identical constructions can occupy distinct
 addresses. A write can refer to a previous subject or establish another
-one with the same description. The [reference prior](scoring.md#choosing-a-subject-for-a-read-or-write)
-weights these alternatives using the current attributes in each history.
+one with the same description. The [concept-selection factors](scoring.md#choosing-a-subject-for-a-read-or-write)
+weight these alternatives using the current attributes in each history.
 For example, after `cup at kitchen`, the statement `red cup at garden`
 can update that cup or introduce another. Both readings put a red cup in
 the garden. Only the second leaves the original cup in the kitchen.
@@ -184,6 +188,18 @@ attribute: assigning a location does not describe the location's own location.
 
 ## Unknown concepts
 
+Concept recognition evaluates existing and new interpretations. A lexicon can
+provide known concepts for an input; existing operations can form compound
+concepts. Neither requires an outer slot to be recognized. Connections supply
+additional evidence about expected roles and attributes. Operand fitness reports
+that evidence without deciding which concepts or attribute inferences to retain.
+
+The possibility of a new concept is weighted against existing interpretations
+of the same input extent in the same world's context. A missing attribute can
+support an attribute-inference alternative as well as a new concept. These
+possibilities remain separate. A compound produced by known operations is not
+automatically an uninterpreted new concept.
+
 The language adapter registers an empty description for an unrecognized word
 and offers the atomic roles requested by its existing grammar. Grammar still
 has to connect the complete input. No operator meaning or attribute axis is invented. Parent hypotheses use
@@ -196,7 +212,7 @@ use the ordinary existing-versus-new reference alternatives. They do not force
 individual identity. `x where?` considers the remembered location and the
 unanswered alternative without writing either one to memory.
 
-Input confidence and reference weights are unchanged. A description without a
+Input confidence and concept-selection weights remain separate. A description without a
 parent uses the common unknown-scale rule: borrow calibration from the comparison
 partner and do not penalize specificity when calibration is unavailable.
 A parent hypothesis supplies inherited attributes and the existing relative

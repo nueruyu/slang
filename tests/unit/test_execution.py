@@ -70,9 +70,16 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
     before = state.branches
     modifier = BoundOperation("input", *other, "initial")
     query = reading(BoundOperation("read", *KEY), modifier)
-    for candidates in [(query,), (query, replace(query, operations=(modifier,)))]:
+    for candidates, expected in [
+        ((query,), "initial"),
+        ((query, replace(query, operations=(modifier,))), None),
+    ]:
         result = execute(state, candidates)
-        assert result.query and result.answer is None
+        assert result.query and result.answer == expected
+        # Each world keeps mass 0.5 regardless of the number of answer choices.
+        assert sorted(c.weight for c in result.candidates) == pytest.approx(
+            [0.025, 0.25, 0.25, 0.475]
+        )
         assert not result.committed
         assert state.branches is before
         assert state.heap.read(*other) is None

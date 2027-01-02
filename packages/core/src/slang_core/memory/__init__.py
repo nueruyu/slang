@@ -1,10 +1,12 @@
-from slang_core.possibility import Evidence, ReferencePrior, Support
+from slang_core.possibility import ConceptSelectionWeights, Evidence, Support
 
-from ._heap import (
+from ._heap import ConceptHeap
+from ._memory import Memory, OwnershipContext, Patch, ownership_patch
+from ._optimization import CachedMemory
+from ._values import (
     Address,
     Attribute,
     Calculation,
-    ConceptHeap,
     Expected,
     Parents,
     Presence,
@@ -12,8 +14,7 @@ from ._heap import (
     members,
     pack,
 )
-from ._memory import Memory, Patch
-from ._optimization import CachedMemory
+from ._worldline import Worldline
 
 __all__ = [
     "Calculation",
@@ -30,13 +31,18 @@ __all__ = [
     "Attribute",
     "ConceptHeap",
     "Memory",
+    "Worldline",
+    "ownership_patch",
+    "OwnershipContext",
 ]
 
 
 def new_memory(
-    heap: ConceptHeap, *, reference_prior: ReferencePrior = ReferencePrior()
+    heap: ConceptHeap,
+    *,
+    selection_weights: ConceptSelectionWeights = ConceptSelectionWeights(),
 ) -> Memory:
-    return CachedMemory(heap, reference_prior=reference_prior)
+    return CachedMemory(heap, selection_weights=selection_weights)
 
 
 __all__.append("new_memory")

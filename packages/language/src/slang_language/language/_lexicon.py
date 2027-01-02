@@ -11,6 +11,7 @@ class LexicalSense:
     concept_id: str
     prior: float
     shape: Shape | None = None
+    novel: bool = False
 
     def __post_init__(self) -> None:
         if not isfinite(self.prior) or not 0.0 < self.prior <= 1.0:
@@ -21,14 +22,15 @@ class Lexicon:
     def __init__(self, entries: Mapping[str, Sequence[LexicalSense]]) -> None:
         entries = {word: tuple(senses) for word, senses in entries.items()}
         for word, senses in entries.items():
-            if not word or word.split() != [word] or not senses:
+            if not word or " ".join(word.split()) != word or not senses:
                 raise ValueError(f"Invalid lexical entry: {word!r}")
             if len({(sense.concept_id, sense.shape) for sense in senses}) != len(
                 senses
             ):
                 raise ValueError(f"Duplicate senses for {word}")
-            if any(s.prior != 1 for s in senses) and not isclose(
-                sum(sense.prior for sense in senses), 1.0
+            known = tuple(s for s in senses if not s.novel)
+            if any(s.prior != 1 for s in known) and not isclose(
+                sum(sense.prior for sense in known), 1.0
             ):
                 raise ValueError(f"Lexical priors for {word} must sum to one")
         self.entries = MappingProxyType(entries)

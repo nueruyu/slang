@@ -8,6 +8,7 @@ from statistics import median
 from time import perf_counter
 from typing import NotRequired, TypedDict, cast
 
+from slang_core.inference import EvaluationBudget
 from slang_core.memory import Patch
 from slang_language import Engine, Knowledge
 
@@ -70,6 +71,8 @@ def _latency(times: Sequence[float]) -> dict[str, float]:
 def evaluate(
     knowledge: Knowledge,
     cases: Sequence[Case],
+    *,
+    budget=EvaluationBudget(),
 ) -> dict[str, object]:
     if not cases or any(not case["turns"] for case in cases):
         raise ValueError("Evaluation requires nonempty cases and turns")
@@ -88,7 +91,7 @@ def evaluate(
         case_ok = True
         for index, turn in enumerate(case["turns"]):
             start = perf_counter()
-            result = engine.interact(turn["text"])
+            result = engine.interact(turn["text"], budget=budget)
             times.append((perf_counter() - start) * 1000.0)
             expected = turn["output"]
             correct = result.output == expected

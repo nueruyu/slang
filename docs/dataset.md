@@ -165,7 +165,7 @@ its value, here `kitchen`. The bound operation is
 The attribute axis must exist in the vocabulary. If the selected subject does
 not yet own it, evaluation introduces the field in that possibility. The
 assigned reference does not need the same attribute. See the
-[runnable example](architecture.md#using-core-without-text).
+[runnable example](development.md#core-input).
 Positive `weights` select [comparison axes](scoring.md) and their importance.
 
 For movement, the optional path supplies `role: destination` and names

@@ -68,7 +68,7 @@ def test_unset_relation_leaves_the_referenced_description_unresolved(terms):
 
 
 def test_memory_keeps_inherited_declaration_across_branch_updates(terms):
-    from slang_core.inference._references import remembered_fit
+    from slang_core.inference._concept_lookup import remembered_fit
     from slang_core.memory import ConceptHeap
 
     heap = ConceptHeap(terms.space.concepts)

@@ -1,5 +1,8 @@
 # Scoring
 
+See [domain terminology](terminology.md) and the [possibility-evaluation
+boundary](possibility-evaluation.md).
+
 Scores compare interpretations that can execute. A high score cannot
 repair a missing required operand or authorize an incompatible update.
 
@@ -9,7 +12,7 @@ The [conceptual model](conceptual-model.md#what-a-concept-inherits)
 defines attributes and inheritance. [Projection and arithmetic](architecture.md#computing-meaning)
 serve different purposes from the comparison described here.
 
-Inference uses `match_terms` for whole concepts, slots and operation
+The same directional comparison applies to whole concepts, slots and operation
 contexts. The left operand is the request. The right operand supplies
 evidence without changing the request. For example, an entity request
 fully matches a cup. A cup request only partly matches an entity.
@@ -185,132 +188,126 @@ on color alone, the same factor as on a cup with otherwise matching fields.
 
 ## Where comparisons apply
 
-Connections, reference choices and expectations use `match_terms`.
-For an expectation, compare the requested value with each stored member
-before writing. Use the strongest contribution for that expectation.
-Missing values supply no evidence. Distinct expectations add their
-contributions once, scaled by input confidence. A slot that simply forwards
-an operand contributes no extra evidence unless explicitly weighted.
+The same directional comparison supplies contributions for concept selection,
+explicitly weighted connections and comparisons with remembered attribute values.
+Only facts preceding the input in its selected world can supply memory evidence.
+A forwarding connection supplies no extra comparison unless explicitly requested.
 
 ## Relative weights
 
-Each lexical entry defaults to weight 1 (zero log weight). Adding a
-grammatical use leaves existing weights unchanged. Explicit priors remain
-supported as a distribution over the entries of a spelling.
-
-A reading starts with the sum of the log priors of its lexical senses.
-A shared token contributes once. Implicit nodes have no lexical prior.
-An observation contributes `confidence * affinity * specificity * importance` for each distinct
-comparison in the reading. The default confidence is 1. Values in [0, 1]
-scale the observation once. Zero affinity adds zero to the log weight.
-These relative weights are uncalibrated.
+Weights rank complete compatible interpretations. They are not calibrated
+probabilities. Each input occurrence contributes once, and each world's facts
+remain independent. The relation factors and normalization rules are defined in
+[possibility evaluation](possibility-evaluation.md).
 
 ### Choosing a subject for a read or write
 
-Freeze the retrievable subjects before the turn. Within each history,
-compare the incoming description with the subject as it stands before
-the write. Use the same directional comparison as for connections and
-expectations. A cleared attribute masks earlier values. An explicit
-exclusion records negative evidence about the excluded value.
-Only the current world supplies referenced values. A vocabulary entry alone is
-not evidence of an earlier observation. An explicit heap address already
-selects its subject.
+Let $x$ be the input's description and $m_i$ an eligible existing concept in
+worldline $z$. Compare their meanings using the common contribution:
 
-For contributions `s_i` and uncertainty `e` (default 0.05), compute
+$$
+s_i=C_z(x,m_i)=A_z(x,m_i)D_z(x,m_i).
+$$
 
-- `existing = e + (1 - 2e) * max(0, max_i s_i)`
-- `fresh = 1 - existing`
-- `peak = max(existing, fresh)`
-- `fresh multiplier = fresh / peak`
-- `existing multiplier_i = existing / peak * exp(s_i - max_j s_j)`
+For these contributions and uncertainty $\epsilon$, define
 
-With no existing candidate, the fresh multiplier is one. For an exact
-match the fresh-to-best odds are 1:19 regardless of candidate count.
-Additional worlds change normalized shares but never those odds.
-The semantic matcher now supplies nonnegative contributions. The existing
-reference conversion above is unchanged by the affinity formula. Configure uncertainty with
-`ReferencePrior(uncertainty=...)` when creating memory.
+$$
+x_i=\max(0,s_i),\qquad m=\max_i x_i,
+$$
+$$
+q_i=\epsilon+(1-2\epsilon)x_i,\qquad
+q_N=\epsilon+(1-2\epsilon)(1-m).
+$$
 
-Select once for all effects on the same term. Apply the description's
-modifiers to the selected subject before the predicate, whether the
-subject is fresh or reused. A fresh subject inherits static definitions
-and starts without edits from other subjects. Discard incompatible writes before applying evidence. Reading a question never
-introduces a new subject.
+Each existing candidate receives its own $q_i$. Every new-concept alternative
+receives $q_N$. There is no exponential conversion or division among existing
+candidates. With no existing candidate, the new factor is one. The current
+experimental uncertainty is 0.05.
+
+For an exact match, the existing factor is 0.95 and the new factor is 0.05.
+Adding another exact match leaves all these raw factors unchanged. It changes
+their final normalized shares because there are more complete alternatives.
+Nonpositive contributions have the uncertainty floor and make the new factor
+largest. The new-versus-best-existing odds depend on match quality, not count.
+
+Selection is conditioned on the input's description. Input confidence does not
+scale these factors: they distinguish existing and new concepts, rather than
+measure how strongly the input supports a preceding state.
+
+A term used by several effects is selected once. Its modifiers apply to the
+selected subject before the predicate. A new subject starts from its definition
+without facts from other individuals. A question's new alternative means an
+unanswered request; questions do not create subjects.
+
+### Comparing input premises with memory
+
+An input can supply evidence about the selected subject's preceding state.
+Compare that premise with each worldline's own remembered values to update
+the world's weight. The operation definition specifies which value is a premise.
+
+For distinct premise $k$, let $v_k$ be its input value and $u_{k,j}$ the values
+remembered on the selected subject's corresponding attribute before this input.
+Use the same semantic contribution as concept selection:
+
+$$
+t_{k,j}(z)=C_z(v_k,u_{k,j})=A_z(v_k,u_{k,j})D_z(v_k,u_{k,j}),
+\qquad t_k(z)=\max_j t_{k,j}(z).
+$$
+
+An empty set of remembered values gives $t_k=0$. For input confidence $c$,
+the memory-comparison factor is
+
+$$
+r_{\mathrm{memory}}(z)=\exp\left(c\sum_k t_k(z)\right).
+$$
+
+For `cup move from kitchen to garden`, concept selection compares `cup` with
+each remembered candidate. The premise comparison then compares `kitchen`
+with the selected cup's preceding location. A world where it was in the kitchen
+receives more support than one where it was elsewhere. Both worlds remain
+possible and the operation updates the selected cup's location to `garden`.
+The bundled movement and transfer definitions declare this source comparison;
+an ordinary `cup is red` statement declares no such comparison.
+
+Confidence controls how strongly the premise supports a world. With $c=0$ the
+factor is one. A perfect comparison supplies $e^c$; no remembered value supplies
+one. Concept selection and premise evidence retain their separate linear and
+exponential transformations because they serve these different purposes.
 
 ### World weights
 
-A world W fixes the interpretation and target of every input, together with
-its current parent hypotheses. Its unnormalized weight is
+The implemented raw weight has the form
 
 $$
-w(W)=\prod_t \lambda_t(W)\,R_t(W)\,\exp\!\left(c_t C_t(W)\right),
-\qquad P(W)=\frac{w(W)}{\sum_{W'}w(W')}.
+W(z)=\prod_t L_t(z)R_t(z)Q_t(z)\exp(c_t C_t(z)).
 $$
 
-Here lambda_t is the existing lexical reading weight, R_t is the product of
-reference multipliers for that input's distinct targets, c_t is its original
-confidence, and C_t is the sum of its distinct semantic comparison contributions
-and memory expectations. Reference choices use the preceding facts of that
-world. This is a conditional product over inputs, not a sum of independently
-scored individuals. Three inputs contribute three factors whether assigned to
-one, two or three individuals. These are relative, uncalibrated weights.
+Here $L_t$ is the input's supplied lexical weight, $R_t$ its relation factor,
+$Q_t$ the product of its distinct concept-selection factors, and $c_t$ its input
+confidence. $C_t$ is the sum of distinct explicit comparison contributions and
+the remembered-value contributions $t_k$ defined above. The memory portion of
+the exponential is therefore exactly $r_{\mathrm{memory}}$. Explicit comparisons
+add their semantic contributions multiplied by any declared importance.
 
-In log space, each factor is `log(lambda_t) + log(R_t) + c_t * C_t`.
-Normalization preserves pairwise odds; do not divide a world's weight by its
-number of children. If a weight-0.6 world has two equally supported neutral
-continuations and a weight-0.4 world has one, their normalized weights are
-0.375, 0.375 and 0.25.
+Operation outcomes and parent hypotheses retain their evaluated raw weights.
+There is no fixed incoming mass redistributed between outcomes. If their raw
+weights are 0.6, 0.6 and 0.4, final normalization gives 0.375, 0.375 and 0.25.
+Equal facts do not merge paths. Reusing stored evidence does not count it twice.
 
-With identical semantic factors and exact reference matches, three mentions
-have the five assignments below. A fresh individual has multiplier 1/19 and
-each exact existing match has multiplier 1.
+### Answers
 
-| Assignment | Relative weight | Normalized weight |
-| --- | ---: | ---: |
-| A, A, A | 1 | 361/419 |
-| A, A, B | 1/19 | 19/419 |
-| A, B, A | 1/19 | 19/419 |
-| A, B, B | 1/19 | 19/419 |
-| A, B, C | 1/361 | 1/419 |
+For each question interpretation, compare its description with remembered
+subjects using the same concept-selection factors as writes. Preserve every
+candidate, including unknown answers and distinct subjects returning the same
+value. A known subject address needs no new concept selection.
 
-Equal facts do not combine path weights. If three paths with weights
-0.3, 0.3 and 0.4 acquire identical facts, all three weights remain.
-A unanimous write can be reported in `Execution.committed` while its
-effects stay local to each path. Diagnostic evidence does not contribute
-a second time.
-An explicit observation ID prevents duplicate writes. Omitting it treats
-each statement as a fresh observation.
-
-```python
-from slang_language import Engine, load_knowledge
-
-engine = Engine(load_knowledge("datasets/spatial-world"))
-engine.interact("mouse belongs in office", observation_id="observation-1")
-result = engine.interact("computer-mouse home?")
-for candidate in result.execution.candidates:
-    print(candidate.value, candidate.weight)
-```
-
-For each requested attribute in each world, compare the descriptive
-conditions of the question with visible subjects using the same directional
-fit as a write. Use the reference weights above for the competing matches.
-The fresh alternative here means no match. It receives the strongest
-eligible reading prior. Each existing proposal retains its own reading
-prior. A subject missing the requested value also supplies an unanswered
-candidate. Keep the strongest proposal per value (including unanswered)
-within that world. A bound address is already resolved. Explicit operation
-provenance and verification still require evidence of the requested operation.
-
-Scale each world's proposals relative to its strongest one before normalizing
-the candidates across worlds for that attribute. Alternatives with the same
-answer in different worlds remain separate.
-
-For a single read, select the leading value. Tied leaders that disagree,
-a leading unknown or a multi-attribute request produce no single answer.
-Two separate worlds supporting the same value retain separate candidate
-weights. Verification reports the weight of the strongest world satisfying
-all predicates. Neither operation changes memory. The CLI exposes candidates
-and pending weights with `--trace`.
+Multiple read operations and numeric description outcomes retain the
+interpretation's raw weight. They do not divide it by their count. Normalize
+only the final evaluated answer alternatives. A leading unknown or tied leaders
+with different values leave a single-answer request unresolved. Verification
+requires the whole requested proposition in one world and uses the strongest
+satisfying world, not a sum across incompatible worlds. Neither operation
+changes memory.
 
 ### References in attributes
 
@@ -334,7 +331,7 @@ the same shared-magnitude rule for numeric references.
 
 For observed axes A, the eligible set is
 
-`B(p) = A intersect keys(resolved_attributes(p))`.
+$B(p)=A\cap\operatorname{axes}(p)$, including inherited declarations.
 
 Keep every candidate with nonempty B(p), including partial explanations. Discard
 p only if a strict ancestor already explains all of B(p). A child explaining
@@ -348,8 +345,8 @@ selected parent conditions each input factor in the world-weight formula above.
 An added observed axis searches the eligible parents again. A changed value on
 an existing axis preserves the current parent choice without duplicating forks.
 
-When a parent changes, reevaluate the recorded input comparisons and reference
-multipliers under the new inheritance. Replace their previous log factors:
+When a parent changes, reevaluate the recorded input comparisons and concept-selection
+factors under the new inheritance. Replace their previous log factors:
 
 $$
 L_{new}=L_{old}+\sum_t\bigl[\ell_t(p_{new})-\ell_t(p_{old})\bigr],

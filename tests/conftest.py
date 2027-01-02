@@ -1,0 +1,85 @@
+"""Scope legacy semantic invariants to their explicitly declared readings."""
+
+import pytest
+
+
+@pytest.fixture
+def declared():
+    def known(node):
+        return node is None or (
+            not node.source.novel
+            and all(known(c) for c in node.arguments if c is not None)
+        )
+
+    def select(items):
+        return tuple(
+            item
+            for item in items
+            if known(getattr(item, "formation", item))
+            and not getattr(item, "inferred_attributes", ())
+        )
+
+    return select
+
+
+@pytest.fixture
+def exhaustive():
+    """Complete a small equivalence fixture before comparing its results."""
+    from slang_core.inference import EvaluationBudget
+
+    def finish(task):
+        # A guard against accidentally turning a reference fixture into a large
+        # search. Incomplete searches must not masquerade as equivalent results.
+        result = task.run(EvaluationBudget(max_steps=20000))
+        assert result.relation_complete and result.meaning_complete
+        return task.finish(EvaluationBudget(max_steps=0))
+
+    return finish
+
+
+@pytest.fixture
+def execute_declared(declared):
+    """Exercise operations with known lexical meanings fixed by the test premise."""
+    from slang_core.inference import execute
+
+    def apply(engine, text):
+        readings = declared(engine.interpret(text))
+        assert readings, "The fixture must contain a known lexical interpretation"
+        return execute(engine.memory, readings)
+
+    return apply
+
+
+@pytest.fixture
+def declared_engine(declared):
+    """Language adapter for fixtures that explicitly fix known lexical meanings.
+
+    This still branches over remembered individuals and operator outcomes.
+    Unrestricted recognition is exercised with the ordinary Engine elsewhere.
+    """
+    from slang_core.inference import Evaluation, ReadingSource
+    from slang_language import Engine
+    from slang_language.language import is_question, tokenize
+
+    class DeclaredEngine(Engine):
+        def interpret(self, text):
+            return declared(super().interpret(text))
+
+        def evaluate(self, text, *, confidence=1.0, observation_id=None):
+            source = self.create_source(
+                tokenize(text, self.knowledge.question_marks),
+                question=is_question(text, self.knowledge.question_marks),
+                confidence=confidence,
+            )
+            for _ in source.prepare():
+                pass
+            readings = declared(tuple(source.interpretations()))
+            assert readings
+            return Evaluation(
+                self.memory,
+                (ReadingSource(self.memory, readings),),
+                confidence=confidence,
+                observation_id=observation_id,
+            )
+
+    return DeclaredEngine

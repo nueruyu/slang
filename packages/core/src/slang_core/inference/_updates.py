@@ -1,45 +1,58 @@
-"""Prepare changes to independent possibilities."""
+"""Prepare changes to independent possibilities, one evaluated outcome at a time."""
 
-from slang_core.memory import Memory
+from dataclasses import dataclass
+
+from slang_core.memory import Memory, Patch, Support
+from slang_core.relational import ResultKind
 
 from ._apply import apply_plan
+from ._concept_lookup import ConceptLookup
 from ._evidence import _InputEvaluation, _InputEvidence
-from ._operations import Interpretation
 from ._parents import infer_parents
 from ._plans import plans
-from ._references import SubjectChoices
+from ._progress import EvaluationPhase
 
 
-def updates(state: Memory, viable: list[Interpretation], confidence: float):
-    """Compute correlated, atomic edits without publishing partial plans."""
-    choices = SubjectChoices(state)
+@dataclass(frozen=True)
+class Update:
+    changes: Patch
+    support: Support
+    subjects: frozenset
+
+
+def update_steps(state: Memory, viable, confidence: float, *, choices: ConceptLookup):
+    """Yield independent outcomes with their raw evaluated support."""
     evaluation = _InputEvaluation(state.heap)
     prefix = state.heap.facts()
-    children = []
-    subjects = set()
-    applicable = False
-    for before, prior in state.parents():
-        local = dict(before)
-        start = len(children)
-        sequence = 1 + max(
-            (e.sequence for e in prior.evidence if isinstance(e, _InputEvidence)),
-            default=0,
-        )
-        for plan in plans(state, viable, confidence, choices, local, prefix, sequence):
-            for patch in apply_plan(state, plan, local):
-                applicable = True
-                subjects.update(e.target for e in plan.operations)
+    parent_search = state.parent_search()
+    for reading in viable:
+        if isinstance(reading, EvaluationPhase):
+            yield reading
+            continue
+        yield
+        if not reading.viable or reading.result_kind in {
+            ResultKind.QUERY,
+            ResultKind.VERIFY,
+        }:
+            continue
+        for before, prior in state.parents():
+            local = dict(before)
+            sequence = 1 + max(
+                (e.sequence for e in prior.evidence if isinstance(e, _InputEvidence)),
+                default=0,
+            )
+            for plan in plans(
+                state, [reading], confidence, choices, local, prefix, sequence
+            ):
+                yield
                 support = prior.combine(plan.support)
-                for inferred in infer_parents(state.heap, local, patch):
-                    children.append(
-                        (
-                            before,
+                for patch in apply_plan(state, plan, local):
+                    for inferred in infer_parents(
+                        state.heap, local, patch, search=parent_search
+                    ):
+                        revised = evaluation.revise(support, local | inferred)
+                        yield Update(
                             frozenset(inferred.items()),
-                            evaluation.revise(support, local | inferred),
+                            revised,
+                            frozenset(e.target for e in plan.operations),
                         )
-                    )
-        if len(children) == start:
-            children.append((before, frozenset(), prior))
-    if not applicable:
-        return None
-    return children, subjects

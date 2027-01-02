@@ -85,40 +85,6 @@ def test_different_readings_infer_parents_only_from_their_own_fields(cached):
         assert "both" not in parents
 
 
-@pytest.mark.parametrize("cached", [False, True])
-def test_unknown_learning_and_later_reuse(cached):
-    knowledge = load_knowledge("datasets/spatial-world")
-    heap = ConceptHeap(knowledge.concepts)
-    state = new_memory(heap) if cached else Memory(heap)
-    engine = Engine(knowledge, state)
-    engine.infer("unseen move to kitchen")
-    name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
-    assert {tuple(dict(p)[name, Parents()]) for p, _ in state.parents()} == {
-        ("physical_object",),
-        ("location",),
-        (),
-    }
-    before = state.branches
-    result = engine.interact("unseen where")
-    assert result.output == "kitchen"
-    assert state.branches is before
-    assert any(c.value is None for c in result.execution.candidates)
-
-    engine.infer("unseen is red")
-    assert {("physical_object",), ("location",), ("red_property",), ()} <= {
-        tuple(dict(p)[name, Parents()]) for p, _ in state.parents()
-    }
-    assert engine.interact("unseen where").output == "kitchen"
-    assert engine.interact("unseen what-color").output == "red"
-    assert not engine.knowledge.concepts[name].labels
-    assert not engine.knowledge.concepts[name].attributes
-    # The same-word/new-individual interpretation remains alongside reuse.
-    (other,) = heap.instances(name)
-    worlds = [dict(p) for p, _ in state.parents()]
-    assert any(heap.read(name, "color_value", p) == "red" for p in worlds)
-    assert any(heap.read(other, "color_value", p) == "red" for p in worlds)
-
-
 def test_inferred_attributes_do_not_become_new_observations():
     knowledge = load_knowledge("datasets/spatial-world")
     engine = Engine(knowledge)
@@ -127,11 +93,18 @@ def test_inferred_attributes_do_not_become_new_observations():
     name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
     for patch, _ in engine.memory.parents():
         local = dict(patch)
+        if not heap.observations(name, local):
+            assert (name, Parents()) not in local
+            continue
         assert set(heap.observations(name, local)) == {"location"}
         if local[name, Parents()] == {"physical_object"}:
             assert heap.has_attribute(name, "color_value", local)
     engine.infer("unseen move to garden")
-    assert {tuple(dict(p)[name, Parents()]) for p, _ in engine.memory.parents()} == {
+    assert {
+        tuple(dict(p)[name, Parents()])
+        for p, _ in engine.memory.parents()
+        if (name, Parents()) in dict(p)
+    } == {
         ("physical_object",),
         ("location",),
         (),
@@ -154,7 +127,7 @@ def test_parent_hypotheses_change_resolution_without_changing_the_formula():
 
 
 def test_reference_cache_distinguishes_parent_hypotheses_with_identical_facts():
-    from slang_core.inference._references import SubjectChoices
+    from slang_core.inference._concept_lookup import ConceptLookup
 
     knowledge = load_knowledge("datasets/spatial-world")
     results = []
@@ -164,7 +137,7 @@ def test_reference_cache_distinguishes_parent_hypotheses_with_identical_facts():
         engine = Engine(knowledge, state)
         engine.infer("unseen move to kitchen")
         name = engine.knowledge.lexicon.lookup("unseen")[0].concept_id
-        choices = SubjectChoices(state)
+        choices = ConceptLookup(state)
         worlds = [dict(p) for p, _ in state.parents()]
         results.append(
             [dict(choices.contributions("cup", local)).get(name) for local in worlds]

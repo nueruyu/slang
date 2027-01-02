@@ -5,13 +5,13 @@ from dataclasses import dataclass, field, replace
 from math import fsum
 
 from slang_core.memory import Evidence, Parents, Patch, members
-from slang_core.possibility import ReferencePrior
+from slang_core.possibility import ConceptSelectionWeights
 from slang_core.scoring import Comparison, log_score
 from slang_core.semantic import Composition, TurnProjections
 
 from ._bound_operation import BoundOperation
 from ._comparison import world_comparisons
-from ._references import remembered_fit
+from ._concept_lookup import remembered_fit
 
 
 @dataclass(frozen=True)
@@ -22,7 +22,7 @@ class _Input:
     targets: tuple[tuple[str | int | Composition, str | int], ...]
     candidates: tuple[tuple[str | int, ...], ...]
     expectations: tuple[BoundOperation, ...]
-    reference_prior: ReferencePrior
+    selection_weights: ConceptSelectionWeights
     log_prior: float
     parents: frozenset[str] = frozenset()
 
@@ -67,7 +67,7 @@ class _Input:
                 remembered_fit(projections, heap, term, candidate, local)
                 for candidate in candidates
             ]
-            weights = self.reference_prior.log_weights(
+            weights = self.selection_weights.log_weights(
                 tuple(fit.contribution for fit in fits)
             )
             index = candidates.index(subject) + 1 if subject in candidates else 0

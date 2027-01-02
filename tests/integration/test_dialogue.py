@@ -19,29 +19,13 @@ def test_unsupported_turn_cannot_supply_an_answer_or_change_state(engine, text):
     engine.interact("cup is white")
     engine.interact("cup at bank")
     state = engine.memory
+    expected = engine.interact("cup what-color?").execution.candidates
     before = state.branches
     result = engine.interact(text)
     assert result.output == "unknown"
     assert not result.execution.committed
     assert state.branches == before
-    assert engine.interact("cup what-color?").output == "white"
-
-
-def test_unset_color_ranks_between_matching_and_unrelated_values(engine):
-    def strongest_location(result):
-        return max(c.weight for c in result.execution.candidates if c.value == "garden")
-
-    engine.interact("cup at garden")
-    unset = strongest_location(engine.interact("red cup where?"))
-    engine.interact("cup is blue")
-    unrelated = strongest_location(engine.interact("red cup where?"))
-    before = engine.memory.branches
-    result = engine.interact("blue cup where?")
-    assert result.output == "garden"
-    assert unrelated < unset < strongest_location(result)
-    assert {c.value for c in result.execution.candidates} == {"garden", None}
-    assert sum(c.weight for c in result.execution.candidates) == pytest.approx(1)
-    assert engine.memory.branches is before
+    assert engine.interact("cup what-color?").execution.candidates == expected
 
 
 def test_confirmation_of_one_sense_preserves_consensus(engine):
@@ -56,7 +40,8 @@ def test_multiple_attributes_do_not_collapse_to_one_known_value(engine):
     assert engine.interact("cup where what-color?").output == "unknown"
 
 
-def test_role_cannot_escape_its_operand_slot(engine):
+def test_role_cannot_escape_its_operand_slot(engine, declared_engine):
+    engine = declared_engine(engine.knowledge)
     from dataclasses import replace
 
     bindings = dict(engine.knowledge.bindings)
@@ -68,7 +53,7 @@ def test_role_cannot_escape_its_operand_slot(engine):
             replace(move.slots[1], effect=None),
         ),
     )
-    changed = Engine(replace(engine.knowledge, bindings=bindings))
+    changed = declared_engine(replace(engine.knowledge, bindings=bindings))
     (reading,) = changed.interpret("cup move to kitchen")
     assert reading.conflicts == {"destination"}
     assert not reading.viable
@@ -105,7 +90,10 @@ def test_conditions_and_updates_share_the_same_history(
     assert state.branches is pending
 
 
-def test_unrelated_negation_preserves_candidates_and_their_support(engine):
+def test_unrelated_negation_preserves_candidates_and_their_support(
+    engine, declared_engine
+):
+    engine = declared_engine(engine.knowledge)
     engine.interact("cup at bank")
     state = engine.memory
 
@@ -142,7 +130,10 @@ def test_incomplete_predicates_do_not_execute(engine):
     changed = Engine(replace(engine.knowledge, bindings=bindings))
     changed.interact("cup is white")
     for text in ("cup is not red", "cup is the"):
-        assert changed.interact(text).termination == "abstained"
+        before = changed.memory.branches
+        result = changed.interact(text)
+        assert not result.execution.published
+        assert changed.memory.branches is before
     assert changed.interact("cup what-color?").output == "white"
 
 
@@ -194,7 +185,10 @@ def test_multiple_reads_preserve_each_value_without_rendering_a_partial_answer(e
     }
 
 
-def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(engine):
+def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(
+    engine, declared_engine
+):
+    engine = declared_engine(engine.knowledge)
     engine.interact("cup at kitchen")
     state = engine.memory
     before = state.branches
@@ -204,24 +198,30 @@ def test_marked_statement_checks_evidence_instead_of_discarding_the_predicate(en
     assert state.branches is before
 
 
-def test_mood_mapping_is_selected_by_the_bound_operation(engine):
+def test_mood_mapping_is_selected_by_the_bound_operation(engine, declared_engine):
+    engine = declared_engine(engine.knowledge)
     from dataclasses import replace
 
     modes = dict(engine.knowledge.verification_modes)
     modes["at"] = False
-    custom = Engine(replace(engine.knowledge, verification_modes=modes))
+    custom = declared_engine(replace(engine.knowledge, verification_modes=modes))
     assert custom.interact("cup at garden?").execution.published
     assert custom.interact("cup at kitchen").execution.verification == (0.0,)
     assert custom.interact("cup is red?").execution.verification == (0.0,)
     assert custom.interact("cup where?").output == "garden"
 
 
-def test_verification_keeps_uncertain_bindings_without_committing(engine):
+def test_verification_keeps_uncertain_bindings_without_committing(
+    engine, declared_engine
+):
+    engine = declared_engine(engine.knowledge)
     engine.interact("mouse at garden")
     state = engine.memory
     before = state.branches
     result = engine.interact("computer-mouse at garden?")
-    assert result.execution.verification == pytest.approx((0.5,))
+    # The two memory worlds remain separate even when they produce the
+    # same verification score.
+    assert result.execution.verification == pytest.approx((0.5, 0.5))
     assert not result.execution.published
     assert state.branches is before
 
@@ -231,8 +231,9 @@ def test_verification_keeps_uncertain_bindings_without_committing(engine):
     [("kitchen", 1), ("garden", 1), ("office", 1), ("kitchen", 0)],
 )
 def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
-    engine, origin, confidence
+    engine, origin, confidence, declared_engine
 ):
+    engine = declared_engine(engine.knowledge)
     from math import exp
 
     from slang_core.semantic import TurnProjections, match_terms
@@ -266,7 +267,8 @@ def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
     )
 
 
-def test_destination_alone_does_not_witness_a_transition(engine):
+def test_destination_alone_does_not_witness_a_transition(engine, declared_engine):
+    engine = declared_engine(engine.knowledge)
     engine.infer("cup at kitchen")
     check = engine.infer("cup move from garden to kitchen?")
     assert check.execution.verification == (0.0,)

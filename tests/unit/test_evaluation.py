@@ -6,7 +6,37 @@ from slang_language import load_knowledge
 _MINIMAL = Path(__file__).resolve().parents[2] / "examples/minimal-world/knowledge.json"
 
 
-def test_evaluation_counts_committed_attributes_and_answers() -> None:
+def test_evaluation_counts_committed_attributes_and_answers(monkeypatch) -> None:
+    from slang_core.inference import Execution
+    from slang_language import TurnResult
+
+    class RecordedEngine:
+        def __init__(self, knowledge):
+            self.turns = iter(
+                (
+                    TurnResult(
+                        None,
+                        (),
+                        "end",
+                        execution=Execution(
+                            (), committed=frozenset({(("ball", "location"), "a")})
+                        ),
+                    ),
+                    TurnResult(
+                        "a",
+                        ("a",),
+                        "end",
+                        execution=Execution((), query=True, answer="a"),
+                    ),
+                )
+            )
+
+        def interact(self, text, *, budget):
+            return next(self.turns)
+
+    # Test report accounting independently of whether an ambiguous sentence
+    # commits a fact shared by every retained interpretation.
+    monkeypatch.setattr("evals.evaluation.Engine", RecordedEngine)
     knowledge = load_knowledge(_MINIMAL)
     report = evaluate(
         knowledge,

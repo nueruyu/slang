@@ -21,14 +21,21 @@ uv run python -m evals.measure
 
 Try `ball at kitchen` followed by `ball where?` in the spatial world.
 A successful statement is silent, even if multiple interpretations survive.
-A question needs an agreed answer. Use `--trace` to inspect alternatives.
+A question returns the leading evaluated answer; tied different answers or a
+leading unknown leave it unanswered. Use `--trace` to inspect alternatives.
 
 ## Documentation
 
 - [Conceptual model](docs/conceptual-model.md) explains what an observation
   means and which facts can be shared across interpretations.
+- [Terminology](docs/terminology.md) records agreed domain terms.
+- [Possibility evaluation](docs/possibility-evaluation.md) specifies relation/meaning separation,
+  raw weight equations, normalization and search budgets.
 - [Architecture](docs/architecture.md) shows package dependencies, the
-  non-text API and the boundary between rules and optimizations.
+  boundary between rules and execution strategies.
+- [Incremental understanding](docs/incremental-understanding.md) explains prefix
+  weights, pending operands and revision of provisional interpretations.
+- [Development](docs/development.md) gives public APIs and execution contracts.
 - [Dataset](docs/dataset.md) follows a word from the lexicon to a memory update.
 - [Semantic operations](docs/semantic-operations.md) gives the four operator equations and branching examples.
 - [Scoring](docs/scoring.md) explains comparisons, weights and answer ranking.

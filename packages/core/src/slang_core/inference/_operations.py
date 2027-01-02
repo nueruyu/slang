@@ -1,10 +1,11 @@
 """Compile each complete interpretation independently, without writing memory."""
 
-from dataclasses import dataclass, field, replace
-from itertools import product
+from dataclasses import dataclass, replace
+from itertools import islice
 
 from slang_core.common import substitute, variables
 from slang_core.memory import Address
+from slang_core.possibility import combinations
 from slang_core.relational import Operation, ResultKind
 from slang_core.scoring import Comparison
 from slang_core.semantic import (
@@ -16,42 +17,11 @@ from slang_core.semantic import (
 )
 
 from ._bound_operation import BoundOperation
+from ._interpretation import Interpretation
+from ._operands import OperandRequirement
+from ._recognition import weigh_interpretations
 from ._writes import _compatible_writes
 from .slots import Formation
-
-
-@dataclass(frozen=True)
-class Interpretation:
-    formation: Formation | None
-    operations: tuple[BoundOperation, ...]
-    conflicts: frozenset[str]
-    comparisons: tuple[Comparison, ...] = ()
-    expression: Composition | frozenset[BoundOperation] | None = None
-    expectations: tuple[BoundOperation, ...] = ()
-
-    verifying: bool = field(default=False, kw_only=True)
-
-    @classmethod
-    def of(cls, *operations: BoundOperation) -> "Interpretation":
-        conflicts = set()
-        checked = _compatible_writes(operations, conflicts)
-        return cls(None, checked, frozenset(conflicts))
-
-    @property
-    def log_prior(self) -> float:
-        return self.formation.log_prior if self.formation else 0.0
-
-    @property
-    def result_kind(self) -> ResultKind:
-        if self.verifying:
-            return ResultKind.VERIFY
-        if any(e.kind == "read" for e in self.operations):
-            return ResultKind.QUERY
-        return ResultKind.STATEMENT if self.operations else ResultKind.EXPRESSION
-
-    @property
-    def viable(self) -> bool:
-        return not self.conflicts
 
 
 def _compose(edge, operations):
@@ -115,7 +85,7 @@ class _Predicate:
                     for kind in _compose(edge, self.operations)
                 )
             )
-        yield from product(*choices)
+        yield from combinations(choices)
 
 
 def _modifier(
@@ -159,19 +129,20 @@ def _properties(node, space):
         yield frozenset(replace(e, target=None) for e in edges)
 
 
-def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
-    results = []
-    projections = TurnProjections(space)
+def iter_interpretations(items, projections):
+    """Evaluate semantic operations without allocating relation weights."""
     for item in items:
         if item.complete:
-            results.extend(compile_formation(item, projections))
+            yield from iter_formation(item, projections)
         else:
-            for value in _properties(item, space):
+            for value in _properties(item, projections.space):
                 if value:
-                    results.append(
-                        Interpretation(item, (), frozenset(), expression=value)
-                    )
-    return tuple(results)
+                    yield Interpretation(item, (), frozenset(), expression=value)
+
+
+def interpret_all(items, space: SemanticSpace) -> tuple[Interpretation, ...]:
+    results = tuple(iter_interpretations(items, TurnProjections(space)))
+    return weigh_interpretations(results, space)
 
 
 def interpret(item: Formation, space: SemanticSpace) -> Interpretation:
@@ -186,13 +157,22 @@ def compile_formation(
 ) -> tuple[Interpretation, ...]:
     if not item.complete:
         raise ValueError("Incomplete formation")
-    paths = [{}]
-    results = []
+    return tuple(iter_formation(item, projections))
+
+
+def iter_formation(item, projections):
+    """Compute a selected formation's semantic alternatives only on demand."""
+    if not item.complete:
+        raise ValueError("Incomplete formation")
+    paths = [iter(({},))]
     while paths:
-        compiler = _Compiler(projections, choices=paths.pop())
-        results.append(compiler.compile(item))
+        selected = next(paths[-1], None)
+        if selected is None:
+            paths.pop()
+            continue
+        compiler = _Compiler(projections, choices=selected)
+        yield compiler.compile(item)
         paths.extend(compiler.alternatives)
-    return tuple(results)
 
 
 def accepts_target(item: Formation) -> bool:
@@ -226,6 +206,7 @@ class _Compiler:
         self.connection = connection
         self.comparisons: list[Comparison] = []
         self.expectations = []
+        self.requirements = []
         self.conflicts: set[str] = set()
         self.operations: dict[Formation, _Predicate] = {}
         self.terms: dict[Formation, Composition] = {}
@@ -250,6 +231,7 @@ class _Compiler:
             if not result and item not in self.statements and not self.conflicts
             else None,
             tuple(self.expectations),
+            requirements=tuple(self.requirements),
         )
 
     def reference(self, node: Formation) -> str | Composition:
@@ -274,11 +256,21 @@ class _Compiler:
             for index, child in enumerate(children)
         ]
         result = node.shape.result
+        if operations and not predicate:
+            for index, child in enumerate(children):
+                if child is not None and not any(
+                    op.predicate == index for op in operations
+                ):
+                    self._require_operand(node, child, frozenset())
         for index, (slot, child) in enumerate(
             zip(node.shape.slots, children, strict=True)
         ):
             # Forwarding an operand unchanged supplies no additional evidence.
-            if child is not None and (operations or slot.weights or index != result):
+            if (
+                child is not None
+                and not operations
+                and (slot.weights or index != result)
+            ):
                 self.comparisons.extend(
                     self.connection(
                         self.projections,
@@ -407,6 +399,15 @@ class _Compiler:
             self.operations[node] = group
             return
         edges = self.resolve(node, group)
+        if edges:
+            target_slot = node.shape.result if op.predicate is not None else op.target
+            target = (
+                node.arguments[target_slot] if isinstance(target_slot, int) else None
+            )
+            if target is not None:
+                self._require_operand(
+                    node, target, frozenset(edge.attribute for edge in edges)
+                )
         if op.compare_on and op.predicate is None:
             for edge in edges:
                 self._compare(edge, op.compare_on)
@@ -438,21 +439,52 @@ class _Compiler:
             )
         return
 
+    def _require_operand(self, node, target, attributes):
+        requirement = OperandRequirement(
+            node.source.key,
+            target.extent,
+            self.reference(target),
+            attributes,
+        )
+        for index, previous in enumerate(self.requirements):
+            if (previous.operation, previous.target) == (
+                requirement.operation,
+                requirement.target,
+            ):
+                self.requirements[index] = replace(
+                    previous, attributes=previous.attributes | attributes
+                )
+                return
+        self.requirements.append(requirement)
+
     def choose(self, key, outcomes):
-        outcomes = tuple(outcomes)
-        if len(outcomes) > 1 and key not in self.choices:
-            self.alternatives.extend(
-                self.choices | {key: i} for i in range(1, len(outcomes))
-            )
-            self.choices[key] = 0
-        return outcomes[0] if len(outcomes) == 1 else outcomes[self.choices[key]]
+        source = iter(outcomes)
+        first = next(source, None)
+        second = next(source, None)
+        if second is None:
+            return first
+        if key in self.choices:
+            index = self.choices[key]
+            if index < 2:
+                return (first, second)[index]
+            return next(islice(source, index - 2, None), None)
+        prior = dict(self.choices)
+
+        def remaining():
+            yield prior | {key: 1}
+            for index, _ in enumerate(source, 2):
+                yield prior | {key: index}
+
+        self.alternatives.append(remaining())
+        self.choices[key] = 0
+        return first
 
     def resolve(self, node, group):
-        outcomes = tuple(group.alternatives())
-        if not outcomes:
+        selected = self.choose((node, "operand", group), group.alternatives())
+        if selected is None:
             self.conflicts.add(node.source.concept.id)
             return ()
-        return self.choose((node, "operand", group), outcomes)
+        return selected
 
     def _modify(self, node, edge):
         # Replay the formation for each choice so comparisons, queries and
@@ -462,10 +494,8 @@ class _Compiler:
         if not edge.is_union:
             self.regions[region] = self.regions.get(region, 0) + 1
         key = node.head, edge.attribute, edge.value, self.regions.get(region, 0)
-        outcomes = tuple(
-            term.modifications(
-                edge.attribute, edge.value, edge.kind, concepts=self.space.concepts
-            )
+        outcomes = term.modifications(
+            edge.attribute, edge.value, edge.kind, concepts=self.space.concepts
         )
         self.terms[node] = self.choose(key, outcomes)
 
