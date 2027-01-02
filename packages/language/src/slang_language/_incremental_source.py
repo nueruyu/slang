@@ -4,17 +4,10 @@ from collections import defaultdict
 from copy import copy
 from dataclasses import replace
 
-from slang_core.inference import (
-    ConceptRecognition,
-    EvaluationPhase,
-    ObservationSource,
-    RelationEvaluator,
-    SemanticEvaluator,
-    apply_relation,
-)
-from slang_core.possibility import Alternatives
+from slang_core.inference import FormationMeanings, InferencePhase, ObservationSource
+from slang_core.models.possibility import Alternatives
 
-from ._optimization._prefix_search import PrefixSearch
+from .implementations._prefix_search import PrefixSearch
 
 
 class IncrementalSource(ObservationSource):
@@ -30,6 +23,10 @@ class IncrementalSource(ObservationSource):
         self.session = PrefixSearch(self.engine, confidence=confidence)
         self._formations = Alternatives(self._formed())
         self._prepared = False
+
+    @property
+    def log_weight(self):
+        return self.session.log_weight
 
     @property
     def words(self):
@@ -78,7 +75,7 @@ class IncrementalSource(ObservationSource):
         return (
             row
             for row in self.interpretation_steps()
-            if not isinstance(row, EvaluationPhase)
+            if not isinstance(row, InferencePhase)
         )
 
     @staticmethod
@@ -102,7 +99,7 @@ class IncrementalSource(ObservationSource):
             for _ in range(self.prefix_steps):
                 if self.session.complete:
                     break
-                yield EvaluationPhase.SEMANTIC
+                yield InferencePhase.SEMANTIC
                 self.session.step()
                 yield None
         seen = set()
@@ -111,7 +108,7 @@ class IncrementalSource(ObservationSource):
                 seen.add(formation)
                 yield formation
         while not self.session.complete:
-            yield EvaluationPhase.SEMANTIC
+            yield InferencePhase.SEMANTIC
             formation = self.session.step()
             if (
                 formation is not None
@@ -125,82 +122,31 @@ class IncrementalSource(ObservationSource):
 
     def interpretation_steps(self):
         emitted = defaultdict(set)
-        space = self.memory.heap.space
-        semantics = SemanticEvaluator(space)
-        contexts = tuple(self.memory.ownership_contexts())
-        full_evaluators = {}
-
-        def requirement_options(group, local, evaluator, patch, recognition):
-            # Fitness is bounded by one. A known fitting member establishes
-            # the exact maximum without exhausting the wider candidate scope.
-            if any(
-                not recognition.is_new(r.meaning) and r.fitness(evaluator.space) == 1
-                for r in local
-            ):
-                yield from local
-                return
-            yield from self.baseline.prepare_input()
-            if patch not in full_evaluators:
-                full_evaluators[patch] = RelationEvaluator(
-                    self.memory.heap.space_for(dict(patch)),
-                    heap=self.memory.heap,
-                    local=dict(patch),
-                )
-            yield from self.baseline.formation_source.store.requirements(
-                full_evaluators[patch], group
-            )
-
+        meanings = FormationMeanings(self.memory, self.baseline)
         for formation in self._formations:
-            if isinstance(formation, EvaluationPhase):
+            if isinstance(formation, InferencePhase):
                 yield formation
                 continue
-            yield EvaluationPhase.RELATION
+            yield InferencePhase.RELATION
             if formation is None:
                 continue
-            if self.memory.heap.space is not space:
-                space = self.memory.heap.space
-                semantics = SemanticEvaluator(space)
-            for patch in contexts:
-                evaluator = RelationEvaluator(
-                    self.memory.heap.space_for(dict(patch)),
-                    heap=self.memory.heap,
-                    local=dict(patch),
-                )
-                relation = evaluator.inspect(formation)
-                groups = defaultdict(list)
-                for requirement in relation.requirements:
-                    groups[requirement.group].append(requirement)
-                weights = ConceptRecognition(
-                    (relation,),
-                    evaluator.space,
-                    heap=self.memory.heap,
-                    local=dict(patch),
-                    evaluator=evaluator,
-                    candidates=self.baseline.recognition_candidates,
-                    requirements=lambda group: requirement_options(
-                        group, groups[group], evaluator, patch, weights
-                    ),
-                )
-                for weighted in weights.weigh_steps(relation):
-                    if weighted is None:
-                        yield EvaluationPhase.RELATION
-                        continue
-                    yield EvaluationPhase.SEMANTIC
-                    for reading in semantics.evaluate(formation):
-                        prepared = apply_relation(reading, weighted)
-                        emitted[formation].add(patch)
-                        yield from self.engine.knowledge.apply_mood(
-                            (prepared,), self.baseline.question
-                        )
+            for reading in meanings.evaluate(formation):
+                if isinstance(reading, InferencePhase):
+                    yield reading
+                else:
+                    emitted[formation].add(reading.ownership_context.patch)
+                    yield from self.engine.knowledge.apply_mood(
+                        (reading,), self.baseline.question
+                    )
         # No alternative is pruned. This also handles definitions not reached
         # through a single connected prefix by the prioritized traversal.
         for _ in self.baseline.prepare_input():
-            yield EvaluationPhase.RELATION
+            yield InferencePhase.RELATION
         fallback = self.baseline.in_memory(self.memory)
         for _ in fallback.prepare():
-            yield EvaluationPhase.RELATION
+            yield InferencePhase.RELATION
         for reading in fallback.interpretation_steps():
-            if isinstance(reading, EvaluationPhase):
+            if isinstance(reading, InferencePhase):
                 yield reading
             elif not any(
                 reading.ownership_context.matches(dict(patch))

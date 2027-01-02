@@ -1,13 +1,16 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from slang_core.inference import EvaluationBudget, Execution, Interpretation
-from slang_core.inference.slots import Formation
-from slang_core.memory import ConceptHeap, Memory, members, new_memory
+from slang_core import new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.inference import Execution, SearchBudget
+from slang_core.models.memory import Memory, members
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational._formation import Formation
 
 from ._knowledge import Knowledge
-from ._optimization._index import ShapeIndex
 from ._understanding import Understanding
+from .implementations._index import ShapeIndex
 from .language import LexicalSense, Lexicon, tokenize
 from .slots import SlotChart
 
@@ -92,11 +95,11 @@ class Engine:
         return senses
 
     def evaluate(self, text, *, confidence=1.0, observation_id=None):
-        from slang_core.inference import Evaluation
+        from slang_core import Inference
 
         from ._text_source import text_sources
 
-        return Evaluation(
+        return Inference(
             self.memory,
             text_sources(self, text, confidence=confidence),
             confidence=confidence,
@@ -115,7 +118,7 @@ class Engine:
         understanding = self.begin()
         for word in words:
             understanding.add(word)
-        from slang_core.inference import expand_choices
+        from slang_core.models.possibility import expand_choices
 
         return frozenset(
             item
@@ -146,7 +149,7 @@ class Engine:
         *,
         confidence: float = 1.0,
         observation_id: str | None = None,
-        budget: EvaluationBudget = EvaluationBudget(),
+        budget: SearchBudget = SearchBudget(),
     ) -> TurnResult:
         result = self.infer(
             text, confidence=confidence, observation_id=observation_id, budget=budget
@@ -159,7 +162,7 @@ class Engine:
         *,
         confidence: float = 1.0,
         observation_id: str | None = None,
-        budget: EvaluationBudget = EvaluationBudget(),
+        budget: SearchBudget = SearchBudget(),
     ) -> TurnResult:
         result = self.evaluate(
             text, confidence=confidence, observation_id=observation_id

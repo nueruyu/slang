@@ -1,7 +1,7 @@
 import pytest
-from slang_core.common import NEGATED
-from slang_core.knowledge import concept_from_data
-from slang_core.semantic import Composition, Concept, SemanticSpace
+from slang_core.implementations.data import concept_from_data
+from slang_core.models.common import NEGATED
+from slang_core.models.semantic import Composition, Concept, SemanticSpace
 
 
 def world(*extra):

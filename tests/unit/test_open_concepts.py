@@ -1,10 +1,12 @@
 """Unknown descriptions acquire existing fields in independent possibilities."""
 
 import pytest
-from slang_core.common import UNION
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import Composition, Concept
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.common import UNION
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition, Concept
 from slang_language import Engine, load_knowledge
 
 
@@ -105,8 +107,8 @@ def test_unknown_operand_can_be_rendered_without_acquiring_the_targets_field(kno
 
 
 def test_unknown_roles_come_from_the_supplied_grammar():
-    from slang_core.relational import Shape, Slot
-    from slang_core.semantic import SemanticSpace
+    from slang_core.models.relational import Shape, Slot
+    from slang_core.models.semantic import SemanticSpace
     from slang_language import Knowledge
     from slang_language.language import LexicalSense, Lexicon
 
@@ -135,7 +137,7 @@ def test_unknown_roles_come_from_the_supplied_grammar():
 
 @pytest.mark.parametrize("cached", [False, True])
 def test_learned_fields_remain_isolated_through_later_operations(cached):
-    from slang_core.memory import Memory
+    from slang_core.models.memory import Memory
 
     heap = ConceptHeap({k: Concept(k) for k in ("subject", "field", "red", "blue")})
     state = new_memory(heap) if cached else Memory(heap)

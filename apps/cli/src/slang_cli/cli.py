@@ -4,7 +4,7 @@ import sys
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
-from slang_core.possibility import Evidence
+from slang_core.models.possibility import Evidence
 from slang_language import Engine, load_knowledge
 
 

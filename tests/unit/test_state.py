@@ -1,8 +1,9 @@
 from itertools import product
 
 import pytest
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import Concept, SemanticVector
+from slang_core import new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.semantic import Concept, SemanticVector
 
 A, B = ("a", "key"), ("b", "key")
 
@@ -61,7 +62,7 @@ def test_ambiguous_replacement_preserves_the_prefix(state):
 
 
 def test_partial_overwrite_preserves_individual_evidence_and_empty_branch(state):
-    from slang_core.memory import Evidence
+    from slang_core.models.memory import Evidence
 
     weak = Evidence((0.1,))
     strong = Evidence((0.9,))
@@ -111,7 +112,7 @@ def test_dynamic_attribute_key_survives_publication(state, pending):
 
 
 def test_mismatched_support_is_rejected_before_commit(state):
-    from slang_core.memory import Evidence
+    from slang_core.models.memory import Evidence
 
     with pytest.raises(ValueError):
         state.publish([{A: "x"}, {A: "y"}], evidence=[Evidence((0.25,))])
@@ -221,7 +222,7 @@ def test_every_member_of_a_pending_set_stays_live_until_replaced(state):
 def test_equal_projections_keep_individual_weights_after_overwrite(state):
     from math import log
 
-    from slang_core.memory import Support
+    from slang_core.models.memory import Support
 
     state.publish_branches(
         [
@@ -238,7 +239,7 @@ def test_equal_projections_keep_individual_weights_after_overwrite(state):
 
 
 def test_equal_projections_preserve_distinct_evidence_paths(state):
-    from slang_core.possibility import Evidence
+    from slang_core.models.possibility import Evidence
 
     first = Evidence((0.1,), confidence=1)
     second = Evidence((0.2,), confidence=1)

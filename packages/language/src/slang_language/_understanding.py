@@ -2,7 +2,8 @@
 
 from time import monotonic
 
-from slang_core.inference import Evaluation, EvaluationBudget
+from slang_core import Inference
+from slang_core.inference import SearchBudget
 
 from .language._tokenization import _TERMINATORS, scan
 
@@ -71,7 +72,7 @@ class Understanding:
         """Explore the observed prefix without closing or publishing it."""
         if self._closed:
             raise ValueError("Cannot explore a closed understanding")
-        EvaluationBudget(max_steps=max_steps, total_seconds=seconds)
+        SearchBudget(max_steps=max_steps, total_seconds=seconds)
         deadline = None if seconds is None else monotonic() + seconds
         steps = 0
         session = self._source.session
@@ -96,7 +97,7 @@ class Understanding:
                 self._source.question = question
                 self._sources.append(self._source)
             self._closed = True
-            self._task = Evaluation(
+            self._task = Inference(
                 self.engine.memory,
                 self._sources,
                 confidence=self.confidence,
@@ -104,7 +105,7 @@ class Understanding:
             )
         return self._task
 
-    def finish(self, *, question=False, budget=EvaluationBudget()):
+    def finish(self, *, question=False, budget=SearchBudget()):
         task = self.evaluate(question=question)
         if self._execution is None:
             self._execution = task.finish(budget)

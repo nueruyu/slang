@@ -1,6 +1,6 @@
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.relational import BoundOperation
 from slang_language import Engine, load_knowledge
 
 
@@ -21,7 +21,7 @@ def test_unbound_and_bound_expressions_do_not_change_memory(engine):
 
 
 def test_conflict_is_local_to_each_matching_target(engine, execute_declared):
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     state = engine.memory
     heap = state.heap
@@ -160,7 +160,7 @@ def test_inherited_conflict_forks_once_before_memory_binding(tmp_path, declared_
     import json
     import shutil
 
-    from slang_core.memory import Presence
+    from slang_core.models.memory import Presence
 
     world = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", world)
@@ -187,7 +187,7 @@ def test_inherited_conflict_forks_once_before_memory_binding(tmp_path, declared_
 
 
 def negative(heap, subject, axis, local=None):
-    from slang_core.memory import pack
+    from slang_core.models.memory import pack
 
     return pack(
         k for k, v in heap.field(subject, axis, local).coordinates.items() if v < 0

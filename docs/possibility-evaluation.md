@@ -222,3 +222,31 @@ Specification-derived tests cover:
 See [incremental understanding](incremental-understanding.md) for experiment
 cases and [development](development.md) for API usage. Test success does not
 establish good rankings on every ambiguous input.
+
+## Interpretation isolation during execution
+
+A result kind belongs to one interpretation. Discovering a question or a
+verification does not retract a different interpretation's memory or answer.
+Each interpretation continues with its own resulting memory; a read preserves
+that memory. Final answer selection inspects evaluated answer candidates only.
+An unrelated verification cannot veto an answer.
+
+Search consumes the latest evaluated weight of its pending work, including
+current-input semantic feedback. The preceding world's weight is only the
+initial priority before that feedback is available. Updating priority never
+adds another factor to the world weight.
+
+For scheduling, let \(\ell_{t-1}(w)\) be the preceding world's log weight and
+\(\widehat\ell_t(w)\) its latest evaluated current-input priority. The next
+work item uses
+
+\[
+\pi_t(w)=
+\begin{cases}
+\widehat\ell_t(w), & \text{when current-input feedback is available},\\
+\ell_{t-1}(w), & \text{otherwise}.
+\end{cases}
+\]
+
+This selects work; it is not a new factor in the weight equations. Retrieving
+or caching this value must not reevaluate meanings or change world support.

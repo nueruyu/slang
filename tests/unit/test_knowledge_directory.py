@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from slang_core.semantic import SemanticVector
+from slang_core.models.semantic import SemanticVector
 from slang_language import load_knowledge
 
 
@@ -111,8 +111,8 @@ def test_shape_must_be_assigned_through_a_binding(tmp_path):
 
 
 def test_inherit_attribute_sets_through_multiple_labels(tmp_path):
-    from slang_core.memory import ConceptHeap
-    from slang_core.semantic import Composition
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.semantic import Composition
 
     _split_minimal_world(tmp_path)
     _write(

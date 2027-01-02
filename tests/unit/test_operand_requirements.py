@@ -1,8 +1,8 @@
 """Operand requirements report ownership without recognizing concepts."""
 
 import pytest
-from slang_core.inference import OperandRequirement
-from slang_core.semantic import Composition, Concept, SemanticSpace
+from slang_core.models.relational import OperandRequirement
+from slang_core.models.semantic import Composition, Concept, SemanticSpace
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def test_ownership_includes_empty_and_inherited_fields(space, term):
 def test_composed_operands_include_their_worlds_learned_fields(space):
     from dataclasses import replace
 
-    from slang_core.memory import ConceptHeap
+    from slang_core.implementations.storage import ConceptHeap
 
     heap = ConceptHeap(space.concepts)
     req = replace(requirement("unknown"), meaning=Composition({"unknown"}))

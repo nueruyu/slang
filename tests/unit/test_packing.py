@@ -2,8 +2,10 @@ from collections import defaultdict
 from dataclasses import replace
 
 import pytest
-from slang_core.inference import ConceptRecognition, Evaluation, ReadingSource
-from slang_core.memory import Memory
+from slang_core import Inference
+from slang_core.implementations.search._forest import FormationStore
+from slang_core.inference import ConceptRecognition, ReadingSource
+from slang_core.models.memory import Memory
 from slang_language import Engine, load_knowledge
 from slang_language.language import is_question
 
@@ -58,9 +60,7 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix, exhaustiv
     full = stream.interpretations
     state = Memory(reference_engine.memory.heap.snapshot())
     reference = exhaustive(
-        Evaluation(
-            state, (ReadingSource(state, k.apply_mood(full, is_question(text))),)
-        )
+        Inference(state, (ReadingSource(state, k.apply_mood(full, is_question(text))),))
     )
     actual = exhaustive(engine.evaluate(text))
     assert sorted(w for _, w in engine.memory.worlds()) == pytest.approx(
@@ -79,10 +79,10 @@ def test_packing_preserves_evidence_and_exhaustive_diagnostics(suffix, exhaustiv
 
 
 def test_shared_target_selects_one_alternative_for_all_uses():
-    from slang_core.inference import RelationalChoices, expand_choices
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.relational import Shape, Slot
-    from slang_core.semantic import Concept
+    from slang_core.models.possibility import RelationalChoices, expand_choices
+    from slang_core.models.relational import Shape, Slot
+    from slang_core.models.relational._formation import Formation, Occurrence
+    from slang_core.models.semantic import Concept
 
     atomic = Shape("atom")
     leaves = frozenset(
@@ -102,15 +102,14 @@ def test_shared_target_selects_one_alternative_for_all_uses():
 def test_relation_factors_do_not_require_the_world_product():
     from itertools import islice
 
-    from slang_core.inference import (
+    from slang_core.inference import RelationEvaluator
+    from slang_core.models.possibility import (
         RelationalChoices,
-        RelationEvaluator,
-        alternatives,
         expand_choices,
     )
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.relational import Operation, ResultKind, Shape, Slot
-    from slang_core.semantic import Concept, SemanticSpace
+    from slang_core.models.relational import Operation, ResultKind, Shape, Slot
+    from slang_core.models.relational._formation import Formation, Occurrence
+    from slang_core.models.semantic import Concept, SemanticSpace
 
     atom = Shape("atom")
     concepts = [Concept(f"choice{i}") for i in range(40)]
@@ -140,7 +139,7 @@ def test_relation_factors_do_not_require_the_world_product():
     )
     packed = Formation(Occurrence(20, op, shape), choices, shape)
     evaluation = RelationEvaluator(SemanticSpace([op, *concepts]))
-    catalog = evaluation.inspect(packed, operands=expand_choices, variants=alternatives)
+    catalog = evaluation.inspect(packed, store=FormationStore((packed,)))
     # Forty local options, not 2**20 complete relational combinations.
     assert len(catalog.requirements) == 40
     weights = ConceptRecognition((catalog,), evaluation.space, evaluator=evaluation)

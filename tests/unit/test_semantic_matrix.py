@@ -1,10 +1,5 @@
-from slang_core.semantic import (
-    Concept,
-    LocalSemanticSpace,
-    SemanticSpace,
-    SemanticVector,
-    project_vectors,
-)
+from slang_core.implementations.numerical import LocalSemanticSpace, project_vectors
+from slang_core.models.semantic import Concept, SemanticSpace, SemanticVector
 
 
 def test_batch_projection_matches_sparse_projection() -> None:
@@ -61,7 +56,7 @@ def test_single_weak_link_preserves_value_and_only_known_coordinates_add_mass():
 
 
 def test_matrix_round_trip_accepts_materialized_ids_and_qualified_values():
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     concepts = {key: Concept(key) for key in ("item", "axis", "value")}
     term = Composition({"item"}).modified("axis", "value").materialize(1)

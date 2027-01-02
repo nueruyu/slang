@@ -1,6 +1,6 @@
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.semantic import Composition
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.semantic import Composition
 
 RED = Composition({"cup"}).modified("color_value", "red")
 BLUE = Composition({"cup"}).modified("color_value", "blue")
@@ -106,7 +106,7 @@ def test_conflicting_signs_leave_both_answers_open(state, apply):
 
 
 def negative(heap, subject, axis, local=None):
-    from slang_core.memory import pack
+    from slang_core.models.memory import pack
 
     return pack(
         k for k, v in heap.field(subject, axis, local).coordinates.items() if v < 0

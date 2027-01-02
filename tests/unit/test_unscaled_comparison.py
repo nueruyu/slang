@@ -1,7 +1,7 @@
 """Unknown calibration borrows only within the requested comparison scope."""
 
 import pytest
-from slang_core.semantic import (
+from slang_core.models.semantic import (
     Composition,
     Concept,
     SemanticSpace,

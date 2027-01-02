@@ -4,14 +4,15 @@ from collections import defaultdict
 from dataclasses import replace
 from math import fsum, log
 
-from slang_core.possibility import Novelty, ranked_combinations
+from slang_core.inference._relations import RelationEvaluator
+from slang_core.models.possibility import Novelty, ranked_combinations
+from slang_core.models.possibility._choices import alternatives, expand_choices
+from slang_core.models.possibility._interpretation import EvaluatedInterpretation
 
-from ._choices import alternatives, expand_choices
-from ._interpretation import PreparedInterpretation
-from ._relations import RelationEvaluator
+from ._recognition_context import RecognitionContext
 
 
-def concept_nodes(formations, *, variants=alternatives):
+def concept_nodes(formations, *, store=None):
     """Visit retained concepts without expanding combinations of their children."""
     pending = list(formations)
     seen = set()
@@ -20,7 +21,7 @@ def concept_nodes(formations, *, variants=alternatives):
         if node in seen:
             continue
         seen.add(node)
-        options = variants(node)
+        options = store.variants(node) if store is not None else alternatives(node)
         if options:
             pending.extend(options)
             continue
@@ -38,7 +39,7 @@ def unweighted_interpretations(readings):
     result = []
     previews = set()
     for reading in readings:
-        if isinstance(reading, PreparedInterpretation):
+        if isinstance(reading, EvaluatedInterpretation):
             result.append(reading)
             continue
         base = replace(
@@ -63,8 +64,7 @@ class ConceptRecognition:
         *,
         heap=None,
         local=None,
-        requirements=None,
-        candidates=None,
+        context: RecognitionContext | None = None,
         evaluator=None,
     ):
         self.novelty = novelty
@@ -79,7 +79,7 @@ class ConceptRecognition:
         groups = defaultdict(list)
         readings = tuple(readings)
         for reading in readings:
-            if not isinstance(reading, PreparedInterpretation):
+            if not isinstance(reading, EvaluatedInterpretation):
                 for requirement in reading.requirements:
                     groups[requirement.group].append(requirement)
         for node in concept_nodes(
@@ -92,8 +92,19 @@ class ConceptRecognition:
             for node in nodes
             if self._new(node)
         }
-        self._requirements = requirements or groups.__getitem__
-        self._candidates = candidates or self._explicit_candidates
+        self.context = context
+        self._groups = groups
+
+    def _candidates(self, extent):
+        if self.context is not None:
+            yield from self.context.recognition_candidates(extent)
+            return
+        yield from self._explicit_candidates(extent)
+
+    def _requirements(self, group):
+        yield from self._groups[group]
+        if self.context is not None:
+            yield from self.context.requirements(self.evaluator, group)
 
     def _explicit_candidates(self, extent):
         for node in self._nodes[extent]:
@@ -125,6 +136,8 @@ class ConceptRecognition:
             for requirement in self._requirements(group):
                 if requirement is not None and not self.is_new(requirement.meaning):
                     best = max(best, self._fitness(requirement))
+                    if best == 1:
+                        break
                 yield
             self._attribute_weights[group] = self.novelty.new(best)
 
@@ -185,7 +198,7 @@ class ConceptRecognition:
         return (row for row in self.weigh_steps(reading) if row is not None)
 
     def weigh_steps(self, reading):
-        if isinstance(reading, PreparedInterpretation):
+        if isinstance(reading, EvaluatedInterpretation):
             yield reading
             return
         requirements = tuple(dict.fromkeys(reading.requirements))

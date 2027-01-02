@@ -1,6 +1,9 @@
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.memory import ConceptHeap, Memory
-from slang_core.semantic import (
+from slang_core import execute
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import (
     Composition,
     Concept,
     SemanticVector,
@@ -85,7 +88,7 @@ def test_comparison_keeps_numeric_attribute_strength():
     full = Composition({"item"}).modified("field", "value")
     half = Composition({"item"}).modified("field", "value", ("multiply", "input", 0.5))
     named = Concept("half", {"item"}, attributes={"field": {"value": 0.5}})
-    from slang_core.semantic import SemanticSpace
+    from slang_core.models.semantic import SemanticSpace
 
     space = SemanticSpace([*state.heap.space.concepts.values(), named])
     terms = TurnProjections(space)
@@ -150,7 +153,7 @@ def test_named_and_resolved_numeric_fields_have_same_comparison():
 
 
 def test_reference_coefficients_use_shared_magnitude_in_comparison():
-    from slang_core.semantic import SemanticSpace
+    from slang_core.models.semantic import SemanticSpace
 
     space = SemanticSpace(
         [

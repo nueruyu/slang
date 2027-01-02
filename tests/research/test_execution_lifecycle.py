@@ -3,18 +3,18 @@
 from dataclasses import replace
 
 import pytest
+from slang_core import Inference, observe
+from slang_core.implementations.storage import ConceptHeap
 from slang_core.inference import (
-    BoundOperation,
-    Evaluation,
-    EvaluationBudget,
-    Interpretation,
     Observation,
     ObservationSource,
     ReadingSource,
-    observe,
+    SearchBudget,
 )
-from slang_core.memory import ConceptHeap, Memory
-from slang_core.semantic import Concept
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Concept
 from slang_language import Engine, load_knowledge
 
 
@@ -39,7 +39,7 @@ def test_normal_incremental_and_budgeted_execution_agree(text):
     task = budgeted.evaluate(text)
     ticks = iter(range(1000000))
     while not (
-        result := task.run(EvaluationBudget(5, 5), limit=0, clock=lambda: next(ticks))
+        result := task.run(SearchBudget(5, 5), limit=0, clock=lambda: next(ticks))
     ).meaning_complete:
         assert result.execution is None
     assert_equivalent(actual, expected)
@@ -84,8 +84,8 @@ def test_direct_core_execution_uses_the_resumable_lifecycle():
     normal = Memory(ConceptHeap(vocabulary))
     expected = observe(normal, observation)
     paused = Memory(ConceptHeap(vocabulary))
-    task = Evaluation(paused, (ReadingSource(paused, observation.interpretations),))
-    result = task.run(EvaluationBudget(meaning_seconds=0))
+    task = Inference(paused, (ReadingSource(paused, observation.interpretations),))
+    result = task.run(SearchBudget(meaning_seconds=0))
     assert result.relation_complete and not result.meaning_complete
     assert not paused.heap.facts()
     assert task.run().execution == expected
@@ -101,7 +101,7 @@ def test_meaning_execution_rejects_unprepared_source_output():
             yield Interpretation.of()
 
     memory = Memory(ConceptHeap({"item": Concept("item")}))
-    task = Evaluation(memory, (BrokenSource(),))
+    task = Inference(memory, (BrokenSource(),))
     with pytest.raises(ValueError, match="completed relation factors"):
         task.run()
     task.close()

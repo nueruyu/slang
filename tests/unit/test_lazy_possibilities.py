@@ -2,8 +2,12 @@ from itertools import islice, product
 from math import prod
 
 import pytest
-from slang_core.common import Work
-from slang_core.possibility import Alternatives, combinations, ranked_combinations
+from slang_core.implementations.execution._work import Work
+from slang_core.models.possibility import (
+    Alternatives,
+    combinations,
+    ranked_combinations,
+)
 
 
 def test_independent_choices_do_not_expand_the_product_before_demand():
@@ -64,9 +68,10 @@ def test_work_resume_returns_result_without_repeating_steps():
 def test_memory_retains_independent_changes_without_constructing_worlds(monkeypatch):
     from math import exp
 
-    from slang_core.memory import ConceptHeap, Memory
-    from slang_core.memory._worldline import Worldline
-    from slang_core.semantic import Concept
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.memory import Memory
+    from slang_core.models.memory._worldline import Worldline
+    from slang_core.models.semantic import Concept
 
     concepts = {name: Concept(name) for name in ("object", "left", "right")}
     concepts.update({f"axis{i}": Concept(f"axis{i}") for i in range(20)})
@@ -98,8 +103,9 @@ def test_memory_retains_independent_changes_without_constructing_worlds(monkeypa
 
 
 def test_factored_memory_equals_small_explicit_worlds():
-    from slang_core.memory import ConceptHeap, Memory
-    from slang_core.semantic import Concept
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.memory import Memory
+    from slang_core.models.semantic import Concept
 
     concepts = {name: Concept(name) for name in ("object", "a", "b", "left", "right")}
     memory = Memory(ConceptHeap(concepts))
@@ -117,7 +123,7 @@ def test_factored_memory_equals_small_explicit_worlds():
 
 def test_numeric_outcomes_are_not_exhausted_to_compile_first_meaning():
     from slang_core.inference._operations import _Compiler
-    from slang_core.semantic import Concept, SemanticSpace, TurnProjections
+    from slang_core.models.semantic import Concept, SemanticSpace, TurnProjections
 
     compiler = _Compiler(TurnProjections(SemanticSpace([Concept("x")])), choices={})
     visited = []
@@ -139,8 +145,9 @@ def test_numeric_outcomes_are_not_exhausted_to_compile_first_meaning():
 
 
 def test_ownership_projection_does_not_enumerate_value_worlds(monkeypatch):
-    from slang_core.memory import ConceptHeap, Memory
-    from slang_core.semantic import Concept
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.memory import Memory
+    from slang_core.models.semantic import Concept
 
     concepts = {name: Concept(name) for name in ("object", "left", "right")}
     concepts.update({f"axis{i}": Concept(f"axis{i}") for i in range(20)})
@@ -165,8 +172,9 @@ def test_ownership_projection_does_not_enumerate_value_worlds(monkeypatch):
 
 
 def test_ownership_projection_preserves_correlations_absence_and_parent_choices():
-    from slang_core.memory import ConceptHeap, Memory, Parents, ownership_patch
-    from slang_core.semantic import Concept
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.memory import Memory, Parents, ownership_patch
+    from slang_core.models.semantic import Concept
 
     names = ("object", "a", "b", "parent_a", "parent_b", "left", "right")
     memory = Memory(ConceptHeap({name: Concept(name) for name in names}))

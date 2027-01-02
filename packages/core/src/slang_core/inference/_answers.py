@@ -3,13 +3,12 @@
 from dataclasses import dataclass, replace
 from math import exp
 
-from slang_core.common import UNION, log_sum_exp
-from slang_core.memory import Address, Values, members
-from slang_core.scoring import log_score
-from slang_core.semantic import Composition
-
-from ._comparison import world_comparisons
-from ._concept_lookup import ConceptLookup, condition_for
+from slang_core.inference._comparison import world_comparisons
+from slang_core.inference._concept_lookup import ConceptLookup, condition_for
+from slang_core.models.common import UNION, log_sum_exp
+from slang_core.models.memory import Address, Values, members
+from slang_core.models.possibility import log_score
+from slang_core.models.semantic import Composition
 
 
 @dataclass(frozen=True)
@@ -140,8 +139,8 @@ class _AnswerReading:
 class QueryEvaluation:
     """Retain each interpretation and each remembered match independently."""
 
-    def __init__(self, state, local, confidence):
-        self.choices = ConceptLookup(state)
+    def __init__(self, state, local, confidence, *, choices=None):
+        self.choices = ConceptLookup(state) if choices is None else choices
         self.local = local
         self.confidence = confidence
         self.readings = []

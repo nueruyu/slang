@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from slang_core.inference import EvaluationBudget
+from slang_core.inference import SearchBudget
 from slang_language import Knowledge, load_knowledge
 
 from .evaluation import Case, evaluate, load_cases
@@ -18,7 +18,7 @@ def _run(
     knowledge: Knowledge,
     cases: tuple[Case, ...],
     *,
-    budget=EvaluationBudget(),
+    budget=SearchBudget(),
 ) -> dict[str, object]:
     return {
         "name": name,
@@ -36,7 +36,7 @@ def main() -> None:
     parser.add_argument("--report", type=Path)
     parser.add_argument("--max-steps", type=int)
     args = parser.parse_args()
-    budget = EvaluationBudget(max_steps=args.max_steps)
+    budget = SearchBudget(max_steps=args.max_steps)
     if args.unused_per_kind < 1:
         parser.error("--unused-per-kind must be positive")
 

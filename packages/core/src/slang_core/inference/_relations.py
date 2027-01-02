@@ -2,12 +2,10 @@
 
 from dataclasses import dataclass, replace
 
-from slang_core.common import Work
-from slang_core.memory import OwnershipContext, ownership_patch
-from slang_core.relational import ResultKind
-
-from ._interpretation import PreparedInterpretation
-from .slots import Formation
+from slang_core.models.memory import OwnershipContext, ownership_patch
+from slang_core.models.possibility._interpretation import EvaluatedInterpretation
+from slang_core.models.relational import ResultKind
+from slang_core.models.relational._formation import Formation
 
 
 @dataclass(frozen=True)
@@ -89,6 +87,12 @@ class RelationEvaluator:
         return self._axes[key]
 
     def ownership(self, node):
+        if self.heap is not None:
+            space = self.heap.space_for(self.local)
+            if space is not self.space:
+                self.space = space
+                self._owned.clear()
+                self._axes.clear()
         if node in self._owned:
             return self._owned[node]
         result = node.shape.result
@@ -121,7 +125,7 @@ class RelationEvaluator:
         )
         return (base, modifications) if modifications else base
 
-    def requests(self, formations, *, variants=lambda node: ()):
+    def requests(self, formations, *, store=None):
         """Yield operand requirements without projecting or scoring candidates."""
         seen = set()
 
@@ -129,7 +133,7 @@ class RelationEvaluator:
             if (node, predicate) in seen:
                 return
             seen.add((node, predicate))
-            options = variants(node)
+            options = store.variants(node) if store is not None else ()
             if options:
                 for variant in options:
                     yield from visit(variant, predicate)
@@ -154,17 +158,22 @@ class RelationEvaluator:
         for formation in formations:
             yield from visit(formation)
 
-    def requirements(self, requests, *, operands=lambda node: (node,)):
+    def requirements(self, requests, *, store=None):
         """Resolve the candidates needed by the requested operand comparisons."""
-        work = Work(self.requirement_steps(requests, operands=operands))
-        work.run()
-        return work.result
+        stream = self.requirement_steps(requests, store=store)
+        while True:
+            try:
+                next(stream)
+            except StopIteration as done:
+                return done.value
 
-    def requirement_steps(self, requests, *, operands=lambda node: (node,)):
+    def requirement_steps(self, requests, *, store=None):
         """Pause between projections; expose requirements only after merging them."""
         requirements = {}
         for node, child, attributes in requests:
-            for selected in operands(child):
+            for selected in (
+                store.operands(child, type(self)) if store is not None else (child,)
+            ):
                 meaning = self.description(selected)
                 owned = self.ownership(selected)
                 key = (
@@ -184,18 +193,16 @@ class RelationEvaluator:
                 yield
         return tuple(requirements.values())
 
-    def inspect(
-        self, formation, *, operands=lambda node: (node,), variants=lambda node: ()
-    ):
+    def inspect(self, formation, *, store=None):
         requirements = self.requirements(
-            self.requests((formation,), variants=variants), operands=operands
+            self.requests((formation,), store=store), store=store
         )
         return Relation(formation, requirements, ownership_context=self.context)
 
 
 def apply_relation(reading, relation):
     """Freeze the completed relation factor; semantic execution cannot reweight it."""
-    return PreparedInterpretation.prepare(
+    return EvaluatedInterpretation.prepare(
         replace(
             reading,
             recognition_log_weight=relation.recognition_log_weight,

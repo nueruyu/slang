@@ -1,7 +1,7 @@
 """Agreement depends on unmatched information, not shared information volume."""
 
 import pytest
-from slang_core.semantic import (
+from slang_core.models.semantic import (
     Composition,
     Concept,
     SemanticSpace,

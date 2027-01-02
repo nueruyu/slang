@@ -4,10 +4,16 @@ from dataclasses import replace
 from math import exp, log
 
 import pytest
-from slang_core.inference import BoundOperation, Interpretation, PreparedInterpretation
-from slang_core.memory import ConceptHeap, Memory
-from slang_core.possibility import ConceptSelectionWeights, Novelty
-from slang_core.semantic import Concept
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import (
+    ConceptSelectionWeights,
+    EvaluatedInterpretation,
+    Interpretation,
+    Novelty,
+)
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Concept
 
 
 @pytest.mark.parametrize("count", [1, 2, 10])
@@ -40,7 +46,7 @@ def test_operation_outcomes_preserve_each_evaluated_weight(monkeypatch, count):
     from slang_core.inference._concept_lookup import ConceptLookup
 
     state = Memory(ConceptHeap({k: Concept(k) for k in ("x", "field", "v")}))
-    reading = PreparedInterpretation.prepare(
+    reading = EvaluatedInterpretation.prepare(
         Interpretation.of(BoundOperation("input", "x", "field", "v"))
     )
     monkeypatch.setattr(
@@ -73,7 +79,7 @@ def test_multiple_reads_do_not_divide_the_interpretation_weight(monkeypatch):
         monkeypatch.setattr(
             query.choices, "contributions", lambda *a, **k: iter((("x", 1.0),))
         )
-        reading = PreparedInterpretation.prepare(
+        reading = EvaluatedInterpretation.prepare(
             Interpretation.of(*(BoundOperation("read", "x", axis) for axis in axes))
         )
         list(query.add_steps(reading, log(0.4)))
@@ -85,9 +91,9 @@ def test_multiple_reads_do_not_divide_the_interpretation_weight(monkeypatch):
 @pytest.mark.parametrize("novel", [False, True])
 def test_root_position_does_not_add_a_hidden_penalty(novel):
     from slang_core.inference import weigh_interpretations
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.relational import Shape
-    from slang_core.semantic import SemanticSpace
+    from slang_core.models.relational import Shape
+    from slang_core.models.relational._formation import Formation, Occurrence
+    from slang_core.models.semantic import SemanticSpace
 
     concept = Concept("term")
     shape = Shape("atom")
@@ -98,8 +104,9 @@ def test_root_position_does_not_add_a_hidden_penalty(novel):
 
 
 def test_each_world_uses_its_actual_operand_fit_without_maximum_correction():
-    from slang_core.inference import OperandRequirement, weigh_interpretations
-    from slang_core.semantic import SemanticSpace
+    from slang_core.inference import weigh_interpretations
+    from slang_core.models.relational import OperandRequirement
+    from slang_core.models.semantic import SemanticSpace
 
     space = SemanticSpace(
         [

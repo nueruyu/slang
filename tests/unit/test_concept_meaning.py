@@ -1,5 +1,5 @@
-from slang_core.common import NEGATED
-from slang_core.semantic import Composition, Concept, evaluate
+from slang_core.models.common import NEGATED
+from slang_core.models.semantic import Composition, Concept, evaluate
 
 
 def test_identity_and_inherited_scoped_attributes_use_the_same_coordinates():

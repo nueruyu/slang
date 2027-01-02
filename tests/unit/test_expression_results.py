@@ -1,7 +1,7 @@
 import pytest
-from slang_core.common import UNION
-from slang_core.inference import BoundOperation
-from slang_core.semantic import Composition
+from slang_core.models.common import UNION
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition
 from slang_language import Engine, load_knowledge
 
 
@@ -52,7 +52,7 @@ def test_attribute_values_do_not_become_labels_of_the_subject(engine, declared):
 def test_projected_levels_are_shared_without_conflating_equal_vector_names(
     engine, monkeypatch
 ):
-    from slang_core.semantic import TurnProjections
+    from slang_core.models.semantic import TurnProjections
 
     space = engine.knowledge.space
     blue = Composition(frozenset({"cup"})).modified("color_value", "blue")
@@ -81,7 +81,7 @@ def test_projected_levels_are_shared_without_conflating_equal_vector_names(
 
 
 def test_compound_branch_comparison_uses_evaluated_meaning(engine):
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     space = engine.knowledge.space
     turn = TurnProjections(space)
@@ -90,8 +90,7 @@ def test_compound_branch_comparison_uses_evaluated_meaning(engine):
 
 
 def test_property_edits_affect_only_relevant_comparisons(engine, declared):
-    from slang_core.scoring import Comparison
-    from slang_core.semantic import TurnProjections
+    from slang_core.models.semantic import Comparison, TurnProjections
 
     projections = TurnProjections(engine.knowledge.space)
     blue = Composition({"cup"}).modified("color_value", "blue")
@@ -111,9 +110,9 @@ def test_property_edits_affect_only_relevant_comparisons(engine, declared):
 def test_new_definitions_do_not_restart_retained_semantic_work(monkeypatch):
     from slang_core.inference import SemanticEvaluator
     from slang_core.inference import _semantic_evaluator as module
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.relational import Shape
-    from slang_core.semantic import Concept, SemanticSpace
+    from slang_core.models.relational import Shape
+    from slang_core.models.relational._formation import Formation, Occurrence
+    from slang_core.models.semantic import Concept, SemanticSpace
 
     first, second = Concept("first"), Concept("second")
     initial = SemanticSpace((first,))

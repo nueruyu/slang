@@ -1,15 +1,13 @@
 """Prepare generic formation choices and compile selected meanings lazily."""
 
 from copy import copy
-from functools import partial
 
-from slang_core.possibility import Alternatives
-
-from ._progress import EvaluationPhase
-from ._recognition import ConceptRecognition
-from ._relations import RelationEvaluator, apply_relation
-from ._semantic_evaluator import SemanticEvaluator
-from ._source import ObservationSource
+from slang_core.inference._progress import InferencePhase
+from slang_core.inference._recognition import ConceptRecognition
+from slang_core.inference._relations import RelationEvaluator, apply_relation
+from slang_core.inference._semantic_evaluator import SemanticEvaluator
+from slang_core.inference._source import ObservationSource
+from slang_core.models.possibility import Alternatives
 
 
 class FormationSource(ObservationSource):
@@ -38,7 +36,7 @@ class FormationSource(ObservationSource):
     def interpretations(self):
         if self._relations is None:
             raise RuntimeError("Relations must be prepared before meanings")
-        return (row for row in self._readings if not isinstance(row, EvaluationPhase))
+        return (row for row in self._readings if not isinstance(row, InferencePhase))
 
     def interpretation_steps(self):
         if self._relations is None:
@@ -99,8 +97,7 @@ class FormationSource(ObservationSource):
                 heap=self.memory.heap,
                 local=local,
                 evaluator=evaluator,
-                requirements=partial(self.store.requirements, evaluator),
-                candidates=self.store.recognition_candidates,
+                context=self.store,
             )
             yield
             streams.append(self.search.explore(evaluator, weights))
@@ -111,7 +108,7 @@ class FormationSource(ObservationSource):
     @property
     def relations(self):
         return (
-            row for row in self.relation_steps() if not isinstance(row, EvaluationPhase)
+            row for row in self.relation_steps() if not isinstance(row, InferencePhase)
         )
 
     def relation_steps(self):
@@ -122,13 +119,13 @@ class FormationSource(ObservationSource):
     def _interpret(self):
         # All relation factors are determined without running the compiler.
         self._semantics = SemanticEvaluator(self.memory.heap.space)
-        yield EvaluationPhase.RELATION
+        yield InferencePhase.RELATION
         for relation in self.relation_steps():
-            if isinstance(relation, EvaluationPhase):
+            if isinstance(relation, InferencePhase):
                 yield relation
                 continue
-            yield EvaluationPhase.SEMANTIC
+            yield InferencePhase.SEMANTIC
             for reading in self._semantics.evaluate(relation.formation):
                 yield apply_relation(reading, relation)
-            yield EvaluationPhase.RELATION
-        yield EvaluationPhase.SEMANTIC
+            yield InferencePhase.RELATION
+        yield InferencePhase.SEMANTIC

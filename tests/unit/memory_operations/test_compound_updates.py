@@ -1,6 +1,6 @@
 import pytest
-from slang_core.common import UNION
-from slang_core.semantic import Composition
+from slang_core.models.common import UNION
+from slang_core.models.semantic import Composition
 
 RED = Composition({"cup"}).modified("color_value", "red")
 BLUE = Composition({"cup"}).modified("color_value", "blue")
@@ -171,7 +171,7 @@ def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(
 
 
 def test_qualified_write_resolves_membership_inside_each_history(state, apply):
-    from slang_core.memory import Presence
+    from slang_core.models.memory import Presence
 
     apply("input", RED, "location", "garden")
     apply("input", BLUE, "location", "kitchen")

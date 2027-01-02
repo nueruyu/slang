@@ -2,8 +2,13 @@ from dataclasses import replace
 from math import exp, log
 
 import pytest
-from slang_core.scoring import Comparison
-from slang_core.semantic import Composition, SemanticSpace, TurnProjections, match_terms
+from slang_core.models.semantic import (
+    Comparison,
+    Composition,
+    SemanticSpace,
+    TurnProjections,
+    match_terms,
+)
 from slang_language import load_knowledge
 from slang_language.language import LexicalSense, Lexicon
 
@@ -163,7 +168,7 @@ def test_invalid_confidence_cannot_change_memory(world, confidence, declared_eng
 def test_equal_answers_from_distinct_paths_keep_individual_weights(
     world, declared_engine
 ):
-    from slang_core.memory import Support
+    from slang_core.models.memory import Support
 
     engine = declared_engine(world)
     state = engine.memory
@@ -271,7 +276,7 @@ def check_worlds(engine, question, axis, request="mouse_device"):
         subjects = heap.stored_subjects() | {s for s, _ in local}
         matches = []
         for s in subjects:
-            from slang_core.memory import Presence
+            from slang_core.models.memory import Presence
 
             if s in heap.conditional and local.get((s, Presence())) != s:
                 continue
@@ -297,12 +302,12 @@ def check_worlds(engine, question, axis, request="mouse_device"):
         expected.extend((value, exp(score) * factor) for value, factor in raw)
     total = sum(w for _, w in expected)
     before = state.branches
-    from slang_core.inference import EvaluationBudget
+    from slang_core.inference import SearchBudget
 
     task = engine.evaluate(question)
-    completed = task.run(EvaluationBudget(max_steps=20000))
+    completed = task.run(SearchBudget(max_steps=20000))
     assert completed.relation_complete and completed.meaning_complete
-    result = task.finish(EvaluationBudget(max_steps=0))
+    result = task.finish(SearchBudget(max_steps=0))
     assert state.branches is before
     actual = [(c.value, c.weight) for c in result.candidates]
     assert {v for v, _ in actual} == {v for v, _ in expected}

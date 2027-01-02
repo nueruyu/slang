@@ -2,15 +2,14 @@
 
 from dataclasses import dataclass
 
-from slang_core.memory import Memory, Patch, Support
-from slang_core.relational import ResultKind
-
-from ._apply import apply_plan
-from ._concept_lookup import ConceptLookup
-from ._evidence import _InputEvaluation, _InputEvidence
-from ._parents import infer_parents
-from ._plans import plans
-from ._progress import EvaluationPhase
+from slang_core.inference._apply import apply_plan
+from slang_core.inference._concept_lookup import ConceptLookup
+from slang_core.inference._evidence import _InputEvaluation, _InputEvidence
+from slang_core.inference._parents import ParentSearch, infer_parents
+from slang_core.inference._plans import plans
+from slang_core.inference._progress import InferencePhase
+from slang_core.models.memory import Memory, Patch, Support
+from slang_core.models.relational import ResultKind
 
 
 @dataclass(frozen=True)
@@ -20,13 +19,21 @@ class Update:
     subjects: frozenset
 
 
-def update_steps(state: Memory, viable, confidence: float, *, choices: ConceptLookup):
+def update_steps(
+    state: Memory,
+    viable,
+    confidence: float,
+    *,
+    choices: ConceptLookup,
+    parent_search=None,
+):
     """Yield independent outcomes with their raw evaluated support."""
     evaluation = _InputEvaluation(state.heap)
     prefix = state.heap.facts()
-    parent_search = state.parent_search()
+    if parent_search is None:
+        parent_search = ParentSearch(state.heap.space, state.heap.introduced)
     for reading in viable:
-        if isinstance(reading, EvaluationPhase):
+        if isinstance(reading, InferencePhase):
             yield reading
             continue
         yield

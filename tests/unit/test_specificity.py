@@ -1,4 +1,4 @@
-from slang_core.semantic import (
+from slang_core.models.semantic import (
     Concept,
     SemanticSpace,
     SemanticVector,

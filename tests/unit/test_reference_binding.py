@@ -1,10 +1,13 @@
 from math import fsum
 
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.memory import ConceptHeap, Presence, new_memory
-from slang_core.semantic import Composition, Concept
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.memory import Presence
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition, Concept
 
 RED = Composition({"item"}).modified("color", "red")
 BLUE = Composition({"item"}).modified("color", "blue")
@@ -161,7 +164,7 @@ def test_compare_each_branch_after_replacing_the_original_color():
 
 
 def test_explicit_negative_matches_more_strongly_than_a_different_color():
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     terms = TurnProjections(memory().heap.space)
     negative = Composition({"item"}).modified("color", "red", NEGATED)
@@ -259,7 +262,7 @@ def test_memory_expectation_compares_the_stored_values_current_attributes():
     from dataclasses import replace
     from math import exp
 
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     state = memory()
     state.publish([{("a", "link"): "item"}])
@@ -283,7 +286,7 @@ def test_memory_expectation_compares_the_stored_values_current_attributes():
 
 
 def negative(heap, subject, axis, local=None):
-    from slang_core.memory import pack
+    from slang_core.models.memory import pack
 
     return pack(
         k for k, v in heap.field(subject, axis, local).coordinates.items() if v < 0

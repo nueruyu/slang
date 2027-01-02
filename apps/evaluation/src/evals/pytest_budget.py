@@ -6,7 +6,8 @@ from pathlib import Path
 from time import perf_counter
 
 import pytest
-from slang_core.inference import Evaluation, EvaluationBudget
+from slang_core import Inference
+from slang_core.inference import SearchBudget
 from slang_language import Engine
 
 
@@ -54,7 +55,7 @@ def _evaluation_step_limit(request, monkeypatch):
         yield
         return
     total_steps = 0
-    original = Evaluation.finish
+    original = Inference.finish
     trace = request.config.getoption("--evaluation-trace")
     records = []
     labels = {}
@@ -68,7 +69,7 @@ def _evaluation_step_limit(request, monkeypatch):
 
         monkeypatch.setattr(Engine, "evaluate", evaluate)
 
-    def finish(task, budget=EvaluationBudget(), **kwargs):
+    def finish(task, budget=SearchBudget(), **kwargs):
         nonlocal total_steps
         if budget.max_steps is None:
             budget = replace(budget, max_steps=maximum)
@@ -88,7 +89,7 @@ def _evaluation_step_limit(request, monkeypatch):
             )
         return result
 
-    monkeypatch.setattr(Evaluation, "finish", finish)
+    monkeypatch.setattr(Inference, "finish", finish)
     yield
     request.node.user_properties.append(("evaluation_steps", total_steps))
     if trace is not None:

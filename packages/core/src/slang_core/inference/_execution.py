@@ -3,11 +3,10 @@
 from dataclasses import dataclass
 from math import isfinite
 
-from slang_core.memory import Patch, Values
-
-from ._answers import AnswerCandidate
-from ._bound_operation import BoundOperation
-from ._interpretation import Interpretation
+from slang_core.inference._answers import AnswerCandidate
+from slang_core.models.memory import Patch, Values
+from slang_core.models.possibility._interpretation import Interpretation
+from slang_core.models.relational._bound_operation import BoundOperation
 
 
 @dataclass(frozen=True)

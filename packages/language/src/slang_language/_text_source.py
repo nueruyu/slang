@@ -2,9 +2,10 @@
 
 from copy import copy
 
-from slang_core.common import Work
-from slang_core.inference import EvaluationPhase, FormationSource, ObservationSource
-from slang_core.inference.slots import Occurrence
+from slang_core import FormationSource
+from slang_core.implementations.execution._work import Work
+from slang_core.inference import InferencePhase, ObservationSource
+from slang_core.models.relational._formation import Occurrence
 
 from .language._tokenization import _TERMINATORS, scan
 from .slots import _TextFormation
@@ -64,6 +65,10 @@ class TextSource(ObservationSource):
         self._pending = ()
         yield from self.formation_source.prepare_input()
 
+    def requirements(self, evaluator, group):
+        yield from self.prepare_input()
+        yield from self.formation_source.store.requirements(evaluator, group)
+
     def recognition_candidates(self, extent):
         yield from self.prepare_input()
         yield from self.formation_source.store.recognition_candidates(extent)
@@ -91,12 +96,12 @@ class TextSource(ObservationSource):
         return (
             row
             for row in self.interpretation_steps()
-            if not isinstance(row, EvaluationPhase)
+            if not isinstance(row, InferencePhase)
         )
 
     def interpretation_steps(self):
         for row in self.formation_source.interpretation_steps():
-            if isinstance(row, EvaluationPhase):
+            if isinstance(row, InferencePhase):
                 yield row
             else:
                 yield from self.engine.knowledge.apply_mood((row,), self.question)

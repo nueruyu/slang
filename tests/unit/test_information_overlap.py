@@ -1,8 +1,8 @@
 from math import log2
 
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.semantic import (
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.semantic import (
     Composition,
     Concept,
     SemanticSpace,
@@ -33,6 +33,14 @@ A = Composition({"object"}).modified("axis", "a")
 B = Composition({"object"}).modified("axis", "b")
 BASE = -log2(0.005)
 VALUE = -log2(0.1)
+
+
+class FixedMeaning:
+    def __init__(self, meaning):
+        self.meaning = meaning
+
+    def resolve(self, concept):
+        return self.meaning, None
 
 
 @pytest.mark.parametrize("term", [A, "named"])
@@ -496,7 +504,7 @@ def test_negation_reverses_the_entire_value_path_and_preserves_ownership():
         1,
         Composition({"object"}).modified("axis", "a", NEGATED),
     ):
-        fit = match_terms(terms, A, value, "axis", resolve=lambda _: (negative, None))
+        fit = match_terms(terms, A, value, "axis", resolve=FixedMeaning(negative))
         assert fit.score == 1 / 16
         assert fit.specificity == 1
 
@@ -524,7 +532,7 @@ def test_opposite_values_cancel_only_the_shared_component():
 
 
 def test_calculated_value_does_not_restore_subtracted_ancestry():
-    from slang_core.semantic import evaluate
+    from slang_core.models.semantic import evaluate
 
     space = SemanticSpace(
         [
@@ -547,7 +555,7 @@ def test_calculated_value_does_not_restore_subtracted_ancestry():
     assert ("axis", "mid") not in delta.coordinates
 
     def compare(term):
-        return match_terms(terms, term, 1, "axis", resolve=lambda _: (delta, None))
+        return match_terms(terms, term, 1, "axis", resolve=FixedMeaning(delta))
 
     assert compare("parent").score == 0.5
     assert compare("leaf").score == 0.5

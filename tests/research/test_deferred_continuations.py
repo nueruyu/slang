@@ -1,18 +1,18 @@
 """Answers and following inputs progress before sibling readings finish."""
 
 import pytest
+from slang_core import Inference
+from slang_core.implementations.storage import ConceptHeap
 from slang_core.inference import (
-    BoundOperation,
-    Evaluation,
-    EvaluationBudget,
-    EvaluationPhase,
-    Interpretation,
+    InferencePhase,
     ObservationSource,
-    PreparedInterpretation,
     ReadingSource,
+    SearchBudget,
 )
-from slang_core.memory import ConceptHeap, Memory
-from slang_core.semantic import Concept
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import EvaluatedInterpretation, Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Concept
 
 
 class SlowSource(ObservationSource):
@@ -26,15 +26,15 @@ class SlowSource(ObservationSource):
 
     def interpretations(self):
         return (
-            r for r in self.interpretation_steps() if not isinstance(r, EvaluationPhase)
+            r for r in self.interpretation_steps() if not isinstance(r, InferencePhase)
         )
 
     def interpretation_steps(self):
-        yield PreparedInterpretation.prepare(self.first)
+        yield EvaluatedInterpretation.prepare(self.first)
         for _ in range(500):
-            yield EvaluationPhase.RELATION
+            yield InferencePhase.RELATION
         self.finished = True
-        yield PreparedInterpretation.prepare(self.last)
+        yield EvaluatedInterpretation.prepare(self.last)
 
 
 def memory():
@@ -55,7 +55,7 @@ def write(subject, value):
 def first_answer(task):
     ticks = iter(range(100000))
     for _ in range(400):
-        result = task.run(EvaluationBudget(total_seconds=12), clock=lambda: next(ticks))
+        result = task.run(SearchBudget(total_seconds=12), clock=lambda: next(ticks))
         if result.answers:
             assert not result.meaning_complete
             assert not result.weights_complete
@@ -68,7 +68,7 @@ def test_query_evaluates_its_first_reading_without_waiting_for_the_rest():
     state = memory()
     state.publish([{("cup", "location"): "kitchen"}])
     source = SlowSource(read(), read("dog"))
-    task = Evaluation(state, (source,))
+    task = Inference(state, (source,))
     partial = first_answer(task)
     assert not source.finished
     assert any(a.value == "kitchen" for a in partial.answers)
@@ -84,7 +84,7 @@ def test_following_question_uses_an_unpublished_world():
         Interpretation.of(write("cup", "kitchen")),
         Interpretation.of(write("cup", "garden")),
     )
-    task = Evaluation(state, (source, ReadingSource(state, (read(),))))
+    task = Inference(state, (source, ReadingSource(state, (read(),))))
     partial = first_answer(task)
     assert not source.finished
     assert any(a.value == "kitchen" for a in partial.answers)
@@ -105,7 +105,7 @@ def test_cancelled_continuations_leave_no_speculative_memory():
         Interpretation.of(write("cup", "kitchen")),
         Interpretation.of(write("cup", "garden")),
     )
-    task = Evaluation(state, (source, ReadingSource(state, (read(),))))
+    task = Inference(state, (source, ReadingSource(state, (read(),))))
     partial = first_answer(task)
     task.close()
     assert not state.heap.temporary_active
@@ -119,7 +119,7 @@ def test_worlds_keep_the_joint_assignment_through_following_inputs():
         Interpretation.of(write("cup", "kitchen"), write("dog", "garden")),
         Interpretation.of(write("cup", "garden"), write("dog", "kitchen")),
     )
-    task = Evaluation(state, (source, ReadingSource(state, (read(),))))
+    task = Inference(state, (source, ReadingSource(state, (read(),))))
     first_answer(task)
     assert not source.finished
     task.run()
@@ -131,24 +131,23 @@ def test_worlds_keep_the_joint_assignment_through_following_inputs():
     task.close()
 
 
-def test_later_query_interpretation_retracts_speculative_statement_continuations():
+def test_later_query_interpretation_preserves_statement_continuations():
     state = memory()
     state.publish([{("cup", "location"): "garden"}])
     before = state.heap.facts()
     source = SlowSource(Interpretation.of(write("cup", "kitchen")), read())
-    task = Evaluation(state, (source, ReadingSource(state, (read(),))))
+    task = Inference(state, (source, ReadingSource(state, (read(),))))
     first_answer(task)
     assert not source.finished
     full = task.run()
-    assert full.execution.answer == "garden"
-    assert all(a.value != "kitchen" for a in full.answers)
+    assert {a.value for a in full.answers} >= {"garden", "kitchen"}
     assert state.heap.facts() == before
     task.close()
 
 
 def conflicting_fields(count):
-    from slang_core.common import NEGATED
-    from slang_core.semantic import Composition
+    from slang_core.models.common import NEGATED
+    from slang_core.models.semantic import Composition
 
     concepts = {name: Concept(name) for name in ("item", "value")}
     concepts.update({f"field{i}": Concept(f"field{i}") for i in range(count)})
@@ -183,7 +182,7 @@ def test_numeric_alternatives_reach_following_query_without_full_expansion(monke
     monkeypatch.setattr(_updates, "apply_plan", counted)
     state, sources = conflicting_fields(20)
     before = state.heap.facts()
-    task = Evaluation(state, sources)
+    task = Inference(state, sources)
     partial = first_answer(task)
     # A million numeric combinations exist, but no complete product is needed.
     assert 0 < evaluated < 2**20
@@ -198,7 +197,7 @@ def test_final_normalization_preserves_equal_outcome_weights():
     from math import exp, fsum
 
     state, sources = conflicting_fields(3)
-    task = Evaluation(state, sources)
+    task = Inference(state, sources)
     first_answer(task)
     full = task.run()
     assert full.weights_complete
@@ -226,7 +225,7 @@ def test_query_streams_remembered_matches_before_finishing_the_read(monkeypatch)
 
     monkeypatch.setattr(ConceptLookup, "contributions", counted)
     query = QueryEvaluation(state, local, 1)
-    steps = query.add_steps(PreparedInterpretation.prepare(read()), 0)
+    steps = query.add_steps(EvaluatedInterpretation.prepare(read()), 0)
     for _ in steps:
         if any(answer.value == "kitchen" for answer in query.answers):
             break
@@ -264,7 +263,7 @@ def test_initial_ownership_alternatives_are_prepared_only_in_selected_worlds(
 
     monkeypatch.setattr(Memory, "ownership_contexts", scoped_contexts)
     monkeypatch.setattr(Memory, "parents", counted_parents)
-    task = Evaluation(state, (ReadingSource(state, (read(),)),))
+    task = Inference(state, (ReadingSource(state, (read(),)),))
     try:
         partial = first_answer(task)
         assert any(answer.value == "kitchen" for answer in partial.answers)
@@ -275,13 +274,13 @@ def test_initial_ownership_alternatives_are_prepared_only_in_selected_worlds(
 
 def test_unpublished_subject_cannot_be_read_from_another_world():
     from slang_core.inference._answers import QueryEvaluation
-    from slang_core.memory import Presence, Support, Worldline
-    from slang_core.semantic import Composition
+    from slang_core.models.memory import Presence, Support, Worldline
+    from slang_core.models.semantic import Composition
 
     state = memory()
     with state.heap.temporary():
         subject = state.heap.create(Composition({"cup"}))
-        reading = PreparedInterpretation.prepare(read(subject))
+        reading = EvaluatedInterpretation.prepare(read(subject))
         present = {
             (subject, Presence()): subject,
             (subject, "location"): "kitchen",
@@ -295,8 +294,9 @@ def test_unpublished_subject_cannot_be_read_from_another_world():
 
 
 def test_later_operations_use_the_same_weights_as_separate_observations():
-    from slang_core.common import UNION
-    from slang_core.inference import Observation, observe
+    from slang_core import observe
+    from slang_core.inference import Observation
+    from slang_core.models.common import UNION
 
     pipelined, first_sources = conflicting_fields(3)
     serial, serial_sources = conflicting_fields(3)
@@ -304,7 +304,7 @@ def test_later_operations_use_the_same_weights_as_separate_observations():
     subject = next(iter(pipelined.heap.instances("item")))
     second = Interpretation.of(BoundOperation(UNION, subject, "field0", "value"))
     query = Interpretation.of(BoundOperation("read", subject, "field0"))
-    task = Evaluation(
+    task = Inference(
         pipelined,
         (
             first_sources[0],
@@ -333,7 +333,7 @@ def test_later_operations_use_the_same_weights_as_separate_observations():
 
 
 def test_temporary_derived_fields_do_not_change_the_published_prefix():
-    from slang_core.semantic import SemanticVector
+    from slang_core.models.semantic import SemanticVector
 
     state = memory()
     state.publish([{("cup", "location"): "kitchen"}])
@@ -346,29 +346,28 @@ def test_temporary_derived_fields_do_not_change_the_published_prefix():
 
 
 def test_shared_readings_do_not_replay_completed_work():
-    from types import SimpleNamespace
-
-    from slang_core.inference._prepared_source import PreparedSource
+    from slang_core.implementations.search._source_cache import SourceCache
 
     source = SlowSource(read(), read("dog"))
-    prepared = PreparedSource(SimpleNamespace(refresh=lambda: None), source)
+    prepared = SourceCache(source)
     for _ in prepared.prepare_steps():
         pass
     first = tuple(prepared.readings)
     second = tuple(prepared.readings)
-    assert any(isinstance(row, EvaluationPhase) for row in first)
+    assert any(isinstance(row, InferencePhase) for row in first)
     assert len(second) == 2
-    assert all(isinstance(row, PreparedInterpretation) for row in second)
+    assert all(isinstance(row, EvaluatedInterpretation) for row in second)
     assert (
-        tuple(row for row in first if isinstance(row, PreparedInterpretation)) == second
+        tuple(row for row in first if isinstance(row, EvaluatedInterpretation))
+        == second
     )
 
 
 def test_new_outcome_registers_presence_before_any_continuation():
     from slang_core.inference._apply import apply_plan
     from slang_core.inference._plans import _Plan
-    from slang_core.memory import Support
-    from slang_core.semantic import Composition
+    from slang_core.models.memory import Support
+    from slang_core.models.semantic import Composition
 
     state = memory()
     with state.heap.temporary():
@@ -379,7 +378,9 @@ def test_new_outcome_registers_presence_before_any_continuation():
 
 
 @pytest.mark.parametrize("alternative", ["right", None], ids=["values", "ownership"])
-def test_query_does_not_wait_for_the_initial_memory_world_product(monkeypatch, alternative):
+def test_query_does_not_wait_for_the_initial_memory_world_product(
+    monkeypatch, alternative
+):
     concepts = {name: Concept(name) for name in ("object", "left", "right")}
     concepts.update({f"field{i}": Concept(f"field{i}") for i in range(20)})
     state = Memory(ConceptHeap(concepts))
@@ -401,7 +402,7 @@ def test_query_does_not_wait_for_the_initial_memory_world_product(monkeypatch, a
 
     monkeypatch.setattr(state, "parents", parents)
     query = Interpretation.of(BoundOperation("read", "object", "field0"))
-    task = Evaluation(state, (ReadingSource(state, (query,)),))
+    task = Inference(state, (ReadingSource(state, (query,)),))
     partial = first_answer(task)
     assert any(a.value == "left" for a in partial.answers)
     assert 0 < visited < 32
@@ -414,7 +415,7 @@ def test_proposition_only_query_uses_a_preceding_unpublished_world():
     state = memory()
     statement = Interpretation.of(write("cup", "kitchen"))
     question = replace(statement, verifying=True)
-    task = Evaluation(
+    task = Inference(
         state, (ReadingSource(state, (statement,)), ReadingSource(state, (question,)))
     )
     result = task.run()
@@ -432,10 +433,10 @@ def test_proposition_check_is_returned_before_sibling_readings_complete():
     first = replace(Interpretation.of(write("cup", "kitchen")), verifying=True)
     last = replace(Interpretation.of(write("cup", "garden")), verifying=True)
     source = SlowSource(first, last)
-    task = Evaluation(state, (source,))
+    task = Inference(state, (source,))
     ticks = iter(range(100000))
     for _ in range(400):
-        result = task.run(EvaluationBudget(total_seconds=12), clock=lambda: next(ticks))
+        result = task.run(SearchBudget(total_seconds=12), clock=lambda: next(ticks))
         if result.verifications:
             break
     else:

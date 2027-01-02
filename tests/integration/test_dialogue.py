@@ -114,7 +114,7 @@ def test_unrelated_negation_preserves_candidates_and_their_support(
 def test_incomplete_predicates_do_not_execute(engine):
     from dataclasses import replace
 
-    from slang_core.relational import ResultKind
+    from slang_core.models.relational import ResultKind
 
     bindings = dict(engine.knowledge.bindings)
     red = bindings["red_property"]
@@ -236,7 +236,7 @@ def test_source_evidence_reweights_correlated_worlds_without_dropping_either(
     engine = declared_engine(engine.knowledge)
     from math import exp
 
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     projections = TurnProjections(engine.knowledge.space)
     odds = confidence * (

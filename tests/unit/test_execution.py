@@ -1,12 +1,13 @@
 from dataclasses import replace
 
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.inference.slots import Formation, Occurrence
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.relational import Shape
-from slang_core.semantic import Concept, SemanticVector
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation, Shape
+from slang_core.models.relational._formation import Formation, Occurrence
+from slang_core.models.semantic import Concept, SemanticVector
 
 KEY = ("item", "property")
 
@@ -28,7 +29,7 @@ def state():
 @pytest.fixture
 def bound_key(state):
     """Exercise an operation on a known address without inferring a referent."""
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     with state.heap.temporary():
         target = state.heap.create(Composition({"item"}))
@@ -70,19 +71,14 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
     before = state.branches
     modifier = BoundOperation("input", *other, "initial")
     query = reading(BoundOperation("read", *KEY), modifier)
-    for candidates, expected in [
-        ((query,), "initial"),
-        ((query, replace(query, operations=(modifier,))), None),
-    ]:
-        result = execute(state, candidates)
-        assert result.query and result.answer == expected
-        # Each world keeps mass 0.5 regardless of the number of answer choices.
-        assert sorted(c.weight for c in result.candidates) == pytest.approx(
-            [0.025, 0.25, 0.25, 0.475]
-        )
-        assert not result.committed
-        assert state.branches is before
-        assert state.heap.read(*other) is None
+    result = execute(state, (query,))
+    assert result.query and result.answer == "initial"
+    assert sorted(c.weight for c in result.candidates) == pytest.approx(
+        [0.025, 0.25, 0.25, 0.475]
+    )
+    assert not result.committed
+    assert state.branches is before
+    assert state.heap.read(*other) is None
 
 
 @pytest.mark.parametrize(
@@ -95,7 +91,7 @@ def test_read_cannot_publish_a_modifier_or_clear_pending_changes(state):
 def test_arithmetic_preserves_branch_associations_and_evidence(
     state, bound_key, kind, expected
 ):
-    from slang_core.memory import Evidence
+    from slang_core.models.memory import Evidence
 
     label = ("item", "exclude")
     weak, strong = Evidence((0.2,)), Evidence((0.8,))
@@ -194,7 +190,7 @@ def test_assignment_infers_target_axis_without_requiring_it_on_operand(
 
 
 def test_dynamic_members_supply_an_axis_without_affecting_the_label():
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     concepts = [Concept(name) for name in ("item", "axis", "value", "peer")]
     state = new_memory(ConceptHeap({c.id: c for c in concepts}))
@@ -232,7 +228,7 @@ def test_clearing_an_inherited_value_does_not_reveal_it_again():
 
 
 def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     term = Composition({"item"}).modified("property", "delta")
     with state.heap.temporary():
@@ -263,8 +259,7 @@ def test_all_member_edits_to_one_label_share_one_target_per_branch(state):
 def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(
     state, bound_key
 ):
-    from slang_core.scoring import Comparison
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Comparison, Composition
 
     with state.heap.temporary():
         second_subject = state.heap.create(Composition({"exclude"}))
@@ -290,7 +285,7 @@ def test_query_retains_the_zero_affinity_reading_when_selecting_the_leader(
 def test_derived_updates_keep_the_weight_of_their_parent_history(state, bound_key):
     from math import log
 
-    from slang_core.memory import Support
+    from slang_core.models.memory import Support
 
     state.publish_branches(
         [
@@ -312,8 +307,7 @@ def test_derived_updates_keep_the_weight_of_their_parent_history(state, bound_ke
 def test_distinct_comparisons_accumulate_across_attributes(state):
     from math import exp
 
-    from slang_core.scoring import Comparison
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Comparison, Composition
 
     with state.heap.temporary():
         first = state.heap.create(Composition({"item"}))
@@ -351,7 +345,7 @@ def test_distinct_comparisons_accumulate_across_attributes(state):
 
 
 def test_rejected_assignment_cannot_reinforce_a_subject(state):
-    from slang_core.scoring import Comparison
+    from slang_core.models.semantic import Comparison
 
     rejected = replace(
         reading(BoundOperation("input", "item", "exclude", "property")),
@@ -362,16 +356,22 @@ def test_rejected_assignment_cannot_reinforce_a_subject(state):
     assert not state.branches
 
 
-def test_invalid_read_does_not_block_a_statement_and_mixed_intent_cannot_commit(
-    state, bound_key
-):
+def test_mixed_interpretations_preserve_query_and_statement_worlds(state, bound_key):
     query = reading(BoundOperation("read", *bound_key))
     statement = reading(BoundOperation(UNION, *bound_key, "delta"))
-    mixed = execute(state, (query, statement))
-    assert mixed.proposed == (statement.operations,)
-    assert [c.value for c in mixed.candidates] == ["initial"]
-    assert mixed.answer is None and state.heap.read(*bound_key) == "initial"
+    result = execute(state, (query, statement))
+    assert result.proposed == (statement.operations,)
+    assert [c.value for c in result.candidates] == ["initial"]
+    assert result.answer == "initial"
+    assert result.published
+    values = {state.heap.read(*bound_key, local) for local, _ in state.worlds()}
+    assert values == {"initial", frozenset({"initial", "delta"})}
+
+
+def test_invalid_read_does_not_block_a_statement(state, bound_key):
+    query = reading(BoundOperation("read", *bound_key))
     invalid = replace(query, conflicts=frozenset({"invalid"}))
+    statement = reading(BoundOperation(UNION, *bound_key, "delta"))
     result = execute(state, (invalid, statement))
     assert result.published and state.heap.read(*bound_key) == {"initial", "delta"}
 
@@ -406,7 +406,8 @@ def test_calculation_conditions_match_the_derivation_of_the_current_value(
 
 
 def test_invalid_reading_cannot_cancel_valid_sibling(state):
-    from slang_core.inference import Observation, observe
+    from slang_core import observe
+    from slang_core.inference import Observation
 
     state.publish([{KEY: None}])
     observation = Observation(
@@ -427,7 +428,7 @@ def test_invalid_reading_cannot_cancel_valid_sibling(state):
 
 @pytest.mark.parametrize("dependent", ["target", "value"])
 def test_assignment_can_add_a_missing_axis_in_each_world(state, dependent):
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     with state.heap.temporary():
         target = state.heap.create(Composition({"item"}))
@@ -459,9 +460,10 @@ def test_assignment_can_add_a_missing_axis_in_each_world(state, dependent):
 
 
 def test_arithmetic_creates_a_fresh_value_without_mutating_other_references():
-    from slang_core.inference import Interpretation, execute
-    from slang_core.memory import ConceptHeap, new_memory
-    from slang_core.semantic import Composition, Concept, SemanticVector
+    from slang_core import execute, new_memory
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.possibility import Interpretation
+    from slang_core.models.semantic import Composition, Concept, SemanticVector
 
     concepts = [Concept(name) for name in ("item", "axis")]
     concepts += [

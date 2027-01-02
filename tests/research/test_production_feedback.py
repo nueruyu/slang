@@ -5,7 +5,7 @@ from itertools import zip_longest
 from math import exp
 
 import pytest
-from slang_core.inference import EvaluationBudget
+from slang_core.inference import SearchBudget
 from slang_language import Engine, TextSource, load_knowledge
 from slang_language.language import Lexicon
 
@@ -80,7 +80,7 @@ def test_normal_bounded_input_preserves_all_eight_modifiers(attribute):
         return found
 
     try:
-        result = task.run(EvaluationBudget(max_steps=1000))
+        result = task.run(SearchBudget(max_steps=1000))
         assert result.answers and result.answers[0].value == "kitchen"
         assert any(
             r.viable

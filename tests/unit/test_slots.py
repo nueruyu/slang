@@ -1,9 +1,9 @@
 import json
 
 import pytest
-from slang_core.inference.slots import Formation, Occurrence
-from slang_core.relational import Shape, Slot
-from slang_core.semantic import Concept, SemanticSpace, SemanticVector
+from slang_core.models.relational import Shape, Slot
+from slang_core.models.relational._formation import Formation, Occurrence
+from slang_core.models.semantic import Concept, SemanticSpace, SemanticVector
 from slang_language import load_vocabulary
 
 
@@ -79,7 +79,7 @@ def test_semantic_constraints_cannot_leak_into_grammar():
 
 
 def test_operation_is_validated_against_grammar_and_vocabulary():
-    from slang_core.relational import Operation, ResultKind
+    from slang_core.models.relational import Operation, ResultKind
 
     shape = Shape("modifier", declared_slots=(Slot("after", "noun"),))
     with pytest.raises(ValueError, match="slot"):
@@ -91,7 +91,7 @@ def test_operation_is_validated_against_grammar_and_vocabulary():
 
 
 def test_relation_effect_uses_named_slots_in_any_order():
-    from slang_core.knowledge import attach_effect
+    from slang_core.implementations.data import attach_effect
 
     structure = {
         "slots": {
@@ -123,11 +123,11 @@ def test_relation_effect_uses_named_slots_in_any_order():
 
 
 def test_each_slot_can_update_its_own_target_without_linear_order():
+    from slang_core.implementations.data import attach_effect
     from slang_core.inference import interpret
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.knowledge import attach_effect
-    from slang_core.relational import Shape, Slot
-    from slang_core.semantic import Concept, SemanticSpace
+    from slang_core.models.relational import Shape, Slot
+    from slang_core.models.relational._formation import Formation, Occurrence
+    from slang_core.models.semantic import Concept, SemanticSpace
 
     space = SemanticSpace([Concept(n) for n in ("a", "b", "pair", "peer")])
     point = Shape("point")

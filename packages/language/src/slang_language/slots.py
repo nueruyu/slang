@@ -5,9 +5,9 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from typing import Protocol
 
-from slang_core.inference import alternatives, child_choices
-from slang_core.inference.slots import Formation, Occurrence
-from slang_core.relational import Shape, Slot
+from slang_core.models.possibility import alternatives, child_choices
+from slang_core.models.relational import Shape, Slot
+from slang_core.models.relational._formation import Formation, Occurrence
 
 from ._knowledge import Knowledge
 

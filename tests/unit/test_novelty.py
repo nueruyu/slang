@@ -1,7 +1,7 @@
 from math import isnan
 
 import pytest
-from slang_core.possibility import Novelty
+from slang_core.models.possibility import Novelty
 
 
 @pytest.mark.parametrize("count", [1, 2, 10, 100])

@@ -1,5 +1,10 @@
 import pytest
-from slang_core.semantic import Concept, SemanticSpace, SemanticVector, membership
+from slang_core.models.semantic import (
+    Concept,
+    SemanticSpace,
+    SemanticVector,
+    membership,
+)
 
 
 def test_weak_evidence_and_indirect_membership_are_visible():
@@ -16,8 +21,7 @@ def test_weak_evidence_and_indirect_membership_are_visible():
 
 
 def test_disjoint_context_features_are_orthogonal():
-    from slang_core.scoring import Comparison
-    from slang_core.semantic import TurnProjections
+    from slang_core.models.semantic import Comparison, TurnProjections
     from slang_language import load_knowledge
 
     projections = TurnProjections(load_knowledge("datasets/spatial-world").space)
@@ -34,7 +38,7 @@ def test_disjoint_context_features_are_orthogonal():
 
 @pytest.mark.parametrize("scales", [{}, {"family": 0.5}])
 def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scales):
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     space = SemanticSpace(
         [
@@ -48,7 +52,7 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scale
     assert match_terms(TurnProjections(space), "a", "b", "family").score == 1
     assert match_terms(
         TurnProjections(space), "b", "a", "family"
-    ).score == pytest.approx(2 ** -0.5)
+    ).score == pytest.approx(2**-0.5)
     assert match_terms(TurnProjections(space), "a", "b", "noise").score == 0.5
     for key, concept in space.concepts.items():
         assert space.concept_levels(key) == space.abstraction_levels(
@@ -57,7 +61,7 @@ def test_axis_projection_uses_only_the_chosen_branch_and_preserves_weights(scale
 
 
 def test_requested_branch_features_follow_their_own_scale():
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     space = SemanticSpace(
         [
@@ -73,7 +77,7 @@ def test_requested_branch_features_follow_their_own_scale():
 
 
 def test_branch_includes_root_and_indirect_descendants():
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     space = SemanticSpace(
         [
@@ -91,8 +95,9 @@ def test_branch_includes_root_and_indirect_descendants():
 def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observations():
     from math import exp, log
 
-    from slang_core.common import log_sum_exp
-    from slang_core.scoring import Comparison, log_score
+    from slang_core.models.common import log_sum_exp
+    from slang_core.models.possibility import log_score
+    from slang_core.models.semantic import Comparison
 
     a = b = log(0.5)
     fact = Comparison("a", "x", "context", 1.0)
@@ -108,9 +113,9 @@ def test_log_score_deduplicates_a_shared_comparison_and_handles_opposing_observa
 
 def test_generic_connection_scores_nonverbal_inputs_and_respects_axis_importance():
     from slang_core.inference import interpret
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.relational import Shape, Slot
-    from slang_core.scoring import log_score
+    from slang_core.models.possibility import log_score
+    from slang_core.models.relational import Shape, Slot
+    from slang_core.models.relational._formation import Formation, Occurrence
 
     concepts = [
         Concept("feature", scale=0.5),

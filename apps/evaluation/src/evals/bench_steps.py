@@ -8,8 +8,8 @@ from math import isclose
 from pathlib import Path
 from time import perf_counter
 
-from slang_core.inference import EvaluationBudget
-from slang_core.memory import members
+from slang_core.inference import SearchBudget
+from slang_core.models.memory import members
 from slang_language import Engine, load_knowledge
 
 
@@ -22,7 +22,7 @@ def measure(case, steps, seconds):
     gc.collect()
     started = perf_counter()
     task = engine.evaluate(case["text"])
-    result = task.finish(EvaluationBudget(total_seconds=seconds, max_steps=steps))
+    result = task.finish(SearchBudget(total_seconds=seconds, max_steps=steps))
     answers = result.candidates
     leaders = [
         sorted(map(str, members(answer.value)))
@@ -57,7 +57,7 @@ def main():
     args = parser.parse_args()
     if args.repeats < 1 or any(value < 0 for value in args.max_steps):
         parser.error("Repeats must be positive and step limits nonnegative")
-    EvaluationBudget(total_seconds=args.seconds)
+    SearchBudget(total_seconds=args.seconds)
     cases = json.loads(args.cases.read_text())
     reports = []
     for repeat in range(args.repeats):

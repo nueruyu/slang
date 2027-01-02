@@ -4,19 +4,15 @@ from itertools import islice
 from math import exp
 
 import pytest
-from slang_core.inference import (
-    ConceptRecognition,
-    EvaluationBudget,
-    FormationSource,
-    RelationalChoices,
-    RelationEvaluator,
-    expand_choices,
-)
-from slang_core.inference._optimization._forest import FormationStore
-from slang_core.inference.slots import Formation, Occurrence
-from slang_core.memory import ConceptHeap, Memory
-from slang_core.relational import Operation, ResultKind, Shape, Slot
-from slang_core.semantic import Concept
+from slang_core import FormationSource
+from slang_core.implementations.search._forest import FormationStore
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.inference import ConceptRecognition, RelationEvaluator, SearchBudget
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import RelationalChoices, expand_choices
+from slang_core.models.relational import Operation, ResultKind, Shape, Slot
+from slang_core.models.relational._formation import Formation, Occurrence
+from slang_core.models.semantic import Concept
 from slang_language import Engine, load_knowledge
 
 
@@ -72,22 +68,13 @@ def test_nested_independent_choices_are_not_expanded_for_relation_evaluation(
     def forbidden(*args, **kwargs):
         raise AssertionError("Relation preparation expanded complete combinations")
 
-    from slang_core.inference._optimization import _forest
+    from slang_core.implementations.search import _forest
 
     original = _forest.expand_choices
     monkeypatch.setattr(_forest, "expand_choices", forbidden)
     for _ in source.prepare():
         pass
-    assert (
-        len(
-            tuple(
-                source.store.operands(
-                    root.arguments[0], RelationEvaluator.operand_dependencies
-                )
-            )
-        )
-        == 1
-    )
+    assert len(tuple(source.store.operands(root.arguments[0], RelationEvaluator))) == 1
     assert not source.meanings
     monkeypatch.setattr(_forest, "expand_choices", original)
     selected = list(islice(source.relations, 3))
@@ -133,7 +120,7 @@ def test_nested_shared_selection_remains_correlated():
         len(
             tuple(
                 FormationStore((wrapper,)).operands(
-                    wrapper.arguments[0], RelationEvaluator.operand_dependencies
+                    wrapper.arguments[0], RelationEvaluator
                 )
             )
         )
@@ -157,7 +144,7 @@ def test_relation_search_uses_relation_budget_after_preparation(monkeypatch):
     task = Engine(load_knowledge("datasets/spatial-world")).evaluate(
         "red cup at kitchen"
     )
-    result = task.run(EvaluationBudget(meaning_seconds=0))
+    result = task.run(SearchBudget(meaning_seconds=0))
     assert result.relation_complete
     visits = []
 
@@ -170,7 +157,7 @@ def test_relation_search_uses_relation_budget_after_preparation(monkeypatch):
             yield relation
 
     monkeypatch.setattr(FormationSource, "relation_steps", tracked)
-    result = task.run(EvaluationBudget(0, 1))
+    result = task.run(SearchBudget(0, 1))
     assert not visits and not result.readings
     result = task.run()
     assert result.meaning_complete and visits
@@ -194,7 +181,7 @@ def test_semantic_evaluator_does_not_allocate_relation_weights(monkeypatch):
 
 
 def test_search_does_not_seed_every_root_before_first_result(monkeypatch):
-    from slang_core.inference._optimization._forest import FormationSearch
+    from slang_core.implementations.search._forest import FormationSearch
 
     shape = Shape("atom")
     concepts = {str(i): Concept(str(i)) for i in range(20)}
@@ -225,8 +212,8 @@ def test_search_does_not_seed_every_root_before_first_result(monkeypatch):
 
 
 def test_pending_recognition_does_not_block_an_independent_ready_interpretation():
-    from slang_core.inference import EvaluationPhase
-    from slang_core.inference._optimization._forest import FormationSearch
+    from slang_core.implementations.search._forest import FormationSearch
+    from slang_core.inference import InferencePhase
 
     atom = Shape("atom")
     concepts = {name: Concept(name) for name in ("slow", "ready")}
@@ -244,17 +231,17 @@ def test_pending_recognition_does_not_block_an_independent_ready_interpretation(
 
     search = FormationSearch(FormationStore(roots)).explore(evaluator, Recognition())
     for event in islice(search, 10):
-        if event is not EvaluationPhase.RELATION:
+        if event is not InferencePhase.RELATION:
             assert event.formation == roots[1]
             break
     else:
         pytest.fail("Independent recognition waited for the slow comparison scope")
-    remaining = [e for e in search if e is not EvaluationPhase.RELATION]
+    remaining = [e for e in search if e is not InferencePhase.RELATION]
     assert [e.formation for e in remaining] == [roots[0]]
 
 
 def test_core_packing_does_not_require_text_partitions():
-    from slang_core.inference import child_choices
+    from slang_core.models.possibility import child_choices
 
     shape = Shape("atom")
     leaves = tuple(
@@ -307,7 +294,7 @@ def test_search_defers_unvisited_operand_scopes(monkeypatch):
 
 
 def test_pausing_inside_operand_allocation_does_not_emit_partial_weights(monkeypatch):
-    from slang_core.inference import EvaluationPhase
+    from slang_core.inference import InferencePhase
     from slang_core.inference._relations import _Operand
 
     concepts, root = nested_choices(3)
@@ -323,9 +310,9 @@ def test_pausing_inside_operand_allocation_does_not_emit_partial_weights(monkeyp
     steps = source.relation_steps()
     # Projection and fitness are separate resumable units, with no meaning work.
     while not evaluated:
-        assert next(steps) is EvaluationPhase.RELATION
+        assert next(steps) is InferencePhase.RELATION
     assert not source.meanings
-    remaining = [r for r in steps if not isinstance(r, EvaluationPhase)]
+    remaining = [r for r in steps if not isinstance(r, InferencePhase)]
     assert len(remaining) == 8
     assert all(r.log_weight == 0 for r in remaining)
 
@@ -355,7 +342,7 @@ def test_lazy_operand_weights_use_only_their_worlds_ownership():
 def test_new_recognition_does_not_expand_independent_combinations(
     monkeypatch, owned, expected
 ):
-    from slang_core.inference._optimization import _forest
+    from slang_core.implementations.search import _forest
 
     concepts, root = nested_choices(20)
     if not owned:
@@ -374,7 +361,7 @@ def test_new_recognition_does_not_expand_independent_combinations(
         (),
         state.heap.space,
         evaluator=evaluator,
-        candidates=store.recognition_candidates,
+        context=store,
     )
 
     def forbidden(*args, **kwargs):
@@ -399,7 +386,7 @@ def test_concept_index_remains_complete_when_consumers_interleave():
 
 
 def test_recognition_stops_indexing_when_an_existing_interpretation_fits(monkeypatch):
-    from slang_core.inference._optimization import _forest
+    from slang_core.implementations.search import _forest
 
     atom = Shape("atom")
     known, new = Concept("known"), Concept("new")
@@ -412,7 +399,7 @@ def test_recognition_stops_indexing_when_an_existing_interpretation_fits(monkeyp
     space = ConceptHeap({c.id: c for c in (known, new)}).space
     evaluator = RelationEvaluator(space)
     recognition = ConceptRecognition(
-        (evaluator.inspect(unknown),), space, candidates=store.recognition_candidates
+        (evaluator.inspect(unknown),), space, context=store
     )
     visited = []
     original = _forest.concept_nodes
@@ -469,7 +456,7 @@ def test_recognition_does_not_combine_fields_from_incompatible_interpretations()
     evaluator = RelationEvaluator(space)
     store = FormationStore((compound, unknown))
     recognition = ConceptRecognition(
-        (evaluator.inspect(unknown),), space, candidates=store.recognition_candidates
+        (evaluator.inspect(unknown),), space, context=store
     )
     (result,) = recognition.weigh(evaluator.inspect(unknown))
     assert exp(result.log_weight) == 1

@@ -1,7 +1,10 @@
 import pytest
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.memory import ConceptHeap, Memory, Parents, new_memory
-from slang_core.semantic import Concept, SemanticSpace, parent_candidates
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.memory import Memory, Parents
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Concept, SemanticSpace, parent_candidates
 from slang_language import Engine, load_knowledge
 
 
@@ -30,8 +33,7 @@ def test_broadest_owners_include_inherited_attributes_and_keep_incomparable_pare
 def test_value_agreement_uses_the_existing_semantic_comparison():
     from dataclasses import replace
 
-    from slang_core.scoring import Comparison
-    from slang_core.semantic import Composition, TurnProjections
+    from slang_core.models.semantic import Comparison, Composition, TurnProjections
 
     concepts = [
         Concept("color", scale=0.5),
@@ -112,7 +114,7 @@ def test_inferred_attributes_do_not_become_new_observations():
 
 
 def test_parent_hypotheses_change_resolution_without_changing_the_formula():
-    from slang_core.semantic import TurnProjections, match_terms
+    from slang_core.models.semantic import TurnProjections, match_terms
 
     engine = Engine(load_knowledge("datasets/spatial-world"))
     engine.infer("unseen move to kitchen")
@@ -150,8 +152,12 @@ def test_query_axes_are_scored_in_the_same_world_as_the_inferred_parent():
     from dataclasses import replace
     from math import exp
 
-    from slang_core.scoring import Comparison
-    from slang_core.semantic import Composition, TurnProjections, match_terms
+    from slang_core.models.semantic import (
+        Comparison,
+        Composition,
+        TurnProjections,
+        match_terms,
+    )
 
     concepts = [
         Concept("root", scale=0.5),

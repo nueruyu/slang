@@ -13,7 +13,7 @@ Model rules belong in the design documents; this page maps them to public code.
 | Open-input inspection | `Understanding.advance(max_steps=..., seconds=...)`, then `.snapshot()` |
 | Non-text input | `observe(memory, observation, budget=...)` or `execute(memory, readings, budget=...)` |
 
-All routes use the same evaluation lifecycle. `Evaluation.finish(budget)` returns
+All routes use the same evaluation lifecycle. `Inference.finish(budget)` returns
 evaluated candidates and publishes evaluated statement worlds when the request
 ends, including at budget exhaustion. `run(budget)` instead pauses for resumption;
 it publishes only when exploration finishes. `close()` cancels pending work
@@ -21,7 +21,7 @@ without publishing it.
 Use one memory per session. Do not mutate that memory externally while an
 evaluator is paused.
 
-`EvaluationBudget(max_steps=1000)` allows at most 1,000 resumable advances in
+`SearchBudget(max_steps=1000)` allows at most 1,000 resumable advances in
 one call, shared by preparation and both evaluation phases. `result.steps`
 reports the cumulative count. Calling `run` again supplies another budget.
 Time limits can be combined with the step limit. A finalized execution's
@@ -59,9 +59,12 @@ complete search. Use `.snapshot()` for already evaluated prefix meanings.
 ## Core input
 
 ```python
-from slang_core.inference import BoundOperation, Interpretation, Observation, observe
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import Concept
+from slang_core import observe, new_memory
+from slang_core.inference import Observation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.possibility import Interpretation
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.semantic import Concept
 
 concepts = {
     name: Concept(name, attributes={"location": frozenset()})
@@ -69,10 +72,13 @@ concepts = {
 }
 concepts["location"] = Concept("location")
 memory = new_memory(ConceptHeap(concepts))
-observation = Observation((
-    Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),
-    Interpretation.of(BoundOperation("input", "cup", "location", "garden")),
-), id="sample-1")
+observation = Observation(
+    (
+        Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),
+        Interpretation.of(BoundOperation("input", "cup", "location", "garden")),
+    ),
+    id="sample-1",
+)
 result = observe(memory, observation)
 assert result.published and result.unresolved
 ```
@@ -92,13 +98,26 @@ they do not require text positions.
 | `RelationEvaluator` | Compute operand requirements and fitness |
 | `SemanticEvaluator` | Compute meaning for selected operations and operands |
 | `SemanticPreview` | Compute provisional meaning weights from the existing rules without publishing memory |
-| `EvaluationSchedule` | Schedule resumable work within budgets |
-| `Evaluation` | Coordinate input, continuation and result retrieval |
+| `SearchSchedule` | Schedule resumable work within budgets |
+| `Inference` | Coordinate input, continuation and result retrieval |
 
-The public inference facade supplies default implementations from private
-`_optimization` modules. Core rules do not depend on those implementations.
-`Memory` supplies direct comparison; `new_memory` also caches equivalent
-comparisons. Keep both consistent with specification-derived examples.
+The root `slang_core` API composes storage and search implementations. Inner
+layers expose their own models and contracts without importing defaults.
+Comparison and parent-search caches wrap named query objects, not caller-supplied
+calculation callbacks. Cached and direct queries use the same model rules.
+
+Core directories are `models/{semantic,relational,possibility,memory,common}`,
+`inference`, and `implementations/{storage,search,execution,numerical,data}`. Model modules
+own the equations: semantic comparison computes affinity and specificity;
+possibility rules compute novelty, selection weights and evidence contribution.
+Inference supplies their operands and controls when they run. Implementations
+change representation and work order, not the equations.
+
+`FormationMeanings` recognizes and evaluates selected formations in core.
+The language adapter supplies formations and applies linguistic mood. A world
+returns continuation values to its input coordinator; it does not hold that
+coordinator or retract a sibling result. Publication and answer selection are
+separate operations in the shared inference flow.
 
 Semantic evaluation owns its retained result streams. Updating vocabulary
 projections applies to new operations; it does not restart already requested
@@ -108,7 +127,7 @@ candidates through that boundary.
 
 ## Results and lifetime
 
-`EvaluationResult` separates relation completion, semantic completion and weight
+`InferenceResult` separates relation completion, semantic completion and weight
 completeness. Its candidates are evaluated results, not certified global top-k.
 `limit` controls returned results only. `execution` becomes available after
 completion. Partial snapshots remain inspectable after cancellation.

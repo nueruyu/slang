@@ -8,8 +8,8 @@ from statistics import median
 from time import perf_counter
 from typing import NotRequired, TypedDict, cast
 
-from slang_core.inference import EvaluationBudget
-from slang_core.memory import Patch
+from slang_core.inference import SearchBudget
+from slang_core.models.memory import Patch
 from slang_language import Engine, Knowledge
 
 
@@ -72,10 +72,10 @@ def evaluate(
     knowledge: Knowledge,
     cases: Sequence[Case],
     *,
-    budget=EvaluationBudget(),
+    budget=SearchBudget(),
 ) -> dict[str, object]:
     if not cases or any(not case["turns"] for case in cases):
-        raise ValueError("Evaluation requires nonempty cases and turns")
+        raise ValueError("Inference requires nonempty cases and turns")
     counts: Counter[str] = Counter()
     terminations: Counter[str] = Counter()
     times: list[float] = []

@@ -1,7 +1,9 @@
 import pytest
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import Concept
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Concept
 
 
 @pytest.fixture

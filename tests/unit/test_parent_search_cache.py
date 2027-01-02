@@ -1,11 +1,11 @@
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.implementations.storage.cache._parents import CachedParentSearch
 from slang_core.inference._parents import infer_parents
-from slang_core.memory import ConceptHeap
-from slang_core.memory._optimization._parents import cached_parent_search
-from slang_core.semantic import Concept, SemanticSpace, parent_candidates
+from slang_core.models.semantic import Concept, SemanticSpace, parent_candidates
 
 
 def test_parent_search_reuses_axis_sets_without_changing_results(monkeypatch):
-    import slang_core.memory._optimization._parents as optimized
+    import slang_core.inference._parents as optimized
 
     space = SemanticSpace(
         [
@@ -23,9 +23,9 @@ def test_parent_search_reuses_axis_sets_without_changing_results(monkeypatch):
         return parent_candidates(space, axes, exclude=exclude)
 
     monkeypatch.setattr(optimized, "parent_candidates", counted)
-    search = cached_parent_search(space, {"value"})
+    search = CachedParentSearch(space, {"value"})
     for axes in [{"a"}, {"a", "b"}, {"a"}, {"b", "a"}]:
-        assert search(axes) == parent_candidates(space, axes, exclude={"value"})
+        assert search.find(axes) == parent_candidates(space, axes, exclude={"value"})
     assert calls == [frozenset({"a"}), frozenset({"a", "b"})]
 
 
@@ -43,7 +43,7 @@ def test_cached_search_preserves_separate_world_parent_alternatives():
         }
     )
     heap.introduce(["x"])
-    search = cached_parent_search(heap.space, heap.introduced)
+    search = CachedParentSearch(heap.space, heap.introduced)
     for before in [{}, {("x", "b"): "value"}]:
         patch = {("x", "a"): "value"}
         assert list(infer_parents(heap, before, patch, search=search)) == list(
@@ -53,8 +53,7 @@ def test_cached_search_preserves_separate_world_parent_alternatives():
 
 
 def test_complete_learning_keeps_identical_worlds_and_weights(monkeypatch):
-    from slang_core.memory import Memory
-    from slang_core.memory._optimization import CachedMemory
+    from slang_core.inference._parents import ParentSearch
     from slang_language import Engine, load_knowledge
 
     def run():
@@ -66,5 +65,5 @@ def test_complete_learning_keeps_identical_worlds_and_weights(monkeypatch):
         ]
 
     optimized = run()
-    monkeypatch.setattr(CachedMemory, "parent_search", Memory.parent_search)
+    monkeypatch.setattr(CachedParentSearch, "find", ParentSearch.find)
     assert run() == optimized

@@ -33,9 +33,18 @@
 
 ## Boundaries
 
+- Keep models independent of inference and technical implementations. Inference
+  owns its flow and strategy contracts; implementations provide storage, search
+  and caching. Compose defaults only at the package entry point. Treat
+  optimization as a technical detail, not a layer. Preserve these dependencies
+  with architecture tests, including runtime import-cycle checks.
+- Pass objects with named responsibilities across boundaries. Do not distribute
+  a computation across injected callbacks. Keep mathematical rules in models;
+  orchestration supplies inputs and technical strategies execute the work.
+
 - Keep core independent of text. Grammar, word order, text search and rendering
-  belong in language. Keep comparisons in semantic, shapes and slots in
-  relational, alternatives in possibility, evidence integration in scoring,
+  belong in language. Keep comparisons in semantic models, shapes and slots in
+  relational models, alternatives and evidence weights in possibility models,
   branch-local facts in memory and execution in inference.
 - Never combine facts from incompatible interpretations. Store concept
   coordinates sparsely. Omitted coordinates contribute zero overlap. Keep

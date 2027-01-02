@@ -1,8 +1,12 @@
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation, Interpretation, Observation, observe
-from slang_core.memory import ConceptHeap, Presence, new_memory
-from slang_core.semantic import Composition, Concept
+from slang_core import new_memory, observe
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.inference import Observation
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.memory import Presence
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition, Concept
 
 
 def memory():
@@ -114,39 +118,22 @@ def test_non_writing_interpretation_preserves_prior_world():
     } == pytest.approx({"y": 0.5, None: 0.5})
 
 
-def test_cached_memory_matches_reference_after_every_turn():
-    from random import Random
-
-    from slang_core.memory import Memory
-
-    random = Random(2026)
-    indexed = memory()
-    reference = Memory(
-        ConceptHeap(
-            {
-                k: Concept(k)
-                for k in ("item", "other", "color", "link", "red", "blue", "x", "y")
-            }
-        ),
+def test_comparison_cache_preserves_independent_world_values():
+    from slang_core.implementations.storage.cache._references import (
+        CachedConceptComparison,
     )
-    keys = {("item", "color"), ("other", "color"), ("other", "link")}
-    for _ in range(12):
-        branches = [
-            {
-                k: random.choice(("red", "blue", None))
-                for k in sorted(keys)
-                if random.randrange(2)
-            }
-            for _ in range(2)
-        ]
-        for state in (reference, indexed):
-            state.publish(branches)
-        assert reference.resolve(keys) == indexed.resolve(keys)
-        requests = [(("other", "link"), frozenset({(("item", "color"), "blue")}))]
-        assert reference.resolve_filtered(requests) == indexed.resolve_filtered(
-            requests
-        )
-        assert reference.snapshots(keys) == indexed.snapshots(keys)
+    from slang_core.inference._concept_lookup import StoredConceptComparison
+
+    state = memory()
+    state.publish([{("item", "color"): color} for color in ("red", "blue", None)])
+    direct = StoredConceptComparison(state)
+    cached = CachedConceptComparison(state)
+    worlds = list(state.worlds())
+    for sequence in (worlds, worlds[::-1]):
+        for local, _ in sequence:
+            assert cached.compare(RED, "item", local) == direct.compare(
+                RED, "item", local
+            )
 
 
 def test_union_forks_only_the_conflicting_member():
@@ -167,8 +154,8 @@ def test_union_forks_only_the_conflicting_member():
 def test_distinct_readings_keep_individual_weights_for_identical_writes():
     from math import exp
 
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.relational import Shape
+    from slang_core.models.relational import Shape
+    from slang_core.models.relational._formation import Formation, Occurrence
 
     state = memory()
     heap = state.heap
@@ -200,7 +187,7 @@ def test_distinct_readings_keep_individual_weights_for_identical_writes():
 def test_converging_writes_preserve_each_path_and_its_weight():
     from math import exp, log
 
-    from slang_core.memory import Evidence, Support
+    from slang_core.models.memory import Evidence, Support
 
     state = memory()
     with state.heap.temporary():

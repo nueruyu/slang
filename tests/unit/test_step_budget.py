@@ -1,6 +1,6 @@
 import pytest
-from slang_core.common import Work
-from slang_core.inference import EvaluationBudget
+from slang_core.implementations.execution._work import Work
+from slang_core.inference import SearchBudget
 from slang_language import Engine, load_knowledge
 
 
@@ -30,7 +30,7 @@ def test_work_stops_at_the_requested_advance_and_resumes():
 @pytest.mark.parametrize("count", [-1, True, 1.5, float("inf")])
 def test_step_budget_requires_a_nonnegative_integer(count):
     with pytest.raises(ValueError, match="nonnegative integer"):
-        EvaluationBudget(max_steps=count)
+        SearchBudget(max_steps=count)
     with pytest.raises(ValueError, match="nonnegative integer"):
         Work(iter(())).run(max_steps=count)
 
@@ -39,7 +39,7 @@ def test_zero_steps_do_not_observe_input():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     task = engine.evaluate("unseen move to kitchen")
     try:
-        result = task.run(EvaluationBudget(max_steps=0))
+        result = task.run(SearchBudget(max_steps=0))
         assert result.steps == 0
         assert not result.relation_complete
         assert not result.meaning_complete
@@ -60,10 +60,10 @@ def test_steps_are_shared_across_stages_and_resumption_preserves_results(text):
 
     try:
         previous = 0
-        saw_preparation = not task.run(EvaluationBudget(max_steps=0)).relation_complete
+        saw_preparation = not task.run(SearchBudget(max_steps=0)).relation_complete
         saw_meaning = False
         for _ in range(1000):
-            result = task.run(EvaluationBudget(max_steps=3), clock=no_clock)
+            result = task.run(SearchBudget(max_steps=3), clock=no_clock)
             assert 0 <= result.steps - previous <= 3
             previous = result.steps
             saw_preparation |= not result.relation_complete
@@ -79,7 +79,7 @@ def test_steps_are_shared_across_stages_and_resumption_preserves_results(text):
         assert result.execution == expected.execution
         assert result.worlds == expected.worlds
         assert result.answers == expected.answers
-        assert task.run(EvaluationBudget(max_steps=3)).steps == result.steps
+        assert task.run(SearchBudget(max_steps=3)).steps == result.steps
     finally:
         task.close()
         expected_task.close()
@@ -89,7 +89,7 @@ def test_time_budget_can_stop_before_the_step_limit():
     engine = Engine(load_knowledge("datasets/spatial-world"))
     task = engine.evaluate("cup")
     try:
-        result = task.run(EvaluationBudget(total_seconds=0, max_steps=100))
+        result = task.run(SearchBudget(total_seconds=0, max_steps=100))
         assert result.steps == 0
         assert not result.meaning_complete
     finally:

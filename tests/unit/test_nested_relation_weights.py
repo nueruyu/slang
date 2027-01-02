@@ -3,12 +3,15 @@
 from math import exp
 
 import pytest
-from slang_core.common import UNION
-from slang_core.inference import FormationSource, RelationalChoices, interpret_all
-from slang_core.inference.slots import Formation, Occurrence
-from slang_core.memory import ConceptHeap, Memory
-from slang_core.relational import Operation, ResultKind, Shape, Slot
-from slang_core.semantic import Concept
+from slang_core import FormationSource
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.inference import interpret_all
+from slang_core.models.common import UNION
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import RelationalChoices
+from slang_core.models.relational import Operation, ResultKind, Shape, Slot
+from slang_core.models.relational._formation import Formation, Occurrence
+from slang_core.models.semantic import Concept
 
 
 def nested_operands(depth, *, inner_options=1):

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import product
 
-from slang_core.semantic import Concept, SemanticSpace
+from slang_core.models.semantic import Concept, SemanticSpace
 from slang_language import Knowledge
 from slang_language.language import LexicalSense, Lexicon
 

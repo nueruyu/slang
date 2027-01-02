@@ -1,6 +1,6 @@
 import pytest
-from slang_core.memory import ConceptHeap
-from slang_core.semantic import Concept, SemanticVector
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.semantic import Concept, SemanticVector
 
 
 def test_temporary_scope_promotes_transitive_references_and_collects_cycles():
@@ -41,7 +41,7 @@ def test_static_keys_values_and_external_roots_retain_independent_references(
         x = heap.allocate(vector)
         heap.commit({("a", x): x, ("b", "key"): x})
     with monkeypatch.context() as patch:
-        from slang_core.memory._addresses import ConceptAddresses
+        from slang_core.implementations.storage._addresses import ConceptAddresses
 
         patch.setattr(
             ConceptAddresses,
@@ -72,7 +72,7 @@ def test_removing_a_dynamic_edge_collects_only_its_unreachable_descendants():
 
 
 def test_calculation_evidence_keeps_a_dynamic_operand_only_while_needed():
-    from slang_core.memory import Calculation
+    from slang_core.models.memory import Calculation
 
     heap = ConceptHeap({key: Concept(key) for key in ("item", "axis")})
     vector = SemanticVector({})

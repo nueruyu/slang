@@ -6,8 +6,8 @@ from math import exp
 
 import pytest
 from evals.continuation_search import ExhaustiveEngine
-from slang_core.inference import EvaluationBudget
-from slang_core.semantic import Composition
+from slang_core.inference import SearchBudget
+from slang_core.models.semantic import Composition
 from slang_language import Engine, PrefixSearch, load_knowledge
 from slang_language.language import Lexicon
 
@@ -208,7 +208,7 @@ def test_feedback_order_keeps_final_meanings_and_raw_factors(text):
         )
         task = engine.evaluate(text)
         try:
-            result = task.run(EvaluationBudget(total_seconds=4), limit=0)
+            result = task.run(SearchBudget(total_seconds=4), limit=0)
             assert result.meaning_complete
             outputs.append(
                 Counter(

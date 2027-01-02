@@ -7,41 +7,40 @@ from slang_core import __file__ as package_file
 def test_space_dependencies() -> None:
     root = Path(package_file).parent
     allowed = {
-        "common": set(),
-        "semantic": {"common"},
-        "relational": {"common"},
-        "scoring": {"common", "semantic"},
-        "memory": {"semantic", "common", "possibility"},
-        "possibility": {"common"},
-        "inference": {
-            "common",
-            "possibility",
-            "memory",
-            "semantic",
-            "scoring",
-            "relational",
-        },
+        "models": {"models"},
+        "inference": {"models", "inference"},
+        "implementations": {"models", "inference", "implementations"},
     }
-    for package, dependencies in allowed.items():
-        for path in (root / package).rglob("*.py"):
+    for layer, dependencies in allowed.items():
+        paths = list((root / layer).rglob("*.py"))
+        assert paths, layer
+        for path in paths:
+            module = "slang_core." + ".".join(
+                path.relative_to(root).with_suffix("").parts
+            )
+            package = (
+                module.removesuffix(".__init__")
+                if path.name == "__init__.py"
+                else module.rpartition(".")[0]
+            )
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.ImportFrom):
-                    if node.level:
-                        relative = path.parent.relative_to(root).parts
-                        target = relative[: len(relative) - node.level + 1]
-                        assert target and target[0] == package, (path, node.module)
-                        continue
-                    names = [node.module]
+                    from importlib.util import resolve_name
+
+                    target = (
+                        resolve_name("." * node.level + (node.module or ""), package)
+                        if node.level
+                        else node.module or ""
+                    )
+                    names = [target]
                 elif isinstance(node, ast.Import):
                     names = [alias.name for alias in node.names]
                 else:
                     continue
                 for name in names:
-                    if name.startswith(("slang", "evals")):
-                        assert name in {f"slang_core.{dep}" for dep in dependencies}, (
-                            path,
-                            name,
-                        )
+                    if name.startswith("slang_core"):
+                        parts = name.split(".")
+                        assert len(parts) > 1 and parts[1] in dependencies, (path, name)
 
 
 def test_core_is_independent_of_adapters() -> None:
@@ -119,7 +118,7 @@ def test_runtime_module_dependencies_are_acyclic():
 def test_domain_models_do_not_depend_on_execution_clocks():
     root = Path(package_file).parent
     for package in ("semantic", "relational", "possibility"):
-        for path in (root / package).rglob("*.py"):
+        for path in (root / "models" / package).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.Import):
                     assert all(alias.name != "time" for alias in node.names), path

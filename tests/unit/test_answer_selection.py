@@ -1,9 +1,12 @@
 from math import log
 
 import pytest
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.memory import ConceptHeap, Support, new_memory
-from slang_core.semantic import Composition, Concept
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.memory import Support
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition, Concept
 
 
 def bound(state, *labels):
@@ -49,7 +52,7 @@ def test_unique_leader_including_unanswered_mass_preserves_histories(weights, ex
 
 @pytest.mark.parametrize("indexed", [False, True])
 def test_equal_answers_do_not_outvote_the_strongest_world(indexed):
-    from slang_core.memory import Memory
+    from slang_core.models.memory import Memory
 
     heap = ConceptHeap(
         {k: Concept(k) for k in ("item", "axis", "other", "a", "b", "c")}

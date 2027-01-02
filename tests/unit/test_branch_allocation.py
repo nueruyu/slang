@@ -1,14 +1,12 @@
 """Branch counts do not add evidence or pool incompatible facts."""
 
 import pytest
-from slang_core.inference import (
-    BoundOperation,
-    Interpretation,
-    PreparedInterpretation,
-    execute,
-)
-from slang_core.memory import ConceptHeap, Memory
-from slang_core.semantic import Concept
+from slang_core import execute
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import EvaluatedInterpretation, Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Concept
 
 
 @pytest.mark.parametrize("count", [1, 3, 10])
@@ -37,8 +35,8 @@ def test_parent_count_does_not_reduce_each_worlds_relative_weight(count):
 def test_binding_count_does_not_duplicate_a_meaning_in_operand_allocation():
     from dataclasses import replace
 
-    from slang_core.inference import OperandRequirement
-    from slang_core.semantic import Composition
+    from slang_core.models.relational import OperandRequirement
+    from slang_core.models.semantic import Composition
 
     odds = []
     for count in (1, 3, 10):
@@ -75,7 +73,7 @@ def test_an_additional_answer_does_not_reduce_an_existing_answer_weight():
 
     heap = ConceptHeap({k: Concept(k) for k in ("x", "y", "field", "a", "b")})
     state = Memory(heap)
-    reading = PreparedInterpretation.prepare(
+    reading = EvaluatedInterpretation.prepare(
         Interpretation.of(BoundOperation("read", "x", "field"))
     )
     original = None
@@ -115,7 +113,7 @@ def test_query_interpretations_keep_separate_existing_new_allocations(monkeypatc
         lambda term, local, **kw: iter((("x", 1.0 if term == "x" else 0.0),)),
     )
     for subject in ("x", "y"):
-        reading = PreparedInterpretation.prepare(
+        reading = EvaluatedInterpretation.prepare(
             Interpretation.of(BoundOperation("read", subject, "field"))
         )
         list(query.add_steps(reading, 0.0))
@@ -138,7 +136,7 @@ def test_same_answer_from_distinct_subjects_is_not_collapsed(monkeypatch, count)
         "contributions",
         lambda *args, **kw: iter((name, 1.0) for name in names),
     )
-    reading = PreparedInterpretation.prepare(
+    reading = EvaluatedInterpretation.prepare(
         Interpretation.of(BoundOperation("read", "x", "field"))
     )
     list(query.add_steps(reading, 0.0))
@@ -156,7 +154,7 @@ def test_equal_query_interpretations_remain_separate(monkeypatch):
     monkeypatch.setattr(
         query.choices, "contributions", lambda *a, **kw: iter((("x", 1.0),))
     )
-    reading = PreparedInterpretation.prepare(
+    reading = EvaluatedInterpretation.prepare(
         Interpretation.of(BoundOperation("read", "x", "field"))
     )
     for _ in range(2):
@@ -179,7 +177,7 @@ def test_description_outcomes_preserve_their_own_raw_factors(monkeypatch):
         query.choices, "contributions", lambda *a, **kw: iter((("x", 1.0),))
     )
     for subject in ("x", "y"):
-        reading = PreparedInterpretation.prepare(
+        reading = EvaluatedInterpretation.prepare(
             Interpretation.of(BoundOperation("read", subject, "field"))
         )
         list(query.add_steps(reading, 0.0))

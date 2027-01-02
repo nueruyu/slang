@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from slang_core.inference import EvaluationBudget
+from slang_core.inference import SearchBudget
 from slang_language import Engine, load_knowledge
 
 from .evaluation import changes, load_cases
@@ -21,7 +21,7 @@ _PROBES = {
 }
 
 
-def diagnostics(*, budget=EvaluationBudget()) -> dict:
+def diagnostics(*, budget=SearchBudget()) -> dict:
     base = load_knowledge("examples/minimal-world/knowledge.json")
     spatial = load_knowledge(_SPATIAL)
     cases = [c for c in load_cases(_SPATIAL, "challenge") if c["id"] in _PROBES]
@@ -77,7 +77,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-steps", type=int)
     args = parser.parse_args()
-    report = diagnostics(budget=EvaluationBudget(max_steps=args.max_steps))
+    report = diagnostics(budget=SearchBudget(max_steps=args.max_steps))
     report["max_steps_per_request"] = args.max_steps
     print(json.dumps(report["summary"]))
     path = Path("reports/diagnostics.json")

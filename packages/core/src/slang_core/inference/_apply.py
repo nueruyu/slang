@@ -1,9 +1,9 @@
 """Bind operands, evaluate expressions, then publish their branch-local values."""
 
-from slang_core.common import UNION, substitute, variables
-from slang_core.memory import Calculation, Presence, pack
-from slang_core.possibility import combinations
-from slang_core.semantic import SemanticVector, evaluate
+from slang_core.models.common import UNION, substitute, variables
+from slang_core.models.memory import Calculation, Presence, pack
+from slang_core.models.possibility import combinations
+from slang_core.models.semantic import SemanticVector, evaluate
 
 
 def apply_plan(state, plan, local):

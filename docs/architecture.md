@@ -24,7 +24,28 @@ flowchart TD
 The core does not depend on language or applications. Other adapters can supply
 non-text concepts and relations to the same core.
 
-## Evaluation lifecycle
+## Core layers
+
+| Layer | Responsibility | Dependencies |
+| --- | --- | --- |
+| Models | Meaning, relations, possibilities, branch-local memory and their mathematical rules | Other models |
+| Inference | Concept recognition, relation and meaning evaluation, continuation and publication; contracts for technical strategies | Models |
+| Implementations | Storage, indexes, numerical representations, replay caches and scheduling | Models and inference contracts |
+
+The package entry point composes the default implementations. Models and
+inference never import those concrete implementations. Optimization is one
+technical concern within implementations, not a separate layer.
+
+```mermaid
+flowchart TD
+    Entry["Public entry point"] --> Inference["Inference"]
+    Entry --> Implementations["Implementations"]
+    Implementations --> Inference
+    Implementations --> Models["Models"]
+    Inference --> Models
+```
+
+## Inference lifecycle
 
 ```mermaid
 flowchart TD
@@ -122,5 +143,7 @@ Result normalization concerns evaluated alternatives and does not certify
 complete confidence. Finalizing a request publishes its evaluated statement
 worlds, including when the exploration budget is exhausted. Explicitly pausing
 retains pending work; cancellation preserves previously published memory.
-The current query-versus-statement precedence within one input remains a
-separate limitation.
+A question or verification does not invalidate another interpretation. Each
+world continues independently. Answer selection reads evaluated candidates;
+publication stores evaluated statement worlds. Neither operation decides the
+other interpretation's validity.

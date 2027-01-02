@@ -1,8 +1,9 @@
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation, Interpretation, execute
-from slang_core.memory import new_memory
-from slang_core.semantic import Composition
+from slang_core import execute, new_memory
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition
 
 
 def test_ambiguous_updates_replace_stale_values_without_cross_memory_leaks(

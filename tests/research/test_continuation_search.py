@@ -11,7 +11,7 @@ from evals.continuation_search import (
     ContinuationSource,
     ExhaustiveEngine,
 )
-from slang_core.inference import EvaluationBudget
+from slang_core.inference import SearchBudget
 from slang_language import Engine, load_knowledge
 from slang_language._text_source import TextSource
 from slang_language.language import Lexicon
@@ -96,7 +96,7 @@ def test_complete_small_cases_keep_all_meanings_and_raw_weights(text):
         engine.memory.publish([{("cup", "location"): "kitchen"}])
         task = engine.evaluate(text)
         try:
-            result = task.run(EvaluationBudget(total_seconds=3), limit=0)
+            result = task.run(SearchBudget(total_seconds=3), limit=0)
             assert result.meaning_complete
             results.append(
                 Counter(

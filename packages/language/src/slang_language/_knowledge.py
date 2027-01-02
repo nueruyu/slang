@@ -4,8 +4,8 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from types import MappingProxyType
 
-from slang_core.relational import ResultKind, Shape
-from slang_core.semantic import Concept, SemanticSpace
+from slang_core.models.relational import ResultKind, Shape
+from slang_core.models.semantic import Concept, SemanticSpace
 
 from slang_language.language import Lexicon
 

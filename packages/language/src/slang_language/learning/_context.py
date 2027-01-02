@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from math import log
 
-from slang_core.semantic import SemanticSpace
+from slang_core.models.semantic import SemanticSpace
 
 from slang_language.language import Lexicon
 

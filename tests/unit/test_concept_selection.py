@@ -1,7 +1,7 @@
 from math import exp
 
 import pytest
-from slang_core.possibility import ConceptSelectionWeights
+from slang_core.models.possibility import ConceptSelectionWeights
 
 
 def weights(*scores):

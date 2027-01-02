@@ -1,8 +1,8 @@
 """A value has the same inheritance rules regardless of where it is held."""
 
 import pytest
-from slang_core.memory import ConceptHeap
-from slang_core.semantic import Attributes, Composition, Concept, SemanticVector
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.semantic import Attributes, Composition, Concept, SemanticVector
 
 
 def definitions():
@@ -41,7 +41,7 @@ def test_named_formed_and_stored_values_share_inheritance(fields, expected):
 
 
 def test_reading_a_formed_value_never_reexecutes_its_operation(monkeypatch):
-    import slang_core.semantic._composition as module
+    import slang_core.models.semantic._composition as module
 
     concepts = definitions()
     (formed,) = Composition({"base"}).modifications(
@@ -96,7 +96,7 @@ def test_named_and_formed_values_reject_a_string_instead_of_a_field(factory):
 
 @pytest.mark.parametrize("weight", [-2.5, -0.5, 0, 0.5, 2.5])
 def test_comparison_preserves_coefficients_in_named_and_evaluated_values(weight):
-    from slang_core.semantic import SemanticSpace, TurnProjections, match_terms
+    from slang_core.models.semantic import SemanticSpace, TurnProjections, match_terms
 
     concepts = definitions()
     concepts["field"] = Concept("field", scale=0.25)

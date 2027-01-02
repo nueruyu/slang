@@ -1,6 +1,6 @@
 import pytest
-from slang_core.common import UNION
-from slang_core.relational import Operation, ResultKind, Shape, Slot
+from slang_core.models.common import UNION
+from slang_core.models.relational import Operation, ResultKind, Shape, Slot
 
 
 def test_operation_result_is_independent_of_lexical_names():
@@ -17,8 +17,8 @@ def test_operation_result_is_independent_of_lexical_names():
 
 
 def test_exact_construction_survives_state_changes_and_expires_with_last_reference():
-    from slang_core.memory import ConceptHeap
-    from slang_core.semantic import Composition, Concept, SemanticVector
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.semantic import Composition, Concept, SemanticVector
 
     concepts = {
         name: Concept(name, SemanticVector(coords))
@@ -58,7 +58,7 @@ def test_exact_construction_survives_state_changes_and_expires_with_last_referen
 
 
 def test_modifiers_are_canonical_and_do_not_overwrite_each_other():
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     x = Composition(frozenset({"x"}))
     a = x.modified("a", "v")
@@ -68,7 +68,7 @@ def test_modifiers_are_canonical_and_do_not_overwrite_each_other():
 
 
 def test_intersection_uses_the_existing_field_and_preserves_other_fields():
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     term = (
         Composition({"item"})

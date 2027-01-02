@@ -3,15 +3,11 @@
 from math import exp
 
 import pytest
-from slang_core.inference import (
-    ConceptRecognition,
-    Interpretation,
-    OperandRequirement,
-    weigh_interpretations,
-)
-from slang_core.inference.slots import Formation, Occurrence
-from slang_core.relational import Shape
-from slang_core.semantic import Composition, Concept, SemanticSpace
+from slang_core.inference import ConceptRecognition, weigh_interpretations
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import OperandRequirement, Shape
+from slang_core.models.relational._formation import Formation, Occurrence
+from slang_core.models.semantic import Composition, Concept, SemanticSpace
 
 
 @pytest.fixture
@@ -80,10 +76,12 @@ def test_shared_requirement_is_not_multiplied_twice(space):
 def test_relation_preparation_resolves_world_ownership_before_execution(space):
     from dataclasses import replace
 
-    from slang_core.inference import BoundOperation, ReadingSource
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.inference import ReadingSource
     from slang_core.inference._concept_lookup import ConceptLookup
     from slang_core.inference._plans import plans
-    from slang_core.memory import ConceptHeap, Memory, Support, Worldline
+    from slang_core.models.memory import Memory, Support, Worldline
+    from slang_core.models.relational import BoundOperation
 
     state = Memory(ConceptHeap(space.concepts))
     base = replace(

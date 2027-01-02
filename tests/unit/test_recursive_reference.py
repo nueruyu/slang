@@ -1,10 +1,15 @@
 from itertools import permutations
 
 import pytest
+from slang_core.implementations.storage import ConceptHeap
 from slang_core.inference._concept_lookup import remembered_fit
-from slang_core.memory import ConceptHeap
-from slang_core.semantic import Composition, Concept, TurnProjections, match_terms
-from slang_core.semantic._assignment import best_pairs
+from slang_core.models.semantic import (
+    Composition,
+    Concept,
+    TurnProjections,
+    match_terms,
+)
+from slang_core.models.semantic._assignment import best_pairs
 
 
 @pytest.mark.parametrize(

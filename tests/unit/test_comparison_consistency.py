@@ -1,11 +1,19 @@
 """Comparison results must not depend on evaluation order or storage."""
 
 import pytest
-from slang_core.common import NEGATED
-from slang_core.inference import BoundOperation, Interpretation, execute
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
 from slang_core.inference._concept_lookup import ConceptLookup, remembered_fit
-from slang_core.memory import ConceptHeap, Memory, new_memory
-from slang_core.semantic import Composition, Concept, TurnProjections, match_terms
+from slang_core.models.common import NEGATED
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import (
+    Composition,
+    Concept,
+    TurnProjections,
+    match_terms,
+)
 
 
 @pytest.fixture
@@ -40,13 +48,19 @@ def test_nested_request_isolated_in_both_orders(heap):
     expected = execute(reference, (query,))
     assert execute(indexed, (query,)).candidates == expected.candidates
     worlds = list(indexed.worlds())
+    from slang_core.implementations.storage.cache._references import (
+        CachedConceptComparison,
+    )
+
     for order in (worlds, worlds[::-1]):
-        choices = ConceptLookup(indexed)
+        choices = ConceptLookup(indexed, comparison=CachedConceptComparison)
         scores = {}
         for local, _ in order:
             color = local["left", "color"]
             scores[color] = dict(choices.contributions(request, local))["rel"]
-            direct = remembered_fit(choices.projections, heap, request, "rel", local)
+            direct = remembered_fit(
+                TurnProjections(heap.space), heap, request, "rel", local
+            )
             assert scores[color] == direct.contribution
         assert scores["red"] > scores["blue"]
 
@@ -77,7 +91,7 @@ def test_unrequested_attribute_independent_of_caller(heap):
     state = new_memory(heap)
     choices = ConceptLookup(state)
     reference = dict(choices.contributions("thing", {}))["thing"]
-    normal = remembered_fit(choices.projections, heap, "thing", "thing", {})
+    normal = remembered_fit(TurnProjections(heap.space), heap, "thing", "thing", {})
     assert normal.contribution == reference == 1
 
 
@@ -103,7 +117,7 @@ def test_unrequested_value_cannot_dilute_a_satisfied_field(heap):
 
 
 def test_calculated_coordinates_survive_resolution(heap):
-    from slang_core.semantic import evaluate
+    from slang_core.models.semantic import evaluate
 
     p = TurnProjections(heap.space)
     with heap.temporary():
@@ -127,7 +141,7 @@ def test_calculated_coordinates_survive_resolution(heap):
 
 
 def test_uncalibrated_child_still_affects_agreement():
-    from slang_core.semantic import SemanticSpace
+    from slang_core.models.semantic import SemanticSpace
 
     p = TurnProjections(
         SemanticSpace(

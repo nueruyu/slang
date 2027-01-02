@@ -25,14 +25,14 @@ def declared():
 @pytest.fixture
 def exhaustive():
     """Complete a small equivalence fixture before comparing its results."""
-    from slang_core.inference import EvaluationBudget
+    from slang_core.inference import SearchBudget
 
     def finish(task):
         # A guard against accidentally turning a reference fixture into a large
         # search. Incomplete searches must not masquerade as equivalent results.
-        result = task.run(EvaluationBudget(max_steps=20000))
+        result = task.run(SearchBudget(max_steps=20000))
         assert result.relation_complete and result.meaning_complete
-        return task.finish(EvaluationBudget(max_steps=0))
+        return task.finish(SearchBudget(max_steps=0))
 
     return finish
 
@@ -40,7 +40,7 @@ def exhaustive():
 @pytest.fixture
 def execute_declared(declared):
     """Exercise operations with known lexical meanings fixed by the test premise."""
-    from slang_core.inference import execute
+    from slang_core import execute
 
     def apply(engine, text):
         readings = declared(engine.interpret(text))
@@ -57,7 +57,8 @@ def declared_engine(declared):
     This still branches over remembered individuals and operator outcomes.
     Unrestricted recognition is exercised with the ordinary Engine elsewhere.
     """
-    from slang_core.inference import Evaluation, ReadingSource
+    from slang_core import Inference
+    from slang_core.inference import ReadingSource
     from slang_language import Engine
     from slang_language.language import is_question, tokenize
 
@@ -75,7 +76,7 @@ def declared_engine(declared):
                 pass
             readings = declared(tuple(source.interpretations()))
             assert readings
-            return Evaluation(
+            return Inference(
                 self.memory,
                 (ReadingSource(self.memory, readings),),
                 confidence=confidence,

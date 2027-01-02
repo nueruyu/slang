@@ -3,10 +3,9 @@
 from dataclasses import dataclass, replace
 from math import exp
 
-from slang_core.common import UNION
-
-from ._concept_lookup import verification_requests
-from ._interpretation import Interpretation
+from slang_core.inference._concept_lookup import verification_requests
+from slang_core.models.common import UNION
+from slang_core.models.possibility._interpretation import Interpretation
 
 
 @dataclass(frozen=True)

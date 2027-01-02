@@ -4,10 +4,11 @@ from math import log2
 
 import pytest
 from slang_core.inference import interpret
-from slang_core.inference.slots import Formation, Occurrence
-from slang_core.relational import Shape, Slot
-from slang_core.scoring import Comparison, log_score
-from slang_core.semantic import (
+from slang_core.models.possibility import log_score
+from slang_core.models.relational import Shape, Slot
+from slang_core.models.relational._formation import Formation, Occurrence
+from slang_core.models.semantic import (
+    Comparison,
     Composition,
     Concept,
     SemanticSpace,

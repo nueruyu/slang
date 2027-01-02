@@ -3,25 +3,24 @@
 from dataclasses import dataclass, replace
 from itertools import islice
 
-from slang_core.common import substitute, variables
-from slang_core.memory import Address
-from slang_core.possibility import combinations
-from slang_core.relational import Operation, ResultKind
-from slang_core.scoring import Comparison
-from slang_core.semantic import (
+from slang_core.inference._recognition import weigh_interpretations
+from slang_core.models.common import substitute, variables
+from slang_core.models.memory import Address
+from slang_core.models.possibility import combinations
+from slang_core.models.possibility._interpretation import Interpretation
+from slang_core.models.relational import Operation, ResultKind
+from slang_core.models.relational._bound_operation import BoundOperation
+from slang_core.models.relational._formation import Formation
+from slang_core.models.relational._operands import OperandRequirement
+from slang_core.models.relational._writes import _compatible_writes
+from slang_core.models.semantic import (
+    Comparison,
     Composition,
     SemanticSpace,
     SemanticVector,
     TurnProjections,
     evaluate,
 )
-
-from ._bound_operation import BoundOperation
-from ._interpretation import Interpretation
-from ._operands import OperandRequirement
-from ._recognition import weigh_interpretations
-from ._writes import _compatible_writes
-from .slots import Formation
 
 
 def _compose(edge, operations):

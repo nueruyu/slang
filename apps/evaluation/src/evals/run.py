@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from slang_core.inference import EvaluationBudget
+from slang_core.inference import SearchBudget
 from slang_language import load_knowledge
 
 from .evaluation import evaluate, load_cases
@@ -20,7 +20,7 @@ def main() -> None:
     )
     parser.add_argument("--max-steps", type=int)
     args = parser.parse_args()
-    budget = EvaluationBudget(max_steps=args.max_steps)
+    budget = SearchBudget(max_steps=args.max_steps)
 
     knowledge = load_knowledge(args.dataset)
     directory = args.dataset if args.dataset.is_dir() else args.dataset.parent

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from math import isclose, isfinite
 from types import MappingProxyType
 
-from slang_core.relational import Shape
+from slang_core.models.relational import Shape
 
 
 @dataclass(frozen=True)

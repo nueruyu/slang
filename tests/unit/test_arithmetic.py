@@ -1,6 +1,6 @@
 from itertools import product
 
-from slang_core.semantic import SemanticVector, evaluate
+from slang_core.models.semantic import SemanticVector, evaluate
 
 
 def test_arithmetic_is_unbounded_and_does_not_mutate_shared_operands():
@@ -56,7 +56,7 @@ def test_axes_fork_independently():
 
 def test_retired_operator_names_are_rejected():
     import pytest
-    from slang_core.common import formula
+    from slang_core.models.common import formula
 
     for name in ("assign", "include", "remove", "clear", "subtract"):
         with pytest.raises(ValueError, match="semantic expression"):
@@ -64,7 +64,7 @@ def test_retired_operator_names_are_rejected():
 
 
 def test_slot_formula_is_independent_of_union_operand_order():
-    from slang_core.common import UNION, formula
+    from slang_core.models.common import UNION, formula
 
     assert formula(["union", "input", "current"]) == UNION
 
@@ -77,7 +77,7 @@ def test_reused_intermediate_keeps_one_choice_within_a_world():
 
 
 def test_selected_intermediate_is_not_reopened_by_an_outer_union():
-    from slang_core.common import formula, substitute
+    from slang_core.models.common import formula, substitute
 
     fork = ("union", 1, -1)
     expression = ("add", fork, ("union", fork, 0))

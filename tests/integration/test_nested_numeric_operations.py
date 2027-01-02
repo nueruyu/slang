@@ -79,8 +79,9 @@ def test_numeric_data_survives_nested_transforms_and_memory(
 
 
 def test_packed_execution_preserves_nested_numeric_alternatives(tmp_path, exhaustive):
-    from slang_core.inference import Evaluation, ReadingSource
-    from slang_core.memory import Memory
+    from slang_core import Inference
+    from slang_core.inference import ReadingSource
+    from slang_core.models.memory import Memory
 
     engine = configured(
         tmp_path, ["add", ["union", "input", ["multiply", "input", -1]], 2]
@@ -88,7 +89,7 @@ def test_packed_execution_preserves_nested_numeric_alternatives(tmp_path, exhaus
     text = "cup is not red"
     readings = engine.interpret(text)
     reference = Memory(engine.memory.heap.snapshot())
-    expected = exhaustive(Evaluation(reference, (ReadingSource(reference, readings),)))
+    expected = exhaustive(Inference(reference, (ReadingSource(reference, readings),)))
     actual = exhaustive(engine.evaluate(text))
     assert actual.committed == expected.committed
     assert sorted(w for _, w in engine.memory.worlds()) == pytest.approx(

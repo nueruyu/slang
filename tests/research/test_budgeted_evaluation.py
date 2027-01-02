@@ -1,8 +1,9 @@
 from dataclasses import replace
 
 import pytest
-from slang_core.inference import EvaluationBudget, PreparedInterpretation
-from slang_core.semantic import Composition
+from slang_core.inference import SearchBudget
+from slang_core.models.possibility import EvaluatedInterpretation
+from slang_core.models.semantic import Composition
 from slang_language import Engine, load_knowledge
 
 
@@ -17,13 +18,13 @@ def test_relation_stage_never_evaluates_semantic_values(engine, monkeypatch):
 
     monkeypatch.setattr(Composition, "modifications", forbidden)
     from slang_core.inference import _concept_lookup, _operations
-    from slang_core.scoring import Comparison
+    from slang_core.models.semantic import Comparison
 
     monkeypatch.setattr(Comparison, "connection", forbidden)
     monkeypatch.setattr(_concept_lookup, "remembered_fit", forbidden)
     monkeypatch.setattr(_operations, "evaluate", forbidden)
     task = engine.evaluate("red cup is light")
-    result = task.run(EvaluationBudget(meaning_seconds=0))
+    result = task.run(SearchBudget(meaning_seconds=0))
     assert result.relation_complete
     assert not result.meaning_complete
     assert not result.readings
@@ -34,7 +35,7 @@ def test_relation_stage_never_evaluates_semantic_values(engine, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "budget", [EvaluationBudget(relation_seconds=0), EvaluationBudget(total_seconds=0)]
+    "budget", [SearchBudget(relation_seconds=0), SearchBudget(total_seconds=0)]
 )
 def test_zero_budget_defers_all_work(engine, budget):
     task = engine.evaluate("unseen move to kitchen")
@@ -55,9 +56,7 @@ def signature(execution):
     )
 
 
-@pytest.mark.parametrize(
-    "budget", [EvaluationBudget(3, 3), EvaluationBudget(total_seconds=6)]
-)
+@pytest.mark.parametrize("budget", [SearchBudget(3, 3), SearchBudget(total_seconds=6)])
 def test_paused_and_unlimited_evaluation_agree(engine, budget):
     task = engine.evaluate("red cup at kitchen")
     ticks = iter(range(100000))
@@ -80,7 +79,8 @@ def test_paused_and_unlimited_evaluation_agree(engine, budget):
 
 
 def test_total_budget_is_shared_by_preparation_and_meaning(engine):
-    from slang_core.inference import Evaluation, ObservationSource
+    from slang_core import Inference
+    from slang_core.inference import ObservationSource
 
     elapsed = 0
     work = []
@@ -95,21 +95,21 @@ def test_total_budget_is_shared_by_preparation_and_meaning(engine):
 
         def interpretation_steps(self):
             nonlocal elapsed
-            from slang_core.inference._progress import EvaluationPhase
+            from slang_core.inference._progress import InferencePhase
 
             for _ in range(5):
                 elapsed += 1
                 work.append("meaning")
-                yield EvaluationPhase.SEMANTIC
+                yield InferencePhase.SEMANTIC
 
         def interpretations(self):
             return iter(())
 
-    task = Evaluation(engine.memory, (Source(),))
-    result = task.run(EvaluationBudget(total_seconds=5), clock=lambda: elapsed)
+    task = Inference(engine.memory, (Source(),))
+    result = task.run(SearchBudget(total_seconds=5), clock=lambda: elapsed)
     assert result.relation_complete and not result.meaning_complete
     assert work == ["prepare"] * 3 + ["meaning"] * 2
-    task.run(EvaluationBudget(total_seconds=2), clock=lambda: elapsed)
+    task.run(SearchBudget(total_seconds=2), clock=lambda: elapsed)
     assert work == ["prepare"] * 3 + ["meaning"] * 4
     assert task.run().meaning_complete
     assert work == ["prepare"] * 3 + ["meaning"] * 5
@@ -119,7 +119,7 @@ def test_total_budget_is_shared_by_preparation_and_meaning(engine):
 @pytest.mark.parametrize("seconds", [-1, float("nan"), float("inf")])
 def test_total_budget_rejects_invalid_duration(seconds):
     with pytest.raises(ValueError, match="finite and nonnegative"):
-        EvaluationBudget(total_seconds=seconds)
+        SearchBudget(total_seconds=seconds)
 
 
 def test_semantics_are_unchanged_by_relation_weights(engine):
@@ -134,7 +134,7 @@ def test_semantics_are_unchanged_by_relation_weights(engine):
         return {(r.operations, r.expression, r.conflicts) for r in readings}
 
     assert values(actual) == values(reference)
-    assert all(isinstance(r, PreparedInterpretation) for r in actual)
+    assert all(isinstance(r, EvaluatedInterpretation) for r in actual)
 
 
 def test_meaning_stage_cannot_reweight_completed_relation(engine):
@@ -150,14 +150,14 @@ def test_meaning_stage_cannot_reweight_completed_relation(engine):
 
 def test_cancelled_execution_does_not_publish_partial_memory(engine):
     task = engine.evaluate("red cup at kitchen")
-    task.run(EvaluationBudget(meaning_seconds=0))
+    task.run(SearchBudget(meaning_seconds=0))
     ticks = iter(range(100000))
 
     def clock():
         return next(ticks)
 
     for _ in range(1000):
-        result = task.run(EvaluationBudget(3, 3), clock=clock)
+        result = task.run(SearchBudget(3, 3), clock=clock)
         if engine.memory.heap.temporary_active:
             break
         assert not result.meaning_complete
@@ -200,8 +200,8 @@ def test_ownership_alternatives_do_not_mix_worlds(engine):
             {("empty-test", "color_value"): "red"},
         ]
     )
-    from slang_core.inference.slots import Formation, Occurrence
-    from slang_core.relational import Shape
+    from slang_core.models.relational import Shape
+    from slang_core.models.relational._formation import Formation, Occurrence
 
     shape = Shape("atom")
     concept = engine.memory.heap.space.concepts["empty-test"]
@@ -218,10 +218,10 @@ def test_ownership_alternatives_do_not_mix_worlds(engine):
 
 def test_partial_world_is_evaluated_before_all_readings_and_survives_close(engine):
     task = engine.evaluate("red cup at kitchen")
-    task.run(EvaluationBudget(meaning_seconds=0))
+    task.run(SearchBudget(meaning_seconds=0))
     ticks = iter(range(100000))
     for _ in range(1000):
-        result = task.run(EvaluationBudget(3, 3), clock=lambda: next(ticks))
+        result = task.run(SearchBudget(3, 3), clock=lambda: next(ticks))
         world = next(
             (
                 world
@@ -273,7 +273,7 @@ def test_owned_fields_do_not_resolve_values_in_relation_stage(engine, monkeypatc
     monkeypatch.setattr(engine.memory.heap, "field", forbidden)
     monkeypatch.setattr(engine.memory, "parents", forbidden)
     task = engine.evaluate("unseen is red")
-    result = task.run(EvaluationBudget(meaning_seconds=0))
+    result = task.run(SearchBudget(meaning_seconds=0))
     assert result.relation_complete
     assert not result.readings
     task.close()
@@ -287,11 +287,11 @@ def test_query_returns_evaluated_answers_before_finishing(engine):
         ]
     )
     task = engine.evaluate("cup where?")
-    task.run(EvaluationBudget(meaning_seconds=0))
+    task.run(SearchBudget(meaning_seconds=0))
     ticks = iter(range(100000))
     partial = None
     for _ in range(1000):
-        result = task.run(EvaluationBudget(3, 3), clock=lambda: next(ticks))
+        result = task.run(SearchBudget(3, 3), clock=lambda: next(ticks))
         if result.answers and not result.meaning_complete:
             partial = result
             break

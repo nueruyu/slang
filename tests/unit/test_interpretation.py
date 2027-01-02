@@ -2,9 +2,11 @@ from dataclasses import replace
 from math import log2
 
 import pytest
-from slang_core.inference import BoundOperation, execute, interpret
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import SemanticSpace, SemanticVector
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.inference import interpret
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import SemanticSpace, SemanticVector
 from slang_language import Engine, load_knowledge
 
 

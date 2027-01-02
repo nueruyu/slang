@@ -1,5 +1,5 @@
 import pytest
-from slang_core.semantic import SemanticFit
+from slang_core.models.semantic import SemanticFit
 
 
 def test_score_and_specificity_are_each_applied_once():

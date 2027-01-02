@@ -1,6 +1,6 @@
 import pytest
 from evals.context import summarize
-from slang_core.semantic import Concept, SemanticSpace, SemanticVector
+from slang_core.models.semantic import Concept, SemanticSpace, SemanticVector
 from slang_language.language import LexicalSense, Lexicon
 from slang_language.learning import ContextStatistics, Example, split_examples
 
@@ -65,4 +65,3 @@ def test_ties_do_not_inflate_top_choice_accuracy():
     assert result["unique"] == 2
     assert result["correct"] == 1
     assert result["tie_adjusted_accuracy"] == pytest.approx(0.5)
-

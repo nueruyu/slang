@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from ._choices import RelationalChoices
-from ._progress import EvaluationPhase
-from .slots import Formation
+from slang_core.inference._progress import InferencePhase
+from slang_core.models.possibility._choices import RelationalChoices
+from slang_core.models.relational._formation import Formation
 
 if TYPE_CHECKING:
-    from ._recognition import ConceptRecognition
-    from ._relations import Relation, RelationEvaluator
+    from slang_core.inference._recognition import ConceptRecognition
+    from slang_core.inference._relations import Relation, RelationEvaluator
 
 
 class PossibilityStore(ABC):
@@ -29,7 +29,7 @@ class PossibilityStore(ABC):
     def operands(
         self,
         node: Formation | RelationalChoices,
-        dependencies: Callable[[Formation], tuple[Formation | RelationalChoices, ...]],
+        projection: type[RelationEvaluator],
     ) -> Iterator[Formation]:
         """Project only choices affecting operand identity and owned fields."""
         ...
@@ -49,6 +49,6 @@ class PossibilitySearch(ABC):
     @abstractmethod
     def explore(
         self, evaluator: RelationEvaluator, weights: ConceptRecognition
-    ) -> Iterator[Relation | EvaluationPhase]:
+    ) -> Iterator[Relation | InferencePhase]:
         """Yield weighted relations and work boundaries without compiling meanings."""
         ...

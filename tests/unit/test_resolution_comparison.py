@@ -4,8 +4,8 @@ from itertools import combinations
 from math import log2
 
 import pytest
-from slang_core.scoring import Comparison
-from slang_core.semantic import (
+from slang_core.models.semantic import (
+    Comparison,
     Composition,
     Concept,
     SemanticSpace,

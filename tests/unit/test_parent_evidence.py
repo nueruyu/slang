@@ -4,12 +4,14 @@ from dataclasses import replace
 from math import exp, fsum
 
 import pytest
-from slang_core.inference import BoundOperation, Interpretation, execute
+from slang_core import execute, new_memory
+from slang_core.implementations.storage import ConceptHeap
 from slang_core.inference._evidence import _InputEvaluation, _InputEvidence
 from slang_core.inference._parents import infer_parents
-from slang_core.memory import ConceptHeap, Memory, Parents, new_memory
-from slang_core.scoring import Comparison
-from slang_core.semantic import Composition, Concept, TurnProjections
+from slang_core.models.memory import Memory, Parents
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Comparison, Composition, Concept, TurnProjections
 
 
 def heap():

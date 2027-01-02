@@ -3,9 +3,9 @@ from dataclasses import replace
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-from slang_core.knowledge import attach_effect, concept_from_data
-from slang_core.relational import Shape, Slot
-from slang_core.semantic import SemanticSpace
+from slang_core.implementations.data import attach_effect, concept_from_data
+from slang_core.models.relational import Shape, Slot
+from slang_core.models.semantic import SemanticSpace
 
 from ._knowledge import Knowledge
 from .language import LexicalSense, Lexicon

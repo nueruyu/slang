@@ -5,7 +5,7 @@ from math import isfinite
 
 
 @dataclass(frozen=True)
-class EvaluationBudget:
+class SearchBudget:
     relation_seconds: float | None = None
     meaning_seconds: float | None = None
     total_seconds: float | None = None
@@ -17,11 +17,11 @@ class EvaluationBudget:
             or not isinstance(self.max_steps, int)
             or self.max_steps < 0
         ):
-            raise ValueError("Evaluation steps must be a nonnegative integer")
+            raise ValueError("Inference steps must be a nonnegative integer")
         for value in (
             self.relation_seconds,
             self.meaning_seconds,
             self.total_seconds,
         ):
             if value is not None and (not isfinite(value) or value < 0):
-                raise ValueError("Evaluation time must be finite and nonnegative")
+                raise ValueError("Inference time must be finite and nonnegative")

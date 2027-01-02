@@ -5,7 +5,7 @@ import pytest
 
 @pytest.mark.parametrize("route", ["normal", "incremental", "budgeted"])
 def test_a_known_statement_outweighs_a_whole_new_concept_when_answering(route):
-    from slang_core.inference import EvaluationBudget
+    from slang_core.inference import SearchBudget
     from slang_language import Engine, load_knowledge
 
     engine = Engine(load_knowledge("datasets/spatial-world"))
@@ -16,7 +16,7 @@ def test_a_known_statement_outweighs_a_whole_new_concept_when_answering(route):
             stream.feed(text)
             return stream.finish()
         if route == "budgeted":
-            return engine.infer(text, budget=EvaluationBudget(max_steps=1000)).execution
+            return engine.infer(text, budget=SearchBudget(max_steps=1000)).execution
         return engine.infer(text).execution
 
     infer("cup is red")
