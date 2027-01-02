@@ -1,4 +1,5 @@
 import pytest
+from slang_core.inference import BoundOperation, Interpretation, execute
 from slang_core.memory import ConceptHeap, new_memory
 from slang_core.semantic import Concept
 
@@ -21,3 +22,13 @@ def state():
         ),
     ]
     return new_memory(ConceptHeap({c.id: c for c in concepts}))
+
+
+@pytest.fixture
+def apply(state):
+    def operation(kind, target, attribute, value=None):
+        return execute(
+            state, (Interpretation.of(BoundOperation(kind, target, attribute, value)),)
+        )
+
+    return operation

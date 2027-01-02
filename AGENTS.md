@@ -57,4 +57,6 @@
   exploration. Keep representative normal-path and search-quality tests when
   splitting broad tests. Make premises clear locally; preserve each assertion
   at its proper boundary. Write repository content, commits and PRs in English.
+- Keep generated measurements and traces in ignored `reports/` or CI artifacts;
+  version handwritten inputs, reusable measurement tools and concise findings.
 - Run `uv run pytest` and `uv run ruff check .` before delivery.

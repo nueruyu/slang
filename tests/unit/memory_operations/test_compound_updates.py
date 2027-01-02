@@ -1,22 +1,16 @@
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation, Interpretation, execute
+from slang_core.common import UNION
 from slang_core.semantic import Composition
 
 RED = Composition({"cup"}).modified("color_value", "red")
 BLUE = Composition({"cup"}).modified("color_value", "blue")
-NOT_RED = Composition({"cup"}).modified("color_value", "red", NEGATED)
 
 
-def test_identity_survives_changes_to_the_defining_attribute(state):
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "kitchen")),)
-    )
+def test_identity_survives_changes_to_the_defining_attribute(state, apply):
+    apply("input", RED, "location", "kitchen")
     heap = state.heap
     (subject,) = heap.instances("cup")
-    execute(
-        state, (Interpretation.of(BoundOperation(UNION, RED, "color_value", "blue")),)
-    )
+    apply(UNION, RED, "color_value", "blue")
     assert heap.origin(subject).properties == {("color_value", "red")}
     _, duplicate = heap.instances("cup")
     keys = {(s, "color_value") for s in (subject, duplicate)}
@@ -25,29 +19,15 @@ def test_identity_survives_changes_to_the_defining_attribute(state):
         (dict(p)[subject, "color_value"], dict(p)[duplicate, "color_value"])
         for p in state.snapshots(keys)
     } == {(both, None), ("red", both)}
-    assert (
-        execute(
-            state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-        ).answer
-        == "kitchen"
-    )
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "garden")),)
-    )
-    assert execute(
-        state, (Interpretation.of(BoundOperation("read", RED, "color_value", None)),)
-    ).answer == frozenset({"blue", "red"})
-    assert (
-        execute(
-            state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-        ).answer
-        == "garden"
-    )
+    assert apply("read", RED, "location").answer == "kitchen"
+    apply("input", RED, "location", "garden")
+    assert apply("read", RED, "color_value").answer == frozenset({"blue", "red"})
+    assert apply("read", RED, "location").answer == "garden"
     assert all(heap.origin(s) == heap.origin(subject) for s in heap.instances("cup"))
     assert not heap.has_facts("cup")
 
 
-def test_two_identical_current_colors_do_not_merge_distinct_constructions(state):
+def test_two_identical_current_colors_do_not_merge_distinct_constructions(state, apply):
     # Establish two different addresses explicitly. Inferring them from
     # successive utterances would already admit a single multicolored cup.
     heap = state.heap
@@ -64,21 +44,11 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(state)
                 (blue, "color_value"): "blue",
             }
         )
-    assert (
-        execute(
-            state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-        ).answer
-        is None
-    )
-    result = execute(
-        state, (Interpretation.of(BoundOperation("read", BLUE, "location", None)),)
-    )
+    assert apply("read", RED, "location").answer is None
+    result = apply("read", BLUE, "location")
     assert result.answer is None
     assert {c.value for c in result.candidates} == {"garden", "kitchen", None}
-    result = execute(
-        state,
-        (Interpretation.of(BoundOperation("input", "cup", "location", "school")),),
-    )
+    result = apply("input", "cup", "location", "school")
     assert result.unresolved and result.published
     assert heap.read(red, "location") == "kitchen"
     assert heap.read(blue, "location") == "garden"
@@ -86,69 +56,39 @@ def test_two_identical_current_colors_do_not_merge_distinct_constructions(state)
     assert {p for p, _ in alternatives} == {
         frozenset({((target, "location"), "school")}) for target in ("cup", red, blue)
     }
-    assert (
-        execute(
-            state,
-            (Interpretation.of(BoundOperation("read", "cup", "color_value", None)),),
-        ).answer
-        == "blue"
-    )
+    assert apply("read", "cup", "color_value").answer == "blue"
 
 
-def test_read_keeps_all_supported_locations_after_a_bare_write(state):
-    execute(
-        state,
-        (Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),),
-    )
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "garden")),)
-    )
-    result = execute(
-        state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-    )
+def test_read_keeps_all_supported_locations_after_a_bare_write(apply):
+    apply("input", "cup", "location", "kitchen")
+    apply("input", RED, "location", "garden")
+    result = apply("read", RED, "location")
     assert result.answer == "garden"
     assert [c.value for c in result.candidates].count("garden") == 2
     assert {c.value for c in result.candidates} == {"garden", "kitchen", None}
     assert sum(c.weight for c in result.candidates) == pytest.approx(1)
-    result = execute(
-        state,
-        (Interpretation.of(BoundOperation("input", "cup", "location", "school")),),
-    )
+    result = apply("input", "cup", "location", "school")
     assert result.answer is None and result.unresolved and result.published
 
     def locations(subject):
-        result = execute(
-            state, (Interpretation.of(BoundOperation("read", subject, "location")),)
-        )
+        result = apply("read", subject, "location")
         return {c.value for c in result.candidates}
 
     assert locations(RED) == {"school", "garden", "kitchen", None}
     assert locations("cup") == {"school", "garden", "kitchen", None}
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "garden")),)
-    )
-    assert (
-        execute(
-            state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-        ).answer
-        == "garden"
-    )
+    apply("input", RED, "location", "garden")
+    assert apply("read", RED, "location").answer == "garden"
     assert "kitchen" in locations("cup")
 
 
 @pytest.mark.parametrize("prior_color", [False, True])
-def test_one_compound_and_its_label_are_distinct_write_candidates(state, prior_color):
+def test_one_compound_and_its_label_are_distinct_write_candidates(
+    state, prior_color, apply
+):
     if prior_color:
-        execute(
-            state,
-            (Interpretation.of(BoundOperation(UNION, "cup", "color_value", "red")),),
-        )
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "kitchen")),)
-    )
-    result = execute(
-        state, (Interpretation.of(BoundOperation(UNION, "cup", "color_value", "blue")),)
-    )
+        apply(UNION, "cup", "color_value", "red")
+    apply("input", RED, "location", "kitchen")
+    result = apply(UNION, "cup", "color_value", "blue")
     assert result.unresolved
     targets = ("cup", *state.heap.instances("cup"))
     keys = {(s, "color_value") for s in targets}
@@ -166,24 +106,15 @@ def test_one_compound_and_its_label_are_distinct_write_candidates(state, prior_c
                 {"red", "blue"} if prior_color else "blue"
             )
     assert selected == set(targets)
-    assert (
-        execute(
-            state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-        ).answer
-        == "kitchen"
-    )
+    assert apply("read", RED, "location").answer == "kitchen"
 
 
 def test_existing_and_fresh_modifier_targets_do_not_inherit_each_others_locations(
     state,
+    apply,
 ):
-    execute(
-        state,
-        (Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),),
-    )
-    execute(
-        state, (Interpretation.of(BoundOperation(UNION, RED, "color_value", "blue")),)
-    )
+    apply("input", "cup", "location", "kitchen")
+    apply(UNION, RED, "color_value", "blue")
     (fresh,) = state.heap.instances("cup")
     keys = {(s, a) for s in ("cup", fresh) for a in ("color_value", "location")}
     both = frozenset({"red", "blue"})
@@ -196,20 +127,14 @@ def test_existing_and_fresh_modifier_targets_do_not_inherit_each_others_location
         (both, None),
         (None, both),
     }
-    result = execute(
-        state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-    )
+    result = apply("read", RED, "location")
     assert {c.value for c in result.candidates} == {None, "kitchen"}
-    assert (
-        execute(
-            state, (Interpretation.of(BoundOperation("read", "cup", "location", None)),)
-        ).answer
-        == "kitchen"
-    )
+    assert apply("read", "cup", "location").answer == "kitchen"
 
 
 def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(
     state,
+    apply,
 ):
     heap = state.heap
     term = Composition({"cup"}).modified("color_value", "red")
@@ -223,15 +148,12 @@ def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(
                 (subject, "location"): "kitchen",
             }
         )
-    assert {
-        c.value
-        for c in execute(
-            state, (Interpretation.of(BoundOperation("read", RED, "location", None)),)
-        ).candidates
-    } == {"garden", "kitchen", None}
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "office")),)
-    )
+    assert {c.value for c in apply("read", RED, "location").candidates} == {
+        "garden",
+        "kitchen",
+        None,
+    }
+    apply("input", RED, "location", "office")
     _, fresh = heap.instances("cup")
     keys = {(s, "location") for s in ("cup", subject, fresh)}
     assert {
@@ -242,24 +164,17 @@ def test_qualified_write_preserves_two_existing_references_and_a_fresh_option(
         ("garden", "office", None),
         ("garden", "kitchen", "office"),
     }
-    execute(
-        state, (Interpretation.of(BoundOperation(UNION, "cup", "color_value", "blue")),)
-    )
+    apply(UNION, "cup", "color_value", "blue")
     colors = {(s, "color_value") for s in ("cup", *heap.instances("cup"))}
     for patch in state.snapshots(colors):
         assert sum(heap.matches(value, "blue") for _, value in patch) == 1
 
 
-def test_qualified_write_resolves_membership_inside_each_history(state):
+def test_qualified_write_resolves_membership_inside_each_history(state, apply):
     from slang_core.memory import Presence
 
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "garden")),)
-    )
-    execute(
-        state,
-        (Interpretation.of(BoundOperation("input", BLUE, "location", "kitchen")),),
-    )
+    apply("input", RED, "location", "garden")
+    apply("input", BLUE, "location", "kitchen")
     _, blue = state.heap.instances("cup")
     key = (blue, Presence())
 
@@ -271,12 +186,8 @@ def test_qualified_write_resolves_membership_inside_each_history(state):
         return {k: w - max(best.values()) for k, w in best.items()}
 
     before = prior()
-    execute(
-        state, (Interpretation.of(BoundOperation(UNION, "cup", "color_value", "red")),)
-    )
-    execute(
-        state, (Interpretation.of(BoundOperation("input", RED, "location", "office")),)
-    )
+    apply(UNION, "cup", "color_value", "red")
+    apply("input", RED, "location", "office")
     targets = ("cup", *state.heap.instances("cup"))
     keys = {(s, a) for s in targets for a in ("location", "color_value")}
     for patch in state.snapshots(keys):

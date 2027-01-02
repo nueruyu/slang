@@ -112,3 +112,30 @@ diagnostics. Prefer lazy evaluation for inference. Temporary concept addresses
 are reclaimed after their scope; published references keep needed values alive.
 A session's extended vocabulary and memory must travel together when creating
 another language engine.
+
+## Performance checks
+
+Keep handwritten benchmark inputs in `apps/evaluation/cases/`. Save generated
+results, traces, profiles and test reports under the ignored `reports/` directory
+or as CI artifacts. Do not commit generated dumps. Keep concise conclusions with
+the revision and command; superseded raw results remain available in Git history.
+
+```sh
+mkdir -p reports
+PYTHONHASHSEED=0 uv run python -m evals.trace_feedback apps/evaluation/cases/prefixes.json --seconds .2 > reports/prefixes.jsonl
+PYTHONHASHSEED=0 uv run python -m evals.bench_steps apps/evaluation/cases/steps.json --max-steps 1000 --report reports/steps.json > reports/steps.jsonl
+uv run python -m evals.bench_continuation --facts apps/evaluation/cases/weight-facts.json --methods baseline feedback --expected-modifier light_weight_property --trials 3 --seconds 3 > reports/weight-latency.jsonl
+uv run python -m evals.bench_continuation --facts apps/evaluation/cases/brightness-facts.json --methods baseline feedback --expected-modifier light_brightness_property --trials 3 --seconds 3 > reports/brightness-latency.jsonl
+```
+
+The prefix cases contain provisional expectations, not model rules. Step-budget
+checks report answer quality at stopping points. Latency checks require the
+intended interpretation to contribute a leading answer. Compare the same inputs,
+initial facts, targets and budgets across revisions; a timeout is a censored
+measurement, not evidence that all candidates were explored.
+
+The complete-chart and continuation traversals remain comparison tools and small
+exhaustive test oracles. They are not alternative production paths. Execution
+profiling, full-interpretation growth and possibility-storage benchmarks measure
+separate costs and are retained for diagnosis; do not interpret their exhaustive
+completion times as leading-answer latency.
