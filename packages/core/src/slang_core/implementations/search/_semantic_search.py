@@ -35,9 +35,11 @@ class SemanticSearch:
         self.streams = {}
         self.counter = count()
         self.combinations = 0
+        self.retained = {}
 
-    def explore(self, roots):
-        return _leading_forms(roots, self)
+    def explore(self, sources):
+        """Compare offered continuations, retaining unselected evaluated readings."""
+        return _leading_forms(sources, self)
 
     def forms(self, node):
         if node not in self.streams:
@@ -119,37 +121,39 @@ class SemanticSearch:
                 offer(indices[:i] + (indices[i] + 1,) + indices[i + 1 :])
 
 
-def _leading_forms(roots, order):
+def _leading_forms(sources, order):
     queue = []
     sequence = count()
-    source = iter(roots)
-    exhausted = False
-    while queue or not exhausted:
-        root = next(source, None)
-        exhausted = root is None
-        if root is not None:
-            if first := order.forms(root).get(0):
+    emitted = set()
+
+    def readings(source):
+        for root in source:
+            stream = order.forms(root)
+            index = 0
+            while (resolved := stream.get(index)) is not None:
+                yield resolved.formation
+                index += 1
+
+    def offer(stream):
+        for formation in stream:
+            if formation not in emitted:
+                order.retained.setdefault(formation, None)
                 heappush(
                     queue,
                     (
-                        -order.meanings.priority(first.formation),
+                        -order.meanings.priority(formation),
                         next(sequence),
-                        first,
-                        order.forms(root),
-                        0,
-                    ),
-                )
-        if queue:
-            _, _, item, stream, index = heappop(queue)
-            yield item.formation
-            if following := stream.get(index + 1):
-                heappush(
-                    queue,
-                    (
-                        -order.meanings.priority(following.formation),
-                        next(sequence),
-                        following,
+                        formation,
                         stream,
-                        index + 1,
                     ),
                 )
+                return
+
+    for source in sources:
+        offer(readings(source))
+    while queue:
+        _, _, formation, stream = heappop(queue)
+        if formation not in emitted:
+            emitted.add(formation)
+            yield formation
+        offer(stream)

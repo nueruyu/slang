@@ -37,6 +37,23 @@ class RelationalChoices:
     def is_valid(self, *, shapes=None):
         return self._validate(shapes, {})
 
+    def has_target(self, target):
+        return all(node.has_target(target) for node in self.alternatives)
+
+    def with_target(self, target, *, previous=None, shapes=None):
+        variants = frozenset(
+            changed
+            for node in self.alternatives
+            if (changed := node.with_target(target, previous=previous, shapes=shapes))
+            is not None
+        )
+        if not variants:
+            return None
+        first = next(iter(variants))
+        return replace(
+            self, alternatives=variants, exposed=first.exposed, extent=first.extent
+        )
+
     @property
     def vacancies(self):
         return iter(())

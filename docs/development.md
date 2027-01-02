@@ -46,7 +46,14 @@ they must not compare a capped result with an exhaustive one.
 Text input uses prefix semantic feedback in the language runtime. The default
 search advances the leading continuation once per observed prefix before
 appending the next word. This is a scheduling slice, not a weight factor or a candidate limit.
-Unvisited alternatives remain available through the deferred chart. Semantic
+Evaluated but unselected readings remain available at the next observation.
+The parser offers their immediate continuations independently; semantic search
+orders those continuations using the existing preview weights. Initial readings
+and new multiword concepts remain separate lazy sources. Ordered text operands
+finish before a following operand is bound; sharing a target does not allow an
+earlier operand to skip intervening text. Packed alternatives delegate shared
+target updates and validation to each retained formation. Unvisited alternatives
+remain available through the deferred chart. Semantic
 preview uses the core recognition, comparison and concept-selection rules, with
 facts from the selected world. Its priority is not added to the final weight.
 Shared input preparation resumes the same work across world contexts; it never

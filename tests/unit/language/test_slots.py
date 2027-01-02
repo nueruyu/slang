@@ -158,3 +158,33 @@ def test_each_slot_can_update_its_own_target_without_linear_order():
     )
     assert reading.viable
     assert {(e.target, e.value) for e in reading.operations} == {("a", "b"), ("b", "a")}
+
+
+def test_shared_target_waits_for_the_operands_preceding_it():
+    from slang_language.implementations.parsing._chart import _TextFormation
+
+    noun = Shape("noun")
+    predicate = Shape(
+        "predicate",
+        declared_slots=(Slot("before", "noun"), Slot("after", "noun")),
+        result=0,
+    )
+    modifier = Shape(
+        "modifier",
+        declared_slots=(
+            Slot("after", "predicate", share_target=True),
+            Slot("after", "noun"),
+        ),
+        result=1,
+    )
+
+    def make(key, shape):
+        return _TextFormation(
+            Occurrence(key, Concept(str(key)), shape), (None,) * shape.slot_count, shape
+        )
+
+    inner = make(1, predicate)
+    outer = make(0, modifier).bind(0, inner)
+    assert list(outer.openings("after")) == []
+    ready = outer.replace_argument(0, inner.bind(1, make(2, noun)))
+    assert [i for i, _ in ready.openings("after")] == [1]

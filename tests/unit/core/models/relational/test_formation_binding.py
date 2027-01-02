@@ -142,3 +142,18 @@ def test_packed_operands_preserve_validation(parts):
     expanded = tuple(expand_choices(bound))
     assert len(expanded) == 2
     assert all(item.is_valid() for item in expanded)
+
+
+def test_shared_target_propagates_through_packed_operands(parts):
+    from slang_core.models.possibility import child_choices
+
+    a, b, value, operator = parts
+    other = replace(value, source=replace(value.source, concept=Concept("other")))
+    (packed,) = child_choices([value.bind(0, a), other.bind(0, a)])
+    inner = replace(operator, arguments=(packed, a))
+    assert inner.is_valid()
+    changed = inner.replace_argument(1, b)
+    assert changed.is_valid()
+    assert {n.arguments[0] for n in changed.arguments[0].alternatives} == {b}
+    assert {n.arguments[0] for n in packed.alternatives} == {a}
+    assert operator.bind(1, b).bind(0, packed) is None
