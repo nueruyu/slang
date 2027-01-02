@@ -5,11 +5,21 @@ from slang_core.models.possibility._alternatives import (
     combinations,
     ranked_combinations,
 )
+from slang_core.models.possibility._choices import (
+    RelationalChoices,
+    alternatives,
+    child_choices,
+    expand_choices,
+)
+from slang_core.models.possibility._interpretation import (
+    EvaluatedInterpretation,
+    Interpretation,
+)
 from slang_core.models.possibility._novelty import Novelty
 from slang_core.models.possibility._selection import ConceptSelectionWeights
-
-from ._support import Evidence, Support
-from ._weight import log_score
+from slang_core.models.possibility._support import Evidence, Support
+from slang_core.models.possibility._weights import log_score
+from slang_core.models.possibility._worldline import Worldline
 
 __all__ = [
     "log_score",
@@ -20,17 +30,11 @@ __all__ = [
     "Novelty",
     "Evidence",
     "Support",
-]
-
-
-from ._choices import RelationalChoices, alternatives, child_choices, expand_choices
-from ._interpretation import EvaluatedInterpretation, Interpretation
-
-__all__ += [
     "RelationalChoices",
     "alternatives",
     "child_choices",
     "expand_choices",
     "Interpretation",
     "EvaluatedInterpretation",
+    "Worldline",
 ]

@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
-from ._composition import Composition
-from ._match import match_terms
-from ._space import TurnProjections
+from slang_core.models.semantic._composition import Composition
+from slang_core.models.semantic._match import match_terms
+from slang_core.models.semantic._space import TurnProjections
 
 
 @dataclass(frozen=True)

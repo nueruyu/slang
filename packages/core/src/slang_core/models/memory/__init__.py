@@ -15,7 +15,6 @@ from slang_core.models.memory._values import (
     members,
     pack,
 )
-from slang_core.models.memory._worldline import Worldline
 from slang_core.models.possibility import Evidence, Support
 
 __all__ = [
@@ -32,7 +31,6 @@ __all__ = [
     "Address",
     "Attribute",
     "Memory",
-    "Worldline",
     "ownership_patch",
     "OwnershipContext",
 ]

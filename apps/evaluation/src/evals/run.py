@@ -4,10 +4,9 @@ import argparse
 import json
 from pathlib import Path
 
+from evals.evaluation import evaluate, load_cases
 from slang_core.inference import SearchBudget
 from slang_language import load_knowledge
-
-from .evaluation import evaluate, load_cases
 
 
 def main() -> None:

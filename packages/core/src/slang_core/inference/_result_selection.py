@@ -3,7 +3,7 @@
 from math import isclose
 
 from slang_core.inference._answers import _normalize
-from slang_core.inference._execution import Execution
+from slang_core.inference._result import Execution
 from slang_core.models.relational import ResultKind
 
 

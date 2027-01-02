@@ -13,7 +13,7 @@ from slang_core.models.semantic import Comparison, Composition
 
 if TYPE_CHECKING:
     from slang_core.models.memory import OwnershipContext
-    from slang_core.models.relational._operands import OperandRequirement
+    from slang_core.models.relational._requirements import OperandRequirement
 
 
 @dataclass(frozen=True)

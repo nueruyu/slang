@@ -2,11 +2,9 @@
 
 from copy import copy
 
+from slang_core.inference._formation_meanings import FormationMeanings
 from slang_core.inference._progress import InferencePhase
-from slang_core.inference._recognition import ConceptRecognition
-from slang_core.inference._relations import RelationEvaluator, apply_relation
-from slang_core.inference._semantic_evaluator import SemanticEvaluator
-from slang_core.inference._source import ObservationSource
+from slang_core.inference.ports._input import ObservationSource
 from slang_core.models.possibility import Alternatives
 
 
@@ -81,29 +79,10 @@ class FormationSource(ObservationSource):
         if self._relations is not None:
             return
         yield from self.prepare_input()
-        streams = []
+        self._semantics = FormationMeanings(self.memory, self.store)
         subjects = self.memory.ownership_subjects(self._names)
-        for patch in self.memory.ownership_contexts(subjects):
-            local = dict(patch)
-            evaluator = RelationEvaluator(
-                self.memory.heap.space_for(local),
-                heap=self.memory.heap,
-                local=local,
-                subjects=subjects,
-            )
-            weights = ConceptRecognition(
-                (),
-                evaluator.space,
-                heap=self.memory.heap,
-                local=local,
-                evaluator=evaluator,
-                context=self.store,
-            )
-            yield
-            streams.append(self.search.explore(evaluator, weights))
-        self._relations = Alternatives(
-            relation for stream in streams for relation in stream
-        )
+        self._relations = Alternatives(self._semantics.relations(self.search, subjects))
+        yield
 
     @property
     def relations(self):
@@ -118,14 +97,11 @@ class FormationSource(ObservationSource):
 
     def _interpret(self):
         # All relation factors are determined without running the compiler.
-        self._semantics = SemanticEvaluator(self.memory.heap.space)
         yield InferencePhase.RELATION
         for relation in self.relation_steps():
             if isinstance(relation, InferencePhase):
                 yield relation
                 continue
-            yield InferencePhase.SEMANTIC
-            for reading in self._semantics.evaluate(relation.formation):
-                yield apply_relation(reading, relation)
+            yield from self._semantics.apply(relation)
             yield InferencePhase.RELATION
         yield InferencePhase.SEMANTIC

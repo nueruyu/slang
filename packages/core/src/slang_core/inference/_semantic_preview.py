@@ -3,9 +3,9 @@
 from dataclasses import dataclass, replace
 
 from slang_core.inference._concept_lookup import ConceptLookup, StoredConceptComparison
+from slang_core.inference._concept_recognition import ConceptRecognition
 from slang_core.inference._evidence import _Input
-from slang_core.inference._recognition import ConceptRecognition
-from slang_core.inference._relations import Relation, RelationEvaluator
+from slang_core.inference._relation_evaluator import Relation, RelationEvaluator
 from slang_core.inference._semantic_evaluator import SemanticEvaluator
 from slang_core.models.possibility import combinations
 from slang_core.models.relational import ResultKind
@@ -19,6 +19,7 @@ class _PreviewReading:
     subject: object
     pending: bool
     log_weight: float
+    input_log_weight: float
     relation_log_weight: float
     selection_log_weight: float
     comparison_contribution: float
@@ -190,6 +191,7 @@ class SemanticPreview:
                             subject,
                             pending,
                             support.log_weight + evidence.log_weight,
+                            evidence.log_weight,
                             weighted.log_weight,
                             evidence.log_prior - weighted.log_weight,
                             evidence.contribution,

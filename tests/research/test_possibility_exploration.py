@@ -165,7 +165,7 @@ def test_relation_search_uses_relation_budget_after_preparation(monkeypatch):
 
 
 def test_semantic_evaluator_does_not_allocate_relation_weights(monkeypatch):
-    from slang_core.inference import SemanticEvaluator, _operations
+    from slang_core.inference import SemanticEvaluator, _semantic_compiler
 
     engine = Engine(load_knowledge("datasets/spatial-world"))
     formations = engine.compose("red")
@@ -173,7 +173,7 @@ def test_semantic_evaluator_does_not_allocate_relation_weights(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("Relation allocation inside semantic evaluation")
 
-    monkeypatch.setattr(_operations, "weigh_interpretations", forbidden)
+    monkeypatch.setattr(_semantic_compiler, "weigh_interpretations", forbidden)
     evaluator = SemanticEvaluator(engine.knowledge.space)
     rows = [row for formation in formations for row in evaluator.evaluate(formation)]
     assert rows
@@ -252,7 +252,7 @@ def test_core_packing_does_not_require_text_partitions():
 
 
 def test_preparation_does_not_project_or_evaluate_operand_candidates(monkeypatch):
-    from slang_core.inference._relations import _Operand
+    from slang_core.inference._relation_evaluator import _Operand
 
     concepts, root = nested_choices(3)
     source = FormationSource(Memory(ConceptHeap(concepts)), (root,))
@@ -271,7 +271,7 @@ def test_preparation_does_not_project_or_evaluate_operand_candidates(monkeypatch
 def test_search_defers_unvisited_operand_scopes(monkeypatch):
     from dataclasses import replace
 
-    from slang_core.inference._relations import _Operand
+    from slang_core.inference._relation_evaluator import _Operand
 
     concepts, root = nested_choices(3)
     head = root.arguments[0].arguments[0]
@@ -295,7 +295,7 @@ def test_search_defers_unvisited_operand_scopes(monkeypatch):
 
 def test_pausing_inside_operand_allocation_does_not_emit_partial_weights(monkeypatch):
     from slang_core.inference import InferencePhase
-    from slang_core.inference._relations import _Operand
+    from slang_core.inference._relation_evaluator import _Operand
 
     concepts, root = nested_choices(3)
     source = FormationSource(Memory(ConceptHeap(concepts)), (root,))

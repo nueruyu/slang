@@ -5,7 +5,7 @@ from time import monotonic
 from slang_core import Inference
 from slang_core.inference import SearchBudget
 
-from .language._tokenization import _TERMINATORS, scan
+from slang_language.implementations.parsing._tokenization import _TERMINATORS, scan
 
 
 class Understanding:

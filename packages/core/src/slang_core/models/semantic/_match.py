@@ -8,9 +8,8 @@ from slang_core.models.semantic._assignment import best_pairs
 from slang_core.models.semantic._composition import Composition
 from slang_core.models.semantic._fit import SemanticFit
 from slang_core.models.semantic._profile import _Profile, information, ownership
+from slang_core.models.semantic._resolver import MeaningResolver
 from slang_core.models.semantic._space import TurnProjections
-
-from ._resolver import MeaningResolver
 
 
 def match_terms(

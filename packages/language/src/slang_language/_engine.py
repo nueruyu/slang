@@ -8,11 +8,13 @@ from slang_core.models.memory import Memory, members
 from slang_core.models.possibility import Interpretation
 from slang_core.models.relational._formation import Formation
 
-from ._knowledge import Knowledge
-from ._understanding import Understanding
-from .implementations._index import ShapeIndex
-from .language import LexicalSense, Lexicon, tokenize
-from .slots import SlotChart
+from slang_language._rendering import render
+from slang_language._understanding import Understanding
+from slang_language.implementations.parsing._chart import SlotChart
+from slang_language.implementations.parsing._index import ShapeIndex
+from slang_language.implementations.parsing._tokenization import tokenize
+from slang_language.models import LexicalSense, Lexicon
+from slang_language.models._grammar import Knowledge
 
 
 @dataclass(frozen=True)
@@ -47,8 +49,8 @@ class Engine:
         return SlotChart(self.knowledge, self._search, concepts=concepts)
 
     def create_source(self, words=(), *, question=False, confidence=1.0):
-        from ._incremental_source import IncrementalSource
-        from ._text_source import TextSource
+        from slang_language._incremental_source import IncrementalSource
+        from slang_language._input import TextSource
 
         return IncrementalSource(
             TextSource(self, words, question=question), confidence=confidence
@@ -97,7 +99,7 @@ class Engine:
     def evaluate(self, text, *, confidence=1.0, observation_id=None):
         from slang_core import Inference
 
-        from ._text_source import text_sources
+        from slang_language._input import text_sources
 
         return Inference(
             self.memory,
@@ -133,15 +135,7 @@ class Engine:
         return understanding.interpretations
 
     def render(self, result: TurnResult, *, fallback: str | None = None) -> str | None:
-        """Realize the chosen concepts or supply presentation text for abstention."""
-        if result.termination != "end":
-            if fallback is not None:
-                return fallback
-            return self.knowledge.lexicon.realize(self.knowledge.unknown_response)
-        return (
-            " ".join(self.knowledge.lexicon.realize(key) for key in result.concepts)
-            or None
-        )
+        return render(self.knowledge, result, fallback=fallback)
 
     def interact(
         self,

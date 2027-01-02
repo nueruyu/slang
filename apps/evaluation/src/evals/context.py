@@ -6,7 +6,7 @@ from math import fsum
 from pathlib import Path
 
 from slang_language import load_vocabulary
-from slang_language.learning import ContextStatistics, split_examples
+from slang_language.implementations.learning import ContextStatistics, split_examples
 
 
 def summarize(rows: list[tuple[str, dict[str, float]]]) -> dict:

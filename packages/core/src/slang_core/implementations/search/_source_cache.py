@@ -2,7 +2,7 @@
 
 from slang_core.implementations.search._replay import ResultReplay
 from slang_core.inference._progress import InferencePhase
-from slang_core.inference._source import InterpretationStream
+from slang_core.inference.ports._input import InterpretationStream
 from slang_core.models.possibility._interpretation import EvaluatedInterpretation
 
 

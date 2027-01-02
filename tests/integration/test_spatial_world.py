@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from slang_core.models.semantic import TurnProjections, match_terms
 from slang_language import Engine, load_knowledge
-from slang_language.language import LexicalSense, Lexicon
+from slang_language.models import LexicalSense, Lexicon
 
 _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"

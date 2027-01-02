@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from slang_core.inference._operations import iter_interpretations
+from slang_core.inference._semantic_compiler import iter_interpretations
 from slang_core.models.possibility import Alternatives
 from slang_core.models.possibility._interpretation import Interpretation
 from slang_core.models.relational._formation import Formation

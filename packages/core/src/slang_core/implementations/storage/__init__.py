@@ -1,3 +1,3 @@
-from ._heap import ConceptHeap
+from slang_core.implementations.storage._heap import ConceptHeap
 
 __all__ = ["ConceptHeap"]

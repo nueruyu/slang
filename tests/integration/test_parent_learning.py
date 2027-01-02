@@ -8,7 +8,7 @@ from slang_core.implementations.storage import ConceptHeap
 from slang_core.models.memory import Memory, Parents
 from slang_core.models.semantic import Concept, SemanticSpace
 from slang_language import Engine, load_knowledge
-from slang_language.language import LexicalSense, Lexicon
+from slang_language.models import LexicalSense, Lexicon
 
 
 @pytest.fixture

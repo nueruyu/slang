@@ -1,54 +1,27 @@
 """Budgeted relation exploration followed by resumable meaning evaluation."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from heapq import nlargest
 from time import monotonic
 
 from slang_core.inference._budget import SearchBudget
-from slang_core.inference._execution import AnswerCandidate, Execution, Observation
+from slang_core.inference._concept_lookup import StoredConceptComparison
+from slang_core.inference._input import Observation
 from slang_core.inference._observation import ObservationInference
+from slang_core.inference._parents import ParentSearch
 from slang_core.inference._progress import InferencePhase
-from slang_core.inference._verification import VerificationCandidate
-from slang_core.models.memory import Memory, Patch, Support, Worldline
-from slang_core.models.memory._storage import ConceptStore
-from slang_core.models.possibility._interpretation import Interpretation
-
-from ._concept_lookup import StoredConceptComparison
-from ._parents import ParentSearch
-from ._progress import PhaseWork, PreparationWork, SearchSchedule
-from ._publication import publish
-from ._result_selection import select_result
-from ._source import InterpretationStream, ObservationSource
-
-
-@dataclass(frozen=True)
-class WorldCandidate:
-    before: Patch
-    changes: Patch
-    support: Support
-
-    @property
-    def log_weight(self):
-        return self.support.log_weight
-
-    @property
-    def facts(self):
-        return frozenset((dict(self.before) | dict(self.changes)).items())
-
-
-@dataclass(frozen=True)
-class InferenceResult:
-    relation_complete: bool
-    meaning_complete: bool
-    readings: tuple[Interpretation, ...]
-    execution: Execution | None
-    worlds: tuple[WorldCandidate, ...] = ()
-    heap: ConceptStore | None = None
-    answers: tuple[AnswerCandidate, ...] = ()
-    weights_complete: bool = False
-    verifications: tuple[VerificationCandidate, ...] = ()
-    steps: int = 0
+from slang_core.inference._publication import publish
+from slang_core.inference._result import Execution, InferenceResult, WorldCandidate
+from slang_core.inference._result_selection import select_result
+from slang_core.inference.ports._execution import (
+    PhaseWork,
+    PreparationWork,
+    SearchSchedule,
+)
+from slang_core.inference.ports._input import InterpretationStream, ObservationSource
+from slang_core.models.memory import Memory
+from slang_core.models.possibility import Worldline
 
 
 class Inference:

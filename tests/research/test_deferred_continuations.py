@@ -274,7 +274,8 @@ def test_initial_ownership_alternatives_are_prepared_only_in_selected_worlds(
 
 def test_unpublished_subject_cannot_be_read_from_another_world():
     from slang_core.inference._answers import QueryEvaluation
-    from slang_core.models.memory import Presence, Support, Worldline
+    from slang_core.models.memory import Presence, Support
+    from slang_core.models.possibility import Worldline
     from slang_core.models.semantic import Composition
 
     state = memory()

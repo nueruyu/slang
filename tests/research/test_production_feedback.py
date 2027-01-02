@@ -7,7 +7,7 @@ from math import exp
 import pytest
 from slang_core.inference import SearchBudget
 from slang_language import Engine, TextSource, load_knowledge
-from slang_language.language import Lexicon
+from slang_language.models import Lexicon
 
 
 def test_worlds_can_interleave_preparation_without_repeating_input():

@@ -4,11 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from evals.evaluation import changes, load_cases
+from evals.spatial_cases import departure_cases, direction_cases, extend_vocabulary
 from slang_core.inference import SearchBudget
 from slang_language import Engine, load_knowledge
-
-from .evaluation import changes, load_cases
-from .spatial_cases import departure_cases, direction_cases, extend_vocabulary
 
 _SPATIAL = Path("datasets/spatial-world")
 _PROBES = {

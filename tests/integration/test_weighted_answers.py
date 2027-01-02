@@ -10,7 +10,7 @@ from slang_core.models.semantic import (
     match_terms,
 )
 from slang_language import load_knowledge
-from slang_language.language import LexicalSense, Lexicon
+from slang_language.models import LexicalSense, Lexicon
 
 
 @pytest.fixture(scope="module")

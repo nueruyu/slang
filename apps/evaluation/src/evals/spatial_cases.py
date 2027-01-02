@@ -4,11 +4,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import product
 
+from evals.evaluation import Case
 from slang_core.models.semantic import Concept, SemanticSpace
 from slang_language import Knowledge
-from slang_language.language import LexicalSense, Lexicon
-
-from .evaluation import Case
+from slang_language.models import LexicalSense, Lexicon
 
 _OBJECTS = ("ball", "box", "ring", "rod", "cone", "plate")
 _PLACES = ("a", "b", "c", "d", "e", "f")

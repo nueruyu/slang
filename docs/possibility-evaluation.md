@@ -231,22 +231,18 @@ Each interpretation continues with its own resulting memory; a read preserves
 that memory. Final answer selection inspects evaluated answer candidates only.
 An unrelated verification cannot veto an answer.
 
-Search consumes the latest evaluated weight of its pending work, including
-current-input semantic feedback. The preceding world's weight is only the
-initial priority before that feedback is available. Updating priority never
-adds another factor to the world weight.
+Search combines each preceding world's log weight with the latest evaluated
+current-input contribution. A shared input calculation excludes the incoming
+weight, even when several independent worlds have identical facts.
 
-For scheduling, let \(\ell_{t-1}(w)\) be the preceding world's log weight and
-\(\widehat\ell_t(w)\) its latest evaluated current-input priority. The next
-work item uses
+Let \(\ell_{t-1}(w)\) be the preceding world's log weight and
+\(d_t(w)\) the evaluated contribution of the current input. Scheduling uses
 
 \[
-\pi_t(w)=
-\begin{cases}
-\widehat\ell_t(w), & \text{when current-input feedback is available},\\
-\ell_{t-1}(w), & \text{otherwise}.
-\end{cases}
+\pi_t(w) = \ell_{t-1}(w) + d_t(w).
 \]
 
-This selects work; it is not a new factor in the weight equations. Retrieving
-or caching this value must not reevaluate meanings or change world support.
+Before feedback exists, the scheduler uses the preceding weight alone. This is
+an exploration order, not another factor added to final support. Cached input
+contributions may be reused for equal facts; incoming world weights remain
+separate. Prefix inspection can still display the combined world weight.

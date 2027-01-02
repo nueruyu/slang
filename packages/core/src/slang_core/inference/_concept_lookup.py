@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
+from slang_core.inference.ports._concept_store import ConceptStore
 from slang_core.models.common import variables
 from slang_core.models.memory import (
     Address,
@@ -12,7 +13,6 @@ from slang_core.models.memory import (
     Values,
     members,
 )
-from slang_core.models.memory._storage import ConceptStore
 from slang_core.models.possibility import combinations
 from slang_core.models.relational._bound_operation import BoundOperation
 from slang_core.models.relational._writes import _compatible_writes

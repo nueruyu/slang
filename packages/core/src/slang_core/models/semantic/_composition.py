@@ -4,9 +4,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from slang_core.models.common import UNION, Formula
-from slang_core.models.semantic._arithmetic import evaluate
 from slang_core.models.semantic._attributes import Attributes
 from slang_core.models.semantic._concept import Concept
+from slang_core.models.semantic._operations import evaluate
 from slang_core.models.semantic._vector import SemanticVector
 
 

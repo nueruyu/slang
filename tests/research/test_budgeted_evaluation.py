@@ -17,12 +17,12 @@ def test_relation_stage_never_evaluates_semantic_values(engine, monkeypatch):
         raise AssertionError("Meaning evaluation entered during relation exploration")
 
     monkeypatch.setattr(Composition, "modifications", forbidden)
-    from slang_core.inference import _concept_lookup, _operations
+    from slang_core.inference import _concept_lookup, _semantic_compiler
     from slang_core.models.semantic import Comparison
 
     monkeypatch.setattr(Comparison, "connection", forbidden)
     monkeypatch.setattr(_concept_lookup, "remembered_fit", forbidden)
-    monkeypatch.setattr(_operations, "evaluate", forbidden)
+    monkeypatch.setattr(_semantic_compiler, "evaluate", forbidden)
     task = engine.evaluate("red cup is light")
     result = task.run(SearchBudget(meaning_seconds=0))
     assert result.relation_complete

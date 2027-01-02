@@ -5,10 +5,13 @@ from dataclasses import replace
 from heapq import heappop, heappush
 from itertools import count
 
-from slang_core.inference._possibilities import PossibilitySearch, PossibilityStore
+from slang_core.inference._concept_recognition import concept_nodes
 from slang_core.inference._progress import InferencePhase
-from slang_core.inference._recognition import concept_nodes
-from slang_core.inference._relations import RelationEvaluator
+from slang_core.inference._relation_evaluator import RelationEvaluator
+from slang_core.inference.ports._possibility_search import (
+    PossibilitySearch,
+    PossibilityStore,
+)
 from slang_core.models.possibility import Alternatives
 from slang_core.models.possibility._choices import alternatives, expand_choices
 from slang_core.models.relational import ResultKind

@@ -7,9 +7,8 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from math import fsum, log
 
+from slang_core.models.relational._shape import Shape
 from slang_core.models.semantic import Concept
-
-from ._shape import Shape
 
 __all__ = ["Formation", "Occurrence"]
 

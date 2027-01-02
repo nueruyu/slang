@@ -56,6 +56,9 @@
 
 ## Code and delivery
 
+- Verify the source and test layout against the development layout table before
+  reporting an architectural change complete. Keep ports separate from their
+  implementations and verify language-model boundaries as well as core layers.
 - Keep one responsibility per concept. Reuse existing concepts before adding
   abstractions. Name types and operations for their purpose.
 - Prefix private helpers and implementation modules with `_`. Give public

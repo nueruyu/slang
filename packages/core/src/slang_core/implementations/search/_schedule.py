@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from heapq import heappop, heappush
 from itertools import count
 
-from slang_core.inference._progress import InferencePhase, SearchSchedule
+from slang_core.inference._progress import InferencePhase
+from slang_core.inference.ports._execution import SearchSchedule
 
 
 @dataclass

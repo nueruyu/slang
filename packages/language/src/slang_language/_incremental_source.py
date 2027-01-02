@@ -7,7 +7,7 @@ from dataclasses import replace
 from slang_core.inference import FormationMeanings, InferencePhase, ObservationSource
 from slang_core.models.possibility import Alternatives
 
-from .implementations._prefix_search import PrefixSearch
+from slang_language.implementations.parsing._prefix_search import PrefixSearch
 
 
 class IncrementalSource(ObservationSource):

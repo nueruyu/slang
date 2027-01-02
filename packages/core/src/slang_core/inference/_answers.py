@@ -1,25 +1,14 @@
 """Keep competing answers separate across worlds."""
 
-from dataclasses import dataclass, replace
-from math import exp
+from dataclasses import replace
 
 from slang_core.inference._comparison import world_comparisons
 from slang_core.inference._concept_lookup import ConceptLookup, condition_for
+from slang_core.inference._result import AnswerCandidate
 from slang_core.models.common import UNION, log_sum_exp
-from slang_core.models.memory import Address, Values, members
+from slang_core.models.memory import members
 from slang_core.models.possibility import log_score
 from slang_core.models.semantic import Composition
-
-
-@dataclass(frozen=True)
-class AnswerCandidate:
-    value: Values
-    log_weight: float
-    attribute: Address | None = None
-
-    @property
-    def weight(self) -> float:
-        return exp(self.log_weight)
 
 
 def _descriptions(read, conditions):

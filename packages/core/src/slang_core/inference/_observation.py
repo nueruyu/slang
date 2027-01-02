@@ -3,10 +3,10 @@
 from dataclasses import replace
 
 from slang_core.inference._progress import InferencePhase
-from slang_core.inference._verification import VerificationCandidate
-from slang_core.inference._world import WorldInference
+from slang_core.inference._result import VerificationCandidate
+from slang_core.inference._world_evaluation import WorldInference
 from slang_core.models.common import log_sum_exp
-from slang_core.models.memory import Worldline
+from slang_core.models.possibility import Worldline
 from slang_core.models.relational import ResultKind
 
 

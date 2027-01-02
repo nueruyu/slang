@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from typing import TypeAlias
 
 from slang_core.models.common import log_sum_exp
-from slang_core.models.memory._storage import ConceptStore
+from slang_core.models.memory._knowledge import MemoryStore
 from slang_core.models.memory._values import (
     Address,
     Attribute,
@@ -16,8 +16,8 @@ from slang_core.models.memory._values import (
     members,
     pack,
 )
-from slang_core.models.memory._worldline import Worldline, extend_worlds
 from slang_core.models.possibility import ConceptSelectionWeights, Evidence, Support
+from slang_core.models.possibility._worldline import Worldline, extend_worlds
 
 Conditions = frozenset[tuple[Attribute, Expected]]
 Patch: TypeAlias = frozenset[tuple[Attribute, Values]]
@@ -54,7 +54,7 @@ class OwnershipContext:
 class Memory:
     def __init__(
         self,
-        heap: ConceptStore,
+        heap: MemoryStore,
         *,
         selection_weights: ConceptSelectionWeights = ConceptSelectionWeights(),
     ):

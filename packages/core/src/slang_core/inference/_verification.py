@@ -1,21 +1,9 @@
 """Read-only proposition checks in one selected memory."""
 
-from dataclasses import dataclass, replace
-from math import exp
+from dataclasses import replace
 
 from slang_core.inference._concept_lookup import verification_requests
 from slang_core.models.common import UNION
-from slang_core.models.possibility._interpretation import Interpretation
-
-
-@dataclass(frozen=True)
-class VerificationCandidate:
-    reading: Interpretation
-    log_weight: float
-
-    @property
-    def weight(self):
-        return exp(self.log_weight)
 
 
 def verify_steps(heap, reading, local):

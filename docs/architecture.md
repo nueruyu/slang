@@ -147,3 +147,16 @@ A question or verification does not invalidate another interpretation. Each
 world continues independently. Answer selection reads evaluated candidates;
 publication stores evaluated statement worlds. Neither operation decides the
 other interpretation's validity.
+
+## Shared results and world priorities
+
+A shared input calculation excludes the incoming world's weight. Exploration
+combines that input contribution with each world's own weight. Equal facts can
+reuse a calculation, but cannot replace one world's priority with another's.
+
+Inference ports live under `inference/ports`; model-facing knowledge contracts
+remain in models to preserve inward dependencies. Language models contain the
+lexicon and grammar; parsing and data loading are technical implementations.
+Unit tests mirror the package and layer they exercise. Formation evaluation uses
+one shared relation/recognition context and one meaning-application boundary;
+search strategies select formations without reimplementing those stages.

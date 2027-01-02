@@ -60,7 +60,10 @@ def declared_engine(declared):
     from slang_core import Inference
     from slang_core.inference import ReadingSource
     from slang_language import Engine
-    from slang_language.language import is_question, tokenize
+    from slang_language.implementations.parsing._tokenization import (
+        is_question,
+        tokenize,
+    )
 
     class DeclaredEngine(Engine):
         def interpret(self, text):
@@ -84,3 +87,8 @@ def declared_engine(declared):
             )
 
     return DeclaredEngine
+
+
+@pytest.fixture(scope="session")
+def minimal_world_directory(pytestconfig):
+    return pytestconfig.rootpath / "examples/minimal-world"

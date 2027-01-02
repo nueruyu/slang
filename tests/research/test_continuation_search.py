@@ -13,8 +13,8 @@ from evals.continuation_search import (
 )
 from slang_core.inference import SearchBudget
 from slang_language import Engine, load_knowledge
-from slang_language._text_source import TextSource
-from slang_language.language import Lexicon
+from slang_language._input import TextSource
+from slang_language.models import Lexicon
 
 
 def formed(parser):

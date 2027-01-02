@@ -1,11 +1,11 @@
 """Prepare caller-supplied interpretations at the relation-stage boundary."""
 
-from slang_core.inference._progress import InferencePhase
-from slang_core.inference._recognition import (
+from slang_core.inference._concept_recognition import (
     ConceptRecognition,
     unweighted_interpretations,
 )
-from slang_core.inference._source import ObservationSource
+from slang_core.inference._progress import InferencePhase
+from slang_core.inference.ports._input import ObservationSource
 from slang_core.models.memory import OwnershipContext
 from slang_core.models.possibility import Alternatives
 from slang_core.models.possibility._interpretation import EvaluatedInterpretation

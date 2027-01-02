@@ -9,7 +9,7 @@ from evals.continuation_search import ExhaustiveEngine
 from slang_core.inference import SearchBudget
 from slang_core.models.semantic import Composition
 from slang_language import Engine, PrefixSearch, load_knowledge
-from slang_language.language import Lexicon
+from slang_language.models import Lexicon
 
 
 def make_engine(attribute="weight", reverse=False):

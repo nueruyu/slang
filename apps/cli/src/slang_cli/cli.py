@@ -11,7 +11,7 @@ from slang_language import Engine, load_knowledge
 def _build(arguments: list[str]) -> None:
     from subprocess import CalledProcessError
 
-    from slang_language.wordnet import build_wordnet
+    from slang_language.implementations.loading._wordnet import build_wordnet
 
     parser = argparse.ArgumentParser(prog="slang build")
     parser.add_argument("dataset", choices=["wordnet"])

@@ -4,11 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
+from evals.evaluation import Case, evaluate, load_cases
+from evals.spatial_cases import extend_vocabulary, held_out_cases, scale_cases
 from slang_core.inference import SearchBudget
 from slang_language import Knowledge, load_knowledge
-
-from .evaluation import Case, evaluate, load_cases
-from .spatial_cases import extend_vocabulary, held_out_cases, scale_cases
 
 _DEFAULT_MODEL = Path("examples/minimal-world/knowledge.json")
 

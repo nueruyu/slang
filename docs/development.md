@@ -106,14 +106,38 @@ layers expose their own models and contracts without importing defaults.
 Comparison and parent-search caches wrap named query objects, not caller-supplied
 calculation callbacks. Cached and direct queries use the same model rules.
 
-Core directories are `models/{semantic,relational,possibility,memory,common}`,
-`inference`, and `implementations/{storage,search,execution,numerical,data}`. Model modules
-own the equations: semantic comparison computes affinity and specificity;
-possibility rules compute novelty, selection weights and evidence contribution.
-Inference supplies their operands and controls when they run. Implementations
-change representation and work order, not the equations.
+## Source layout
 
-`FormationMeanings` recognizes and evaluates selected formations in core.
+| Directory | Responsibility |
+| --- | --- |
+| `core/src/slang_core/models/semantic/` | Concepts, compositions, attributes, vectors, operations and comparison |
+| `core/src/slang_core/models/relational/` | Shapes, slots, operations, formations and operand requirements |
+| `core/src/slang_core/models/possibility/` | Interpretations, worldlines and weight equations |
+| `core/src/slang_core/models/memory/` | Branch-local memory and its knowledge-access contract |
+| `core/src/slang_core/models/common/` | Shared expressions and numerical rules |
+| `core/src/slang_core/inference/` | Input/result records, recognition, relation and meaning evaluation, world continuation, publication and selection |
+| `core/src/slang_core/inference/ports/` | Concept/memory access, input streams, possibility search, contextual evidence and execution contracts |
+| `core/src/slang_core/implementations/` | Storage, search, execution, numerical representations and data loading |
+| `core/src/slang_core/_composition.py` | Default implementation wiring |
+| `language/src/slang_language/models/` | Lexicon and grammar definitions |
+| `language/src/slang_language/implementations/parsing/` | Tokenization, charts, indexes and prefix search |
+| `language/src/slang_language/implementations/loading/` | Dataset and external vocabulary loading |
+| `language/src/slang_language/implementations/learning/` | Example-based context statistics |
+| `language/src/slang_language/` | Engine, input adaptation, incremental understanding and rendering |
+| `tests/unit/core/{models,inference,implementations}/` | Tests for the corresponding core owner |
+| `tests/unit/language/`, `tests/unit/evaluation/` | Language and evaluation-tool unit tests |
+| `tests/integration/`, `tests/research/` | Cross-boundary behavior and research validation |
+
+Package paths in this table are relative to `packages/`. Model modules own
+mathematical rules; inference supplies operands and controls when they run.
+Implementations change representation and work order, not the equations.
+`MemoryStore` is defined with the memory model and exposed through inference
+ports. This preserves inward dependencies; models never import inference ports.
+Additional helper modules retain narrow responsibilities rather than merging
+unrelated algorithms to achieve a particular file count.
+
+`FormationMeanings` owns the common relation-context construction and meaning
+application used by both selected-formation and chart exploration paths.
 The language adapter supplies formations and applies linguistic mood. A world
 returns continuation values to its input coordinator; it does not hold that
 coordinator or retract a sibling result. Publication and answer selection are
