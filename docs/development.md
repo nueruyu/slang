@@ -118,8 +118,10 @@ original immutable formation unchanged.
 checks whether required operands are present. Supply the shape catalog when
 matching inherited shapes of pending results. Language parsers choose positions
 and traversal order; they use these model operations for all connections.
-Indexes may over-select candidates but must not exclude a connection accepted
-by the model. Packing alternatives substitutes selections into existing
+The model's `accepted_shapes(shapes=..., share_target=...)` supplies the names
+used by both acceptance checks and connection indexes. Indexes distinguish
+ordinary and shared-target connections; they must not exclude a connection
+accepted by the model. Packing alternatives substitutes selections into existing
 connections; it does not establish new connections.
 
 ## Source layout

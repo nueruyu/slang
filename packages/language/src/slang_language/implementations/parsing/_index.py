@@ -1,23 +1,13 @@
 from collections import defaultdict
 
-from slang_language.implementations.parsing._chart import _lineage
-
 
 class ShapeIndex:
-    def __init__(self, items):
+    def __init__(self, items, *, shapes=None):
         self.by_shape = defaultdict(set)
-        self.pending = set()
         for item in items:
-            for name in _lineage(item.exposed):
-                self.by_shape[name].add(item)
-            # A shared connection can use the operation's declared shape even
-            # when its result already exposes a bound target.
-            for name in _lineage(item.shape):
-                self.by_shape[name].add(item)
-            if not item.complete:
-                self.pending.add(item)
+            for shared in (False, True):
+                for name in item.accepted_shapes(shapes=shapes, share_target=shared):
+                    self.by_shape[name, shared].add(item)
 
-    def candidates(self, shape):
-        # Pending results may acquire their required shape on completion.
-        # Binding remains the authority; this index only excludes impossibilities.
-        return self.by_shape.get(shape, set()) | self.pending
+    def candidates(self, shape, *, share_target=False):
+        return self.by_shape.get((shape, share_target), frozenset())

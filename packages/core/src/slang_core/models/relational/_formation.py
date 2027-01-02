@@ -94,23 +94,40 @@ class Formation:
             return child.exposed
         return self.output
 
-    def accepts(
-        self, required: str, *, shapes: Mapping[str, Shape] | None = None
-    ) -> bool:
-        """Match the exposed result, including a declared pending result slot."""
-        if self.exposed.accepts(required):
-            return True
+    def accepted_shapes(
+        self,
+        *,
+        shapes: Mapping[str, Shape] | None = None,
+        share_target: bool = False,
+    ) -> frozenset[str]:
+        """Possible connection shapes, before target compatibility is checked."""
         target = self.shape.result
+        if share_target and isinstance(target, int):
+            return self.output.accepted_shapes
+        names = self.exposed.accepted_shapes
         if self.complete or not isinstance(target, int):
-            return False
+            return names
         child = self.arguments[target]
         if child is not None:
-            return child.accepts(required, shapes=shapes)
+            return names | child.accepted_shapes(shapes=shapes)
         promised = self.shape.slots[target].shape
-        return promised == required or bool(
-            shapes is not None
-            and promised in shapes
-            and shapes[promised].accepts(required)
+        if promised is None:
+            return names
+        return names | (
+            shapes[promised].accepted_shapes
+            if shapes is not None and promised in shapes
+            else frozenset({promised})
+        )
+
+    def accepts(
+        self,
+        required: str,
+        *,
+        shapes: Mapping[str, Shape] | None = None,
+        share_target: bool = False,
+    ) -> bool:
+        return required in self.accepted_shapes(
+            shapes=shapes, share_target=share_target
         )
 
     def _connection_valid(self, index, child, shapes):
@@ -122,7 +139,7 @@ class Formation:
             # Shared application retains the child's operation contract even
             # after its exposed result becomes the target's shape.
             subject = self.arguments[self.shape.result]
-            return child.output.accepts(slot.shape) and (
+            return child.accepts(slot.shape, shapes=shapes, share_target=True) and (
                 subject is None or child.arguments[inner] == subject
             )
         return child.accepts(slot.shape, shapes=shapes)

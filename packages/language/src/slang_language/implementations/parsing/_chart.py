@@ -53,14 +53,16 @@ def _lineage(shape: Shape | None) -> Iterator[str]:
 
 
 class CandidateSearch(Protocol):
-    def candidates(self, shape: str) -> Iterable[Formation]: ...
+    def candidates(
+        self, shape: str, *, share_target: bool = False
+    ) -> Iterable[Formation]: ...
 
 
 class ExhaustiveSearch:
-    def __init__(self, items):
+    def __init__(self, items, *, shapes=None):
         self.items = items
 
-    def candidates(self, shape):
+    def candidates(self, shape, *, share_target=False):
         return self.items
 
 
@@ -76,7 +78,8 @@ class _Cell:
         self.shapes = shapes
         self.items = frozenset(items)
         self.search = search(
-            frozenset(child_choices(self.items)) if pack else self.items
+            frozenset(child_choices(self.items)) if pack else self.items,
+            shapes=shapes,
         )
 
     def join(
@@ -84,7 +87,9 @@ class _Cell:
     ) -> Iterator[tuple[Formation, Formation, Formation]]:
         for item in self.items:
             for i, slot in item.openings(side):
-                for candidate in other.search.candidates(slot.shape):
+                for candidate in other.search.candidates(
+                    slot.shape, share_target=slot.share_target
+                ):
                     children = (
                         alternatives(candidate) or (candidate,)
                         if slot.share_target
@@ -97,7 +102,9 @@ class _Cell:
                 continue
             for path, slot in item.shared_openings(side):
                 if len(path) > 1:
-                    for child in other.search.candidates(slot.shape):
+                    for child in other.search.candidates(
+                        slot.shape, share_target=slot.share_target
+                    ):
                         if result := item.bind_path(path, child, shapes=self.shapes):
                             yield result, item, child
 

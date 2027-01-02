@@ -18,8 +18,18 @@ class RelationalChoices:
     arguments: ClassVar[tuple] = ()
     partitions: frozenset = frozenset()
 
-    def accepts(self, required, *, shapes=None):
-        return self.exposed.accepts(required)
+    def accepted_shapes(self, *, shapes=None, share_target=False):
+        return frozenset().union(
+            *(
+                node.accepted_shapes(shapes=shapes, share_target=share_target)
+                for node in self.alternatives
+            )
+        )
+
+    def accepts(self, required, *, shapes=None, share_target=False):
+        return required in self.accepted_shapes(
+            shapes=shapes, share_target=share_target
+        )
 
     def _validate(self, shapes, checked):
         return all(node._validate(shapes, checked) for node in self.alternatives)

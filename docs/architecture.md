@@ -176,3 +176,10 @@ Prediction: incrementally completing a nested property and assembling the same
 completed property bottom-up produce equal validity, meanings and weights.
 Counterexample: changing only one of two shared targets must be rejected. All
 search routes use this rule before evaluating completed meanings.
+
+Connection indexes obtain possible operand shapes from the relational model,
+including inherited pending results and shared-target operation contracts.
+They do not return every pending formation for every requested shape. Candidate
+retrieval still leaves target compatibility to binding. A pending result that can
+become a requested shape must remain available; an unrelated pending result
+must not be offered merely because it is incomplete.

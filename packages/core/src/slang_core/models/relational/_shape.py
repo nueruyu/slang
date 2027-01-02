@@ -70,7 +70,11 @@ class Shape:
     def slot_count(self) -> int:
         return len(self.slots)
 
-    def accepts(self, name: str) -> bool:
-        return self.id == name or (
-            self.parent is not None and self.parent.accepts(name)
+    @cached_property
+    def accepted_shapes(self) -> frozenset[str]:
+        return frozenset({self.id}) | (
+            self.parent.accepted_shapes if self.parent else frozenset()
         )
+
+    def accepts(self, name: str) -> bool:
+        return name in self.accepted_shapes
