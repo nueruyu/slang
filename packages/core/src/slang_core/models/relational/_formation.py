@@ -140,7 +140,7 @@ class Formation:
             # after its exposed result becomes the target's shape.
             subject = self.arguments[self.shape.result]
             return child.accepts(slot.shape, shapes=shapes, share_target=True) and (
-                subject is None or child.arguments[inner] == subject
+                subject is None or child.has_target(subject)
             )
         return child.accepts(slot.shape, shapes=shapes)
 
@@ -186,22 +186,30 @@ class Formation:
             for i, arg in enumerate(args):
                 if not self.shape.slots[i].share_target or arg is None:
                     continue
-                inner = arg.shape.result
-                if not isinstance(inner, int):
-                    continue
-                previous = arg.arguments[inner]
-                if previous == subject:
-                    continue
-                if previous is None:
-                    args[i] = arg.bind(inner, subject, shapes=shapes)
-                elif index == target and previous == self.arguments[target]:
-                    args[i] = arg.replace_argument(inner, subject, shapes=shapes)
-                else:
-                    return None
+                args[i] = arg.with_target(
+                    subject,
+                    previous=self.arguments[target] if index == target else None,
+                    shapes=shapes,
+                )
                 if args[i] is None:
                     return None
         result = replace(self, arguments=tuple(args))
         return result if result.is_valid(shapes=shapes) else None
+
+    def has_target(self, target):
+        index = self.shape.result
+        return not isinstance(index, int) or self.arguments[index] == target
+
+    def with_target(self, target, *, previous=None, shapes=None):
+        """Supply or replace the shared target without changing other operands."""
+        index = self.shape.result
+        if not isinstance(index, int) or self.arguments[index] == target:
+            return self
+        if self.arguments[index] is None:
+            return self.bind(index, target, shapes=shapes)
+        if self.arguments[index] == previous:
+            return self.replace_argument(index, target, shapes=shapes)
+        return None
 
     def bind_path(
         self,

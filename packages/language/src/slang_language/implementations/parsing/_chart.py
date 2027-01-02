@@ -22,7 +22,13 @@ class _TextFormation(Formation):
 
     def openings(self, side: str) -> Iterator[tuple[int, Slot]]:
         for index, slot in enumerate(self.shape.slots):
-            if self.arguments[index] is not None:
+            if (child := self.arguments[index]) is not None:
+                if (
+                    slot.relation == side
+                    and slot.share_target
+                    and _waiting_for_content(child)
+                ):
+                    break
                 continue
             if slot.relation in (side, "either"):
                 yield index, slot
@@ -44,6 +50,26 @@ class _TextFormation(Formation):
             if arg and slot.share_target and slot.relation in (side, "either"):
                 for path, opening in arg.shared_openings(side):
                     yield (i, *path), opening
+
+
+def _waiting_for_content(node):
+    """A shared target cannot skip still-unfilled preceding operands."""
+    if node.complete:
+        return False
+    for i, (slot, child) in enumerate(
+        zip(node.shape.slots, node.arguments, strict=True)
+    ):
+        if i == node.shape.result:
+            continue
+        if child is None:
+            if not slot.optional:
+                return True
+        elif slot.share_target:
+            if _waiting_for_content(child):
+                return True
+        elif not child.complete:
+            return True
+    return False
 
 
 def _lineage(shape: Shape | None) -> Iterator[str]:

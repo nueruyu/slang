@@ -251,3 +251,30 @@ Before feedback exists, the scheduler uses the preceding weight alone. This is
 an exploration order, not another factor added to final support. Cached input
 contributions may be reused for equal facts; incoming world weights remain
 separate. Prefix inspection can still display the combined world weight.
+
+## Retained prefix alternatives
+
+At each observation, evaluated but unselected readings remain available alongside
+extensions of the selected reading. The next evaluated reading is selected by
+its existing weight, not by the order of lexical definitions. If later evidence
+lowers a leading reading below a retained alternative, exploration can continue
+from that alternative's previously evaluated state. Incomplete meaning alone
+is not a negative factor.
+
+For a reading \(h\), let \(J_t(h)\) contain its distinct evaluated factors after
+observation \(t\). Search compares
+
+\[
+W_t(h)=W_{\mathrm{previous}}(h)\prod_{j\in J_t(h)}f_j(h),\qquad
+h^*=\arg\max_{h\in H_t}W_t(h).
+\]
+
+Here \(H_t\) includes offered continuations of retained readings. Updating a
+factor replaces its previous value; exploration never multiplies a preview
+weight into final support. Unevaluated alternatives are still available, so this
+local ordering does not claim a global optimum over undiscovered readings.
+
+Prediction: an initially lower-weight reading can lead after the next input,
+without deleting the former leader or changing either reading's final factors.
+Counterexample: keeping only the emitted leader before the next observation
+loses that behavior even if the priority queue itself sorts correctly.

@@ -169,6 +169,9 @@ class _PrefixParser(_ContinuationParser):
 
     def _read(self, start, required=None):
         yield from super()._read(start, required)
+        yield from self._new_readings(start, required)
+
+    def _new_readings(self, start, required=None):
         for end in range(start + 2, len(self.words) + 1):
             senses = self.engine.introduce(self.words[start:end])
             self.chart.update_knowledge(self.engine.knowledge)
@@ -215,20 +218,25 @@ class _PrefixParser(_ContinuationParser):
             )
         return self.packed[node]
 
-    def prefixes(self):
+    def continuations(self):
+        """Expose independent readings; semantic search owns their priority."""
+        for previous in self.previous:
+            for extension in self._extensions(previous):
+                yield iter((extension,))
+        for seed in self._seeds(0):
+            yield self._prefixes(self._grow(seed, 1))
+        yield self._prefixes(self._new_readings(0))
+
+    def _prefixes(self, readings):
         seen = set()
-        for node in self._extensions():
-            if node not in seen:
-                seen.add(node)
-                yield node
-        for item in self._read(0):
+        for item in readings:
             if item is not None:
                 node, end = item
                 if end == len(self.words) and node not in seen:
                     seen.add(node)
                     yield self._pack(node)
 
-    def _extensions(self):
+    def _extensions(self, previous):
         position = len(self.words) - 1
 
         def paths(node):
@@ -270,23 +278,22 @@ class _PrefixParser(_ContinuationParser):
 
         if position == 0:
             return
-        for previous in self.previous:
-            pending_sources = set()
-            pending = [previous]
-            while pending:
-                item = pending.pop()
-                if not item.complete:
-                    pending_sources.add(item.source.key)
-                pending.extend(c for c in item.arguments if c is not None)
-            for seed in self._seeds(position):
-                for path in paths(previous):
-                    if result := previous.bind_path(
-                        path, seed, shapes=self.engine.knowledge.shapes
-                    ):
-                        yield pack_new(result, {})
-                for index, _ in seed.openings("before"):
-                    if result := self._bind(seed, index, previous):
-                        yield pack_new(result, {})
+        pending_sources = set()
+        pending = [previous]
+        while pending:
+            item = pending.pop()
+            if not item.complete:
+                pending_sources.add(item.source.key)
+            pending.extend(c for c in item.arguments if c is not None)
+        for seed in self._seeds(position):
+            for path in paths(previous):
+                if result := previous.bind_path(
+                    path, seed, shapes=self.engine.knowledge.shapes
+                ):
+                    yield pack_new(result, {})
+            for index, _ in seed.openings("before"):
+                if result := self._bind(seed, index, previous):
+                    yield pack_new(result, {})
 
 
 class PrefixSearch:
@@ -326,7 +333,11 @@ class PrefixSearch:
             return
         if self.words:
             self.parser.previous = tuple(
-                sorted(set(self.formations), key=self.meanings.priority, reverse=True)
+                sorted(
+                    dict.fromkeys((*self.formations, *self.order.retained)),
+                    key=self.meanings.priority,
+                    reverse=True,
+                )
             )
         self.parser.add(word)
         self.words = self.parser.words
@@ -334,7 +345,7 @@ class PrefixSearch:
         self.context.clear()
         self.meanings.refresh()
         self.order = SemanticSearch(self.meanings)
-        self._stream = self.order.explore(self.parser.prefixes())
+        self._stream = self.order.explore(self.parser.continuations())
         self.rows = {}
         self.log_weight = None
         self.formations = []
