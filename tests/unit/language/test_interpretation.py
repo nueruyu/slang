@@ -90,3 +90,22 @@ def test_conflicting_roles_still_prevent_execution(engine, declared):
     assert readings and all(
         "destination" in r.conflicts and not r.viable for r in readings
     )
+
+
+@pytest.mark.parametrize("text", ["dog move", "dog move from garden"])
+def test_missing_destination_effect_is_declared_by_the_slot(text, declared):
+    engine = Engine(load_knowledge("datasets/spatial-world"))
+    (reading,) = declared(engine.interpret(text))
+    assert reading.operations == (BoundOperation("input", "dog", "location", None),)
+    bindings = dict(engine.knowledge.bindings)
+    movement = bindings["move"]
+    bindings["move"] = replace(
+        movement,
+        declared_slots=(
+            replace(movement.slots[0], effect=movement.operations[0]),
+            replace(movement.slots[1], effect=None),
+        ),
+    )
+    strict = Engine(replace(engine.knowledge, bindings=bindings))
+    (reading,) = declared(strict.interpret(text))
+    assert reading.operations == ()

@@ -183,3 +183,44 @@ def test_description_outcomes_preserve_their_own_raw_factors(monkeypatch):
         list(query.add_steps(reading, 0.0))
     assert len(query.answers) == 8
     assert [row.weight for row in query.answers] == pytest.approx([0.05, 0.95] * 4)
+
+
+def test_unanswered_factor_waits_for_the_best_match(monkeypatch):
+    from slang_core.inference._answers import QueryEvaluation
+
+    heap = ConceptHeap({k: Concept(k) for k in ("x", "field", "a", "b")})
+    query = QueryEvaluation(Memory(heap), {("x", "field"): "a"}, 1.0)
+    monkeypatch.setattr(
+        query.choices,
+        "contributions",
+        lambda *args, **kwargs: iter((("x", 0.2), ("x", 1.0))),
+    )
+    reading = EvaluatedInterpretation.prepare(
+        Interpretation.of(BoundOperation("read", "x", "field"))
+    )
+    steps = query.add_steps(reading, 0.0)
+    for _ in steps:
+        if query.answers:
+            break
+    # An existing match has a final factor immediately. The new alternative
+    # depends on the still-pending maximum, so it cannot yet be returned.
+    assert [a.value for a in query.answers] == ["a"]
+    assert query.answers[0].weight == pytest.approx(0.05 + 0.9 * 0.2)
+    list(steps)
+    assert query.answers[0].value is None
+    assert query.answers[0].weight == pytest.approx(0.05)
+
+
+def test_empty_read_and_empty_write_use_the_same_new_factor():
+    from slang_core.inference._answers import QueryEvaluation
+
+    heap = ConceptHeap({k: Concept(k) for k in ("x", "field")})
+    state = Memory(heap)
+    query = QueryEvaluation(state, {}, 1.0)
+    reading = EvaluatedInterpretation.prepare(
+        Interpretation.of(BoundOperation("read", "x", "field"))
+    )
+    list(query.add_steps(reading, 0.0))
+    assert len(query.answers) == 1
+    assert query.answers[0].value is None
+    assert query.answers[0].log_weight == state.selection_weights.log_weights(())[0]

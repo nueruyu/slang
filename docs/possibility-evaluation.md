@@ -145,6 +145,8 @@ A new-concept factor depends on the best eligible existing fit. The current
 implementation finishes that comparison scope before emitting its factor.
 It does not need to finish unrelated comparisons or every complete worldline.
 Reaching the maximum fitness of one completes that comparison immediately.
+Individual existing-match factors may be returned while the maximum is pending.
+The unanswered alternative waits for the maximum, including on the query path.
 Other interpretations can advance while a comparison remains pending; no
 unfinished factor is used as though it were final.
 
@@ -178,6 +180,9 @@ evaluated and retain the evaluated statement worlds for following inputs, keepin
 their facts separate. Exploration need not be exhaustive for a result to be
 usable. Judge a bounded result by its contents, not by whether work remains.
 No evaluated candidate means no answer; it does not justify inventing one.
+An explicitly marked language question with no evaluated answer is unanswered,
+even if an expression interpretation has already completed. This does not
+reclassify that expression or retract another interpretation's published facts.
 
 An explicitly resumable request may instead pause at the same boundary and keep
 pending work. Each resumption supplies a new budget; consumed steps are reported

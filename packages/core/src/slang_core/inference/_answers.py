@@ -57,16 +57,22 @@ class _AnswerTerm:
         self.strongest = 0.0
         self.direct = False
         self.evaluated = False
+        self.complete = False
 
     def candidates(self, weight, axis):
-        if not self.matches:
-            return [AnswerCandidate(None, weight, axis)]
         if self.direct:
             return [AnswerCandidate(value, weight, axis) for value, _ in self.matches]
-        missing = self.weights.log_new(self.strongest)
-        return [AnswerCandidate(None, weight + missing, axis)] + [
-            AnswerCandidate(value, weight + self.weights.log_existing(score), axis)
-            for value, score in self.matches
+        factors = self.weights.log_weights(tuple(score for _, score in self.matches))
+        # Existing factors are final individually. The new factor depends on
+        # the maximum and must wait for completion or the upper bound.
+        missing = (
+            [AnswerCandidate(None, weight + factors[0], axis)]
+            if self.complete or self.strongest == 1.0
+            else []
+        )
+        return missing + [
+            AnswerCandidate(value, weight + factor, axis)
+            for (value, _), factor in zip(self.matches, factors[1:], strict=True)
         ]
 
 
@@ -113,6 +119,7 @@ class _AnswerReading:
                 group.evaluated = True
                 yield
             group.evaluated = True
+            group.complete = True
             yield
 
     @property

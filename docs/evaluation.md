@@ -211,3 +211,17 @@ Comparison tests include both operand orders, missing and unset values, signed
 and fractional values, irrelevant fields, and equivalent formed and vector
 representations. Uncalibrated scales borrow information without mutating the
 concept definitions or counting an ancestor repeatedly.
+
+### Isolating learning and grammar rules
+
+Explicit-observation tests complete a small search before asserting all five
+individual assignments, partial parent hypotheses, evidence counts and separation
+of alternative attributes. Ordinary three-example dialogues retain their parent
+and answer targets under the request budget; incomplete learning is still a
+quality failure, not a reason to lower those targets.
+
+Missing-destination tests fix the declared lexical reading when inspecting the
+slot's empty-value effect. A separate core test distinguishes an explicit empty
+update from no operation. Unrestricted recognition can instead treat several
+words as a new concept; that is not evidence that the declared movement rule
+cleared the original subject.

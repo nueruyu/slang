@@ -15,7 +15,7 @@ def engine():
         "cup where what-color?",
     ],
 )
-def test_unsupported_turn_cannot_supply_an_answer_or_change_state(engine, text):
+def test_unanswered_question_cannot_supply_an_answer_or_change_state(engine, text):
     engine.interact("cup is white")
     engine.interact("cup at bank")
     state = engine.memory
@@ -135,29 +135,6 @@ def test_incomplete_predicates_do_not_execute(engine):
         assert not result.execution.published
         assert changed.memory.branches is before
     assert changed.interact("cup what-color?").output == "white"
-
-
-@pytest.mark.parametrize("text", ["dog move", "dog move from garden"])
-def test_missing_value_must_be_declared_to_clear_a_binding(engine, text):
-    from dataclasses import replace
-
-    engine.interact("dog at garden")
-    assert engine.interact(text).output is None
-    assert engine.interact("dog where?").output == "unknown"
-
-    bindings = dict(engine.knowledge.bindings)
-    movement = bindings["move"]
-    bindings["move"] = replace(
-        movement,
-        declared_slots=(
-            replace(movement.slots[0], effect=movement.operations[0]),
-            replace(movement.slots[1], effect=None),
-        ),
-    )
-    strict = Engine(replace(engine.knowledge, bindings=bindings))
-    strict.interact("dog at garden")
-    assert strict.interact(text).output == "unknown"
-    assert strict.interact("dog where?").output == "garden"
 
 
 def test_question_mark_is_language_data(engine):

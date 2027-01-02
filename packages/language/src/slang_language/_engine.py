@@ -12,7 +12,7 @@ from slang_language._rendering import render
 from slang_language._understanding import Understanding
 from slang_language.implementations.parsing._chart import SlotChart
 from slang_language.implementations.parsing._index import ShapeIndex
-from slang_language.implementations.parsing._tokenization import tokenize
+from slang_language.implementations.parsing._tokenization import is_question, tokenize
 from slang_language.models import LexicalSense, Lexicon
 from slang_language.models._grammar import Knowledge
 
@@ -169,9 +169,14 @@ class Engine:
                 if values and values <= self.knowledge.lexicon.concept_ids
                 else (self.knowledge.unknown_response,)
             )
+        unanswered = not result.query and is_question(
+            text, self.knowledge.question_marks
+        )
         return TurnResult(
             None,
             output,
-            "abstained" if result.unresolved and not result.published else "end",
+            "abstained"
+            if (result.unresolved or unanswered) and not result.published
+            else "end",
             execution=result,
         )
