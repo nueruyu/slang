@@ -342,13 +342,11 @@ class PrefixSearch:
         self.words = ()
         self.rows = {}
         self.formations = []
-        self.history = []
         self._stream = iter(())
         self.complete = False
 
     def _candidates(self, extent):
-        yield from self.baseline.prepare_input()
-        yield from self.baseline.formation_source.store.recognition_candidates(extent)
+        yield from self.baseline.recognition_candidates(extent)
 
     def _requirements(self, evaluator, group):
         yield from self.baseline.prepare_input()
@@ -363,7 +361,6 @@ class PrefixSearch:
         if word in self.engine.knowledge.question_marks:
             return
         if self.words:
-            self.history.append(self.snapshot())
             self.parser.previous = tuple(
                 sorted(set(self.formations), key=self.meanings.priority, reverse=True)
             )

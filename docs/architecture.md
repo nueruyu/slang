@@ -57,7 +57,8 @@ The language adapter extends observed prefixes; the core supplies provisional
 meaning weights using the same rules as completed interpretations. Those weights
 guide further exploration without publishing facts or adding another factor.
 Input preparation is shared work, while value-dependent priorities belong to
-the selected memory world.
+the selected memory world. [Incremental understanding](incremental-understanding.md)
+defines how prefix factors are replaced as observations arrive.
 
 Relation evaluation returns fitness, including when an attribute is missing.
 Concept recognition owns the alternatives and their weights. A concept with no

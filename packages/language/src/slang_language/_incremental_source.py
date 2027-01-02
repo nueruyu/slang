@@ -150,12 +150,6 @@ class IncrementalSource(ObservationSource):
                 full_evaluators[patch], group
             )
 
-        def candidates(extent):
-            yield from self.baseline.prepare_input()
-            yield from self.baseline.formation_source.store.recognition_candidates(
-                extent
-            )
-
         for formation in self._formations:
             if isinstance(formation, EvaluationPhase):
                 yield formation
@@ -182,7 +176,7 @@ class IncrementalSource(ObservationSource):
                     heap=self.memory.heap,
                     local=dict(patch),
                     evaluator=evaluator,
-                    candidates=candidates,
+                    candidates=self.baseline.recognition_candidates,
                     requirements=lambda group: requirement_options(
                         group, groups[group], evaluator, patch, weights
                     ),
@@ -199,7 +193,7 @@ class IncrementalSource(ObservationSource):
                             (prepared,), self.baseline.question
                         )
         # No alternative is pruned. This also handles definitions not reached
-        # through a single connected prefix by the experimental traversal.
+        # through a single connected prefix by the prioritized traversal.
         for _ in self.baseline.prepare_input():
             yield EvaluationPhase.RELATION
         fallback = self.baseline.in_memory(self.memory)

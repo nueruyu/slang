@@ -1,7 +1,8 @@
 # Conceptual model
 
 See [domain terminology](terminology.md) and the [possibility-evaluation
-boundary](possibility-evaluation.md). Its implementation-status table separates working paths from remaining scope.
+boundary](possibility-evaluation.md). Measured scope and remaining limits are
+recorded in [production validation](production-feedback.md).
 
 An observation can have several interpretations before anything changes
 in memory. Three spaces describe different aspects of the same input.

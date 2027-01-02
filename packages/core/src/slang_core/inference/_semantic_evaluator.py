@@ -15,6 +15,11 @@ class SemanticEvaluator:
         self._projections = TurnProjections(space)
         self._results = {}
 
+    def update_space(self, space):
+        """Use current definitions for new operations without restarting retained work."""
+        if space is not self._projections.space:
+            self._projections = TurnProjections(space)
+
     def evaluate(self, operation: Formation) -> Iterator[Interpretation]:
         if operation not in self._results:
             self._results[operation] = Alternatives(

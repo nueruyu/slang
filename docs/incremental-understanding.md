@@ -1,19 +1,12 @@
 # Incremental understanding
 
-The experiment asks whether inputs can be understood progressively while
-retaining alternative meanings and independent memories. The
-[possibility contract](possibility-evaluation.md) defines the weights; this page
-describes what to test, rather than redefining those equations.
+Ordinary, incremental and budgeted text execution use the same feedback loop.
+Relation and semantic evaluation are separate responsibilities that advance as
+input arrives. The [possibility contract](possibility-evaluation.md) defines
+weights; this page explains their incremental use. The [architecture](architecture.md)
+defines the shared lifecycle and [development](development.md) lists APIs.
 
-## Example progression
-
-The [incremental ranking examples](incremental-ranking-examples.md) provide
-provisional word-by-word expectations, contrasting memories and a verification
-sequence. They are experiment targets, not yet a claim about current rankings.
-The [incremental evaluation proposal](incremental-evaluation-proposal.md)
-describes the feedback loop and how to update existing weight factors.
-The shared runtime and its limits are covered by
-[production validation](production-feedback.md).
+## Observing a prefix
 
 For `red cup is light`, retain alternatives as each concept arrives:
 
@@ -28,17 +21,100 @@ A following `cup is big` can concern the same cup or another cup. Each complete
 combination has its own memory. Punctuation guides the language adapter but is
 not a rule that erases earlier possibilities.
 
-## Concept recognition and context
+An unfinished relation retains pending operands. Semantic evaluation computes
+only operations whose operands are available; an inner result becomes the next
+outer operand. A pending result supplies neither an invented value nor an
+evaluated factor. Possibility search may revisit alternatives before the next word.
+Result retrieval never publishes one favored interpretation into other worlds.
 
-Concept recognition retains existing interpretations, new concepts and
-attribute-inference alternatives. New concepts begin without invented attributes
-or parents. Connections supply contextual fitness; they do not own recognition
-or its [raw factors](possibility-evaluation.md#concept-recognition). Recognition
-also applies without an outer connection. Weights are not divided among competitors.
+The [word-by-word examples](incremental-ranking-examples.md) are provisional
+ranking targets, not guarantees about current search quality. The
+[production measurements](production-feedback.md) describe measured limits.
 
-A concept formed by an inner relation is the operand of the next relation.
-The outer relation evaluates its own requirements and carries the inner factors
-once. Meaning evaluation uses that same selected combination.
+## Prefix weight
+
+Let $n$ be the number of words observed within the current input, and $h$ one
+interpretation of that prefix in one worldline. $W_{\mathrm{prev}}(h)$ is the selected worldline's
+weight before this input, not its weight at the preceding word.
+
+Using the existing [weight equations](scoring.md#world-weights), define
+
+$$
+R_n(h)=\prod_{r\in\mathcal R_n(h)}a_{r,n}(h),\qquad
+Q_n(h)=\prod_{s\in\mathcal S_n(h)}q_{s,n}(h),\qquad
+C_n(h)=\sum_{k\in\mathcal K_n(h)}d_{k,n}(h),
+$$
+$$
+F_n(h)=L_n(h)R_n(h)Q_n(h)\exp\bigl(cC_n(h)\bigr),
+\qquad
+W_n(h)=W_{\mathrm{prev}}(h)F_n(h).
+$$
+
+| Quantity | Meaning |
+| --- | --- |
+| $L_n$ | Supplied lexical factors for the selected interpretation of observed words |
+| $\mathcal R_n$, $a_{r,n}$ | Distinct recognition factors obtained from concept interpretations and their relational context |
+| $\mathcal S_n$, $q_{s,n}$ | Distinct evaluated concept selections and their existing/new factors |
+| $\mathcal K_n$, $d_{k,n}$ | Distinct evaluated explicit comparisons or input-premise comparisons with the selected world's preceding facts |
+| $c$ | Confidence of the current input; observing another word does not introduce another independent confidence factor |
+
+The factors are those already defined for concept recognition, remembered
+concept selection and explicit comparisons. Operand requirements provide
+fitness evidence; they do not choose existing/new alternatives. There is no added reward for proceeding
+with a favored interpretation. An ordinary assertion does not automatically become
+a premise about preceding memory. For example, a movement source supplies a
+premise; its destination supplies the update.
+
+The sets contain only evaluations already available. Pending factors retain
+their pending status; their absence from a partial product is not a claim that
+their value is one. The product is a provisional weight while factors remain
+unevaluated. In particular, a new-concept factor depending on the best eligible
+existing match stays pending until that comparison scope is resolved.
+
+Early comparison of a formed description with memory supplies a tentative
+concept-selection factor. When its description is refined or its role becomes
+clearer, update that same selection. Do not add an independent similarity bonus
+and later count the selection again.
+
+## Updating instead of counting again
+
+For a positive-weight interpretation continuing the same preceding worldline,
+let $F_{\mathrm{old}}$ and $F_{\mathrm{new}}$ be its factors before and after a
+new evaluation. Then
+
+$$
+\log W_{\mathrm{new}}
+=\log W_{\mathrm{old}}
+-\log F_{\mathrm{old}}
++\log F_{\mathrm{new}}.
+$$
+
+This also applies when another inner result is computed without a new word.
+Unchanged factors cancel. A newly available factor enters once; a revised
+comparison replaces its earlier value. The equation defines the result, not a
+requirement to recompute every unchanged term. A different preceding worldline
+uses its own preceding weight and facts.
+
+For example, with the existing concept-selection uncertainty 0.05, a
+contribution changing from 0.4 to 0.8 changes its selection factor from 0.41 to
+0.77. The updated weight includes 0.77 once, not the product of 0.41 and 0.77.
+
+## Selecting the leading interpretation
+
+Among interpretations evaluated sufficiently to compare the same observed prefix,
+
+$$
+h_n^*=\operatorname*{arg\,max}_{h\in\mathcal H_n^{\mathrm{eval}}}W_n(h).
+$$
+
+Possibility search gives work extending a well-supported leader priority while
+retaining other interpretations. A loss of applicability, an improved competitor
+or an unresolved competition can direct work back to an alternative.
+
+Unevaluated alternatives do not have zero weight. A leading evaluated
+interpretation is not certified globally best, and its relative weight is not
+calibrated confidence. Work allocation remains an execution policy rather than
+an additional factor or a reason to discard worlds.
 
 ## Verification cases
 

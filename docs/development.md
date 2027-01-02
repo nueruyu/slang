@@ -100,6 +100,12 @@ The public inference facade supplies default implementations from private
 `Memory` supplies direct comparison; `new_memory` also caches equivalent
 comparisons. Keep both consistent with specification-derived examples.
 
+Semantic evaluation owns its retained result streams. Updating vocabulary
+projections applies to new operations; it does not restart already requested
+operations. Callers do not transplant private caches. The text source owns
+preparation and access to recognition candidates; search and execution request
+candidates through that boundary.
+
 ## Results and lifetime
 
 `EvaluationResult` separates relation completion, semantic completion and weight

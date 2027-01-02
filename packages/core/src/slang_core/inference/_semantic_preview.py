@@ -37,7 +37,6 @@ class SemanticPreview:
         self._requirement_source = requirements
         self.confidence = confidence
         self.semantic = SemanticEvaluator(memory.heap.space)
-        self._space = memory.heap.space
         self.cache = {}
         self.evaluations = 0
         self.evidence_cache = {}
@@ -55,12 +54,7 @@ class SemanticPreview:
         self._refresh_space()
 
     def _refresh_space(self):
-        space = self.memory.heap.space
-        if space is not self._space:
-            values = self.semantic._results
-            self.semantic = SemanticEvaluator(space)
-            self.semantic._results = values
-            self._space = space
+        self.semantic.update_space(self.memory.heap.space)
 
     def _fragments(self, node):
         available = self._available(node)
@@ -130,9 +124,6 @@ class SemanticPreview:
                 self.fitting[key] = requirement
                 return
 
-    def _candidates(self, extent):
-        yield from self._candidate_source(extent)
-
     def inspect(self, node):
         self._refresh_space()
         if node in self.cache:
@@ -184,7 +175,7 @@ class SemanticPreview:
                 heap=memory.heap,
                 local=local,
                 evaluator=evaluator,
-                candidates=self._candidates,
+                candidates=self._candidate_source,
                 requirements=lambda group: self._requirements(
                     group, relation.requirements, evaluator, weights
                 ),

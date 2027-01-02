@@ -64,6 +64,10 @@ class TextSource(ObservationSource):
         self._pending = ()
         yield from self.formation_source.prepare_input()
 
+    def recognition_candidates(self, extent):
+        yield from self.prepare_input()
+        yield from self.formation_source.store.recognition_candidates(extent)
+
     def prepare(self):
         yield from self.prepare_input()
         yield from self.formation_source.prepare()

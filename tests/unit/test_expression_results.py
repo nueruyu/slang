@@ -106,3 +106,34 @@ def test_property_edits_affect_only_relevant_comparisons(engine, declared):
             base = score.affinity
         else:
             assert score.affinity == base
+
+
+def test_new_definitions_do_not_restart_retained_semantic_work(monkeypatch):
+    from slang_core.inference import SemanticEvaluator
+    from slang_core.inference import _semantic_evaluator as module
+    from slang_core.inference.slots import Formation, Occurrence
+    from slang_core.relational import Shape
+    from slang_core.semantic import Concept, SemanticSpace
+
+    first, second = Concept("first"), Concept("second")
+    initial = SemanticSpace((first,))
+    extended = SemanticSpace((first, second))
+    shape = Shape("atom")
+    a = Formation(Occurrence(0, first, shape), (), shape)
+    b = Formation(Occurrence(1, second, shape), (), shape)
+    visited = []
+    original = module.iter_interpretations
+
+    def record(items, projections):
+        visited.append(projections.space)
+        yield from original(items, projections)
+
+    monkeypatch.setattr(module, "iter_interpretations", record)
+    evaluator = SemanticEvaluator(initial)
+    stream = evaluator.evaluate(a)
+    evaluator.update_space(extended)
+    (old,) = stream
+    assert old.expression == Composition({"first"})
+    assert next(evaluator.evaluate(a)) is old
+    assert next(evaluator.evaluate(b)).expression == Composition({"second"})
+    assert visited == [initial, extended]
