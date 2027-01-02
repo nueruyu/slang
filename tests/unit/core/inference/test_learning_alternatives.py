@@ -103,3 +103,31 @@ def test_alternative_attributes_never_cross_worlds(exhaustive):
         frozenset({"position", "color", "weight"}),
         frozenset({"position", "color", "brightness"}),
     }
+
+
+def test_another_value_preserves_parent_candidates_and_observed_axes(exhaustive):
+    concepts = [Concept(name) for name in ("position", "color", "value", "other_value")]
+    concepts += [
+        Concept("spatial", attributes={"position": set()}),
+        Concept("object", {"spatial"}, attributes={"color": set()}),
+    ]
+    heap = ConceptHeap({c.id: c for c in concepts})
+    heap.introduce(["x"])
+    state = Memory(heap)
+    write(state, "position", exhaustive=exhaustive)
+    write(state, "color", exhaustive=exhaustive)
+
+    def parents():
+        return {frozenset(dict(p)["x", Parents()]) for p, _ in state.parents()}
+
+    expected = parents()
+    assert expected == {frozenset({"spatial"}), frozenset({"object"}), frozenset()}
+    reading = Interpretation.of(BoundOperation("input", "x", "color", "other_value"))
+    exhaustive(Inference(state, (ReadingSource(state, (reading,)),)))
+    assert parents() == expected
+    for patch, _ in state.parents():
+        assert {
+            axis
+            for subject in {"x", *state.heap.instances("x")}
+            for axis in state.heap.observations(subject, dict(patch))
+        } == {"position", "color"}

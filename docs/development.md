@@ -106,6 +106,22 @@ layers expose their own models and contracts without importing defaults.
 Comparison and parent-search caches wrap named query objects, not caller-supplied
 calculation callbacks. Cached and direct queries use the same model rules.
 
+## Formation connections
+
+`Formation.bind(index, child, *, shapes=None)` fills an empty slot.
+`replace_argument(index, child, *, shapes=None)` updates a bound operand and its
+shared uses; `bind_path(path, child, *, shapes=None)` completes a nested slot
+through those same operations. Rejected changes return `None` and leave the
+original immutable formation unchanged.
+
+`is_valid(*, shapes=None)` validates existing connections. `complete` separately
+checks whether required operands are present. Supply the shape catalog when
+matching inherited shapes of pending results. Language parsers choose positions
+and traversal order; they use these model operations for all connections.
+Indexes may over-select candidates but must not exclude a connection accepted
+by the model. Packing alternatives substitutes selections into existing
+connections; it does not establish new connections.
+
 ## Source layout
 
 | Directory | Responsibility |

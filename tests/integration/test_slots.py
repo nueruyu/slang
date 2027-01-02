@@ -106,7 +106,7 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
         for item in self.items:
             for i, _ in item.openings(side):
                 for child in other.items:
-                    if result := item.bind(i, child):
+                    if result := item.bind(i, child, shapes=self.shapes):
                         yield result, item, child
             for path in item.vacancies:
                 if len(path) < 2:
@@ -123,7 +123,7 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
                     parent = parent.arguments[index]
                 else:
                     for child in other.items:
-                        if result := item.bind_path(path, child):
+                        if result := item.bind_path(path, child, shapes=self.shapes):
                             yield result, item, child
 
     texts = [

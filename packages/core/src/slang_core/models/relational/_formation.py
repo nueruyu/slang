@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Iterator
+from collections.abc import Hashable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from math import fsum, log
@@ -94,28 +94,115 @@ class Formation:
             return child.exposed
         return self.output
 
-    def bind(self, index: int, child: Formation) -> Formation | None:
+    def accepts(
+        self, required: str, *, shapes: Mapping[str, Shape] | None = None
+    ) -> bool:
+        """Match the exposed result, including a declared pending result slot."""
+        if self.exposed.accepts(required):
+            return True
+        target = self.shape.result
+        if self.complete or not isinstance(target, int):
+            return False
+        child = self.arguments[target]
+        if child is not None:
+            return child.accepts(required, shapes=shapes)
+        promised = self.shape.slots[target].shape
+        return promised == required or bool(
+            shapes is not None
+            and promised in shapes
+            and shapes[promised].accepts(required)
+        )
+
+    def _connection_valid(self, index, child, shapes):
+        slot = self.shape.slots[index]
+        if slot.shape is None:
+            return False
+        inner = child.shape.result
+        if slot.share_target and isinstance(inner, int):
+            # Shared application retains the child's operation contract even
+            # after its exposed result becomes the target's shape.
+            subject = self.arguments[self.shape.result]
+            return child.output.accepts(slot.shape) and (
+                subject is None or child.arguments[inner] == subject
+            )
+        return child.accepts(slot.shape, shapes=shapes)
+
+    def is_valid(self, *, shapes: Mapping[str, Shape] | None = None) -> bool:
+        """Validate present connections without replaying their construction."""
+        return self._validate(shapes, {})
+
+    def _validate(self, shapes, checked):
+        if self in checked:
+            return checked[self]
+        valid = len(self.arguments) == self.shape.slot_count and all(
+            child is None
+            or (
+                child._validate(shapes, checked)
+                and self._connection_valid(index, child, shapes)
+            )
+            for index, child in enumerate(self.arguments)
+        )
+        checked[self] = valid
+        return valid
+
+    def bind(
+        self, index: int, child: Formation, *, shapes: Mapping[str, Shape] | None = None
+    ) -> Formation | None:
+        """Connect an empty slot; pending results remain eligible."""
         if self.arguments[index] is not None:
             return None
-        slot = self.shape.slots[index]
-        if slot.shape is None or not child.exposed.accepts(slot.shape):
+        return self._with_argument(index, child, shapes)
+
+    def replace_argument(
+        self, index: int, child: Formation, *, shapes: Mapping[str, Shape] | None = None
+    ) -> Formation | None:
+        """Replace an operand and propagate its shared target consistently."""
+        if self.arguments[index] is None:
             return None
+        return self._with_argument(index, child, shapes)
+
+    def _with_argument(self, index, child, shapes):
         args = list(self.arguments)
         args[index] = child
-        # A predicate argument can share the outer predicate's result target.
         target = self.shape.result
-        if isinstance(target, int) and (subject := args[target]):
+        if isinstance(target, int) and (subject := args[target]) is not None:
             for i, arg in enumerate(args):
                 if not self.shape.slots[i].share_target or arg is None:
                     continue
                 inner = arg.shape.result
-                if isinstance(inner, int) and arg.arguments[inner] not in (
-                    None,
-                    subject,
-                ):
+                if not isinstance(inner, int):
+                    continue
+                previous = arg.arguments[inner]
+                if previous == subject:
+                    continue
+                if previous is None:
+                    args[i] = arg.bind(inner, subject, shapes=shapes)
+                elif index == target and previous == self.arguments[target]:
+                    args[i] = arg.replace_argument(inner, subject, shapes=shapes)
+                else:
                     return None
-                if isinstance(inner, int) and arg.arguments[inner] is None:
-                    args[i] = arg.bind(inner, subject)
-                    if args[i] is None:
-                        return None
-        return replace(self, arguments=tuple(args))
+                if args[i] is None:
+                    return None
+        result = replace(self, arguments=tuple(args))
+        return result if result.is_valid(shapes=shapes) else None
+
+    def bind_path(
+        self,
+        path: tuple[int, ...],
+        child: Formation,
+        *,
+        shapes: Mapping[str, Shape] | None = None,
+    ) -> Formation | None:
+        """Complete a nested slot using the same connection and replacement rules."""
+        index = path[0]
+        if len(path) == 1:
+            return self.bind(index, child, shapes=shapes)
+        current = self.arguments[index]
+        if current is None:
+            return None
+        inner = current.bind_path(path[1:], child, shapes=shapes)
+        return (
+            None
+            if inner is None
+            else self.replace_argument(index, inner, shapes=shapes)
+        )

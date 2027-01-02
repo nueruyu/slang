@@ -160,3 +160,19 @@ lexicon and grammar; parsing and data loading are technical implementations.
 Unit tests mirror the package and layer they exercise. Formation evaluation uses
 one shared relation/recognition context and one meaning-application boundary;
 search strategies select formations without reimplementing those stages.
+
+## Connection validity
+
+The relational model owns connection, argument replacement and validation for
+both pending and completed formations. Search selects positions and order; it
+does not implement another acceptance rule or repair a rejected connection by
+writing arguments directly. Completing an operand can change its exposed result
+shape without invalidating the connection through which its target was shared.
+Validation checks that connection and the shared target together. It does not
+reconstruct a completed formation by replaying binding against already-bound
+children. A conflicting shared target remains invalid.
+
+Prediction: incrementally completing a nested property and assembling the same
+completed property bottom-up produce equal validity, meanings and weights.
+Counterexample: changing only one of two shared targets must be rejected. All
+search routes use this rule before evaluating completed meanings.

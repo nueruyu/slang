@@ -68,10 +68,10 @@ class _ContinuationParser:
                     yield item
 
     def _accepts(self, node, required):
-        return node.exposed.accepts(required)
+        return node.accepts(required, shapes=self.engine.knowledge.shapes)
 
     def _bind(self, node, index, child):
-        return node.bind(index, child)
+        return node.bind(index, child, shapes=self.engine.knowledge.shapes)
 
     def _grow(self, node, end):
         self.visits += 1
@@ -158,46 +158,6 @@ class _PrefixParser(_ContinuationParser):
         self.engine.recognize((word,))
         self.words += (word,)
         self.chart.update_knowledge(self.engine.knowledge)
-
-    def _accepts(self, node, required):
-        if node.exposed.accepts(required):
-            return True
-        target = node.shape.result
-        if node.complete or not isinstance(target, int):
-            return False
-        child = node.arguments[target]
-        if child is not None:
-            return self._accepts(child, required)
-        promised = node.shape.slots[target].shape
-        return bool(
-            promised and self.engine.knowledge.shapes[promised].accepts(required)
-        )
-
-    def _bind(self, node, index, child):
-        result = node.bind(index, child)
-        if result is not None or node.arguments[index] is not None:
-            return result
-        slot = node.shape.slots[index]
-        if child.exposed.accepts(slot.shape) or not self._accepts(child, slot.shape):
-            return None
-        # Only record a pending connection to the declared result shape.
-        # No operand is invented, and completed formations are validated below.
-        return replace(
-            node,
-            arguments=node.arguments[:index] + (child,) + node.arguments[index + 1 :],
-        )
-
-    def _bind_path(self, node, path, child):
-        index = path[0]
-        if len(path) == 1:
-            return self._bind(node, index, child)
-        inner = self._bind_path(node.arguments[index], path[1:], child)
-        if inner is None or not self._accepts(inner, node.shape.slots[index].shape):
-            return None
-        return replace(
-            node,
-            arguments=node.arguments[:index] + (inner,) + node.arguments[index + 1 :],
-        )
 
     def _grow(self, node, end, close=True):
         if close:
@@ -320,7 +280,9 @@ class _PrefixParser(_ContinuationParser):
                 pending.extend(c for c in item.arguments if c is not None)
             for seed in self._seeds(position):
                 for path in paths(previous):
-                    if result := self._bind_path(previous, path, seed):
+                    if result := previous.bind_path(
+                        path, seed, shapes=self.engine.knowledge.shapes
+                    ):
                         yield pack_new(result, {})
                 for index, _ in seed.openings("before"):
                     if result := self._bind(seed, index, previous):

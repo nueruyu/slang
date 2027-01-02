@@ -303,3 +303,17 @@ def test_redundant_dimension_preserves_orthogonality(projections):
     for a, b in ((red, repeated), (repeated, red)):
         assert match_terms(projections, a, b, "color").score == pytest.approx(2**-COLOR)
         assert match_terms(projections, a, b) == match_terms(projections, red, blue)
+
+
+def test_compiler_rejects_an_invalid_connection(projections):
+    pair = Shape("pair", declared_slots=(Slot("adjacent", "point"),))
+    other = Shape("other")
+    child = Formation(
+        Occurrence(1, projections.space.concepts["coin"], other), (), other
+    )
+    invalid = Formation(
+        Occurrence(0, projections.space.concepts["cup"], pair), (child,), pair
+    )
+    assert invalid.complete and not invalid.is_valid()
+    with pytest.raises(ValueError, match="Invalid formation connections"):
+        interpret(invalid, projections.space)

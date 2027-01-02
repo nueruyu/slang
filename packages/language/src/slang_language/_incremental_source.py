@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from copy import copy
-from dataclasses import replace
 
 from slang_core.inference import FormationMeanings, InferencePhase, ObservationSource
 from slang_core.models.possibility import Alternatives
@@ -78,21 +77,6 @@ class IncrementalSource(ObservationSource):
             if not isinstance(row, InferencePhase)
         )
 
-    @staticmethod
-    def _ready(node):
-        if not node.complete:
-            return False
-        rebound = replace(node, arguments=(None,) * len(node.arguments))
-        for index, child in enumerate(node.arguments):
-            if child is None or rebound.arguments[index] == child:
-                continue
-            if not IncrementalSource._ready(child):
-                return False
-            rebound = rebound.bind(index, child)
-            if rebound is None:
-                return False
-        return rebound == node
-
     def _formed(self):
         for word in self._pending[len(self.session.words) :]:
             self.session.add(word)
@@ -104,7 +88,7 @@ class IncrementalSource(ObservationSource):
                 yield None
         seen = set()
         for formation in self.session.formations:
-            if self._ready(formation) and formation not in seen:
+            if formation.complete and formation.is_valid() and formation not in seen:
                 seen.add(formation)
                 yield formation
         while not self.session.complete:
@@ -112,7 +96,8 @@ class IncrementalSource(ObservationSource):
             formation = self.session.step()
             if (
                 formation is not None
-                and self._ready(formation)
+                and formation.complete
+                and formation.is_valid()
                 and formation not in seen
             ):
                 seen.add(formation)

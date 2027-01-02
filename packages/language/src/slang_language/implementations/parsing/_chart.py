@@ -45,18 +45,6 @@ class _TextFormation(Formation):
                 for path, opening in arg.shared_openings(side):
                     yield (i, *path), opening
 
-    def bind_path(self, path: tuple[int, ...], child: Formation) -> Formation | None:
-        index = path[0]
-        if len(path) == 1:
-            return self.bind(index, child)
-        inner = self.arguments[index].bind_path(path[1:], child)
-        if inner is None or not inner.exposed.accepts(self.shape.slots[index].shape):
-            return None
-        return replace(
-            self,
-            arguments=self.arguments[:index] + (inner,) + self.arguments[index + 1 :],
-        )
-
 
 def _lineage(shape: Shape | None) -> Iterator[str]:
     while shape is not None:
@@ -83,7 +71,9 @@ class _Cell:
         search: Callable[[frozenset[Formation]], CandidateSearch],
         *,
         pack=True,
+        shapes=None,
     ):
+        self.shapes = shapes
         self.items = frozenset(items)
         self.search = search(
             frozenset(child_choices(self.items)) if pack else self.items
@@ -101,14 +91,14 @@ class _Cell:
                         else (candidate,)
                     )
                     for child in children:
-                        if result := item.bind(i, child):
+                        if result := item.bind(i, child, shapes=self.shapes):
                             yield result, item, child
             if not any(item.arguments):
                 continue
             for path, slot in item.shared_openings(side):
                 if len(path) > 1:
                     for child in other.search.candidates(slot.shape):
-                        if result := item.bind_path(path, child):
+                        if result := item.bind_path(path, child, shapes=self.shapes):
                             yield result, item, child
 
 
@@ -162,11 +152,18 @@ class SlotChart:
                 for key, i in self._implicit.get(name, ()):
                     if key in used:
                         continue
-                    result = self._seed(key, None).bind(i, child)
+                    result = self._seed(key, None).bind(
+                        i, child, shapes=self._knowledge.shapes
+                    )
                     if result is not None and result not in items:
                         items.add(result)
                         pending.append((result, used | {key}))
-        return _Cell(self._compact(items), self._search, pack=self._pack)
+        return _Cell(
+            self._compact(items),
+            self._search,
+            pack=self._pack,
+            shapes=self._knowledge.shapes,
+        )
 
     def _compact(self, items: set[Formation]) -> set[Formation]:
         return items

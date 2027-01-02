@@ -163,6 +163,8 @@ def iter_formation(item, projections):
     """Compute a selected formation's semantic alternatives only on demand."""
     if not item.complete:
         raise ValueError("Incomplete formation")
+    if not item.is_valid():
+        raise ValueError("Invalid formation connections")
     paths = [iter(({},))]
     while paths:
         selected = next(paths[-1], None)

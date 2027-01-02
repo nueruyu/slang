@@ -18,6 +18,15 @@ class RelationalChoices:
     arguments: ClassVar[tuple] = ()
     partitions: frozenset = frozenset()
 
+    def accepts(self, required, *, shapes=None):
+        return self.exposed.accepts(required)
+
+    def _validate(self, shapes, checked):
+        return all(node._validate(shapes, checked) for node in self.alternatives)
+
+    def is_valid(self, *, shapes=None):
+        return self._validate(shapes, {})
+
     @property
     def vacancies(self):
         return iter(())
