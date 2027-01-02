@@ -1,7 +1,6 @@
 """Evaluate the same semantic comparisons in the selected world's definitions."""
 
-from slang_core.scoring import Comparison
-from slang_core.semantic import TurnProjections
+from slang_core.models.semantic import Comparison, TurnProjections
 
 
 def world_comparisons(heap, comparisons, local):

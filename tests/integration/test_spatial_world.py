@@ -4,9 +4,9 @@ from math import log2
 from pathlib import Path
 
 import pytest
-from slang_core.semantic import TurnProjections, match_terms
+from slang_core.models.semantic import TurnProjections, match_terms
 from slang_language import Engine, load_knowledge
-from slang_language.language import LexicalSense, Lexicon
+from slang_language.models import LexicalSense, Lexicon
 
 _ROOT = Path(__file__).resolve().parents[2]
 _MINIMAL = _ROOT / "examples/minimal-world"
@@ -208,7 +208,7 @@ def test_nearby_senses_remain_independent() -> None:
 def test_output_uses_the_leading_world_without_requiring_consensus(question):
     from math import log
 
-    from slang_core.memory import Support
+    from slang_core.models.memory import Support
 
     engine = Engine(load_knowledge(_ROOT / "datasets/spatial-world"))
     engine.memory.publish_branches(

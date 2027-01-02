@@ -5,10 +5,9 @@ import json
 from pathlib import Path
 from time import perf_counter
 
+from evals.context import evaluate_context
 from slang_language import load_vocabulary
-from slang_language.wordnet import build_wordnet
-
-from .context import evaluate_context
+from slang_language.implementations.loading._wordnet import build_wordnet
 
 
 def evaluate(root: Path) -> dict[str, object]:

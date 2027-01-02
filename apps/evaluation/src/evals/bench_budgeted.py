@@ -4,7 +4,7 @@ import argparse
 import json
 from time import perf_counter
 
-from slang_core.inference import EvaluationBudget
+from slang_core.inference import SearchBudget
 from slang_language import Engine, load_knowledge
 
 
@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--relation-seconds", type=float, default=0.1)
     parser.add_argument("--meaning-seconds", type=float, default=0.1)
     args = parser.parse_args()
-    budget = EvaluationBudget(args.relation_seconds, args.meaning_seconds)
+    budget = SearchBudget(args.relation_seconds, args.meaning_seconds)
     cases = (
         ((), "red cup is light"),
         ((), "light light light light cup"),

@@ -145,6 +145,8 @@ A new-concept factor depends on the best eligible existing fit. The current
 implementation finishes that comparison scope before emitting its factor.
 It does not need to finish unrelated comparisons or every complete worldline.
 Reaching the maximum fitness of one completes that comparison immediately.
+Individual existing-match factors may be returned while the maximum is pending.
+The unanswered alternative waits for the maximum, including on the query path.
 Other interpretations can advance while a comparison remains pending; no
 unfinished factor is used as though it were final.
 
@@ -178,6 +180,9 @@ evaluated and retain the evaluated statement worlds for following inputs, keepin
 their facts separate. Exploration need not be exhaustive for a result to be
 usable. Judge a bounded result by its contents, not by whether work remains.
 No evaluated candidate means no answer; it does not justify inventing one.
+An explicitly marked language question with no evaluated answer is unanswered,
+even if an expression interpretation has already completed. This does not
+reclassify that expression or retract another interpretation's published facts.
 
 An explicitly resumable request may instead pause at the same boundary and keep
 pending work. Each resumption supplies a new budget; consumed steps are reported
@@ -222,3 +227,27 @@ Specification-derived tests cover:
 See [incremental understanding](incremental-understanding.md) for experiment
 cases and [development](development.md) for API usage. Test success does not
 establish good rankings on every ambiguous input.
+
+## Interpretation isolation during execution
+
+A result kind belongs to one interpretation. Discovering a question or a
+verification does not retract a different interpretation's memory or answer.
+Each interpretation continues with its own resulting memory; a read preserves
+that memory. Final answer selection inspects evaluated answer candidates only.
+An unrelated verification cannot veto an answer.
+
+Search combines each preceding world's log weight with the latest evaluated
+current-input contribution. A shared input calculation excludes the incoming
+weight, even when several independent worlds have identical facts.
+
+Let \(\ell_{t-1}(w)\) be the preceding world's log weight and
+\(d_t(w)\) the evaluated contribution of the current input. Scheduling uses
+
+\[
+\pi_t(w) = \ell_{t-1}(w) + d_t(w).
+\]
+
+Before feedback exists, the scheduler uses the preceding weight alone. This is
+an exploration order, not another factor added to final support. Cached input
+contributions may be reused for equal facts; incoming world weights remain
+separate. Prefix inspection can still display the combined world weight.

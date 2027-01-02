@@ -2,7 +2,7 @@
 
 from copy import copy
 
-from slang_core.possibility import Alternatives
+from slang_core.models.possibility import Alternatives
 from slang_language import ContinuationParser, Engine, IncrementalSource, TextSource
 
 

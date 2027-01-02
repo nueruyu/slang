@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from slang_language import Engine, load_knowledge
-from slang_language.slots import SlotChart
+from slang_language.implementations.parsing._chart import SlotChart
 
 
 @pytest.fixture(scope="module")
@@ -100,13 +100,13 @@ def test_lexical_senses_share_shapes_independently_of_meaning(world):
 
 
 def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
-    from slang_language.slots import _Cell
+    from slang_language.implementations.parsing._chart import _Cell
 
     def exhaustive(self, other, side):
         for item in self.items:
             for i, _ in item.openings(side):
                 for child in other.items:
-                    if result := item.bind(i, child):
+                    if result := item.bind(i, child, shapes=self.shapes):
                         yield result, item, child
             for path in item.vacancies:
                 if len(path) < 2:
@@ -123,7 +123,7 @@ def test_chart_index_matches_exhaustive_slot_binding(world, monkeypatch):
                     parent = parent.arguments[index]
                 else:
                     for child in other.items:
-                        if result := item.bind_path(path, child):
+                        if result := item.bind_path(path, child, shapes=self.shapes):
                             yield result, item, child
 
     texts = [
@@ -163,7 +163,7 @@ def test_grammar_leaves_semantic_constraints_to_operations(world, text, declared
 def test_implicit_composition_is_independent_of_dictionary_membership(world, declared):
     from dataclasses import replace
 
-    from slang_language.language import LexicalSense, Lexicon
+    from slang_language.models import LexicalSense, Lexicon
 
     word = "path"
     with_alias = replace(

@@ -11,7 +11,7 @@ from pathlib import Path
 from evals.bench_answer_latency import measure
 from evals.continuation_search import ContinuationEngine, ExhaustiveEngine
 from slang_language import Engine
-from slang_language.language import Lexicon
+from slang_language.models import Lexicon
 
 
 def main():

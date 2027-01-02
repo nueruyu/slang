@@ -1,15 +1,20 @@
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from slang_core.inference import EvaluationBudget, Execution, Interpretation
-from slang_core.inference.slots import Formation
-from slang_core.memory import ConceptHeap, Memory, members, new_memory
+from slang_core import new_memory
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.inference import Execution, SearchBudget
+from slang_core.models.memory import Memory, members
+from slang_core.models.possibility import Interpretation
+from slang_core.models.relational._formation import Formation
 
-from ._knowledge import Knowledge
-from ._optimization._index import ShapeIndex
-from ._understanding import Understanding
-from .language import LexicalSense, Lexicon, tokenize
-from .slots import SlotChart
+from slang_language._rendering import render
+from slang_language._understanding import Understanding
+from slang_language.implementations.parsing._chart import SlotChart
+from slang_language.implementations.parsing._index import ShapeIndex
+from slang_language.implementations.parsing._tokenization import is_question, tokenize
+from slang_language.models import LexicalSense, Lexicon
+from slang_language.models._grammar import Knowledge
 
 
 @dataclass(frozen=True)
@@ -44,8 +49,8 @@ class Engine:
         return SlotChart(self.knowledge, self._search, concepts=concepts)
 
     def create_source(self, words=(), *, question=False, confidence=1.0):
-        from ._incremental_source import IncrementalSource
-        from ._text_source import TextSource
+        from slang_language._incremental_source import IncrementalSource
+        from slang_language._input import TextSource
 
         return IncrementalSource(
             TextSource(self, words, question=question), confidence=confidence
@@ -92,11 +97,11 @@ class Engine:
         return senses
 
     def evaluate(self, text, *, confidence=1.0, observation_id=None):
-        from slang_core.inference import Evaluation
+        from slang_core import Inference
 
-        from ._text_source import text_sources
+        from slang_language._input import text_sources
 
-        return Evaluation(
+        return Inference(
             self.memory,
             text_sources(self, text, confidence=confidence),
             confidence=confidence,
@@ -115,7 +120,7 @@ class Engine:
         understanding = self.begin()
         for word in words:
             understanding.add(word)
-        from slang_core.inference import expand_choices
+        from slang_core.models.possibility import expand_choices
 
         return frozenset(
             item
@@ -130,15 +135,7 @@ class Engine:
         return understanding.interpretations
 
     def render(self, result: TurnResult, *, fallback: str | None = None) -> str | None:
-        """Realize the chosen concepts or supply presentation text for abstention."""
-        if result.termination != "end":
-            if fallback is not None:
-                return fallback
-            return self.knowledge.lexicon.realize(self.knowledge.unknown_response)
-        return (
-            " ".join(self.knowledge.lexicon.realize(key) for key in result.concepts)
-            or None
-        )
+        return render(self.knowledge, result, fallback=fallback)
 
     def interact(
         self,
@@ -146,7 +143,7 @@ class Engine:
         *,
         confidence: float = 1.0,
         observation_id: str | None = None,
-        budget: EvaluationBudget = EvaluationBudget(),
+        budget: SearchBudget = SearchBudget(),
     ) -> TurnResult:
         result = self.infer(
             text, confidence=confidence, observation_id=observation_id, budget=budget
@@ -159,7 +156,7 @@ class Engine:
         *,
         confidence: float = 1.0,
         observation_id: str | None = None,
-        budget: EvaluationBudget = EvaluationBudget(),
+        budget: SearchBudget = SearchBudget(),
     ) -> TurnResult:
         result = self.evaluate(
             text, confidence=confidence, observation_id=observation_id
@@ -172,9 +169,14 @@ class Engine:
                 if values and values <= self.knowledge.lexicon.concept_ids
                 else (self.knowledge.unknown_response,)
             )
+        unanswered = not result.query and is_question(
+            text, self.knowledge.question_marks
+        )
         return TurnResult(
             None,
             output,
-            "abstained" if result.unresolved and not result.published else "end",
+            "abstained"
+            if (result.unresolved or unanswered) and not result.published
+            else "end",
             execution=result,
         )

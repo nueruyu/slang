@@ -1,9 +1,9 @@
 """Compound memory, with explicit lexical premises for operation-only fixtures."""
 
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation
-from slang_core.semantic import Composition
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition
 from slang_language import Engine, load_knowledge
 
 
@@ -62,8 +62,10 @@ def test_modifiers_are_preserved_through_transfer_and_implicit_roles(known_engin
 
 
 def test_modifier_order_and_selective_negation(known_engine):
-    from slang_core.common import NEGATED
-    from slang_core.inference import BoundOperation, Interpretation, execute
+    from slang_core import execute
+    from slang_core.models.common import NEGATED
+    from slang_core.models.possibility import Interpretation
+    from slang_core.models.relational import BoundOperation
 
     expressions = [
         known_engine.interpret(text)[0].expression

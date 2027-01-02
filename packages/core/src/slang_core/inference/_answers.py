@@ -1,26 +1,14 @@
 """Keep competing answers separate across worlds."""
 
-from dataclasses import dataclass, replace
-from math import exp
+from dataclasses import replace
 
-from slang_core.common import UNION, log_sum_exp
-from slang_core.memory import Address, Values, members
-from slang_core.scoring import log_score
-from slang_core.semantic import Composition
-
-from ._comparison import world_comparisons
-from ._concept_lookup import ConceptLookup, condition_for
-
-
-@dataclass(frozen=True)
-class AnswerCandidate:
-    value: Values
-    log_weight: float
-    attribute: Address | None = None
-
-    @property
-    def weight(self) -> float:
-        return exp(self.log_weight)
+from slang_core.inference._comparison import world_comparisons
+from slang_core.inference._concept_lookup import ConceptLookup, condition_for
+from slang_core.inference._result import AnswerCandidate
+from slang_core.models.common import UNION, log_sum_exp
+from slang_core.models.memory import members
+from slang_core.models.possibility import log_score
+from slang_core.models.semantic import Composition
 
 
 def _descriptions(read, conditions):
@@ -69,16 +57,22 @@ class _AnswerTerm:
         self.strongest = 0.0
         self.direct = False
         self.evaluated = False
+        self.complete = False
 
     def candidates(self, weight, axis):
-        if not self.matches:
-            return [AnswerCandidate(None, weight, axis)]
         if self.direct:
             return [AnswerCandidate(value, weight, axis) for value, _ in self.matches]
-        missing = self.weights.log_new(self.strongest)
-        return [AnswerCandidate(None, weight + missing, axis)] + [
-            AnswerCandidate(value, weight + self.weights.log_existing(score), axis)
-            for value, score in self.matches
+        factors = self.weights.log_weights(tuple(score for _, score in self.matches))
+        # Existing factors are final individually. The new factor depends on
+        # the maximum and must wait for completion or the upper bound.
+        missing = (
+            [AnswerCandidate(None, weight + factors[0], axis)]
+            if self.complete or self.strongest == 1.0
+            else []
+        )
+        return missing + [
+            AnswerCandidate(value, weight + factor, axis)
+            for (value, _), factor in zip(self.matches, factors[1:], strict=True)
         ]
 
 
@@ -125,6 +119,7 @@ class _AnswerReading:
                 group.evaluated = True
                 yield
             group.evaluated = True
+            group.complete = True
             yield
 
     @property
@@ -140,8 +135,8 @@ class _AnswerReading:
 class QueryEvaluation:
     """Retain each interpretation and each remembered match independently."""
 
-    def __init__(self, state, local, confidence):
-        self.choices = ConceptLookup(state)
+    def __init__(self, state, local, confidence, *, choices=None):
+        self.choices = ConceptLookup(state) if choices is None else choices
         self.local = local
         self.confidence = confidence
         self.readings = []

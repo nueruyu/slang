@@ -1,7 +1,7 @@
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation
-from slang_core.semantic import Composition
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.relational import BoundOperation
+from slang_core.models.semantic import Composition
 from slang_language import Engine, load_knowledge
 
 
@@ -261,7 +261,7 @@ def test_one_modifier_applies_all_direct_and_inherited_members(
         )
 
     def normalized(row):
-        from slang_core.memory import members
+        from slang_core.models.memory import members
 
         return members(row[0]), *row[1:]
 

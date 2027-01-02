@@ -8,8 +8,8 @@ from math import exp, fsum, isclose
 from pathlib import Path
 from time import perf_counter
 
-from slang_core.inference import EvaluationBudget
-from slang_core.memory import members
+from slang_core.inference import SearchBudget
+from slang_core.models.memory import members
 from slang_language import Engine, load_knowledge
 
 
@@ -117,7 +117,7 @@ def _summary(records):
     return summary
 
 
-def measure(knowledge, cases, references, *, budget=EvaluationBudget()):
+def measure(knowledge, cases, references, *, budget=SearchBudget()):
     records = []
     generation = []
     seen = set()
@@ -183,7 +183,7 @@ def measure(knowledge, cases, references, *, budget=EvaluationBudget()):
     )
 
 
-def run(dataset, split, *, budget=EvaluationBudget()):
+def run(dataset, split, *, budget=SearchBudget()):
     def load(suite):
         root = dataset / "evaluation" / suite / "en"
         if split != "all":
@@ -215,7 +215,7 @@ def main():
     parser.add_argument("--reports", type=Path, default=Path("reports"))
     parser.add_argument("--max-steps", type=int)
     args = parser.parse_args()
-    budget = EvaluationBudget(max_steps=args.max_steps)
+    budget = SearchBudget(max_steps=args.max_steps)
     inference, generation = run(args.dataset, args.split, budget=budget)
     inference["max_steps_per_request"] = args.max_steps
     # Measure allocations in a separate run to keep wall timings uncontaminated.

@@ -21,7 +21,7 @@ from time import perf_counter
 def leading_interpretation(task, result, concept, count):
     """Find an expected formation that actually contributes a leading answer."""
     from slang_core.inference._comparison import world_comparisons
-    from slang_core.scoring import log_score
+    from slang_core.models.possibility import log_score
 
     def occurrences(node):
         found = {}
@@ -70,8 +70,8 @@ def leading_interpretation(task, result, concept, count):
 
 
 def measure(args, *, engine_type=None):
-    from slang_core.inference import EvaluationBudget
-    from slang_core.memory import members
+    from slang_core.inference import SearchBudget
+    from slang_core.models.memory import members
     from slang_language import Engine, load_knowledge
 
     engine = (engine_type or Engine)(load_knowledge(args.dataset))
@@ -99,7 +99,7 @@ def measure(args, *, engine_type=None):
     try:
         while (remaining := ceiling - (perf_counter() - started)) > 0:
             result = task.run(
-                EvaluationBudget(total_seconds=min(args.poll_seconds, remaining)),
+                SearchBudget(total_seconds=min(args.poll_seconds, remaining)),
                 limit=args.limit,
             )
             answers = [

@@ -4,14 +4,14 @@ import sys
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
-from slang_core.possibility import Evidence
+from slang_core.models.possibility import Evidence
 from slang_language import Engine, load_knowledge
 
 
 def _build(arguments: list[str]) -> None:
     from subprocess import CalledProcessError
 
-    from slang_language.wordnet import build_wordnet
+    from slang_language.implementations.loading._wordnet import build_wordnet
 
     parser = argparse.ArgumentParser(prog="slang build")
     parser.add_argument("dataset", choices=["wordnet"])

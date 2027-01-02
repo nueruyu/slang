@@ -1,15 +1,11 @@
 """Prepare generic formation choices and compile selected meanings lazily."""
 
 from copy import copy
-from functools import partial
 
-from slang_core.possibility import Alternatives
-
-from ._progress import EvaluationPhase
-from ._recognition import ConceptRecognition
-from ._relations import RelationEvaluator, apply_relation
-from ._semantic_evaluator import SemanticEvaluator
-from ._source import ObservationSource
+from slang_core.inference._formation_meanings import FormationMeanings
+from slang_core.inference._progress import InferencePhase
+from slang_core.inference.ports._input import ObservationSource
+from slang_core.models.possibility import Alternatives
 
 
 class FormationSource(ObservationSource):
@@ -38,7 +34,7 @@ class FormationSource(ObservationSource):
     def interpretations(self):
         if self._relations is None:
             raise RuntimeError("Relations must be prepared before meanings")
-        return (row for row in self._readings if not isinstance(row, EvaluationPhase))
+        return (row for row in self._readings if not isinstance(row, InferencePhase))
 
     def interpretation_steps(self):
         if self._relations is None:
@@ -83,35 +79,15 @@ class FormationSource(ObservationSource):
         if self._relations is not None:
             return
         yield from self.prepare_input()
-        streams = []
+        self._semantics = FormationMeanings(self.memory, self.store)
         subjects = self.memory.ownership_subjects(self._names)
-        for patch in self.memory.ownership_contexts(subjects):
-            local = dict(patch)
-            evaluator = RelationEvaluator(
-                self.memory.heap.space_for(local),
-                heap=self.memory.heap,
-                local=local,
-                subjects=subjects,
-            )
-            weights = ConceptRecognition(
-                (),
-                evaluator.space,
-                heap=self.memory.heap,
-                local=local,
-                evaluator=evaluator,
-                requirements=partial(self.store.requirements, evaluator),
-                candidates=self.store.recognition_candidates,
-            )
-            yield
-            streams.append(self.search.explore(evaluator, weights))
-        self._relations = Alternatives(
-            relation for stream in streams for relation in stream
-        )
+        self._relations = Alternatives(self._semantics.relations(self.search, subjects))
+        yield
 
     @property
     def relations(self):
         return (
-            row for row in self.relation_steps() if not isinstance(row, EvaluationPhase)
+            row for row in self.relation_steps() if not isinstance(row, InferencePhase)
         )
 
     def relation_steps(self):
@@ -121,14 +97,11 @@ class FormationSource(ObservationSource):
 
     def _interpret(self):
         # All relation factors are determined without running the compiler.
-        self._semantics = SemanticEvaluator(self.memory.heap.space)
-        yield EvaluationPhase.RELATION
+        yield InferencePhase.RELATION
         for relation in self.relation_steps():
-            if isinstance(relation, EvaluationPhase):
+            if isinstance(relation, InferencePhase):
                 yield relation
                 continue
-            yield EvaluationPhase.SEMANTIC
-            for reading in self._semantics.evaluate(relation.formation):
-                yield apply_relation(reading, relation)
-            yield EvaluationPhase.RELATION
-        yield EvaluationPhase.SEMANTIC
+            yield from self._semantics.apply(relation)
+            yield InferencePhase.RELATION
+        yield InferencePhase.SEMANTIC

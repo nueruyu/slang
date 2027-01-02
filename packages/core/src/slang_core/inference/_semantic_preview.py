@@ -2,15 +2,14 @@
 
 from dataclasses import dataclass, replace
 
-from slang_core.possibility import combinations
-from slang_core.relational import ResultKind
-from slang_core.semantic import Composition
-
-from ._concept_lookup import ConceptLookup
-from ._evidence import _Input
-from ._recognition import ConceptRecognition
-from ._relations import Relation, RelationEvaluator
-from ._semantic_evaluator import SemanticEvaluator
+from slang_core.inference._concept_lookup import ConceptLookup, StoredConceptComparison
+from slang_core.inference._concept_recognition import ConceptRecognition
+from slang_core.inference._evidence import _Input
+from slang_core.inference._relation_evaluator import Relation, RelationEvaluator
+from slang_core.inference._semantic_evaluator import SemanticEvaluator
+from slang_core.models.possibility import combinations
+from slang_core.models.relational import ResultKind
+from slang_core.models.semantic import Composition
 
 
 @dataclass(frozen=True)
@@ -20,6 +19,7 @@ class _PreviewReading:
     subject: object
     pending: bool
     log_weight: float
+    input_log_weight: float
     relation_log_weight: float
     selection_log_weight: float
     comparison_contribution: float
@@ -31,17 +31,17 @@ class _PreviewReading:
 
 
 class SemanticPreview:
-    def __init__(self, memory, *, candidates, requirements, confidence=1.0):
+    def __init__(
+        self, memory, *, context, confidence=1.0, comparison=StoredConceptComparison
+    ):
         self.memory = memory
-        self._candidate_source = candidates
-        self._requirement_source = requirements
+        self.context = context
         self.confidence = confidence
         self.semantic = SemanticEvaluator(memory.heap.space)
         self.cache = {}
         self.evaluations = 0
         self.evidence_cache = {}
-        self.choices = ConceptLookup(memory)
-        self.fitting = {}
+        self.choices = ConceptLookup(memory, comparison=comparison)
         self.contributions = {}
 
     @property
@@ -50,7 +50,6 @@ class SemanticPreview:
 
     def refresh(self):
         self.cache.clear()
-        self.fitting.clear()
         self._refresh_space()
 
     def _refresh_space(self):
@@ -94,35 +93,6 @@ class SemanticPreview:
             if tuple(args) != node.arguments
             else node
         )
-
-    def _requirements(self, group, local_requirements, evaluator, recognition):
-        selected = [r for r in local_requirements if r.group == group]
-        yield from selected
-        key = frozenset((evaluator.local or {}).items()), group
-        fitting = next(
-            (
-                r
-                for r in selected
-                if not recognition.is_new(r.meaning) and r.fitness(evaluator.space) == 1
-            ),
-            None,
-        )
-        if fitting is not None:
-            self.fitting[key] = fitting
-            return
-        if key in self.fitting:
-            yield self.fitting[key]
-            return
-        for requirement in self._requirement_source(evaluator, group):
-            yield requirement
-            if (
-                requirement is not None
-                and not recognition.is_new(requirement.meaning)
-                and requirement.fitness(evaluator.space) == 1
-            ):
-                # One is the exact upper bound, not a guessed unseen fit.
-                self.fitting[key] = requirement
-                return
 
     def inspect(self, node):
         self._refresh_space()
@@ -175,10 +145,7 @@ class SemanticPreview:
                 heap=memory.heap,
                 local=local,
                 evaluator=evaluator,
-                candidates=self._candidate_source,
-                requirements=lambda group: self._requirements(
-                    group, relation.requirements, evaluator, weights
-                ),
+                context=self.context,
             )
             weighted = next(weights.weigh(relation), None)
             if weighted is None:
@@ -224,6 +191,7 @@ class SemanticPreview:
                             subject,
                             pending,
                             support.log_weight + evidence.log_weight,
+                            evidence.log_weight,
                             weighted.log_weight,
                             evidence.log_prior - weighted.log_weight,
                             evidence.contribution,

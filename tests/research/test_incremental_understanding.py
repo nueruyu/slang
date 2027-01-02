@@ -3,9 +3,9 @@
 from dataclasses import replace
 
 import pytest
-from slang_core.semantic import Concept, SemanticSpace
+from slang_core.models.semantic import Concept, SemanticSpace
 from slang_language import Engine, load_knowledge
-from slang_language.language import LexicalSense, Lexicon
+from slang_language.models import LexicalSense, Lexicon
 
 
 @pytest.fixture
@@ -111,7 +111,7 @@ def test_punctuation_retains_input_without_exhausting_its_possibilities(knowledg
 )
 def test_incremental_reuse_matches_uncached_compilation(knowledge, text):
     from slang_core.inference import apply_relation, compile_formation, interpret_all
-    from slang_core.semantic import TurnProjections
+    from slang_core.models.semantic import TurnProjections
 
     stream = Engine(knowledge).begin()
     stream.feed(text)
@@ -143,8 +143,9 @@ def test_operator_is_not_compared_as_a_target_meaning(knowledge):
 
 
 def test_interpretations_carry_new_definitions_to_a_separate_memory(knowledge):
-    from slang_core.inference import execute
-    from slang_core.memory import ConceptHeap, Memory
+    from slang_core import execute
+    from slang_core.implementations.storage import ConceptHeap
+    from slang_core.models.memory import Memory
 
     source = Engine(knowledge)
     readings = source.interpret("cup at kitchen")

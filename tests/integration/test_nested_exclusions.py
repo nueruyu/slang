@@ -1,6 +1,6 @@
 import pytest
-from slang_core.common import NEGATED, UNION
-from slang_core.inference import BoundOperation
+from slang_core.models.common import NEGATED, UNION
+from slang_core.models.relational import BoundOperation
 from slang_language import Engine, load_knowledge
 
 
@@ -21,7 +21,7 @@ def test_unbound_and_bound_expressions_do_not_change_memory(engine):
 
 
 def test_conflict_is_local_to_each_matching_target(engine, execute_declared):
-    from slang_core.semantic import Composition
+    from slang_core.models.semantic import Composition
 
     state = engine.memory
     heap = state.heap
@@ -78,8 +78,11 @@ def test_both_partitions_of_a_predicate_chain_survive(
 ):
     (reading,) = declared(engine.interpret("not not red"))
     assert {(0, 1, 3), (0, 2, 3)} <= reading.formation.partitions
+    # Span partitions belong to chart construction. An earlier executable
+    # reading need not wait for every equivalent partition to be discovered.
+    (formation,) = declared(engine.compose("cup is not not red"))
+    assert {(2, 3, 5), (2, 4, 5)} <= formation.partitions
     result = execute_declared(engine, "cup is not not red")
-    assert {(2, 3, 5), (2, 4, 5)} <= result.readings[0].formation.partitions
     assert result.committed == {(("cup", "color_value"), "red")}
 
 
@@ -160,7 +163,7 @@ def test_inherited_conflict_forks_once_before_memory_binding(tmp_path, declared_
     import json
     import shutil
 
-    from slang_core.memory import Presence
+    from slang_core.models.memory import Presence
 
     world = tmp_path / "world"
     shutil.copytree("datasets/spatial-world", world)
@@ -187,8 +190,33 @@ def test_inherited_conflict_forks_once_before_memory_binding(tmp_path, declared_
 
 
 def negative(heap, subject, axis, local=None):
-    from slang_core.memory import pack
+    from slang_core.models.memory import pack
 
     return pack(
         k for k, v in heap.field(subject, axis, local).coordinates.items() if v < 0
+    )
+
+
+def test_four_involutions_reach_memory_within_the_normal_request_budget(engine):
+    from math import exp
+
+    from slang_core.inference import SearchBudget
+
+    result = engine.interact(
+        "cup is not not not not red", budget=SearchBudget(max_steps=1000)
+    )
+    known = [
+        r
+        for r in result.execution.readings
+        if BoundOperation(UNION, "cup", "color_value", "red") in r.operations
+    ]
+    assert known
+    assert all(exp(r.log_prior) == 1 for r in known)
+    assert any(
+        engine.memory.heap.read("cup", "color_value", dict(p)) == "red"
+        for p, _ in engine.memory.parents()
+    )
+    assert (
+        engine.interact("cup what-color?", budget=SearchBudget(max_steps=1000)).output
+        == "red"
     )

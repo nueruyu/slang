@@ -2,12 +2,11 @@
 
 from collections.abc import Iterator
 
-from slang_core.possibility import Alternatives
-from slang_core.semantic import TurnProjections
-
-from ._interpretation import Interpretation
-from ._operations import iter_interpretations
-from .slots import Formation
+from slang_core.inference._semantic_compiler import iter_interpretations
+from slang_core.models.possibility import Alternatives
+from slang_core.models.possibility._interpretation import Interpretation
+from slang_core.models.relational._formation import Formation
+from slang_core.models.semantic import TurnProjections
 
 
 class SemanticEvaluator:

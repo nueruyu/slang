@@ -7,9 +7,9 @@ from math import exp, isclose
 from pathlib import Path
 from time import perf_counter
 
-from slang_core.semantic import Composition
+from slang_core.models.semantic import Composition
 from slang_language import Engine, PrefixSearch, load_knowledge
-from slang_language.language import Lexicon
+from slang_language.models import Lexicon
 
 
 def describe(node):

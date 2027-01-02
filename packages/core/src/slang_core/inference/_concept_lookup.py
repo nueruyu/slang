@@ -3,18 +3,20 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from slang_core.common import variables
-from slang_core.memory import (
+from slang_core.inference.ports._concept_store import ConceptStore
+from slang_core.models.common import variables
+from slang_core.models.memory import (
     Address,
     Attribute,
     Calculation,
-    ConceptHeap,
     Presence,
     Values,
     members,
 )
-from slang_core.possibility import combinations
-from slang_core.semantic import (
+from slang_core.models.possibility import combinations
+from slang_core.models.relational._bound_operation import BoundOperation
+from slang_core.models.relational._writes import _compatible_writes
+from slang_core.models.semantic import (
     Composition,
     SemanticVector,
     TurnProjections,
@@ -22,12 +24,9 @@ from slang_core.semantic import (
     match_terms,
 )
 
-from ._bound_operation import BoundOperation
-from ._writes import _compatible_writes
-
 
 def _verification_subjects(
-    heap: ConceptHeap, term: Address | Composition
+    heap: ConceptStore, term: Address | Composition
 ) -> tuple[Address, ...]:
     if isinstance(term, int):
         return (term,)
@@ -61,7 +60,7 @@ def condition_for(subject, axis, action, value):
 _Term = Address | Composition
 
 
-def _references(heap: ConceptHeap, term: _Term):
+def _references(heap: ConceptStore, term: _Term):
     for subject in _verification_subjects(heap, term):
         fields = term.attributes if isinstance(term, Composition) else {}
         filters = {
@@ -74,7 +73,7 @@ def _references(heap: ConceptHeap, term: _Term):
 
 
 def verification_requests(
-    heap: ConceptHeap, read: BoundOperation, conditions: tuple[BoundOperation, ...]
+    heap: ConceptStore, read: BoundOperation, conditions: tuple[BoundOperation, ...]
 ):
     """Test modifiers against current facts in each visible history."""
     for subject, required in _references(heap, read.target):
@@ -134,17 +133,24 @@ def attribute_inputs(state, subjects):
     return inputs
 
 
+class WorldMeaning:
+    """Read meanings and observed attributes from one world."""
+
+    def __init__(self, heap, local):
+        self.heap = heap
+        self.local = local
+
+    def resolve(self, concept):
+        if isinstance(concept, int):
+            labels = self.heap.labels(concept)
+            term = Composition(labels) if labels else self.heap.meaning(concept)
+        else:
+            term = concept
+        return term, self.heap.observed_attributes(concept, self.local)
+
+
 def remembered_fit(projections, heap, request, address, local):
     """Resolve a stored value with the attributes of this world only."""
-
-    def resolve(ref):
-        if isinstance(ref, int):
-            labels = heap.labels(ref)
-            term = Composition(labels) if labels else heap.meaning(ref)
-        else:
-            term = ref
-        return term, heap.observed_attributes(ref, local)
-
     space = heap.space_for(local)
     if projections.space is not space:
         projections = TurnProjections(space)
@@ -155,25 +161,33 @@ def remembered_fit(projections, heap, request, address, local):
         candidate_attributes=heap.observed_attributes(address, local)
         if isinstance(address, str)
         else None,
-        resolve=resolve,
+        resolve=WorldMeaning(heap, local),
     )
+
+
+class StoredConceptComparison:
+    """Compare a request with concepts visible in this memory."""
+
+    def __init__(self, state):
+        self.state = state
+        self.projections = TurnProjections(state.heap.space)
+
+    def dependencies(self, term, address):
+        return attribute_inputs(self.state, {address, term})
+
+    def compare(self, term, address, local):
+        return remembered_fit(self.projections, self.state.heap, term, address, local)
 
 
 class ConceptLookup:
     """Look up candidates from the common prefix and the current path only."""
 
-    def __init__(self, state, *, fresh=None):
+    def __init__(self, state, *, fresh=None, comparison=StoredConceptComparison):
         self.heap = state.heap
         self.weights = state.selection_weights
         self.prefix = self.heap.stored_subjects()
         self.fresh: dict[_Term, int] = {} if fresh is None else fresh
-        self.projections = TurnProjections(self.heap.space)
-        self._fit = state.reference_comparison(
-            lambda term, address: attribute_inputs(state, {address, term}),
-            lambda term, address, local: remembered_fit(
-                self.projections, self.heap, term, address, local
-            ),
-        )
+        self.comparison = comparison(state)
 
     def _visible(self, subject, local):
         if subject in self.heap.conditional:
@@ -199,12 +213,12 @@ class ConceptLookup:
                 and not self._visible(term, local)
             )
         ):
-            fit = self._fit(term, term, local)
+            fit = self.comparison.compare(term, term, local)
             if fit is not None:
                 yield term, fit.contribution
         for subject in sorted(self.prefix | {s for s, _ in local}, key=repr):
             if self._visible(subject, local):
-                fit = self._fit(term, subject, local)
+                fit = self.comparison.compare(term, subject, local)
                 if fit is not None:
                     yield subject, fit.contribution
 
@@ -256,7 +270,7 @@ def select_concepts(state, operations, choices, local):
 
 
 def _bind(
-    heap: ConceptHeap,
+    heap: ConceptStore,
     operations: tuple[BoundOperation, ...],
     selected: dict[_Term, Address],
     local: Mapping[Attribute, Values],

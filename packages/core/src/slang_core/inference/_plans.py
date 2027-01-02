@@ -3,13 +3,12 @@
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
-from slang_core.memory import Memory, Support
-from slang_core.semantic import SemanticVector
-
-from ._bound_operation import BoundOperation
-from ._concept_lookup import ConceptLookup, select_concepts
-from ._evidence import _Input
-from ._interpretation import PreparedInterpretation
+from slang_core.inference._concept_lookup import ConceptLookup, select_concepts
+from slang_core.inference._evidence import _Input
+from slang_core.models.memory import Memory, Support
+from slang_core.models.possibility._interpretation import EvaluatedInterpretation
+from slang_core.models.relational._bound_operation import BoundOperation
+from slang_core.models.semantic import SemanticVector
 
 
 @dataclass(frozen=True)
@@ -22,7 +21,7 @@ class _Plan:
 
 def plans(
     state: Memory,
-    viable: list[PreparedInterpretation],
+    viable: list[EvaluatedInterpretation],
     confidence: float,
     choices: ConceptLookup,
     local,

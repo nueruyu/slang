@@ -4,14 +4,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from math import fsum
 
-from slang_core.memory import Evidence, Parents, Patch, members
-from slang_core.possibility import ConceptSelectionWeights
-from slang_core.scoring import Comparison, log_score
-from slang_core.semantic import Composition, TurnProjections
-
-from ._bound_operation import BoundOperation
-from ._comparison import world_comparisons
-from ._concept_lookup import remembered_fit
+from slang_core.inference._comparison import world_comparisons
+from slang_core.inference._concept_lookup import remembered_fit
+from slang_core.models.memory import Evidence, Parents, Patch, members
+from slang_core.models.possibility import ConceptSelectionWeights, log_score
+from slang_core.models.relational._bound_operation import BoundOperation
+from slang_core.models.semantic import Comparison, Composition, TurnProjections
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,7 @@ Model rules belong in the design documents; this page maps them to public code.
 | Open-input inspection | `Understanding.advance(max_steps=..., seconds=...)`, then `.snapshot()` |
 | Non-text input | `observe(memory, observation, budget=...)` or `execute(memory, readings, budget=...)` |
 
-All routes use the same evaluation lifecycle. `Evaluation.finish(budget)` returns
+All routes use the same evaluation lifecycle. `Inference.finish(budget)` returns
 evaluated candidates and publishes evaluated statement worlds when the request
 ends, including at budget exhaustion. `run(budget)` instead pauses for resumption;
 it publishes only when exploration finishes. `close()` cancels pending work
@@ -21,7 +21,7 @@ without publishing it.
 Use one memory per session. Do not mutate that memory externally while an
 evaluator is paused.
 
-`EvaluationBudget(max_steps=1000)` allows at most 1,000 resumable advances in
+`SearchBudget(max_steps=1000)` allows at most 1,000 resumable advances in
 one call, shared by preparation and both evaluation phases. `result.steps`
 reports the cumulative count. Calling `run` again supplies another budget.
 Time limits can be combined with the step limit. A finalized execution's
@@ -59,9 +59,12 @@ complete search. Use `.snapshot()` for already evaluated prefix meanings.
 ## Core input
 
 ```python
-from slang_core.inference import BoundOperation, Interpretation, Observation, observe
-from slang_core.memory import ConceptHeap, new_memory
-from slang_core.semantic import Concept
+from slang_core import observe, new_memory
+from slang_core.inference import Observation
+from slang_core.models.relational import BoundOperation
+from slang_core.models.possibility import Interpretation
+from slang_core.implementations.storage import ConceptHeap
+from slang_core.models.semantic import Concept
 
 concepts = {
     name: Concept(name, attributes={"location": frozenset()})
@@ -69,10 +72,13 @@ concepts = {
 }
 concepts["location"] = Concept("location")
 memory = new_memory(ConceptHeap(concepts))
-observation = Observation((
-    Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),
-    Interpretation.of(BoundOperation("input", "cup", "location", "garden")),
-), id="sample-1")
+observation = Observation(
+    (
+        Interpretation.of(BoundOperation("input", "cup", "location", "kitchen")),
+        Interpretation.of(BoundOperation("input", "cup", "location", "garden")),
+    ),
+    id="sample-1",
+)
 result = observe(memory, observation)
 assert result.published and result.unresolved
 ```
@@ -92,13 +98,68 @@ they do not require text positions.
 | `RelationEvaluator` | Compute operand requirements and fitness |
 | `SemanticEvaluator` | Compute meaning for selected operations and operands |
 | `SemanticPreview` | Compute provisional meaning weights from the existing rules without publishing memory |
-| `EvaluationSchedule` | Schedule resumable work within budgets |
-| `Evaluation` | Coordinate input, continuation and result retrieval |
+| `SearchSchedule` | Schedule resumable work within budgets |
+| `Inference` | Coordinate input, continuation and result retrieval |
 
-The public inference facade supplies default implementations from private
-`_optimization` modules. Core rules do not depend on those implementations.
-`Memory` supplies direct comparison; `new_memory` also caches equivalent
-comparisons. Keep both consistent with specification-derived examples.
+The root `slang_core` API composes storage and search implementations. Inner
+layers expose their own models and contracts without importing defaults.
+Comparison and parent-search caches wrap named query objects, not caller-supplied
+calculation callbacks. Cached and direct queries use the same model rules.
+
+## Formation connections
+
+`Formation.bind(index, child, *, shapes=None)` fills an empty slot.
+`replace_argument(index, child, *, shapes=None)` updates a bound operand and its
+shared uses; `bind_path(path, child, *, shapes=None)` completes a nested slot
+through those same operations. Rejected changes return `None` and leave the
+original immutable formation unchanged.
+
+`is_valid(*, shapes=None)` validates existing connections. `complete` separately
+checks whether required operands are present. Supply the shape catalog when
+matching inherited shapes of pending results. Language parsers choose positions
+and traversal order; they use these model operations for all connections.
+The model's `accepted_shapes(shapes=..., share_target=...)` supplies the names
+used by both acceptance checks and connection indexes. Indexes distinguish
+ordinary and shared-target connections; they must not exclude a connection
+accepted by the model. Packing alternatives substitutes selections into existing
+connections; it does not establish new connections.
+
+## Source layout
+
+| Directory | Responsibility |
+| --- | --- |
+| `core/src/slang_core/models/semantic/` | Concepts, compositions, attributes, vectors, operations and comparison |
+| `core/src/slang_core/models/relational/` | Shapes, slots, operations, formations and operand requirements |
+| `core/src/slang_core/models/possibility/` | Interpretations, worldlines and weight equations |
+| `core/src/slang_core/models/memory/` | Branch-local memory and its knowledge-access contract |
+| `core/src/slang_core/models/common/` | Shared expressions and numerical rules |
+| `core/src/slang_core/inference/` | Input/result records, recognition, relation and meaning evaluation, world continuation, publication and selection |
+| `core/src/slang_core/inference/ports/` | Concept/memory access, input streams, possibility search, contextual evidence and execution contracts |
+| `core/src/slang_core/implementations/` | Storage, search, execution, numerical representations and data loading |
+| `core/src/slang_core/_composition.py` | Default implementation wiring |
+| `language/src/slang_language/models/` | Lexicon and grammar definitions |
+| `language/src/slang_language/implementations/parsing/` | Tokenization, charts, indexes and prefix search |
+| `language/src/slang_language/implementations/loading/` | Dataset and external vocabulary loading |
+| `language/src/slang_language/implementations/learning/` | Example-based context statistics |
+| `language/src/slang_language/` | Engine, input adaptation, incremental understanding and rendering |
+| `tests/unit/core/{models,inference,implementations}/` | Tests for the corresponding core owner |
+| `tests/unit/language/`, `tests/unit/evaluation/` | Language and evaluation-tool unit tests |
+| `tests/integration/`, `tests/research/` | Cross-boundary behavior and research validation |
+
+Package paths in this table are relative to `packages/`. Model modules own
+mathematical rules; inference supplies operands and controls when they run.
+Implementations change representation and work order, not the equations.
+`MemoryStore` is defined with the memory model and exposed through inference
+ports. This preserves inward dependencies; models never import inference ports.
+Additional helper modules retain narrow responsibilities rather than merging
+unrelated algorithms to achieve a particular file count.
+
+`FormationMeanings` owns the common relation-context construction and meaning
+application used by both selected-formation and chart exploration paths.
+The language adapter supplies formations and applies linguistic mood. A world
+returns continuation values to its input coordinator; it does not hold that
+coordinator or retract a sibling result. Publication and answer selection are
+separate operations in the shared inference flow.
 
 Semantic evaluation owns its retained result streams. Updating vocabulary
 projections applies to new operations; it does not restart already requested
@@ -108,7 +169,7 @@ candidates through that boundary.
 
 ## Results and lifetime
 
-`EvaluationResult` separates relation completion, semantic completion and weight
+`InferenceResult` separates relation completion, semantic completion and weight
 completeness. Its candidates are evaluated results, not certified global top-k.
 `limit` controls returned results only. `execution` becomes available after
 completion. Partial snapshots remain inspectable after cancellation.
@@ -145,3 +206,10 @@ exhaustive test oracles. They are not alternative production paths. Execution
 profiling and full-interpretation growth benchmarks measure separate costs
 and are retained for diagnosis; do not interpret their exhaustive
 completion times as leading-answer latency.
+
+Within a fixed world, unchanged definitions must not trigger reconstruction of
+its inheritance view on each operand lookup. Extending definitions invalidates
+that view. Replay caches retain results, not already consumed work notifications.
+Input evidence reevaluation is retained across interpretations of the same input;
+parent queries refresh when their definition inputs change. These are reuse rules,
+not changes to meanings, world isolation or weighting.

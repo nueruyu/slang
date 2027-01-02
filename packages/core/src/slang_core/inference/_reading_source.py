@@ -1,12 +1,14 @@
 """Prepare caller-supplied interpretations at the relation-stage boundary."""
 
-from slang_core.memory import OwnershipContext
-from slang_core.possibility import Alternatives
-
-from ._interpretation import PreparedInterpretation
-from ._progress import EvaluationPhase
-from ._recognition import ConceptRecognition, unweighted_interpretations
-from ._source import ObservationSource
+from slang_core.inference._concept_recognition import (
+    ConceptRecognition,
+    unweighted_interpretations,
+)
+from slang_core.inference._progress import InferencePhase
+from slang_core.inference.ports._input import ObservationSource
+from slang_core.models.memory import OwnershipContext
+from slang_core.models.possibility import Alternatives
+from slang_core.models.possibility._interpretation import EvaluatedInterpretation
 
 
 class ReadingSource(ObservationSource):
@@ -33,7 +35,7 @@ class ReadingSource(ObservationSource):
     def interpretations(self):
         if self._prepared is None:
             raise RuntimeError("Relations must be prepared before meanings")
-        return (r for r in self._prepared if not isinstance(r, EvaluationPhase))
+        return (r for r in self._prepared if not isinstance(r, InferencePhase))
 
     def interpretation_steps(self):
         if self._prepared is None:
@@ -41,10 +43,12 @@ class ReadingSource(ObservationSource):
         return iter(self._prepared)
 
     def _interpret(self):
-        fixed = tuple(r for r in self.readings if isinstance(r, PreparedInterpretation))
+        fixed = tuple(
+            r for r in self.readings if isinstance(r, EvaluatedInterpretation)
+        )
         yield from fixed
         pending = tuple(
-            r for r in self.readings if not isinstance(r, PreparedInterpretation)
+            r for r in self.readings if not isinstance(r, EvaluatedInterpretation)
         )
         if not pending:
             return
@@ -57,14 +61,14 @@ class ReadingSource(ObservationSource):
                 heap=self.memory.heap,
                 local=local,
             )
-            yield EvaluationPhase.RELATION
+            yield InferencePhase.RELATION
             for reading in bases:
                 for row in weights.weigh_steps(reading):
                     if row is None:
-                        yield EvaluationPhase.RELATION
+                        yield InferencePhase.RELATION
                     else:
-                        yield EvaluationPhase.SEMANTIC
-                        yield PreparedInterpretation.prepare(
+                        yield InferencePhase.SEMANTIC
+                        yield EvaluatedInterpretation.prepare(
                             row, OwnershipContext(patch)
                         )
 

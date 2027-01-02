@@ -24,7 +24,28 @@ flowchart TD
 The core does not depend on language or applications. Other adapters can supply
 non-text concepts and relations to the same core.
 
-## Evaluation lifecycle
+## Core layers
+
+| Layer | Responsibility | Dependencies |
+| --- | --- | --- |
+| Models | Meaning, relations, possibilities, branch-local memory and their mathematical rules | Other models |
+| Inference | Concept recognition, relation and meaning evaluation, continuation and publication; contracts for technical strategies | Models |
+| Implementations | Storage, indexes, numerical representations, replay caches and scheduling | Models and inference contracts |
+
+The package entry point composes the default implementations. Models and
+inference never import those concrete implementations. Optimization is one
+technical concern within implementations, not a separate layer.
+
+```mermaid
+flowchart TD
+    Entry["Public entry point"] --> Inference["Inference"]
+    Entry --> Implementations["Implementations"]
+    Implementations --> Inference
+    Implementations --> Models["Models"]
+    Inference --> Models
+```
+
+## Inference lifecycle
 
 ```mermaid
 flowchart TD
@@ -122,5 +143,43 @@ Result normalization concerns evaluated alternatives and does not certify
 complete confidence. Finalizing a request publishes its evaluated statement
 worlds, including when the exploration budget is exhausted. Explicitly pausing
 retains pending work; cancellation preserves previously published memory.
-The current query-versus-statement precedence within one input remains a
-separate limitation.
+A question or verification does not invalidate another interpretation. Each
+world continues independently. Answer selection reads evaluated candidates;
+publication stores evaluated statement worlds. Neither operation decides the
+other interpretation's validity.
+
+## Shared results and world priorities
+
+A shared input calculation excludes the incoming world's weight. Exploration
+combines that input contribution with each world's own weight. Equal facts can
+reuse a calculation, but cannot replace one world's priority with another's.
+
+Inference ports live under `inference/ports`; model-facing knowledge contracts
+remain in models to preserve inward dependencies. Language models contain the
+lexicon and grammar; parsing and data loading are technical implementations.
+Unit tests mirror the package and layer they exercise. Formation evaluation uses
+one shared relation/recognition context and one meaning-application boundary;
+search strategies select formations without reimplementing those stages.
+
+## Connection validity
+
+The relational model owns connection, argument replacement and validation for
+both pending and completed formations. Search selects positions and order; it
+does not implement another acceptance rule or repair a rejected connection by
+writing arguments directly. Completing an operand can change its exposed result
+shape without invalidating the connection through which its target was shared.
+Validation checks that connection and the shared target together. It does not
+reconstruct a completed formation by replaying binding against already-bound
+children. A conflicting shared target remains invalid.
+
+Prediction: incrementally completing a nested property and assembling the same
+completed property bottom-up produce equal validity, meanings and weights.
+Counterexample: changing only one of two shared targets must be rejected. All
+search routes use this rule before evaluating completed meanings.
+
+Connection indexes obtain possible operand shapes from the relational model,
+including inherited pending results and shared-target operation contracts.
+They do not return every pending formation for every requested shape. Candidate
+retrieval still leaves target compatibility to binding. A pending result that can
+become a requested shape must remain available; an unrelated pending result
+must not be offered merely because it is incomplete.
